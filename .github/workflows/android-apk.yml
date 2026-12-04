@@ -168,35 +168,21 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: |
-            set -euo pipefail
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am force-stop com.minefade.nativeengine || true
-            timeout 30s adb shell am start -n com.minefade.nativeengine/.MainActivity
-            PID=""
-            for attempt in $(seq 1 20); do
-              PID="$(adb shell pidof -s com.minefade.nativeengine | tr -d '\\r' || true)"
-              [ -n "$PID" ] && break
-              sleep 3
-            done
+            timeout 30s adb shell am start -W -n com.minefade.nativeengine/.MainActivity
+            sleep 60
             adb logcat -d -t 12000 > dist/emulator-logcat.txt
-            adb shell dumpsys activity activities > dist/emulator-activities.txt || true
-            adb shell dumpsys meminfo com.minefade.nativeengine > dist/emulator-meminfo.txt || true
-            if [ -z "$PID" ]; then
-              echo "::error::Minefade did not remain alive within 60 seconds."
-              grep -E -i "minefade|FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError|ANR|am_crash|am_kill" dist/emulator-logcat.txt | tail -n 250 || true
-              exit 1
-            fi
+            adb shell dumpsys activity activities > dist/emulator-activities.txt
+            adb shell dumpsys meminfo com.minefade.nativeengine > dist/emulator-meminfo.txt
+            PID="$(adb shell pidof -s com.minefade.nativeengine | tr -d '\r')"
+            test -n "$PID" || (echo "Minefade process was not found after the startup wait." && exit 1)
             sleep 15
             adb logcat -d -t 12000 > dist/emulator-logcat.txt
-            PID_AFTER="$(adb shell pidof -s com.minefade.nativeengine | tr -d '\\r' || true)"
-            if [ -z "$PID_AFTER" ] || [ "$PID_AFTER" != "$PID" ]; then
-              echo "::error::Minefade process exited or restarted during the stability window."
-              grep -E -i "minefade|FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError|ANR|am_crash|am_kill" dist/emulator-logcat.txt | tail -n 250 || true
-              exit 1
-            fi
-            ! grep -A8 -B2 -E "FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError" dist/emulator-logcat.txt | grep -q "com.minefade.nativeengine" || { echo "::error::Minefade crashed during emulator startup."; exit 1; }
-            ! grep -q "ANR in com.minefade.nativeengine" dist/emulator-logcat.txt || { echo "::error::Minefade became unresponsive."; exit 1; }
-            echo "Minefade remained running in Android emulator (PID $PID)."
+            PID_AFTER="$(adb shell pidof -s com.minefade.nativeengine | tr -d '\r')"
+            test "$PID" = "$PID_AFTER" || (echo "Minefade process exited or restarted during the stability window." && exit 1)
+            ! grep -A8 -B2 -E "FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError" dist/emulator-logcat.txt | grep -q "com.minefade.nativeengine"
+            ! grep -q "ANR in com.minefade.nativeengine" dist/emulator-logcat.txt
 
       - name: Upload emulator diagnostics
         if: always()
