@@ -4059,111 +4059,132 @@ void Engine::UpdateMining(float deltaSeconds) {
 
 void Engine::RefreshInventoryUi() {
     std::string markup;
-    markup.reserve(gameMode_ == 1 ? 42000u : 2400u);
-    for(std::size_t i=0;i<inventory_.counts.size();++i) {
-        const std::uint32_t encoded=inventory_.counts[i];
-        const std::uint16_t itemId=static_cast<std::uint16_t>(encoded/1000u);
-        const std::uint32_t quantity=encoded%1000u;
-        const BlockDefinition* definition=GetBlockDefinition(static_cast<BlockId>(itemId));
-        const char* name=definition!=nullptr?definition->nameEs:"Vacío";
-        std::string icon;
-        if(quantity>0u&&itemId>0u) {
-            icon="<img class='inventory-icon' src='minefade://block/"+
-                std::to_string(itemId)+"'/>";
-        } else {
-            icon="<span class='inventory-icon empty-icon'>—</span>";
+    markup.reserve(gameMode_ == 1 ? 42000u : 9000u);
+    const auto escapeMarkup = [](std::string_view value) {
+        std::string escaped;
+        escaped.reserve(value.size());
+        for (const char ch : value) {
+            switch (ch) {
+                case '&': escaped += "&amp;"; break;
+                case '<': escaped += "&lt;"; break;
+                case '>': escaped += "&gt;"; break;
+                case '"': escaped += "&quot;"; break;
+                case 39: escaped += "&#39;"; break;
+                default: escaped.push_back(ch); break;
+            }
         }
+        return escaped;
+    };
+
+    // Fixed 36-slot model: the 9 hotbar slots and 27 backpack slots share
+    // the same 9-column visual grid, so no responsive rule can hide a row.
+    for (std::size_t slot = 0; slot < 36u; ++slot) {
+        const std::uint32_t encoded = slot < inventory_.counts.size()
+            ? inventory_.counts[slot] : 0u;
+        const std::uint16_t itemId = static_cast<std::uint16_t>(encoded / 1000u);
+        const std::uint32_t quantity = encoded % 1000u;
+        const BlockDefinition* definition =
+            GetBlockDefinition(static_cast<BlockId>(itemId));
+        const std::string itemName = definition != nullptr ? definition->nameEs : "Vacío";
+
         markup += "<button class='inventory-row";
-        if (static_cast<int>(i) == inventoryCursorSlot_) markup += " inventory-cursor";
-        markup += "' id='inventory-slot-" + std::to_string(i) + "'>" + icon + "<span>";
-        markup+=name;
-        if(quantity>0u)markup+=" × "+std::to_string(quantity);
-        const std::uint16_t itemMaxDurability = inventory_.SlotItemMaxDurability(i);
-        const std::uint16_t itemDurability = inventory_.SlotItemDurability(i);
-        if (itemMaxDurability > 0u) {
+        if (static_cast<int>(slot) == inventoryCursorSlot_) markup += " inventory-cursor";
+        if (quantity == 0u || itemId == 0u) markup += " inventory-empty";
+        markup += "' id='inventory-slot-" + std::to_string(slot) +
+            "' title='" + escapeMarkup(itemName) + "'>";
+
+        if (quantity > 0u && itemId > 0u) {
+            markup += "<img class='inventory-icon' src='minefade://block/" +
+                std::to_string(itemId) + "'/>";
+            markup += "<span class='inventory-count'>" + std::to_string(quantity) + "</span>";
+        } else {
+            markup += "<span class='empty-icon'>·</span>";
+        }
+
+        const std::uint16_t maxDurability = inventory_.SlotItemMaxDurability(slot);
+        const std::uint16_t durability = inventory_.SlotItemDurability(slot);
+        if (maxDurability > 0u) {
             const int percent = std::clamp(
-                static_cast<int>((static_cast<unsigned int>(itemDurability) * 100u) /
-                                 static_cast<unsigned int>(itemMaxDurability)), 0, 100);
+                static_cast<int>((static_cast<unsigned int>(durability) * 100u) /
+                                 static_cast<unsigned int>(maxDurability)), 0, 100);
             markup += "<span class='inventory-durability'><span style='width:" +
                 std::to_string(percent) + "%'></span></span>";
         }
-        markup+="</span></button>";
+        markup += "</button>";
 
-        std::string slotMarkup="·";
-        if(quantity>0u&&itemId>0u) {
-            slotMarkup="<img src='minefade://block/"+std::to_string(itemId)+"'/>";
-            if(quantity>1u)slotMarkup+="<span class='slot-count'>"+
-                std::to_string(quantity)+"</span>";
-            if (itemMaxDurability > 0u) {
-                const int percent = std::clamp(
-                    static_cast<int>((static_cast<unsigned int>(itemDurability) * 100u) /
-                                     static_cast<unsigned int>(itemMaxDurability)), 0, 100);
-                slotMarkup += "<span class='slot-durability'><span style='width:" +
-                    std::to_string(percent) + "%'></span></span>";
+        if (slot < Inventory::kHotbarSlotCount) {
+            std::string quickbarMarkup = "·";
+            if (quantity > 0u && itemId > 0u) {
+                quickbarMarkup = "<img src='minefade://block/" +
+                    std::to_string(itemId) + "'/>";
+                quickbarMarkup += "<span class='slot-count'>" +
+                    std::to_string(quantity) + "</span>";
+                if (maxDurability > 0u) {
+                    const int percent = std::clamp(
+                        static_cast<int>((static_cast<unsigned int>(durability) * 100u) /
+                                         static_cast<unsigned int>(maxDurability)), 0, 100);
+                    quickbarMarkup += "<span class='slot-durability'><span style='width:" +
+                        std::to_string(percent) + "%'></span></span>";
+                }
             }
+            ui_.SetQuickbarSlot(static_cast<int>(slot), quickbarMarkup,
+                                slot == inventory_.selectedSlot);
         }
-        ui_.SetQuickbarSlot(static_cast<int>(i),slotMarkup,i==inventory_.selectedSlot);
     }
+
+    // Creative catalog cards are appended after the real 36 inventory slots.
     if (gameMode_ == 1) {
-        markup.clear();
-        markup += "<div class='creative-heading'>CATÁLOGO CREATIVO · SELECCIONA UN BLOQUE</div>";
+        markup += "<div class='creative-heading'>CATÁLOGO CREATIVO</div>";
         for (std::size_t index = 1; index < GetBlockDefinitionCount(); ++index) {
             const BlockDefinition* definition = GetBlockDefinitionByIndex(index);
             if (definition == nullptr || !HasBlockFlag(definition->id, BlockPlaceable)) continue;
             const auto id = static_cast<std::uint16_t>(definition->id);
-            markup += "<div class='inventory-row creative-row'><img class='inventory-icon' src='minefade://block/"
-                + std::to_string(id) + "'/><span class='creative-name'>" + definition->nameEs
-                + "</span><button id='creative-select-" + std::to_string(id)
-                + "' class='creative-add'>USAR</button></div>";
+            markup += "<button class='inventory-row creative-row' id='creative-select-" +
+                std::to_string(id) + "' title='" + escapeMarkup(definition->nameEs) +
+                "'><img class='inventory-icon' src='minefade://block/" +
+                std::to_string(id) + "'/><span class='inventory-item-name'>" +
+                escapeMarkup(definition->nameEs) + "</span></button>";
         }
     }
+
     ui_.SetInventoryContents(markup);
-    std::string materialMarkup;
-    materialMarkup.reserve(1200u);
-    materialMarkup += "<div class='recipe-category'>RECURSOS GUARDADOS</div>";
-    for (std::size_t i = 0; i < inventory_.counts.size(); ++i) {
-        const std::uint32_t encoded = inventory_.counts[i];
-        const std::uint16_t id = static_cast<std::uint16_t>(encoded / 1000u);
-        const std::uint32_t quantity = encoded % 1000u;
-        if (id == 0u || quantity == 0u) continue;
-        const BlockDefinition* item = GetBlockDefinition(static_cast<BlockId>(id));
-        if (item == nullptr) continue;
-        materialMarkup += "<div class='material-row'><img class='inventory-icon' src='minefade://block/" +
-            std::to_string(id) + "'/><span>" + std::string(item->nameEs) + " × " +
-            std::to_string(quantity) + "</span></div>";
-    }
-    ui_.SetInventoryCatalogContents(materialMarkup);
+    // The old duplicate material list was not a second inventory: it repeated
+    // the same stacks as text and stole room from the 36 real slots.
+    ui_.SetInventoryCatalogContents({});
+
     std::string equipmentMarkup;
     const std::array<const char*,4> equipmentNames{{"Casco","Pechera","Grebas","Botas"}};
     for (std::size_t slot = 0; slot < inventory_.equippedArmor.size(); ++slot) {
         const std::uint16_t id = inventory_.equippedArmor[slot];
         equipmentMarkup += "<button class='equipment-slot' id='gear-slot-" +
-            std::to_string(slot) + "'>";
-        if (id > 0u) equipmentMarkup += "<img class='inventory-icon' src='minefade://block/" +
-            std::to_string(id) + "'/>";
-        else equipmentMarkup += equipmentNames[slot];
+            std::to_string(slot) + "' title='" + equipmentNames[slot] + "'>";
+        if (id > 0u) {
+            equipmentMarkup += "<img class='inventory-icon' src='minefade://block/" +
+                std::to_string(id) + "'/>";
+        } else {
+            equipmentMarkup += equipmentNames[slot];
+        }
         equipmentMarkup += "</button>";
     }
     ui_.SetEquipmentContents(equipmentMarkup);
-    const bool quickbarSelectionChanged =
-        inventory_.selectedSlot != lastQuickbarSelection_;
-    if (quickbarSelectionChanged) {
-        lastQuickbarSelection_ = inventory_.selectedSlot;
-        selectedItemToastUntil_ = ElapsedSeconds() + 1.25;
-    }
-    const std::uint16_t selectedId = inventory_.SelectedItemId();
-    const BlockDefinition* selectedDefinition =
-        GetBlockDefinition(static_cast<BlockId>(selectedId));
-    if (selectedDefinition != nullptr && selectedId > 0u &&
-        ElapsedSeconds() < selectedItemToastUntil_) {
+
+    const std::size_t detailSlot = inventoryCursorSlot_ >= 0
+        ? static_cast<std::size_t>(inventoryCursorSlot_)
+        : static_cast<std::size_t>(inventory_.selectedSlot);
+    const std::uint32_t detailEncoded = detailSlot < inventory_.counts.size()
+        ? inventory_.counts[detailSlot] : 0u;
+    const std::uint16_t detailId = static_cast<std::uint16_t>(detailEncoded / 1000u);
+    const std::uint32_t detailCount = detailEncoded % 1000u;
+    const BlockDefinition* detailDefinition =
+        GetBlockDefinition(static_cast<BlockId>(detailId));
+    if (detailDefinition != nullptr && detailId > 0u && detailCount > 0u) {
         std::string selectedMarkup = "<img src='minefade://block/" +
-            std::to_string(selectedId) + "'/><span>" + selectedDefinition->nameEs + "</span>";
-        const std::uint16_t maximum = inventory_.SelectedItemMaxDurability();
+            std::to_string(detailId) + "'/><span>" +
+            escapeMarkup(detailDefinition->nameEs) + " × " +
+            std::to_string(detailCount) + "</span>";
+        const std::uint16_t maximum = inventory_.SlotItemMaxDurability(detailSlot);
         if (maximum > 0u) {
-            const std::uint16_t remaining = inventory_.SelectedItemDurability();
-            const int percent = std::clamp(
-                static_cast<int>((static_cast<unsigned int>(remaining) * 100u) /
-                                 static_cast<unsigned int>(maximum)), 0, 100);
+            const std::uint16_t remaining = inventory_.SlotItemDurability(detailSlot);
             selectedMarkup += "<span class='selected-durability'>Durabilidad " +
                 std::to_string(remaining) + "/" + std::to_string(maximum) + "</span>";
         }
