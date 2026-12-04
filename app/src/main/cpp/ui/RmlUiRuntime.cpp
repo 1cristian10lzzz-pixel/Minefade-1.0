@@ -1,5 +1,6 @@
 #include "RmlUiRuntime.h"
 #include "../blocks/BlockAtlasManifest.h"
+#include <RmlUi/Core/Elements/ElementFormControlInput.h>
 
 #include <android/log.h>
 
@@ -659,6 +660,11 @@ button:active { background: #a77b48; }
   display: flex; flex-direction: row; align-items: center; gap: 5dp;
   min-height: 34dp; padding: 3dp 0dp;
 }
+.crafting-searchbar input {
+  flex: 1; min-width: 80dp; height: 30dp; padding: 3dp 6dp;
+  background: #f4e5c7; border: 2dp #9a7952; border-radius: 0dp;
+  color: #3e2c1c; font-size: 9dp;
+}
 .crafting-searchbar button {
   min-height: 30dp; padding: 3dp 7dp; background: #8a6239;
   border: 2dp #c49b66; border-radius: 0dp; color: #fff4df; font-size: 8dp;
@@ -787,7 +793,8 @@ button:active { background: #a77b48; }
     <button id="crafting-close">CERRAR</button>
   </div>
   <div class="crafting-searchbar">
-    <button id="craft-search">BUSCAR RECETAS</button>
+    <input id="crafting-search" type="text" maxlength="48" placeholder="Buscar objeto o receta"/>
+    <button id="craft-search">BUSCAR</button>
     <button id="craft-only-available">SOLO FABRICABLES</button>
   </div>
   <div id="crafting-filters" class="inventory-actions">
@@ -1792,6 +1799,20 @@ void RmlUiRuntime::SetCraftingContents(const std::string& markup) {
         craftingListeners_.push_back(std::make_unique<ActionListener>(callback_, action));
         element->AddEventListener("click", craftingListeners_.back().get());
     }
+}
+
+std::string RmlUiRuntime::GetCraftingSearchValue() const {
+    if (document_ == nullptr) return {};
+    Rml::Element* element = document_->GetElementById("crafting-search");
+    auto* input = dynamic_cast<Rml::ElementFormControlInput*>(element);
+    if (input == nullptr) return {};
+    return input->GetValue();
+}
+
+void RmlUiRuntime::SetCraftingAvailableOnly(bool enabled) {
+    if (document_ == nullptr) return;
+    if (Rml::Element* element = document_->GetElementById("craft-only-available"))
+        element->SetClass("filter-active", enabled);
 }
 
 void RmlUiRuntime::SetEquipmentContents(const std::string& markup) {
