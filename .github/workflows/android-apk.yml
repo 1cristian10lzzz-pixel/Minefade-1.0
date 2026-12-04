@@ -143,6 +143,9 @@ jobs:
           if [[ "$BUILD_KIND" == "release" ]]; then
             cp "$APK" dist/Minefade-1.0.1-release.apk
             sha256sum dist/Minefade-1.0.1-release.apk > dist/SHA256SUMS.txt
+          else
+            cp "$APK" dist/Minefade-1.0.1-validation.apk
+            sha256sum dist/Minefade-1.0.1-validation.apk > dist/SHA256SUMS.txt
           fi
 
       - name: Upload signed Release APK artifact only
@@ -184,6 +187,19 @@ jobs:
               echo "Minefade reported a fatal startup error."
               exit 1
             fi
+
+      - name: Upload validated installable APK
+        if: success() && !startsWith(github.ref, 'refs/heads/release/')
+        uses: actions/upload-artifact@v7
+        with:
+          name: Minefade-1.0.1-VALIDATED-APK
+          path: |
+            dist/Minefade-1.0.1-validation.apk
+            dist/SHA256SUMS.txt
+            dist/signature-verification.txt
+            dist/apk-badging.txt
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Upload emulator diagnostics
         if: always()
