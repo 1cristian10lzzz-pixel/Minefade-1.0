@@ -311,7 +311,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         }
 
         FrameLayout showcase = new FrameLayout(getContext());
-        showcase.setBackground(shape(new int[]{0xff132b43, 0xff0c1727}, 20, 0x665a7b92));
+        showcase.setBackground(shape(new int[]{0xff4d7c71, 0xff1f554e}, 20, 0x88b5d5a2));
         showcase.setClipToOutline(true);
         showcase.setElevation(dp(4));
         body.addView(showcase, new LinearLayout.LayoutParams(0, -1, 1.06f));
@@ -2546,17 +2546,25 @@ public final class MinefadeHomeScreen extends FrameLayout {
         }
 
         private void tree(Canvas canvas, float x, float base, float size, int leafColor) {
-            paint.setColor(0xff473d34);
-            canvas.drawRect(x - size * 0.07f, base - size * 0.55f,
-                    x + size * 0.07f, base, paint);
-            polygon(canvas, leafColor,
-                    x, base - size * 1.28f,
-                    x - size * 0.45f, base - size * 0.58f,
-                    x + size * 0.43f, base - size * 0.58f);
-            polygon(canvas, leafColor,
-                    x, base - size * 0.98f,
-                    x - size * 0.52f, base - size * 0.32f,
-                    x + size * 0.49f, base - size * 0.32f);
+            // Hard-edged voxel foliage instead of flat triangular silhouettes.
+            paint.setColor(0xff765039);
+            canvas.drawRect(x - size * 0.075f, base - size * 0.58f,
+                    x + size * 0.075f, base, paint);
+            paint.setColor(0xff9b7045);
+            canvas.drawRect(x - size * 0.025f, base - size * 0.53f,
+                    x + size * 0.035f, base - size * 0.08f, paint);
+            paint.setColor(leafColor);
+            canvas.drawRect(x - size * 0.42f, base - size * 1.12f,
+                    x + size * 0.42f, base - size * 0.48f, paint);
+            canvas.drawRect(x - size * 0.31f, base - size * 1.34f,
+                    x + size * 0.31f, base - size * 0.83f, paint);
+            canvas.drawRect(x - size * 0.54f, base - size * 0.92f,
+                    x + size * 0.54f, base - size * 0.62f, paint);
+            paint.setColor(0x887fce66);
+            canvas.drawRect(x - size * 0.29f, base - size * 1.27f,
+                    x - size * 0.04f, base - size * 1.02f, paint);
+            canvas.drawRect(x + size * 0.16f, base - size * 0.87f,
+                    x + size * 0.39f, base - size * 0.66f, paint);
         }
 
         @Override protected void onDraw(Canvas canvas) {
@@ -2588,9 +2596,9 @@ public final class MinefadeHomeScreen extends FrameLayout {
             cloud(canvas, w * 0.54f + cloudShift - w * 0.32f, h * 0.11f, h * 0.055f, 90);
             cloud(canvas, w * 0.83f - cloudShift * 0.65f, h * 0.31f, h * 0.045f, 68);
 
-            mountain(canvas, w, h, -parallax * 0.35f, 0xff8aa9a5, h * 0.72f, 0.43f);
-            mountain(canvas, w, h, parallax * 0.45f, 0xff597e78, h * 0.80f, 0.34f);
-            mountain(canvas, w, h, -parallax * 0.8f, 0xff355f55, h * 0.87f, 0.25f);
+            mountain(canvas, w, h, -parallax * 0.35f, 0xffa7c1b2, h * 0.72f, 0.46f);
+            mountain(canvas, w, h, parallax * 0.45f, 0xff6e9a79, h * 0.80f, 0.37f);
+            mountain(canvas, w, h, -parallax * 0.8f, 0xff3d7453, h * 0.87f, 0.28f);
 
             Path valley = new Path();
             valley.moveTo(0, h * 0.71f);
@@ -2600,7 +2608,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
             valley.lineTo(0, h);
             valley.close();
             paint.setShader(new LinearGradient(0, h * 0.67f, 0, h,
-                    new int[]{0xff426c4d, 0xff25483d, 0xff102c32}, null, Shader.TileMode.CLAMP));
+                    new int[]{0xff6f9d56, 0xff3e7650, 0xff255746}, null, Shader.TileMode.CLAMP));
             canvas.drawPath(valley, paint);
             paint.setShader(null);
 
@@ -2610,7 +2618,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
             river.cubicTo(w * 0.64f, h * 0.78f, w * 0.62f, h * 0.87f, w * 0.72f, h);
             river.close();
             paint.setShader(new LinearGradient(0, h * 0.74f, 0, h,
-                    new int[]{0xff7cc8c0, 0xff367f80, 0xff1c5361}, null, Shader.TileMode.CLAMP));
+                    new int[]{0xffb0e8d1, 0xff56b9aa, 0xff287c83}, null, Shader.TileMode.CLAMP));
             canvas.drawPath(river, paint);
             paint.setShader(null);
 
@@ -2622,8 +2630,9 @@ public final class MinefadeHomeScreen extends FrameLayout {
                         i % 2 == 0 ? 0xff204d42 : 0xff2f634d);
             }
 
+            // Preserve the landscape's color and detail under menu cards; avoid a black vignette.
             paint.setShader(new LinearGradient(0, h * 0.72f, 0, h,
-                    new int[]{0x00203939, 0x66101e25, 0xcc07121c}, null, Shader.TileMode.CLAMP));
+                    new int[]{0x00fff1c8, 0x18fff1c8, 0x30fff1c8}, null, Shader.TileMode.CLAMP));
             canvas.drawRect(0, h * 0.68f, w, h, paint);
             paint.setShader(null);
 
@@ -2678,7 +2687,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
             float w = getWidth(), h = getHeight();
             float size = Math.min(w, h) * 0.14f;
             paint.setShader(new RadialGradient(w * 0.52f, h * 0.38f, Math.max(w, h) * 0.65f,
-                    new int[]{0xff24516a, 0xff13283f, 0xff0c1829}, null, Shader.TileMode.CLAMP));
+                    new int[]{0xff5c9b9b, 0xff285c62, 0xff173f48}, null, Shader.TileMode.CLAMP));
             canvas.drawRect(0, 0, w, h, paint);
             paint.setShader(null);
 
