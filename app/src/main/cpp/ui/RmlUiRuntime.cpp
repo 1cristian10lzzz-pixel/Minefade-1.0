@@ -628,13 +628,13 @@ button:active { background: #a77b48; }
   justify-content: space-between; gap: 2dp; padding: 2dp; overflow: hidden;
 }
 .inventory-row {
-  position: relative; width: 10.1%; min-width: 0dp; height: 36dp;
-  flex: 0 0 10.1%; display: flex; flex-direction: row;
-  align-items: center; justify-content: center; padding: 1dp;
-  background: #ead9b9; border: 2dp #9a7952; border-radius: 0dp;
+  position: relative; width: 9.7%; min-width: 0dp; height: 36dp;
+  flex: 0 0 9.7%; display: flex; flex-direction: row;
+  align-items: center; justify-content: center; padding: 0dp;
+  background: #ead9b9; border: 1dp #9a7952; border-radius: 0dp;
   color: #3e2c1c; font-size: 8dp;
 }
-.inventory-row .inventory-icon { width: 24dp; height: 24dp; }
+ .inventory-row .inventory-icon { width: 22dp; height: 22dp; }
 .inventory-row .inventory-item-name { display: none; }
 .inventory-count {
   position: absolute; right: 1dp; bottom: 0dp; min-width: 9dp;
