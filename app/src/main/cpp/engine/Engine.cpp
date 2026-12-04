@@ -4370,7 +4370,8 @@ void Engine::RefreshCraftingUi() {
         if (recipe == "planks" || recipe == "sticks" || recipe == "torch") return 4u;
         if (recipe == "wooden_door" || recipe == "standing_sign") return 3u;
         if (recipe == "trapdoor") return 2u;
-        if (recipe == "ladder" || recipe == "fence" || recipe == "stonebrick") return 3u;
+        if (recipe == "ladder" || recipe == "fence") return 3u;
+        if (recipe == "stonebrick") return 4u;
         if (recipe == "wooden_slab" || recipe == "stone_slab") return 6u;
         if (recipe == "oak_stairs" || recipe == "stone_stairs" ||
             recipe.find("_stairs") != std::string::npos) return 4u;
@@ -4414,13 +4415,16 @@ void Engine::RefreshCraftingUi() {
         markup += craftable ? "recipe-craftable" : "recipe-unavailable";
         markup += "' id='crafting-recipe-" + std::to_string(index++) +
             "' data-action='craft-" + escapeMarkup(recipe) + "'>";
+        std::uint16_t outputCount = recipeOutputCount(recipe);
+        if (const ModRecipeDefinition* mod = ModContentRegistry::Instance().FindRecipe(recipe))
+            outputCount = mod->outputCount;
         markup += "<span class='craft-recipe-output'>";
         if (outputId > 0u) {
             markup += "<img class='craft-recipe-icon' src='minefade://block/" +
                 std::to_string(outputId) + "'/>";
         }
         markup += "<span class='craft-output-count'>×" +
-            std::to_string(recipeOutputCount(recipe)) + "</span></span>";
+            std::to_string(outputCount) + "</span></span>";
         markup += "<span class='craft-recipe-info'><span class='craft-recipe-name'>" +
             escapeMarkup(label) + "</span><span class='craft-recipe-ingredients'>";
         for (const Ingredient& ingredient : ingredients) {
