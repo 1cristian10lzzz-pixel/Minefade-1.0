@@ -62,6 +62,8 @@ public:
     void SetQuickbarSlot(int slot, const std::string& label, bool selected);
     void SetInventoryContents(const std::string& markup);
     void SetCraftingContents(const std::string& markup);
+    std::string GetCraftingSearchValue() const;
+    void SetCraftingAvailableOnly(bool enabled);
     void SetInventoryCatalogContents(const std::string& markup);
     void SetEquipmentContents(const std::string& markup);
     void SetPanelVisible(const char* elementId, bool visible);
