@@ -1,0 +1,61 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RML = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
+RML_H = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.h").read_text(encoding="utf-8")
+ENGINE = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
+ENGINE_H = (ROOT / "app/src/main/cpp/engine/Engine.h").read_text(encoding="utf-8")
+
+
+def test_inventory_is_a_fixed_36_slot_nine_column_grid():
+    assert "for (std::size_t slot = 0; slot < 36u; ++slot)" in ENGINE
+    assert "id='inventory-slot-" in ENGINE
+    assert "class='inventory-count'" in ENGINE
+    assert "width: 10.1%" in RML
+    assert "flex: 0 0 10.1%" in RML
+    assert "MOCHILA · 36 ESPACIOS · 9 COLUMNAS" in RML
+    assert "inventory-materials" not in RML[RML.index('<div id="inventory-panel"'):RML.index('<div id="crafting-panel"')]
+
+
+def test_inventory_selection_shows_item_name_quantity_and_durability():
+    assert "escapeMarkup(detailDefinition->nameEs)" in ENGINE
+    assert 'std::to_string(detailCount)' in ENGINE
+    assert "selected-durability" in ENGINE
+    assert "SetSelectedItem(selectedMarkup)" in ENGINE
+
+
+def test_crafting_search_and_only_available_filter_are_connected():
+    assert 'id="crafting-search"' in RML
+    assert "GetCraftingSearchValue() const" in RML
+    assert "GetCraftingSearchValue() const" in RML_H
+    assert 'action == "craft-search"' in ENGINE
+    assert "craftingSearch_ = ui_.GetCraftingSearchValue()" in ENGINE
+    assert 'action == "craft-only-available"' in ENGINE
+    assert "craftingOnlyAvailable_" in ENGINE_H
+
+
+def test_recipe_cards_show_output_ingredients_amounts_and_availability():
+    assert "craft-recipe-output" in ENGINE
+    assert "craft-ingredient" in ENGINE
+    assert "craft-ingredient-count" in ENGINE
+    assert "recipe-craftable" in ENGINE
+    assert "recipe-unavailable" in ENGINE
+    assert "inventory_.CountItem(ingredient.first) < ingredient.second" in ENGINE
+    assert "mod->outputCount" in ENGINE
+
+
+def test_crafting_only_opens_from_workbench_and_closes_to_world():
+    panel = RML[RML.index('<div id="crafting-panel"'):RML.index('<div id="pause-panel"')]
+    assert 'id="crafting-close"' in panel
+    assert 'id="crafting-open"' not in panel
+    assert 'HandleUiAction("crafting-open")' in ENGINE
+    close = ENGINE[ENGINE.index('action == "crafting-close"'):]
+    close = close[:close.index('} else if (action == "eat")')]
+    assert "inventoryVisible_ = false" in close
+
+
+def test_inventory_and_major_menus_use_warm_pixel_surfaces_not_black_panels():
+    assert "background: #e4d2b3" in RML
+    assert "background: #d6bd98" in RML
+    assert "background: #ead9b9" in RML
+    assert "#pause-panel, #pause-settings-panel, #death-panel" in RML
