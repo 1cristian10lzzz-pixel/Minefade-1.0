@@ -4200,24 +4200,31 @@ void Engine::RefreshInventoryUi() {
 }
 
 void Engine::RefreshCraftingUi() {
+    using Ingredient = std::pair<std::uint16_t, std::uint16_t>;
     std::string markup;
-    markup.reserve(9000u);
+    markup.reserve(18000u);
     int index = 0;
     int recipeCategory = 1;
+
     const auto escapeMarkup = [](std::string_view value) {
         std::string escaped;
         escaped.reserve(value.size());
-        for (const char c : value) {
-            switch (c) {
+        for (const char ch : value) {
+            switch (ch) {
                 case '&': escaped += "&amp;"; break;
                 case '<': escaped += "&lt;"; break;
                 case '>': escaped += "&gt;"; break;
                 case '"': escaped += "&quot;"; break;
                 case 39: escaped += "&#39;"; break;
-                default: escaped.push_back(c); break;
+                default: escaped.push_back(ch); break;
             }
         }
         return escaped;
+    };
+    const auto lower = [](std::string value) {
+        std::transform(value.begin(), value.end(), value.begin(),
+            [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+        return value;
     };
     const auto findId = [](const std::string& key) -> std::uint16_t {
         const BlockDefinition* definition = FindBlockDefinition(key);
@@ -4238,66 +4245,243 @@ void Engine::RefreshCraftingUi() {
         if (id == 0u) id = findId("minefade_" + recipe);
         return id;
     };
-    const auto addRecipe = [&markup, &index, &escapeMarkup, &recipeOutputId, &recipeCategory,
-                            filter = craftingFilter_, query = craftingSearch_](
-            const std::string& recipe, const std::string& label) {
-        if (filter != 0 && filter != recipeCategory) return;
-        if (!query.empty()) {
-            std::string haystack = recipe + " " + label;
-            std::string needle = query;
-            const auto lower = [](std::string& value) {
-                std::transform(value.begin(), value.end(), value.begin(),
-                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-            };
-            lower(haystack); lower(needle);
-            if (haystack.find(needle) == std::string::npos) return;
-        }
-        const std::uint16_t outputId = recipeOutputId(recipe);
-        markup += "<button class='craft-recipe-card' id='crafting-recipe-" +
-            std::to_string(index++) + "' data-action='craft-" +
-            escapeMarkup(recipe) + "'>";
-        if (outputId > 0u) {
-            const BlockDefinition* output = GetBlockDefinition(static_cast<BlockId>(outputId));
-            if (output != nullptr) {
-                markup += "<img class='craft-recipe-icon' src='minefade://block/" +
-                    std::to_string(outputId) + "'/>";
+    const auto recipeIngredients = [&](const std::string& recipe) {
+        std::vector<Ingredient> ingredients;
+        ingredients.reserve(4u);
+        const auto add = [&ingredients, &findId](const std::string& key, std::uint16_t count) {
+            const std::uint16_t id = findId(key);
+            if (id > 0u && count > 0u) ingredients.emplace_back(id, count);
+        };
+        if (recipe == "planks") {
+            const std::uint16_t log = findId("log");
+            const std::uint16_t log2 = findId("log2");
+            if (log > 0u && inventory_.CountItem(log) > 0u) ingredients.emplace_back(log, 1u);
+            else if (log2 > 0u && inventory_.CountItem(log2) > 0u) ingredients.emplace_back(log2, 1u);
+            else if (log > 0u) ingredients.emplace_back(log, 1u);
+            else if (log2 > 0u) ingredients.emplace_back(log2, 1u);
+        } else if (recipe == "sticks") add("planks", 2u);
+        else if (recipe == "table") add("planks", 4u);
+        else if (recipe == "torch") { add("coal_ore", 1u); add("minefade_stick", 1u); }
+        else if (recipe == "chest") add("planks", 8u);
+        else if (recipe == "furnace") add("cobblestone", 8u);
+        else if (recipe == "wooden_door" || recipe == "trapdoor") add("planks", 6u);
+        else if (recipe == "ladder") add("minefade_stick", 7u);
+        else if (recipe == "fence") { add("planks", 4u); add("minefade_stick", 2u); }
+        else if (recipe == "wooden_slab") add("planks", 3u);
+        else if (recipe == "oak_stairs") add("planks", 6u);
+        else if (recipe == "stone_stairs") add("cobblestone", 6u);
+        else if (recipe == "lever") { add("cobblestone", 1u); add("minefade_stick", 1u); }
+        else if (recipe == "wooden_pressure_plate") add("planks", 2u);
+        else if (recipe == "stone_pressure_plate") add("cobblestone", 2u);
+        else if (recipe == "wooden_button") add("planks", 1u);
+        else if (recipe == "stone_button") add("cobblestone", 1u);
+        else if (recipe == "standing_sign") { add("planks", 6u); add("minefade_stick", 1u); }
+        else if (recipe == "rail") { add("minefade_iron_ingot", 6u); add("minefade_stick", 1u); }
+        else if (recipe == "copper_ingot" || recipe == "iron_ingot" || recipe == "gold_ingot") {
+            const std::string metal = recipe.substr(0u, recipe.find('_'));
+            add("minefade_raw_" + metal, 1u); add("coal_ore", 1u);
+        } else if (recipe == "diamond_gem" || recipe == "emerald_gem") {
+            add(recipe.substr(0u, recipe.find('_')) + "_ore", 1u);
+        } else if (recipe == "glass" || recipe == "stone") {
+            add(recipe == "glass" ? "sand" : "cobblestone", 1u); add("coal_ore", 1u);
+        } else if (recipe == "iron_block" || recipe == "gold_block" ||
+                   recipe == "copper_block" || recipe == "diamond_block" ||
+                   recipe == "emerald_block" || recipe == "coal_block" ||
+                   recipe == "redstone_block") {
+            std::string material = recipe.substr(0u, recipe.find('_'));
+            if (material == "iron" || material == "gold" || material == "copper")
+                material = "minefade_" + material + "_ingot";
+            else if (material == "diamond" || material == "emerald")
+                material = "minefade_" + material;
+            else if (material == "redstone") material = "redstone_wire";
+            else if (material == "coal") material = "coal_ore";
+            add(material, 9u);
+        } else if (recipe == "iron_bars") add("minefade_iron_ingot", 6u);
+        else if (recipe == "glass_pane") add("glass", 6u);
+        else if (recipe == "cobblestone_wall") add("cobblestone", 6u);
+        else if (recipe == "nether_brick_fence") add("nether_brick", 6u);
+        else if (recipe == "stonebrick") add("stone", 4u);
+        else if (recipe == "stonecutter") { add("stone", 3u); add("minefade_iron_ingot", 1u); }
+        else if (recipe == "hopper") { add("minefade_iron_ingot", 5u); add("chest", 1u); }
+        else if (recipe == "anvil") { add("iron_block", 3u); add("minefade_iron_ingot", 4u); }
+        else if (recipe == "dropper") { add("cobblestone", 7u); add("redstone_wire", 1u); }
+        else if (recipe == "piston") {
+            add("planks", 3u); add("cobblestone", 4u);
+            add("minefade_iron_ingot", 1u); add("redstone_wire", 1u);
+        } else if (recipe == "redstone_torch") { add("redstone_wire", 1u); add("minefade_stick", 1u); }
+        else if (recipe == "redstone_lamp") { add("glowstone", 1u); add("redstone_wire", 4u); }
+        else if (recipe == "fence_gate") { add("planks", 2u); add("minefade_stick", 4u); }
+        else if (recipe == "sandstone") add("sand", 4u);
+        else if (recipe == "stone_slab") add("stone", 3u);
+        else if (recipe == "stone_brick_stairs" || recipe == "brick_stairs" ||
+                 recipe == "nether_brick_stairs" || recipe == "sandstone_stairs") {
+            const std::string material = recipe == "stone_brick_stairs" ? "stonebrick" :
+                recipe == "brick_stairs" ? "brick_block" :
+                recipe == "nether_brick_stairs" ? "nether_brick" : "sandstone";
+            add(material, 6u);
+        } else if (recipe == "spruce_stairs" || recipe == "birch_stairs" ||
+                   recipe == "jungle_stairs" || recipe == "acacia_stairs" ||
+                   recipe == "dark_oak_stairs" || recipe == "cherry_stairs") add("planks", 6u);
+        else if (recipe == "spruce_door" || recipe == "birch_door" ||
+                 recipe == "jungle_door" || recipe == "acacia_door" ||
+                 recipe == "dark_oak_door") add("planks", 6u);
+        else if (recipe == "spruce_fence_gate" || recipe == "birch_fence_gate" ||
+                 recipe == "jungle_fence_gate" || recipe == "acacia_fence_gate" ||
+                 recipe == "dark_oak_fence_gate") { add("planks", 2u); add("minefade_stick", 4u); }
+        else if (recipe == "activator_rail") {
+            add("minefade_iron_ingot", 6u); add("minefade_stick", 2u); add("redstone_wire", 1u);
+        } else if (const ModRecipeDefinition* mod =
+                       ModContentRegistry::Instance().FindRecipe(recipe)) {
+            for (const ModRecipeIngredient& ingredient : mod->ingredients) {
+                const BlockId id = ResolveModBlockId(ingredient.itemId);
+                if (id != BlockId::Air && ingredient.count > 0u)
+                    ingredients.emplace_back(static_cast<std::uint16_t>(id), ingredient.count);
+            }
+        } else {
+            const std::size_t split = recipe.find('_');
+            if (split != std::string::npos) {
+                const std::string tier = recipe.substr(0u, split);
+                const std::string kind = recipe.substr(split + 1u);
+                const bool tool = kind == "pickaxe" || kind == "axe" || kind == "shovel" ||
+                                  kind == "sword" || kind == "hoe";
+                const bool armor = kind == "helmet" || kind == "chestplate" ||
+                                   kind == "leggings" || kind == "boots";
+                std::string material;
+                if (tier == "wooden") material = "planks";
+                else if (tier == "stone") material = "cobblestone";
+                else if (tier == "copper" || tier == "iron" || tier == "gold")
+                    material = "minefade_" + tier + "_ingot";
+                else if (tier == "diamond" || tier == "emerald")
+                    material = "minefade_" + tier;
+                if (tool && !material.empty()) {
+                    const std::uint16_t head = kind == "shovel" ? 1u :
+                        (kind == "sword" || kind == "hoe" ? 2u : 3u);
+                    const std::uint16_t sticks = kind == "sword" ? 1u : 2u;
+                    add(material, head); add("minefade_stick", sticks);
+                } else if (armor && !material.empty()) {
+                    add(material, kind == "helmet" ? 5u : kind == "chestplate" ? 8u :
+                        kind == "leggings" ? 7u : 4u);
+                }
             }
         }
-        markup += "<span>" + escapeMarkup(label) + "</span></button>";
+        return ingredients;
     };
-    if (craftingFilter_ == 0 || craftingFilter_ == 1) markup += "<div class='recipe-category'>BÁSICOS</div>";
+    const auto recipeOutputCount = [](const std::string& recipe) -> std::uint16_t {
+        if (recipe == "planks" || recipe == "sticks" || recipe == "torch") return 4u;
+        if (recipe == "wooden_door" || recipe == "standing_sign") return 3u;
+        if (recipe == "trapdoor") return 2u;
+        if (recipe == "ladder" || recipe == "fence" || recipe == "stonebrick") return 3u;
+        if (recipe == "wooden_slab" || recipe == "stone_slab") return 6u;
+        if (recipe == "oak_stairs" || recipe == "stone_stairs" ||
+            recipe.find("_stairs") != std::string::npos) return 4u;
+        if (recipe == "rail") return 16u;
+        if (recipe == "iron_bars" || recipe == "glass_pane") return 16u;
+        return 1u;
+    };
+    const auto hasRequiredStation = [&](const std::string& recipe) {
+        if (const ModRecipeDefinition* mod = ModContentRegistry::Instance().FindRecipe(recipe)) {
+            if (mod->station == "crafting_table") return HasNearbyCraftingTable();
+            if (mod->station == "furnace") return HasNearbyFurnace();
+            if (mod->station == "stonecutter") return HasNearbyStonecutter();
+            if (mod->station == "anvil") return HasNearbyAnvil();
+        }
+        if (recipe == "copper_ingot" || recipe == "iron_ingot" ||
+            recipe == "gold_ingot" || recipe == "glass" || recipe == "stone")
+            return HasNearbyFurnace();
+        if (recipe == "stone_slab" || recipe == "stone_brick_stairs" ||
+            recipe == "brick_stairs" || recipe == "nether_brick_stairs" ||
+            recipe == "sandstone_stairs") return HasNearbyStonecutter();
+        return true;
+    };
+    const auto addRecipe = [&](const std::string& recipe, const std::string& label) {
+        if (craftingFilter_ != 0 && craftingFilter_ != recipeCategory) return;
+        const std::uint16_t outputId = recipeOutputId(recipe);
+        const std::vector<Ingredient> ingredients = recipeIngredients(recipe);
+        bool craftable = outputId > 0u && !ingredients.empty() && hasRequiredStation(recipe);
+        for (const Ingredient& ingredient : ingredients)
+            if (inventory_.CountItem(ingredient.first) < ingredient.second) craftable = false;
+        if (craftingOnlyAvailable_ && !craftable) return;
+
+        std::string searchable = lower(recipe + " " + label);
+        for (const Ingredient& ingredient : ingredients) {
+            if (const BlockDefinition* def = GetBlockDefinition(static_cast<BlockId>(ingredient.first)))
+                searchable += " " + lower(def->nameEs);
+        }
+        if (!craftingSearch_.empty() && searchable.find(lower(craftingSearch_)) == std::string::npos)
+            return;
+
+        markup += "<button class='craft-recipe-card ";
+        markup += craftable ? "recipe-craftable" : "recipe-unavailable";
+        markup += "' id='crafting-recipe-" + std::to_string(index++) +
+            "' data-action='craft-" + escapeMarkup(recipe) + "'>";
+        markup += "<span class='craft-recipe-output'>";
+        if (outputId > 0u) {
+            markup += "<img class='craft-recipe-icon' src='minefade://block/" +
+                std::to_string(outputId) + "'/>";
+        }
+        markup += "<span class='craft-output-count'>×" +
+            std::to_string(recipeOutputCount(recipe)) + "</span></span>";
+        markup += "<span class='craft-recipe-info'><span class='craft-recipe-name'>" +
+            escapeMarkup(label) + "</span><span class='craft-recipe-ingredients'>";
+        for (const Ingredient& ingredient : ingredients) {
+            const BlockDefinition* definition =
+                GetBlockDefinition(static_cast<BlockId>(ingredient.first));
+            if (definition == nullptr) continue;
+            markup += "<span class='craft-ingredient' title='" +
+                escapeMarkup(definition->nameEs) + " × " +
+                std::to_string(ingredient.second) + "'><img src='minefade://block/" +
+                std::to_string(ingredient.first) + "'/><span class='craft-ingredient-count'>" +
+                std::to_string(ingredient.second) + "</span></span>";
+        }
+        if (ingredients.empty())
+            markup += "<span class='craft-recipe-status'>Ingredientes no disponibles</span>";
+        else
+            markup += "<span class='craft-recipe-status'>" +
+                std::string(craftable ? "LISTA" : "FALTAN RECURSOS") + "</span>";
+        markup += "</span></span></button>";
+    };
+
+    if (craftingFilter_ == 0 || craftingFilter_ == 1)
+        markup += "<div class='recipe-category'>BÁSICOS</div>";
     recipeCategory = 1;
-    addRecipe("planks", "Tronco → 4 tablones");
-    addRecipe("sticks", "2 tablones → 4 palos");
-    addRecipe("table", "4 tablones → mesa");
+    addRecipe("planks", "Tronco → Tablones");
+    addRecipe("sticks", "Tablones → Palos");
+    addRecipe("table", "Tablones → Mesa");
+
     recipeCategory = 2;
-    if (craftingFilter_ == 0 || craftingFilter_ == 2) markup += "<div class='recipe-category'>SUPERVIVENCIA Y CONSTRUCCIÓN</div>";
-    addRecipe("torch", "Mena de carbón + palo → 4 antorchas");
-    addRecipe("chest", "8 tablones → cofre");
-    addRecipe("furnace", "8 adoquines → horno");
-    addRecipe("wooden_door", "6 tablones → 3 puertas");
-    addRecipe("trapdoor", "6 tablones → 2 trampillas");
-    addRecipe("ladder", "7 palos → 3 escaleras");
-    addRecipe("fence", "4 tablones + 2 palos → 3 vallas");
-    addRecipe("wooden_slab", "3 tablones → 6 losas");
-    addRecipe("oak_stairs", "6 tablones → 4 escaleras de madera");
-    addRecipe("stone_stairs", "6 adoquines → 4 escaleras de piedra");
+    if (craftingFilter_ == 0 || craftingFilter_ == 2)
+        markup += "<div class='recipe-category'>SUPERVIVENCIA Y CONSTRUCCIÓN</div>";
+    addRecipe("torch", "Antorcha");
+    addRecipe("chest", "Cofre");
+    addRecipe("furnace", "Horno");
+    addRecipe("wooden_door", "Puerta de madera");
+    addRecipe("trapdoor", "Trampilla");
+    addRecipe("ladder", "Escalera de mano");
+    addRecipe("fence", "Valla");
+    addRecipe("wooden_slab", "Losa de madera");
+    addRecipe("oak_stairs", "Escaleras de madera");
+    addRecipe("stone_stairs", "Escaleras de piedra");
+
     recipeCategory = 3;
-    if (craftingFilter_ == 0 || craftingFilter_ == 3) markup += "<div class='recipe-category'>MECANISMOS</div>";
-    addRecipe("lever", "Adoquín + palo → palanca");
-    addRecipe("wooden_pressure_plate", "2 tablones → placa de madera");
-    addRecipe("stone_pressure_plate", "2 adoquines → placa de piedra");
-    addRecipe("wooden_button", "1 tablón → botón de madera");
-    addRecipe("stone_button", "1 adoquín → botón de piedra");
-    addRecipe("standing_sign", "6 tablones + palo → 3 señales");
-    addRecipe("rail", "6 lingotes de hierro + palo → 16 raíles");
+    if (craftingFilter_ == 0 || craftingFilter_ == 3)
+        markup += "<div class='recipe-category'>MECANISMOS</div>";
+    addRecipe("lever", "Palanca");
+    addRecipe("wooden_pressure_plate", "Placa de presión de madera");
+    addRecipe("stone_pressure_plate", "Placa de presión de piedra");
+    addRecipe("wooden_button", "Botón de madera");
+    addRecipe("stone_button", "Botón de piedra");
+    addRecipe("standing_sign", "Cartel");
+    addRecipe("rail", "Raíles");
+
     recipeCategory = 4;
-    if (craftingFilter_ == 0 || craftingFilter_ == 4) markup += "<div class='recipe-category'>PROCESAR MINERALES</div>";
-    addRecipe("copper_ingot", "Mena de cobre + carbón → lingote");
-    addRecipe("iron_ingot", "Mena de hierro + carbón → lingote");
-    addRecipe("gold_ingot", "Mena de oro + carbón → lingote");
-    addRecipe("diamond_gem", "Mena de diamante → diamante");
-    addRecipe("emerald_gem", "Mena de esmeralda → esmeralda");
+    if (craftingFilter_ == 0 || craftingFilter_ == 4)
+        markup += "<div class='recipe-category'>MINERALES Y PROCESADO</div>";
+    addRecipe("copper_ingot", "Lingote de cobre");
+    addRecipe("iron_ingot", "Lingote de hierro");
+    addRecipe("gold_ingot", "Lingote de oro");
+    addRecipe("diamond_gem", "Diamante");
+    addRecipe("emerald_gem", "Esmeralda");
+
     const std::array<std::pair<const char*, const char*>, 7> tiers{{
         {"wooden","MADERA"},{"stone","PIEDRA"},{"copper","COBRE"},
         {"iron","HIERRO"},{"gold","ORO"},{"diamond","DIAMANTE"},{"emerald","ESMERALDA"}
@@ -4309,12 +4493,15 @@ void Engine::RefreshCraftingUi() {
     recipeCategory = 5;
     for (const auto& tier : tiers) {
         if (craftingFilter_ == 0 || craftingFilter_ == 5)
-            markup += "<div class='recipe-category'>" + std::string(tier.second) + " · HERRAMIENTAS Y ARMADURA</div>";
+            markup += "<div class='recipe-category'>" + std::string(tier.second) +
+                " · HERRAMIENTAS Y ARMADURA</div>";
         for (const auto& item : gear) {
-            std::string label = std::string(item.second) + " de " + tier.second;
-            addRecipe(std::string(tier.first) + "_" + item.first, label);
+            const std::string recipe = std::string(tier.first) + "_" + item.first;
+            const std::string label = std::string(item.second) + " de " + tier.second;
+            addRecipe(recipe, label);
         }
     }
+
     recipeCategory = 6;
     const auto& modRecipes = ModContentRegistry::Instance().Recipes();
     if (!modRecipes.empty()) {
