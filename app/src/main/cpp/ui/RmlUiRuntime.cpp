@@ -562,7 +562,7 @@ button:active { background: #a77b48; }
 
 /* Minefade 1.x mobile inventory rebuild: 9 fixed columns, readable slots, warm pixel-art panels. */
 #inventory-panel, #crafting-panel {
-  left: 2%; top: 3%; width: 96%; height: 94%;
+  left: 2%; top: 3%; width: 96%; height: 94%; flex-direction: column;
   margin-left: 0dp; margin-top: 0dp; padding: 7dp;
   background: #e4d2b3; border: 3dp #735334; border-radius: 0dp;
   color: #392918; overflow: hidden; box-shadow: none;
@@ -582,8 +582,8 @@ button:active { background: #a77b48; }
   color: #fff2d8; font-size: 9dp;
 }
 .inventory-layout {
-  width: 100%; height: 100%; display: flex; flex-direction: column;
-  gap: 5dp; overflow: hidden;
+  width: 100%; height: auto; flex: 1; min-height: 0dp;
+  display: flex; flex-direction: column; gap: 5dp; overflow: hidden;
 }
 .inventory-left {
   width: 100%; height: 76dp; min-width: 0dp; flex: 0 0 auto;
@@ -655,7 +655,7 @@ button:active { background: #a77b48; }
   color: #fff4df; font-size: 8dp;
 }
 #inventory-catalog, #inventory-materials-heading { display: none; }
-#crafting-panel { display: none; background: #e4d2b3; border: 3dp #735334; }
+#crafting-panel { display: none; flex-direction: column; background: #e4d2b3; border: 3dp #735334; }
 .crafting-searchbar {
   display: flex; flex-direction: row; align-items: center; gap: 5dp;
   min-height: 34dp; padding: 3dp 0dp;
@@ -1935,8 +1935,11 @@ void RmlUiRuntime::SetModUiDocuments(const std::vector<std::string>& labels) {
 
 void RmlUiRuntime::SetPanelVisible(const char* elementId, bool visible) {
     if (document_ == nullptr || elementId == nullptr) return;
-    if (Rml::Element* element = document_->GetElementById(elementId))
-        element->SetProperty("display", visible ? "block" : "none");
+    if (Rml::Element* element = document_->GetElementById(elementId)) {
+        const bool columnPanel = std::string_view(elementId) == "inventory-panel" ||
+                                 std::string_view(elementId) == "crafting-panel";
+        element->SetProperty("display", visible ? (columnPanel ? "flex" : "block") : "none");
+    }
 }
 
 } // namespace minefade
