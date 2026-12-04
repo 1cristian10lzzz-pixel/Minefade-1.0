@@ -20,4 +20,4 @@ No se publicará una APK como actualizable hasta verificar certificado, `version
 
 ## Estado de migración
 
-Este repositorio acaba de inicializarse. La importación completa del código fuente 1.x, recursos y pipeline de compilación aún está pendiente. No hay una APK Release firmada publicada en este repositorio.
+Este repositorio acaba de inicializarse. La importación del árbol completo de Minefade 1.x, incluidos código, assets, pruebas y herramientas, ya está realizada desde el commit validado de la rama de mantenimiento. El inventario de nueve columnas y el catálogo de recetas inspirado en JEI están en implementación y validación. El workflow de Android ya distingue validación interna de APK Release firmada; no hay todavía una APK Release publicada.
