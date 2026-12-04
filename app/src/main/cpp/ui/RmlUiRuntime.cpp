@@ -1295,6 +1295,7 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
     AttachAction("save", "save");
     AttachAction("save-exit", "save-exit");
     AttachAction("craft-search", "craft-search");
+    AttachAction("craft-only-available", "craft-only-available");
     AttachAction("pause-settings", "pause-settings");
     AttachAction("mod-ui-open", "mod-ui-open");
     AttachAction("mod-ui-back", "mod-ui-back");
