@@ -2592,7 +2592,12 @@ void Engine::HandleUiAction(const std::string& action) {
     } else if (action.rfind("craft-", 0) == 0) {
         CraftRecipe(action.substr(6));
     } else if (action == "craft-search") {
-        chatRequested_.store(true, std::memory_order_release);
+        craftingSearch_ = ui_.GetCraftingSearchValue();
+        RefreshCraftingUi();
+    } else if (action == "craft-only-available") {
+        craftingOnlyAvailable_ = !craftingOnlyAvailable_;
+        ui_.SetCraftingAvailableOnly(craftingOnlyAvailable_);
+        RefreshCraftingUi();
     } else if (action.rfind("craft-filter-", 0) == 0) {
         const std::string filter = action.substr(13);
         craftingFilter_ = filter == "basic" ? 1 : filter == "building" ? 2 :
