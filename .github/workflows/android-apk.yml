@@ -175,14 +175,16 @@ jobs:
             adb logcat -d -t 12000 > dist/emulator-logcat.txt
             adb shell dumpsys activity activities > dist/emulator-activities.txt
             adb shell dumpsys meminfo com.minefade.nativeengine > dist/emulator-meminfo.txt
-            PID="$(adb shell pidof -s com.minefade.nativeengine | tr -d '\r')"
-            test -n "$PID" || (echo "Minefade process was not found after the startup wait." && exit 1)
+            adb shell dumpsys activity activities > dist/emulator-activities.txt
+            grep -q "Resumed: ActivityRecord.*com.minefade.nativeengine/.MainActivity" dist/emulator-activities.txt || (echo "Minefade MainActivity is not resumed after startup." && exit 1)
             sleep 15
             adb logcat -d -t 12000 > dist/emulator-logcat.txt
-            PID_AFTER="$(adb shell pidof -s com.minefade.nativeengine | tr -d '\r')"
-            test "$PID" = "$PID_AFTER" || (echo "Minefade process exited or restarted during the stability window." && exit 1)
-            ! grep -A8 -B2 -E "FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError" dist/emulator-logcat.txt | grep -q "com.minefade.nativeengine"
-            ! grep -q "ANR in com.minefade.nativeengine" dist/emulator-logcat.txt
+            adb shell dumpsys activity activities > dist/emulator-activities.txt
+            grep -q "Resumed: ActivityRecord.*com.minefade.nativeengine/.MainActivity" dist/emulator-activities.txt || (echo "Minefade MainActivity stopped being resumed during the stability window." && exit 1)
+            if grep -E "FATAL EXCEPTION|Fatal signal|ANR in com.minefade.nativeengine|Process: com.minefade.nativeengine" dist/emulator-logcat.txt; then
+              echo "Minefade reported a fatal startup error."
+              exit 1
+            fi
 
       - name: Upload emulator diagnostics
         if: always()
