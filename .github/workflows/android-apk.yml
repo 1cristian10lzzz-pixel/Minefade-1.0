@@ -175,12 +175,11 @@ jobs:
             adb logcat -d -t 12000 > dist/emulator-logcat.txt
             adb shell dumpsys activity activities > dist/emulator-activities.txt
             adb shell dumpsys meminfo com.minefade.nativeengine > dist/emulator-meminfo.txt
-            adb shell dumpsys activity activities > dist/emulator-activities.txt
-            grep -q "Resumed: ActivityRecord.*com.minefade.nativeengine/.MainActivity" dist/emulator-activities.txt || (echo "Minefade MainActivity is not resumed after startup." && exit 1)
+            grep -Eq "ResumedActivity: ActivityRecord.*com.minefade.nativeengine/.MainActivity|topResumedActivity=ActivityRecord.*com.minefade.nativeengine/.MainActivity" dist/emulator-activities.txt || (echo "Minefade MainActivity is not resumed after startup." && exit 1)
             sleep 15
             adb logcat -d -t 12000 > dist/emulator-logcat.txt
             adb shell dumpsys activity activities > dist/emulator-activities.txt
-            grep -q "Resumed: ActivityRecord.*com.minefade.nativeengine/.MainActivity" dist/emulator-activities.txt || (echo "Minefade MainActivity stopped being resumed during the stability window." && exit 1)
+            grep -Eq "ResumedActivity: ActivityRecord.*com.minefade.nativeengine/.MainActivity|topResumedActivity=ActivityRecord.*com.minefade.nativeengine/.MainActivity" dist/emulator-activities.txt || (echo "Minefade MainActivity stopped being resumed during the stability window." && exit 1)
             if grep -E "FATAL EXCEPTION|Fatal signal|ANR in com.minefade.nativeengine|Process: com.minefade.nativeengine" dist/emulator-logcat.txt; then
               echo "Minefade reported a fatal startup error."
               exit 1
