@@ -11,8 +11,8 @@ def test_inventory_is_a_fixed_36_slot_nine_column_grid():
     assert "for (std::size_t slot = 0; slot < 36u; ++slot)" in ENGINE
     assert "id='inventory-slot-" in ENGINE
     assert "class='inventory-count'" in ENGINE
-    assert "width: 10.1%" in RML
-    assert "flex: 0 0 10.1%" in RML
+    assert "width: 9.7%" in RML
+    assert "flex: 0 0 9.7%" in RML
     assert "MOCHILA · 36 ESPACIOS · 9 COLUMNAS" in RML
     assert "inventory-materials" not in RML[RML.index('<div id="inventory-panel"'):RML.index('<div id="crafting-panel"')]
 
