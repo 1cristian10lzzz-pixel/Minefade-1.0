@@ -558,6 +558,179 @@ button:active { background: #a77b48; }
   color: #93a7b6; font-size: 7dp; margin-top: auto; padding-top: 8dp;
 }
 
+
+/* Minefade 1.x mobile inventory rebuild: 9 fixed columns, readable slots, warm pixel-art panels. */
+#inventory-panel, #crafting-panel {
+  left: 2%; top: 3%; width: 96%; height: 94%;
+  margin-left: 0dp; margin-top: 0dp; padding: 7dp;
+  background: #e4d2b3; border: 3dp #735334; border-radius: 0dp;
+  color: #392918; overflow: hidden; box-shadow: none;
+}
+.inventory-header, .crafting-header {
+  width: 100%; height: 38dp; display: flex; flex-direction: row;
+  align-items: center; justify-content: space-between;
+  background: #b88d5a; border: 2dp #755033; padding: 3dp 5dp;
+  margin-bottom: 5dp;
+}
+.inventory-title, .crafting-title {
+  color: #fff2d8; font-size: 13dp; font-weight: bold;
+}
+.inventory-header button, .crafting-header button {
+  min-width: 66dp; height: 28dp; padding: 2dp 6dp;
+  background: #735033; border: 2dp #d8b47a; border-radius: 0dp;
+  color: #fff2d8; font-size: 9dp;
+}
+.inventory-layout {
+  width: 100%; height: 100%; display: flex; flex-direction: column;
+  gap: 5dp; overflow: hidden;
+}
+.inventory-left {
+  width: 100%; height: 76dp; min-width: 0dp; flex: 0 0 auto;
+  display: flex; flex-direction: row; align-items: center; gap: 5dp;
+  padding: 4dp; overflow: hidden;
+  background: #cdb18a; border: 2dp #8b6842; border-radius: 0dp;
+}
+.inventory-left .inventory-heading {
+  width: auto; min-width: 36dp; border: 0dp; padding: 2dp;
+  color: #4c351f; font-size: 8dp; font-weight: bold;
+}
+.inventory-equipment {
+  flex: 1; display: flex; flex-direction: row; flex-wrap: nowrap;
+  align-items: center; justify-content: flex-start; gap: 4dp; padding: 0dp;
+}
+.equipment-slot {
+  width: 48dp; min-width: 42dp; height: 48dp; padding: 2dp;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: #e8d5b3; border: 2dp #8a6842; border-radius: 0dp;
+  color: #50371f; font-size: 7dp;
+}
+.equipment-slot img { width: 28dp; height: 28dp; }
+.inventory-left .inventory-actions { width: auto; padding: 0dp; }
+.inventory-left .inventory-actions button {
+  min-width: 44dp; min-height: 34dp; padding: 2dp 5dp;
+  background: #8a6239; border: 2dp #d8b47a; border-radius: 0dp;
+  color: #fff4df; font-size: 8dp;
+}
+.inventory-right {
+  width: 100%; height: auto; min-height: 0dp; flex: 1;
+  display: flex; flex-direction: column; gap: 4dp; padding: 5dp;
+  overflow: hidden; background: #d6bd98; border: 2dp #8b6842; border-radius: 0dp;
+}
+.inventory-right .inventory-heading {
+  color: #4b341e; font-size: 9dp; font-weight: bold;
+  padding: 2dp 3dp; border-bottom: 2dp #a47b4d;
+}
+.inventory-hint { color: #71583b; font-size: 7dp; padding: 1dp 2dp; }
+.inventory-grid {
+  width: 100%; flex: 1; min-height: 0dp; display: flex;
+  flex-direction: row; flex-wrap: wrap; align-content: flex-start;
+  justify-content: space-between; gap: 2dp; padding: 2dp; overflow: hidden;
+}
+.inventory-row {
+  position: relative; width: 10.1%; min-width: 0dp; height: 36dp;
+  flex: 0 0 10.1%; display: flex; flex-direction: row;
+  align-items: center; justify-content: center; padding: 1dp;
+  background: #ead9b9; border: 2dp #9a7952; border-radius: 0dp;
+  color: #3e2c1c; font-size: 8dp;
+}
+.inventory-row .inventory-icon { width: 24dp; height: 24dp; }
+.inventory-row .inventory-item-name { display: none; }
+.inventory-count {
+  position: absolute; right: 1dp; bottom: 0dp; min-width: 9dp;
+  text-align: right; color: #2f2115; font-size: 8dp;
+  font-weight: bold; text-shadow: 1dp 1dp #f4e6c9;
+}
+.inventory-durability {
+  position: absolute; left: 2dp; right: 2dp; bottom: 2dp;
+  height: 3dp; background: #765d3e; border: 1dp #ead8b4;
+}
+.inventory-durability span { display: block; height: 2dp; background: #5b8b45; }
+.inventory-row.inventory-cursor { background: #f7e3a6; border: 3dp #a35f20; }
+.inventory-row:active { background: #f4d18a; }
+.inventory-actions { display: flex; flex-direction: row; justify-content: flex-end; gap: 4dp; padding-top: 2dp; }
+.inventory-right .inventory-actions button {
+  min-width: 74dp; min-height: 30dp; padding: 2dp 6dp;
+  background: #8a6239; border: 2dp #d8b47a; border-radius: 0dp;
+  color: #fff4df; font-size: 8dp;
+}
+#inventory-catalog, #inventory-materials-heading { display: none; }
+#crafting-panel { display: none; background: #e4d2b3; border: 3dp #735334; }
+.crafting-searchbar {
+  display: flex; flex-direction: row; align-items: center; gap: 5dp;
+  min-height: 34dp; padding: 3dp 0dp;
+}
+.crafting-searchbar button {
+  min-height: 30dp; padding: 3dp 7dp; background: #8a6239;
+  border: 2dp #c49b66; border-radius: 0dp; color: #fff4df; font-size: 8dp;
+}
+#craft-only-available.filter-active {
+  background: #557b45; border-color: #d5e7a5; color: #fffbe8;
+}
+#crafting-filters {
+  flex-wrap: nowrap; justify-content: flex-start; gap: 3dp;
+  overflow-x: auto; padding: 3dp 0dp;
+}
+#crafting-filters button {
+  min-width: 48dp; min-height: 28dp; padding: 2dp 5dp;
+  background: #c4a174; border: 2dp #8a6844; border-radius: 0dp;
+  color: #432f1c; font-size: 7dp;
+}
+.crafting-hint { color: #6d5235; font-size: 8dp; padding: 2dp 3dp; }
+#crafting-recipes {
+  width: 100%; height: auto; flex: 1; min-height: 0dp;
+  display: flex; flex-direction: row; flex-wrap: wrap;
+  align-content: flex-start; justify-content: space-between;
+  gap: 4dp; overflow-y: auto; padding: 3dp;
+}
+#crafting-panel .recipe-category {
+  width: 100%; color: #72502d; font-size: 9dp; font-weight: bold;
+  padding: 4dp 2dp; border-bottom: 2dp #b38a58;
+}
+#crafting-panel button.craft-recipe-card {
+  width: 48.5%; min-height: 70dp; padding: 4dp;
+  display: flex; flex-direction: row; align-items: center;
+  background: #d6bd98; border: 2dp #9a7952; border-radius: 0dp;
+  color: #3e2c1c; font-size: 8dp; text-align: left;
+}
+#crafting-panel button.craft-recipe-card.recipe-craftable {
+  background: #d4e0b6; border-color: #5f874b; color: #304a27;
+}
+#crafting-panel button.craft-recipe-card.recipe-unavailable {
+  background: #d7c5a9; border-color: #a17f58; color: #755d42;
+}
+.craft-recipe-output {
+  width: 32dp; min-width: 32dp; height: 40dp; display: flex;
+  flex-direction: column; align-items: center; justify-content: center;
+  margin-right: 4dp; background: #f1e2c4; border: 1dp #9a7952;
+}
+.craft-recipe-icon { width: 25dp; height: 25dp; }
+.craft-output-count { color: #49331d; font-size: 7dp; }
+.craft-recipe-info { flex: 1; display: flex; flex-direction: column; gap: 2dp; }
+.craft-recipe-name { color: inherit; font-size: 8dp; font-weight: bold; }
+.craft-recipe-ingredients { display: flex; flex-direction: row; flex-wrap: wrap; gap: 2dp; }
+.craft-ingredient {
+  min-width: 25dp; display: flex; flex-direction: row;
+  align-items: center; gap: 1dp; padding: 1dp;
+  background: #f0e1c4; border: 1dp #b2946c;
+}
+.craft-ingredient img { width: 14dp; height: 14dp; }
+.craft-ingredient-count { color: #49331d; font-size: 7dp; font-weight: bold; }
+.craft-recipe-status { font-size: 7dp; color: inherit; }
+#pause-panel, #pause-settings-panel, #death-panel, #mod-ui-panel, #starter-chest-panel {
+  background: #e8d8bd; border: 3dp #8a6842; border-radius: 0dp;
+  color: #392918; box-shadow: none;
+}
+#pause-panel button, #pause-settings-panel button, #death-panel button,
+#mod-ui-panel button, #starter-chest-panel button {
+  background: #8a6239; border: 2dp #c9a36f; border-radius: 0dp; color: #fff4df;
+}
+#chat-message, #selected-item, #pickup {
+  background: #ead9b9; border: 2dp #9a7952; border-radius: 0dp;
+  color: #392918; text-shadow: none;
+}
+#minimap { background: #e0c9a2; border: 2dp #8a6842; border-radius: 0dp; }
+#minimap-title, #minimap-coords { color: #4b341e; }
+
 </style>
 </head>
 <body>
@@ -590,47 +763,41 @@ button:active { background: #a77b48; }
 <div id="selected-item"></div>
 <div id="pickup"></div>
 <div id="inventory-panel" class="panel">
+  <div class="inventory-header">
+    <div class="inventory-title">INVENTARIO</div>
+    <button id="inventory-close">CERRAR</button>
+  </div>
   <div class="inventory-layout" id="inventory-layout">
     <div class="inventory-left" id="inventory-left">
-      <div class="inventory-heading">PERSONAJE</div>
-      <div class="inventory-hint">Equipo y protección</div>
+      <div class="inventory-heading">EQUIPO</div>
       <div class="inventory-equipment" id="equipment-items"></div>
-      <div class="inventory-heading">ACCIONES</div>
       <div class="inventory-actions"><button id="eat">Comer</button></div>
-      <div class="inventory-actions"><button id="inventory-close">Cerrar</button></div>
     </div>
     <div class="inventory-right" id="inventory-right">
-      <div class="inventory-heading">INVENTARIO · 36 ESPACIOS</div>
-      <div class="inventory-hint">Toca un espacio y después otro para mover o combinar. Selecciona una pila para dividirla o soltarla.</div>
+      <div class="inventory-heading">MOCHILA · 36 ESPACIOS · 9 COLUMNAS</div>
+      <div class="inventory-hint">Toca una casilla y después otra para mover o combinar.</div>
       <div id="inventory-items" class="inventory-grid"></div>
       <div class="inventory-actions"><button id="inventory-split">Dividir pila</button><button id="inventory-drop">Soltar 1</button></div>
-      <div class="inventory-heading">MATERIALES</div>
-      <div id="inventory-catalog" class="inventory-materials"></div>
     </div>
   </div>
 </div>
 <div id="crafting-panel" class="panel">
-  <div class="crafting-workbench">
-    <div class="workbench-title">FABRICACIÓN · MESA DE TRABAJO</div>
-    <div class="workbench-layout">
-      <div class="crafting-input-grid">
-        <div class="craft-slot"></div><div class="craft-slot"></div>
-        <div class="craft-slot"></div><div class="craft-slot"></div>
-      </div>
-      <div class="craft-arrow">➜</div>
-      <div class="craft-output"></div>
-    </div>
-    <div class="crafting-note">Pulsa Buscar y escribe /buscarreceta texto en el chat. /limpiarbusqueda muestra todas las recetas.</div>
+  <div class="crafting-header">
+    <div class="crafting-title">MESA DE FABRICACIÓN</div>
+    <button id="crafting-close">CERRAR</button>
   </div>
-  <div class="recipe-title">RECETAS DISPONIBLES</div>
+  <div class="crafting-searchbar">
+    <button id="craft-search">BUSCAR RECETAS</button>
+    <button id="craft-only-available">SOLO FABRICABLES</button>
+  </div>
   <div id="crafting-filters" class="inventory-actions">
-    <button id="craft-search">Buscar</button><button id="craft-filter-all">Todo</button><button id="craft-filter-basic">Básico</button>
+    <button id="craft-filter-all">Todo</button><button id="craft-filter-basic">Básico</button>
     <button id="craft-filter-building">Construcción</button><button id="craft-filter-mechanisms">Mecanismos</button>
     <button id="craft-filter-minerals">Minerales</button><button id="craft-filter-tools">Equipo</button>
     <button id="craft-filter-mods">Mods</button>
   </div>
+  <div class="crafting-hint">Toca una receta para fabricarla. Los ingredientes disponibles se muestran en verde.</div>
   <div id="crafting-recipes"></div>
-  <div class="inventory-actions"><button id="crafting-close">Cerrar fabricación</button></div>
 </div>
 <div id="pause-panel" class="panel">
   <div class="pause-dim"></div>
