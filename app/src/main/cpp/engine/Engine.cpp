@@ -4173,6 +4173,12 @@ void Engine::RefreshInventoryUi() {
     }
     ui_.SetEquipmentContents(equipmentMarkup);
 
+    const bool quickbarSelectionChanged =
+        inventory_.selectedSlot != lastQuickbarSelection_;
+    if (quickbarSelectionChanged) {
+        lastQuickbarSelection_ = inventory_.selectedSlot;
+        selectedItemToastUntil_ = ElapsedSeconds() + 1.25;
+    }
     const std::size_t detailSlot = inventoryCursorSlot_ >= 0
         ? static_cast<std::size_t>(inventoryCursorSlot_)
         : static_cast<std::size_t>(inventory_.selectedSlot);
@@ -4182,7 +4188,8 @@ void Engine::RefreshInventoryUi() {
     const std::uint32_t detailCount = detailEncoded % 1000u;
     const BlockDefinition* detailDefinition =
         GetBlockDefinition(static_cast<BlockId>(detailId));
-    if (detailDefinition != nullptr && detailId > 0u && detailCount > 0u) {
+    if (detailDefinition != nullptr && detailId > 0u && detailCount > 0u &&
+        (inventoryCursorSlot_ >= 0 || ElapsedSeconds() < selectedItemToastUntil_)) {
         std::string selectedMarkup = "<img src='minefade://block/" +
             std::to_string(detailId) + "'/><span>" +
             escapeMarkup(detailDefinition->nameEs) + " × " +
