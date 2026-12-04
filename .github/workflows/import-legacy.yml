@@ -35,7 +35,7 @@ jobs:
       - name: Import complete source tree without replacing the new repository identity
         run: |
           set -euo pipefail
-          rsync -a --exclude='/.git/' --exclude='/README.md' "$RUNNER_TEMP/minefade-source/" ./
+          rsync -a --exclude='/.git/' --exclude='/README.md' --exclude='/.github/workflows/android-apk.yml' "$RUNNER_TEMP/minefade-source/" ./
           git add -A
           if git diff --cached --quiet; then
             echo "No source changes to import."
