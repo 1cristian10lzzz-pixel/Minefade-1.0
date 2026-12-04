@@ -59,3 +59,8 @@ def test_inventory_and_major_menus_use_warm_pixel_surfaces_not_black_panels():
     assert "background: #d6bd98" in RML
     assert "background: #ead9b9" in RML
     assert "#pause-panel, #pause-settings-panel, #death-panel" in RML
+
+
+def test_inventory_and_crafting_use_column_layout_display_mode():
+    assert 'columnPanel ? "flex" : "block"' in RML
+    assert "height: auto; flex: 1; min-height: 0dp" in RML
