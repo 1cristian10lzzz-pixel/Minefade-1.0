@@ -224,6 +224,7 @@ private:
     bool pauseVisible_{false};
     int craftingFilter_{0};
     std::string craftingSearch_;
+    bool craftingOnlyAvailable_{false};
     bool pauseSettingsVisible_{false};
     bool rainEnabled_{false};
     float rainClock_{0.0f};
