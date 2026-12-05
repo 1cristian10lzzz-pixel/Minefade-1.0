@@ -32,6 +32,9 @@ def test_release_uses_persistent_signing_key_and_production_apk():
     assert "assembleRelease" in WORKFLOW
     assert "MINEFADE_RELEASE_KEYSTORE_BASE64" in WORKFLOW
     assert "MINEFADE_RELEASE_KEY_ALIAS" in WORKFLOW
+    assert "storeType = \"JKS\"" in GRADLE
+    assert "keytool -list -storetype JKS" in WORKFLOW
+    assert "The decoded JKS does not match" in WORKFLOW
     assert "application-debuggable" in WORKFLOW
     assert "refs/heads/release/" in WORKFLOW
     assert "Upload signed Release APK artifact only" in WORKFLOW

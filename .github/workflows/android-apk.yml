@@ -98,7 +98,34 @@ jobs:
             fi
           done
           KEYSTORE="$RUNNER_TEMP/minefade-release.jks"
-          printf '%s' "$MINEFADE_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          export MINEFADE_RELEASE_KEYSTORE_PATH="$KEYSTORE"
+          python3 - <<'PY'
+          import base64
+          import hashlib
+          import os
+          import sys
+
+          value = os.environ["MINEFADE_RELEASE_KEYSTORE_BASE64"].strip().lstrip("\ufeff")
+          prefix = "MINEFADE_RELEASE_KEYSTORE_BASE64="
+          if value.startswith(prefix):
+              value = value[len(prefix):]
+          if value.startswith("data:") and "," in value:
+              value = value.split(",", 1)[1]
+          value = value.strip().strip('"').strip("'")
+          value = "".join(value.split())
+          try:
+              keystore = base64.b64decode(value, validate=True)
+          except Exception:
+              print("::error::The release keystore Base64 secret is malformed. Paste only the complete single-line contents of MINEFADE_RELEASE_KEYSTORE_BASE64.txt.")
+              print(f"::error::Received {len(value)} non-whitespace characters; the expected encoded length is 4128.")
+              sys.exit(1)
+          digest = hashlib.sha256(keystore).hexdigest()
+          if len(keystore) != 3096 or digest != "52bf386ded9f243c02a19abea78d350dbb94d2d7c6610d1cdeea4e94d5ab4bb6":
+              print("::error::The decoded JKS does not match the original Minefade release signing key.")
+              sys.exit(1)
+          with open(os.environ["MINEFADE_RELEASE_KEYSTORE_PATH"], "wb") as output:
+              output.write(keystore)
+          PY
           test -s "$KEYSTORE"
           keytool -list -storetype JKS -keystore "$KEYSTORE" -storepass "$MINEFADE_RELEASE_STORE_PASSWORD" -alias "$MINEFADE_RELEASE_KEY_ALIAS" >/dev/null
           chmod 600 "$KEYSTORE"
