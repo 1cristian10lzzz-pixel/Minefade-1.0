@@ -545,4 +545,77 @@ mod tests {
         assert_eq!(select_lod(300.0 * 300.0, 96.0, 192.0, 0b010), 1);
         assert_eq!(select_lod(300.0 * 300.0, 96.0, 192.0, 0), 0);
     }
+
+    #[test]
+    fn render_ffi_rejects_null_and_wrong_sized_inputs_without_mutating_output() {
+        let mut output = MfRenderMeshBuffer::default();
+        let status = unsafe {
+            minefade_render_build_opaque_mesh(
+                core::ptr::null(), 0, core::ptr::null(), 0, 0, 0, &mut output,
+            )
+        };
+        assert_eq!(status, 0);
+        assert!(output.vertices.is_null());
+        assert_eq!(output.length, 0);
+        assert_eq!(output.capacity, 0);
+
+        let halo = empty_halo();
+        let status = unsafe {
+            minefade_render_build_opaque_mesh(
+                halo.as_ptr(), halo.len() - 1, core::ptr::null(), 0, 0, 0, &mut output,
+            )
+        };
+        assert_eq!(status, 0);
+        assert!(output.vertices.is_null());
+    }
+
+    #[test]
+    fn render_ffi_mesh_buffer_ownership_can_be_released_twice_safely() {
+        let halo = empty_halo();
+        let mut output = MfRenderMeshBuffer::default();
+        let status = unsafe {
+            minefade_render_build_opaque_mesh(
+                halo.as_ptr(), halo.len(), core::ptr::null(), 0, 0, 0, &mut output,
+            )
+        };
+        assert_eq!(status, 1);
+        unsafe { minefade_render_free_mesh(&mut output); }
+        assert!(output.vertices.is_null());
+        assert_eq!(output.length, 0);
+        assert_eq!(output.capacity, 0);
+
+        // Free is deliberately idempotent after the buffer has been reset.
+        unsafe { minefade_render_free_mesh(&mut output); }
+        assert!(output.vertices.is_null());
+    }
+
+    #[test]
+    fn render_ffi_returns_owned_mesh_and_resets_buffer_after_free() {
+        let mut halo = empty_halo();
+        set_halo(&mut halo, 0, 0, 0, 1);
+        let definitions = [MfRenderBlockInfo {
+            id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9,
+        }];
+        let mut output = MfRenderMeshBuffer::default();
+        let status = unsafe {
+            minefade_render_build_opaque_mesh(
+                halo.as_ptr(), halo.len(), definitions.as_ptr(), definitions.len(),
+                -2, 3, &mut output,
+            )
+        };
+        assert_eq!(status, 1);
+        assert_eq!(output.length, 36);
+        assert!(!output.vertices.is_null());
+        assert!(output.capacity >= output.length);
+
+        unsafe { minefade_render_free_mesh(&mut output); }
+        assert!(output.vertices.is_null());
+        assert_eq!(output.length, 0);
+        assert_eq!(output.capacity, 0);
+    }
+
+    #[test]
+    fn render_ffi_free_accepts_null_buffer_pointer() {
+        unsafe { minefade_render_free_mesh(core::ptr::null_mut()); }
+    }
 }
