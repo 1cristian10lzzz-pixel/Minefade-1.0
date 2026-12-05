@@ -741,6 +741,8 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     entityMeshAccumulator_ = 0.0f;
     itemMeshAccumulator_ = 0.0f;
     minimapAccumulator_ = 0.0f;
+    minimapSnapshot_.assign(49u, '.');
+    minimapCenterX_ = minimapCenterZ_ = 0;
     playerHealth_ = 20.0f;
     playerHunger_ = 20.0f;
     hungerExhaustion_ = 0.0f;
@@ -1851,22 +1853,38 @@ void Engine::Render() {
             const int centerZ = static_cast<int>(std::floor(player_.position.z));
             const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
             std::string mapMarkup;
+            std::string mapData;
             mapMarkup.reserve(7u * 7u * 40u);
+            mapData.reserve(49u);
             for (int dz = -3; dz <= 3; ++dz) {
                 for (int dx = -3; dx <= 3; ++dx) {
                     if (dx == 0 && dz == 0) {
+                        mapData.push_back('@');
                         mapMarkup += "<div class=\"map-tile map-player\">▲</div>";
                         continue;
                     }
-                    const int height = world_.GetSurfaceHeight(centerX + dx * 3, centerZ + dz * 3);
-                    const char* terrainClass = height <= VoxelWorld::kSeaLevel ? "map-water"
+                    const int sampleX = centerX + dx * 3;
+                    const int sampleZ = centerZ + dz * 3;
+                    const int height = world_.GetSurfaceHeight(sampleX, sampleZ);
+                    const BlockId surfaceBlock = world_.GetBlock(sampleX, height, sampleZ);
+                    const BlockId aboveBlock = height + 1 < VoxelWorld::kWorldHeight
+                        ? world_.GetBlock(sampleX, height + 1, sampleZ) : BlockId::Air;
+                    const bool water = HasBlockFlag(surfaceBlock, BlockFluid) ||
+                                       HasBlockFlag(aboveBlock, BlockFluid);
+                    const char* terrainClass = water ? "map-water"
                         : (height >= centerHeight + 4 ? "map-high"
                         : (height <= centerHeight - 4 ? "map-low" : "map-mid"));
+                    mapData.push_back(water ? '~' :
+                        (height >= centerHeight + 4 ? '^' :
+                        (height <= centerHeight - 4 ? ',' : '.')));
                     mapMarkup += "<div class=\"map-tile ";
                     mapMarkup += terrainClass;
                     mapMarkup += "\"></div>";
                 }
             }
+            minimapSnapshot_ = std::move(mapData);
+            minimapCenterX_ = centerX;
+            minimapCenterZ_ = centerZ;
             ui_.SetMinimap(mapMarkup, "X " + std::to_string(centerX) +
                 " · Z " + std::to_string(centerZ));
         }
@@ -3206,9 +3224,14 @@ std::string Engine::HudSnapshot() const {
         inventory_.equippedArmor.begin(), inventory_.equippedArmor.end(),
         [](std::uint16_t item) { return item != 0u; }));
     std::ostringstream output;
-    output << "v1|" << healthPercent << '|' << hungerPercent << '|'
+    const int currentFps = std::clamp(static_cast<int>(std::lround(fps_)), 0, 1000);
+    const std::string mapData = minimapSnapshot_.size() == 49u
+        ? minimapSnapshot_ : std::string(49u, '.');
+    output << "v2|" << healthPercent << '|' << hungerPercent << '|'
            << armorPieces << '|' << level << '|' << xpPercent << '|'
-           << targetPercent << '|' << targetBlockName_;
+           << targetPercent << '|' << targetBlockName_ << '|'
+           << currentFps << '|' << minimapCenterX_ << '|' << minimapCenterZ_ << '|'
+           << mapData;
     return output.str();
 }
 

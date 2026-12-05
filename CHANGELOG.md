@@ -1,4 +1,12 @@
-# Minefade 1.0.1 — reconstrucción controlada sobre baseline 1.0.0
+# Minefade 1.0.2 — reparación de HUD y publicación firmada
+
+- El contador FPS y el minimapa se incluyen también en el HUD Android de respaldo cuando RmlUi no puede cargar; se alimentan del mismo estado vivo del motor, no de valores simulados.
+- El minimapa distingue agua real por el bloque fluido de superficie y conserva coordenadas del jugador.
+- La cuadrícula del inventario fija cuatro filas de nueve espacios y adapta el tamaño de las casillas a pantallas móviles.
+- Se corrige el tipo de almacén de firma: el archivo entregado es JKS y se verifica/abre como JKS, sin convertirlo ni cambiar su identidad.
+- Android versionCode 40 / versionName 1.0.2. La publicación requiere superar CI, firma, instalación y smoke test antes de distribuirse.
+
+## Historial de Minefade 1.0.1 — reconstrucción controlada sobre baseline 1.0.0
 
 - Se conserva como baseline el commit 782 (1.0.0, versionCode 38).
 - Se crea la rama de continuidad minefade-1.0.0-next sin reescribir la versión original.

@@ -14,8 +14,8 @@ android {
         applicationId = "com.minefade.nativeengine"
         minSdk = 24
         targetSdk = 36
-        versionCode = 39
-        versionName = "1.0.1"
+        versionCode = 40
+        versionName = "1.0.2"
 
         ndk {
             abiFilters += minefadeAbis
@@ -49,6 +49,7 @@ android {
             val keyStorePath = System.getenv("MINEFADE_RELEASE_KEYSTORE_PATH")
             if (!keyStorePath.isNullOrBlank()) {
                 storeFile = file(keyStorePath)
+                storeType = "JKS"
                 storePassword = System.getenv("MINEFADE_RELEASE_STORE_PASSWORD")
                 keyAlias = System.getenv("MINEFADE_RELEASE_KEY_ALIAS")
                 keyPassword = System.getenv("MINEFADE_RELEASE_KEY_PASSWORD")
