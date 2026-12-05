@@ -113,6 +113,10 @@ jobs:
               value = value.split(",", 1)[1]
           value = value.strip().strip('"').strip("'")
           value = "".join(value.split())
+          # The source JKS is 3096 bytes (divisible by 3), so its Base64 has no padding.
+          # Remove a single accidental trailing "=" copied into the GitHub secret.
+          if len(value) == 4129 and value.endswith("="):
+              value = value[:-1]
           try:
               keystore = base64.b64decode(value, validate=True)
           except Exception:
