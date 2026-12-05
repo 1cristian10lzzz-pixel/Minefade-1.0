@@ -140,7 +140,14 @@ jobs:
               output.write(keystore)
           PY
           test -s "$KEYSTORE"
-          keytool -list -storetype JKS -keystore "$KEYSTORE" -storepass "$MINEFADE_RELEASE_STORE_PASSWORD" -alias "$MINEFADE_RELEASE_KEY_ALIAS" >/dev/null
+          echo "Verified release JKS file:"
+          wc -c "$KEYSTORE"
+          sha256sum "$KEYSTORE"
+          if ! keytool -list -storetype JKS -keystore "$KEYSTORE" -storepass "$MINEFADE_RELEASE_STORE_PASSWORD" -alias "$MINEFADE_RELEASE_KEY_ALIAS" > "$RUNNER_TEMP/minefade-keytool-check.txt" 2>&1; then
+            echo "::error::The JKS decoded, but keytool could not verify it. Check MINEFADE_RELEASE_STORE_PASSWORD and MINEFADE_RELEASE_KEY_ALIAS."
+            cat "$RUNNER_TEMP/minefade-keytool-check.txt"
+            exit 1
+          fi
           chmod 600 "$KEYSTORE"
           {
             echo "MINEFADE_RELEASE_KEYSTORE_PATH=$KEYSTORE"
