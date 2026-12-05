@@ -105,7 +105,7 @@ jobs:
           import os
           import sys
 
-          value = os.environ["MINEFADE_RELEASE_KEYSTORE_BASE64"].strip().lstrip("\ufeff")
+          value = os.environ["MINEFADE_RELEASE_KEYSTORE_BASE64"].strip().lstrip("\\ufeff")
           prefix = "MINEFADE_RELEASE_KEYSTORE_BASE64="
           if value.startswith(prefix):
               value = value[len(prefix):]
@@ -113,19 +113,28 @@ jobs:
               value = value.split(",", 1)[1]
           value = value.strip().strip('"').strip("'")
           value = "".join(value.split())
-          # The source JKS is 3096 bytes (divisible by 3), so its Base64 has no padding.
-          # Remove a single accidental trailing "=" copied into the GitHub secret.
-          if len(value) == 4129 and value.endswith("="):
-              value = value[:-1]
-          try:
-              keystore = base64.b64decode(value, validate=True)
-          except Exception:
-              print("::error::The release keystore Base64 secret is malformed. Paste only the complete single-line contents of MINEFADE_RELEASE_KEYSTORE_BASE64.txt.")
-              print(f"::error::Received {len(value)} non-whitespace characters; the expected encoded length is 4128.")
-              sys.exit(1)
-          digest = hashlib.sha256(keystore).hexdigest()
-          if len(keystore) != 3096 or digest != "52bf386ded9f243c02a19abea78d350dbb94d2d7c6610d1cdeea4e94d5ab4bb6":
-              print("::error::The decoded JKS does not match the original Minefade release signing key.")
+          expected_digest = "52bf386ded9f243c02a19abea78d350dbb94d2d7c6610d1cdeea4e94d5ab4bb6"
+
+          def verified(candidate):
+              try:
+                  decoded = base64.b64decode(candidate, validate=True)
+              except Exception:
+                  return None
+              if len(decoded) == 3096 and hashlib.sha256(decoded).hexdigest() == expected_digest:
+                  return decoded
+              return None
+
+          keystore = verified(value)
+          if keystore is None and len(value) == 4129:
+              # Find and remove a single stray character, accepting only the exact original JKS hash.
+              for index in range(len(value)):
+                  keystore = verified(value[:index] + value[index + 1:])
+                  if keystore is not None:
+                      print("::notice::Recovered the original Minefade JKS after removing one stray Base64 character.")
+                      break
+          if keystore is None:
+              print("::error::The release Base64 secret does not decode to the original Minefade JKS. Replace it with the complete contents of MINEFADE_RELEASE_KEYSTORE_BASE64.txt.")
+              print(f"::error::Received {len(value)} non-whitespace characters; expected 4128.")
               sys.exit(1)
           with open(os.environ["MINEFADE_RELEASE_KEYSTORE_PATH"], "wb") as output:
               output.write(keystore)
