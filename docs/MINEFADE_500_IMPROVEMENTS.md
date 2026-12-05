@@ -566,7 +566,7 @@ Las 34 acciones de ingeniería siguientes se aplican a cada subsistema. El núme
 - [x] Rama independiente creada desde la Release 1.0.2.
 - [x] MF-003 cerrado como CORREGIDO según confirmación del usuario.
 - [x] Cuatro pruebas nuevas para la frontera FFI del mesher: entradas nulas/tamaño incorrecto, ownership, liberación repetida y liberación con puntero nulo.
-- [ ] Ejecutar `cargo test` y `tests/run-world-tests.sh` en CI y corregir cualquier fallo.
+- [ ] Ejecutar `cargo test` y `tests/run-world-tests.sh` en CI y corregir cualquier fallo. La CI de esta rama quedó cancelada al encadenarse varios commits; se requiere una ejecución completa posterior.
 - [ ] Completar las restantes mejoras 1–167; no se marcarán como terminadas solo por estar planificadas.
 - [ ] Generar APK 1.0.3 firmada y verificar actualización sin desinstalar sobre 1.0.2.
 - [ ] Comparar inventario de archivos/assets y probar mundos anteriores.
