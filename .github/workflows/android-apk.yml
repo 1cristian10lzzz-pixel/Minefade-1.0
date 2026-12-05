@@ -140,6 +140,10 @@ jobs:
               output.write(keystore)
           PY
           test -s "$KEYSTORE"
+          # Remove accidental CR/LF added when the passwords were pasted into GitHub Secrets.
+          MINEFADE_RELEASE_STORE_PASSWORD="$(printf '%s' "$MINEFADE_RELEASE_STORE_PASSWORD" | tr -d '\\r\\n')"
+          MINEFADE_RELEASE_KEY_PASSWORD="$(printf '%s' "$MINEFADE_RELEASE_KEY_PASSWORD" | tr -d '\\r\\n')"
+          export MINEFADE_RELEASE_STORE_PASSWORD MINEFADE_RELEASE_KEY_PASSWORD
           echo "Verified release JKS file:"
           wc -c "$KEYSTORE"
           sha256sum "$KEYSTORE"
