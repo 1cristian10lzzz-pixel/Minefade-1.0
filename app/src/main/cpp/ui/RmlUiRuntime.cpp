@@ -736,6 +736,10 @@ button:active { background: #a77b48; }
 }
 #minimap { background: #e0c9a2; border: 2dp #8a6842; border-radius: 0dp; }
 #minimap-title, #minimap-coords { color: #4b341e; }
+/* Keep the 36 inventory slots in four exact rows of nine at every landscape width. */
+#inventory-items { gap: 2dp; align-content: flex-start; }
+#inventory-items .inventory-row { width: 9.5%; min-width: 0dp; flex-shrink: 0; height: 42dp; padding: 1dp; }
+#inventory-items .inventory-row .inventory-icon { width: 70%; height: 70%; }
 
 </style>
 </head>
