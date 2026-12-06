@@ -2170,7 +2170,8 @@ void Engine::Render() {
         if (playerChunkX != lastChunkX_ || playerChunkZ != lastChunkZ_) {
             world_.RequestGenerateAround(static_cast<int>(std::floor(player_.position.x)),
                                          static_cast<int>(std::floor(player_.position.z)),
-                                         renderDistanceChunks_);
+                                         renderDistanceChunks_,
+                                         player_.Forward().x, player_.Forward().z);
             lastChunkX_ = playerChunkX;
             lastChunkZ_ = playerChunkZ;
             chunkMeshAccumulator_ = 1.0f / 30.0f;
@@ -5756,7 +5757,8 @@ void Engine::SetGraphicsOptions(int quality,int renderDistanceChunks,bool waterW
         entities_.SetContactShadows(contactShadows_);
         world_.RequestGenerateAround(static_cast<int>(std::floor(player_.position.x)),
                                      static_cast<int>(std::floor(player_.position.z)),
-                                     renderDistanceChunks_);
+                                     renderDistanceChunks_,
+                                     player_.Forward().x, player_.Forward().z);
         RebuildWorldMesh();
         UploadWorldMesh();
         UploadTransparentWorldMesh();
