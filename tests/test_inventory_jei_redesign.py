@@ -79,3 +79,8 @@ def test_inventory_recipe_catalog_and_crafting_panel_have_separate_listener_ids(
     assert 'inventoryMarkup.find("crafting-recipe-"' in ENGINE
     assert 'inventoryMarkup.replace(recipeIdPosition, 16u, "inventory-recipe-")' in ENGINE
     assert 'id="crafting-recipes"' in RML
+
+
+def test_inventory_catalog_listeners_are_released_after_rml_context_shutdown():
+    shutdown = RML[RML.index("void RmlUiRuntime::Shutdown()"):RML.index("void RmlUiRuntime::SetBlockAtlas")]
+    assert "inventoryCatalogListeners_.clear();" in shutdown

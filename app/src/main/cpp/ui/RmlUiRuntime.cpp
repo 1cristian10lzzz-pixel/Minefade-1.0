@@ -1413,6 +1413,7 @@ void RmlUiRuntime::Shutdown() {
     listeners_.clear();
     holdListeners_.clear();
     inventoryListeners_.clear();
+    inventoryCatalogListeners_.clear();
     craftingListeners_.clear();
     containerListeners_.clear();
     modListListeners_.clear();
