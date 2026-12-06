@@ -66,6 +66,8 @@ public:
     void SetCraftingContents(const std::string& markup);
     std::string GetCraftingSearchValue() const;
     void SetCraftingAvailableOnly(bool enabled);
+    void SetCraftingFavoritesOnly(bool enabled);
+    void SetCraftingInputContents(const std::string& markup);
     void SetInventoryCatalogContents(const std::string& markup);
     void SetEquipmentContents(const std::string& markup);
     void SetPanelVisible(const char* elementId, bool visible);
