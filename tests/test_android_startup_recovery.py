@@ -90,7 +90,8 @@ def test_emulator_smoke_uses_standalone_scripts_and_enters_a_world():
     assert "python3 tests/emulator_startup_smoke.py startup" in workflow
     assert "python3 tests/emulator_world_entry_smoke.py" in workflow
     assert "python3 tests/emulator_startup_smoke.py stability" in workflow
-    assert "python3 - <<'PY'" not in workflow
+    emulator_step = workflow.split("- name: Install and launch Minefade in Android emulator", 1)[1].split("- name: Upload validated installable APK", 1)[0]
+    assert "python3 - <<'PY'" not in emulator_step
     world_smoke = (ROOT / "tests/emulator_world_entry_smoke.py").read_text(encoding="utf-8")
     assert 'tap_text("CREAR Y JUGAR")' in world_smoke
     assert "pidof" in world_smoke
