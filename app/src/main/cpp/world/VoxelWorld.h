@@ -78,12 +78,18 @@ struct ChunkMeshView {
     const std::vector<WorldVertex>* transparent{nullptr};
 };
 
+struct MinimapSurfaceSample {
+    int height{0};
+    BlockId surfaceBlock{BlockId::Air};
+    bool water{false};
+};
+
 class VoxelWorld {
 public:
     static constexpr int kChunkSize = 16;
     static constexpr int kWorldHeight = 96;
     static constexpr int kSeaLevel = 34;
-    static constexpr std::uint32_t kCurrentGenerationVersion = 2u;
+    static constexpr std::uint32_t kCurrentGenerationVersion = 3u;
     static constexpr std::size_t kChunkVolume =
         static_cast<std::size_t>(kChunkSize * kWorldHeight * kChunkSize);
 
@@ -105,6 +111,8 @@ public:
     bool IsSolid(int x, int y, int z) const;
     bool IsOpaque(int x, int y, int z) const;
     int GetSurfaceHeight(int x, int z) const;
+    bool GetMinimapSurfaceSample(int x, int z, MinimapSurfaceSample& output) const noexcept;
+    std::uint64_t WorldRevision() const noexcept { return worldRevision_; }
 #ifdef MINEFADE_TEST_LEGACY_TERRAIN
     struct LegacyTerrainSample {
         std::uint8_t biome{0};
@@ -201,6 +209,7 @@ private:
 
     std::uint32_t seed_;
     std::uint32_t generationVersion_{kCurrentGenerationVersion};
+    std::uint64_t worldRevision_{1u};
     bool flatWorld_{false};
     bool generateStructures_{true};
     std::map<std::pair<int, int>, Chunk> chunks_;
