@@ -1151,18 +1151,23 @@ bool RmlUiRuntime::Initialise(int width, int height, float displayDensity, Actio
         if (!fileInterface_.SetActiveRootForPath(overridePath)) continue;
         gLastRmlLogMessage.clear();
         Rml::ElementDocument* candidate = context_->LoadDocument(overridePath.string());
-        fileInterface_.ClearActiveRoot();
-        if (candidate == nullptr) continue;
+        if (candidate == nullptr) {
+            fileInterface_.ClearActiveRoot();
+            continue;
+        }
         const bool hasCoreControls =
             candidate->GetElementById("quickbar") != nullptr &&
             candidate->GetElementById("inventory-panel") != nullptr &&
             candidate->GetElementById("pause-panel") != nullptr;
         if (!hasCoreControls) {
             candidate->Close();
+            fileInterface_.ClearActiveRoot();
             __android_log_print(ANDROID_LOG_WARN, kTag,
                 "Ignoring mod HUD override without quickbar/inventory/pause core elements");
             continue;
         }
+        // Keep the mod root active while RmlUi lazily resolves its images and stylesheets.
+        hudOverrideActiveRoot_ = true;
         document_ = candidate;
         __android_log_print(ANDROID_LOG_INFO, kTag,
             "Loaded a validated full HUD override from an enabled mod");
@@ -1422,6 +1427,10 @@ void RmlUiRuntime::AttachAction(const char* elementId, const char* action) {
 }
 
 void RmlUiRuntime::Shutdown() {
+    if (hudOverrideActiveRoot_) {
+        fileInterface_.ClearActiveRoot();
+        hudOverrideActiveRoot_ = false;
+    }
     ready_ = false;
     usingSafeDocument_ = false;
     // Context/document destruction invokes listener detach callbacks, so listeners must outlive it.
