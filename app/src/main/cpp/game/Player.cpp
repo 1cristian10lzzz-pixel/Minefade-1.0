@@ -1316,3 +1316,4 @@ std::array<float, 3> EnvironmentSystem::SunDirection() const {
     return direction;
 }
 
+} // namespace minefade
