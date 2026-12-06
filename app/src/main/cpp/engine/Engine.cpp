@@ -1722,7 +1722,7 @@ Vec3 Engine::ViewPosition() const {
 Vec3 Engine::ViewTarget() const {
     if (!thirdPerson_) {
         const Vec3 eye = player_.CameraPosition();
-        const Vec3 forward = player_.Forward();
+        const Vec3 forward = ViewDirection();
         return Add(eye, forward);
     }
     const Vec3 flatForward{std::cos(player_.yaw), 0.0f, std::sin(player_.yaw)};
