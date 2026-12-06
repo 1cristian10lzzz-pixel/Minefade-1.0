@@ -104,7 +104,8 @@ public:
         flatWorld_ = flatWorld;
         generateStructures_ = generateStructures;
     }
-    void RequestGenerateAround(int worldX, int worldZ, int radiusInChunks = 1);
+    void RequestGenerateAround(int worldX, int worldZ, int radiusInChunks = 1,
+                               float forwardX = 0.0f, float forwardZ = 0.0f);
     bool PumpChunkGeneration();
     void WaitForChunkGeneration();
     std::size_t PendingChunkCount() const;
