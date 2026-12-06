@@ -39,7 +39,7 @@ Si la ejecución está fallida, el APK no se publica. Abre los logs de la ejecuc
 
 ## Versionado y firma
 
-El módulo conserva `applicationId = com.minefade.nativeengine`, `versionCode = 43` y `versionName = 1.0.5`. La baseline 1.0.0 usaba `versionCode = 38`; esta rama de mantenimiento continúa en 1.0.2 con `versionCode = 43`. No reducir el versionCode ni cambiar el identificador sin una migración probada.
+El módulo conserva `applicationId = com.minefade.nativeengine`, `versionCode = 43` y `versionName = 1.0.5`. La versión 1.0.4 usaba `versionCode = 42`; esta actualización incrementa a `versionCode = 43` para instalarse encima sin desinstalar ni perder datos. No reducir el versionCode ni cambiar el identificador sin una migración probada.
 
 Los APK de PR y validación normal son debug y no se deben usar como actualizaciones de producción. Las ramas `release/**` generan `app-release.apk`, firmado con la clave privada persistente del proyecto y con `debuggable=false`.
 
