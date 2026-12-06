@@ -288,6 +288,18 @@ int main() {
     std::filesystem::remove(modBlockSave);
     ClearModBlockDefinitions();
 
+    // Generator v3 landmarks must remain byte-for-byte deterministic for the
+    // same seed, chunk and saved generation settings.
+    VoxelWorld landmarkWorldA(0x564c4d33u, false, true);
+    VoxelWorld landmarkWorldB(0x564c4c33u, false, true);
+    landmarkWorldA.GenerateAround(8, 8, 0);
+    landmarkWorldB.GenerateAround(8, 8, 0);
+    for (int y = 0; y < VoxelWorld::kWorldHeight; ++y)
+        for (int z = 0; z < VoxelWorld::kChunkSize; ++z)
+            for (int x = 0; x < VoxelWorld::kChunkSize; ++x)
+                assert(landmarkWorldA.GetBlock(x, y, z) ==
+                       landmarkWorldB.GetBlock(x, y, z));
+
     // Inventory moves preserve quantities and durability. Equal stacks merge up
     // to the registered stack limit; splitting and dropping cannot create items.
     Inventory inventoryOps;
