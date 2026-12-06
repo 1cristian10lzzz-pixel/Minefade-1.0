@@ -55,11 +55,15 @@ public:
     void SetChestContents(const std::string& markup);
     void SetChatMessage(const std::string& message);
     void SetMinimap(const std::string& gridMarkup, const std::string& coordinates);
+    void SetMinimapCoordinates(const std::string& coordinates);
+    void SetWorldMap(const std::string& gridMarkup, const std::string& coordinates);
+    void SetWorldMapCoordinates(const std::string& coordinates);
     void SetMinimapShape(int shape);
     void SetMinimapVisible(bool visible);
     void SetMinimapPosition(int position);
     void SetMapExpanded(bool expanded);
     void ToggleMap();
+    bool IsMapExpanded() const noexcept { return mapExpanded_; }
     void SetChestButtonVisible(bool visible);
     void SetQuickbarSlot(int slot, const std::string& label, bool selected);
     void SetInventoryContents(const std::string& markup);
@@ -165,6 +169,10 @@ private:
     int controlMode_{0};
     int minimapShape_{0};
     bool showStats_{true};
+    std::string lastRenderedMinimapMarkup_;
+    std::string lastRenderedMinimapCoordinates_;
+    std::string lastRenderedWorldMapMarkup_;
+    std::string lastRenderedWorldMapCoordinates_;
     std::string lastError_;
 };
 
