@@ -76,8 +76,9 @@ def test_inventory_left_column_contains_real_clickable_recipe_catalog():
 
 
 def test_inventory_recipe_catalog_and_crafting_panel_have_separate_listener_ids():
-    assert 'inventoryMarkup.find("crafting-recipe-"' in ENGINE
-    assert 'inventoryMarkup.replace(recipeIdPosition, 16u, "inventory-recipe-")' in ENGINE
+    assert 'replaceAll(inventoryMarkup, "crafting-recipe-", "inventory-recipe-")' in ENGINE
+    assert 'replaceAll(inventoryMarkup, "crafting-favorite-", "inventory-favorite-")' in ENGINE
+    assert 'replaceAll(inventoryMarkup, "crafting-transfer-", "inventory-transfer-")' in ENGINE
     assert 'id="crafting-recipes"' in RML
 
 
