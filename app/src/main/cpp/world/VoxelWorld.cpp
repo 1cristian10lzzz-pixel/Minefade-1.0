@@ -391,7 +391,7 @@ float VoxelWorld::FractalNoise2D(float x,float z,int octaves,float persistence,f
 VoxelWorld::Biome VoxelWorld::GetBiome(int x,int z) const {
 #ifndef MINEFADE_TEST_LEGACY_TERRAIN
     MfTerrainColumn rustSample{};
-    if (minefade_terrain_sample_column(seed_, x, z, flatWorld_ ? 1u : 0u, &rustSample) != 0u &&
+    if (minefade_terrain_sample_column(seed_, x, z, generationVersion_, flatWorld_ ? 1u : 0u, &rustSample) != 0u &&
         rustSample.biome <= static_cast<std::uint8_t>(Biome::DesertLakes)) {
         return static_cast<Biome>(rustSample.biome);
     }
@@ -437,7 +437,7 @@ VoxelWorld::Biome VoxelWorld::GetBiome(int x,int z) const {
 int VoxelWorld::TerrainHeight(int x,int z) const {
 #ifndef MINEFADE_TEST_LEGACY_TERRAIN
     MfTerrainColumn rustSample{};
-    if (minefade_terrain_sample_column(seed_, x, z, flatWorld_ ? 1u : 0u, &rustSample) != 0u) {
+    if (minefade_terrain_sample_column(seed_, x, z, generationVersion_, flatWorld_ ? 1u : 0u, &rustSample) != 0u) {
         return rustSample.height;
     }
 #endif
@@ -512,7 +512,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
     thread_local std::array<MfTerrainNoiseColumn, MINEFADE_TERRAIN_COLUMN_COUNT> terrainNoiseScratch{};
     auto& terrainNoise = terrainNoiseScratch;
     const bool rustTerrainReady = minefade_terrain_generate_chunk(
-        seed_, chunkX, chunkZ, 0u,
+        seed_, chunkX, chunkZ, generationVersion_, 0u,
         terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
         terrainNoise.data(), static_cast<std::uint32_t>(terrainNoise.size())) != 0u;
 
@@ -542,7 +542,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
     thread_local std::array<std::uint16_t, kChunkVolume> rustBlocksScratch{};
     auto& rustBlocks = rustBlocksScratch;
     const bool rustBuildReady = rustTerrainReady && minefade_terrain_build_chunk(
-        seed_, chunkX, chunkZ,
+        seed_, chunkX, chunkZ, generationVersion_,
         terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
         terrainNoise.data(), static_cast<std::uint32_t>(terrainNoise.size()),
         customSurfaceBlocks.data(), customFillerBlocks.data(),
@@ -2044,7 +2044,7 @@ bool VoxelWorld::Load(const std::string& filePath,Vec3& playerPosition,
     const bool version3=std::memcmp(magic,"MFVOX003",8)==0;
     const bool version4=std::memcmp(magic,"MFVOX004",8)==0;
     if(!legacy&&!version2&&!version3&&!version4)return false;
-    std::uint32_t loadedSeed=0,loadedGenerationVersion=kCurrentGenerationVersion,count=0;Vec3 loadedPlayer{};std::array<std::uint32_t,36> loadedInventory{};
+    std::uint32_t loadedSeed=0,loadedGenerationVersion=version4?kCurrentGenerationVersion:1u,count=0;Vec3 loadedPlayer{};std::array<std::uint32_t,36> loadedInventory{};
     file.read(reinterpret_cast<char*>(&loadedSeed),sizeof(loadedSeed));
     if(version4)file.read(reinterpret_cast<char*>(&loadedGenerationVersion),sizeof(loadedGenerationVersion));
     file.read(reinterpret_cast<char*>(&loadedPlayer),sizeof(loadedPlayer));

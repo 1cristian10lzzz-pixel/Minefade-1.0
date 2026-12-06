@@ -52,3 +52,11 @@ def test_fps_visibility_toggle_and_wordmark_are_present():
     assert 'action == "toggle-stats"' in ENGINE
     assert 'text("Minefade", 24' in HOME
     assert 'text("EXPLORA' not in HOME
+
+
+def test_legacy_world_generator_version_one_is_preserved_for_future_chunks():
+    assert "fn sample_column_v1(" in TERRAIN
+    assert "sample_column_for_version(seed, x, z, flat, generation_version)" in TERRAIN
+    assert "if generation_version <= 1" in TERRAIN
+    assert "loadedGenerationVersion=version4?kCurrentGenerationVersion:1u" in WORLD_CPP
+    assert "kCurrentGenerationVersion = 2u" in WORLD_H
