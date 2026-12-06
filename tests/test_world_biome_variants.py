@@ -62,3 +62,10 @@ def test_legacy_world_generator_version_one_is_preserved_for_future_chunks():
     assert "if generation_version <= 1" in TERRAIN
     assert "loadedGenerationVersion=version4?kCurrentGenerationVersion:1u" in WORLD_CPP
     assert "kCurrentGenerationVersion = 2u" in WORLD_H
+
+
+def test_cpp_smoke_tests_pass_saved_generator_versions_to_rust_ffi():
+    smoke = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
+    assert "0x4D464445u, -1, 2, 2u, 0u" in smoke
+    assert "testCase.seed, testCase.x, testCase.z, 1u, 0u, &actual" in smoke
+    assert "42u, 0, 0, 2u, terrainColumns.data()" in smoke

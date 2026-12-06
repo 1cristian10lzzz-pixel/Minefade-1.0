@@ -36,11 +36,11 @@ int main() {
     std::array<MfTerrainColumn, MINEFADE_TERRAIN_COLUMN_COUNT> terrainColumns{};
     std::vector<MfTerrainNoiseColumn> terrainNoise(MINEFADE_TERRAIN_COLUMN_COUNT);
     assert(minefade_terrain_generate_chunk(
-        0x4D464445u, -1, 2, 0u,
+        0x4D464445u, -1, 2, 2u, 0u,
         terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
         terrainNoise.data(), static_cast<std::uint32_t>(terrainNoise.size())) == 1u);
     MfTerrainColumn edgeSample{};
-    assert(minefade_terrain_sample_column(0x4D464445u, -1, 32, 0u, &edgeSample) == 1u);
+    assert(minefade_terrain_sample_column(0x4D464445u, -1, 32, 2u, 0u, &edgeSample) == 1u);
     assert(terrainColumns[15].biome == edgeSample.biome);
     assert(terrainColumns[15].height == edgeSample.height);
     assert(terrainColumns[15].temperature == edgeSample.temperature);
@@ -48,7 +48,7 @@ int main() {
     assert(std::isfinite(terrainNoise[15].cave_a[0]));
     assert(std::isfinite(terrainNoise[15].ore[static_cast<std::size_t>(terrainColumns[15].height)]));
     assert(minefade_terrain_generate_chunk(
-        0x4D464445u, 0, 0, 1u,
+        0x4D464445u, 0, 0, 2u, 1u,
         terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
         nullptr, 0u) == 1u);
     for (const MfTerrainColumn& column : terrainColumns) {
@@ -87,7 +87,7 @@ int main() {
         customFiller[i] = 401u;
     }
     assert(minefade_terrain_build_chunk(
-        42u, 0, 0, terrainColumns.data(),
+        42u, 0, 0, 2u, terrainColumns.data(),
         static_cast<std::uint32_t>(terrainColumns.size()), terrainNoise.data(),
         static_cast<std::uint32_t>(terrainNoise.size()), customSurface.data(),
         customFiller.data(), static_cast<std::uint32_t>(customSurface.size()),
@@ -130,7 +130,7 @@ int main() {
         customFiller[i] = 0u;
     }
     assert(minefade_terrain_build_chunk(
-        12u, 0, 0, terrainColumns.data(),
+        12u, 0, 0, 2u, terrainColumns.data(),
         static_cast<std::uint32_t>(terrainColumns.size()), terrainNoise.data(),
         static_cast<std::uint32_t>(terrainNoise.size()), customSurface.data(),
         customFiller.data(), static_cast<std::uint32_t>(customSurface.size()),
@@ -156,7 +156,7 @@ int main() {
             legacy.LegacyTerrainSampleForTesting(testCase.x, testCase.z);
         MfTerrainColumn actual{};
         assert(minefade_terrain_sample_column(
-            testCase.seed, testCase.x, testCase.z, 0u, &actual) == 1u);
+            testCase.seed, testCase.x, testCase.z, 1u, 0u, &actual) == 1u);
         assert(actual.biome == expected.biome);
         assert(actual.height == expected.height);
         assert(std::fabs(actual.temperature - expected.temperature) < 0.00001f);
