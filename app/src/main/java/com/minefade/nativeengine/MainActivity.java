@@ -40,7 +40,7 @@ import android.widget.Toast;
  * This prevents a missing GL resource/library from presenting as a blank screen.
  */
 public final class MainActivity extends Activity {
-    private static final long ENGINE_TIMEOUT_MS = 18000L;
+    private static final long ENGINE_TIMEOUT_MS = 45000L;
 
     private FrameLayout root;
     private MinefadeHomeScreen homeScreen;
