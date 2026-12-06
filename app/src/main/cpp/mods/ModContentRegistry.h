@@ -68,6 +68,14 @@ struct ModUiDocument {
     std::filesystem::path absolutePath;
 };
 
+struct ModResourceOverride {
+    std::string modId;
+    std::string kind;
+    std::string target;
+    std::string relativePath;
+    std::filesystem::path absolutePath;
+};
+
 struct ModEntityDefinition {
     std::string id;
     std::string name;
@@ -105,6 +113,8 @@ public:
     const std::vector<ModBlockBreakEvent>* BlockBreakEvents(BlockId block) const noexcept;
     const std::vector<std::filesystem::path>& PackageRoots() const noexcept { return packageRoots_; }
     const std::vector<ModUiDocument>& UiDocuments() const noexcept { return uiDocuments_; }
+    const std::vector<ModResourceOverride>& ResourceOverrides() const noexcept { return resourceOverrides_; }
+    const ModResourceOverride* FindResourceOverride(std::string_view kind, std::string_view target) const noexcept;
     const std::vector<ModBlockDropRule>* DropsForBlock(BlockId block) const noexcept;
     const ModRecipeDefinition* FindRecipe(std::string_view id) const noexcept;
 
@@ -135,6 +145,7 @@ private:
     std::map<std::uint16_t, std::vector<ModBlockBreakEvent>> blockBreakEvents_;
     std::vector<std::filesystem::path> packageRoots_;
     std::vector<ModUiDocument> uiDocuments_;
+    std::vector<ModResourceOverride> resourceOverrides_;
     std::vector<PendingBlockDrops> pendingBlockDrops_;
     std::map<std::uint16_t, std::vector<ModBlockDropRule>> blockDrops_;
     std::map<std::string, std::uint16_t> textureTiles_;
