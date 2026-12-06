@@ -207,7 +207,8 @@ def test_existing_world_multiplayer_builds_chunks_near_the_saved_player():
     assert "const bool isExistingHostWorld = loadedExistingWorld && multiplayerSlot_ == 0;" in engine
     assert "std::floor(player_.position.x)" in engine
     assert "std::floor(player_.position.z)" in engine
-    assert "world_.GenerateAround(generationX, generationZ, 1);" in engine
+    assert "world_.GenerateAround(generationX, generationZ, 0);" in engine
+    assert "world_.RequestGenerateAround(generationX, generationZ, renderDistanceChunks_," in engine
 
 
 
