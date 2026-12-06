@@ -135,6 +135,7 @@ private:
     std::vector<std::unique_ptr<ActionListener>> inventoryListeners_;
     std::vector<std::unique_ptr<ActionListener>> inventoryCatalogListeners_;
     std::vector<std::filesystem::path> hudOverridePaths_;
+    bool hudOverrideActiveRoot_{false};
     std::vector<std::unique_ptr<ActionListener>> craftingListeners_;
     std::vector<std::unique_ptr<ActionListener>> containerListeners_;
     std::vector<std::unique_ptr<ActionListener>> modListListeners_;
