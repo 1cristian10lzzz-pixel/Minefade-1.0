@@ -1095,7 +1095,7 @@ void VoxelWorld::StartNextChunkJob() {
 void VoxelWorld::RequestGenerateAround(int worldX, int worldZ, int radiusInChunks) {
     const int centerX = FloorDiv(worldX, kChunkSize);
     const int centerZ = FloorDiv(worldZ, kChunkSize);
-    radiusInChunks = std::clamp(radiusInChunks, 0, 8);
+    radiusInChunks = std::clamp(radiusInChunks, 0, 16);
 
     // The engine requests terrain every frame. A repeated request for the same
     // chunk window is not a new generation epoch: invalidating it would make
@@ -1262,7 +1262,7 @@ void VoxelWorld::GenerateAround(int worldX,int worldZ,int radiusInChunks) {
     generationQueue_.clear();
     queuedChunks_.clear();
     const int centerX=FloorDiv(worldX,kChunkSize),centerZ=FloorDiv(worldZ,kChunkSize);
-    radiusInChunks=std::clamp(radiusInChunks,0,8);
+    radiusInChunks=std::clamp(radiusInChunks,0,16);
     for(int z=centerZ-radiusInChunks;z<=centerZ+radiusInChunks;++z)
         for(int x=centerX-radiusInChunks;x<=centerX+radiusInChunks;++x)
             if(chunks_.find({x,z})==chunks_.end()) {
