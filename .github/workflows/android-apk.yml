@@ -259,10 +259,13 @@ jobs:
             if not resumed:
                 print("Minefade MainActivity stopped being resumed during the stability window.")
                 sys.exit(1)
-            fatal = re.findall(
-                r"FATAL EXCEPTION|Fatal signal|ANR in com\\.minefade\\.nativeengine|Process: com\\.minefade\\.nativeengine",
-                logcat,
+            fatal_markers = (
+                "FATAL EXCEPTION",
+                "Fatal signal",
+                "ANR in com.minefade.nativeengine",
+                "Process: com.minefade.nativeengine",
             )
+            fatal = [marker for marker in fatal_markers if marker in logcat]
             if fatal:
                 print("Minefade reported a fatal startup error:")
                 print("\\n".join(fatal))
