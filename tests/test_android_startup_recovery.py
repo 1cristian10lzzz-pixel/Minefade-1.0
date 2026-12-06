@@ -72,6 +72,9 @@ if __name__ == "__main__":
 def test_emulator_smoke_captures_diagnostics_and_allows_slow_startup():
     workflow = (ROOT / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
     assert "sleep 60" in workflow
+    assert "emulator-boot-timeout: 900" in workflow
+    assert "api-level: 34" in workflow
+    assert "-gpu swiftshader_indirect" in workflow
     assert "sleep 15" in workflow
     assert "for attempt in $(seq 1 20)" not in workflow
     assert "adb logcat -d -t 12000 > dist/emulator-logcat.txt" in workflow
@@ -83,6 +86,9 @@ def test_emulator_smoke_captures_diagnostics_and_allows_slow_startup():
     assert "com.minefade.nativeengine/.MainActivity" in smoke
     assert "pidof -s com.minefade.nativeengine" not in smoke
     assert "Upload emulator diagnostics" in workflow
+    assert "ENGINE_TIMEOUT_MS = 45000L" in MAIN
+    assert "Not enough Java heap to prepare the Minefade world" in SURFACE
+    assert "Initial mesh upload complete" in ENGINE
     assert "if: always()" in workflow
 
 
