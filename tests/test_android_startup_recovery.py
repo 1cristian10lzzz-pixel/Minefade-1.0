@@ -89,6 +89,9 @@ def test_emulator_smoke_captures_diagnostics_and_allows_slow_startup():
     assert "ENGINE_TIMEOUT_MS = 45000L" in MAIN
     assert "Not enough Java heap to prepare the Minefade world" in SURFACE
     assert "Initial mesh upload complete" in ENGINE
+    assert "getHistoricalProcessExitReasons" in MAIN
+    assert "MinefadeCrashReport" in MAIN
+    assert "getTraceInputStream" in MAIN
     assert "if: always()" in workflow
 
 
