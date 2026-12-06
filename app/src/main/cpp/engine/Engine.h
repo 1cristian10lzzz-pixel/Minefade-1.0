@@ -189,8 +189,8 @@ private:
     bool generateStructures_{true};
     int graphicsQuality_{1};
     int pendingGraphicsQuality_{1};
-    int renderDistanceChunks_{2};
-    int pendingRenderDistanceChunks_{2};
+    int renderDistanceChunks_{8};
+    int pendingRenderDistanceChunks_{8};
     bool waterWaves_{true};
     bool lavaAnimations_{true};
     bool leafWind_{true};
