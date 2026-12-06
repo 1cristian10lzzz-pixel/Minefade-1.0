@@ -115,6 +115,7 @@ public final class MainActivity extends Activity {
     private static final int FALLBACK_TAG_PERSPECTIVE = -103;
     private static final int FALLBACK_TAG_QUICKBAR_BASE = -200;
 
+    private String previousExitDiagnostic;
     private WorldManager.WorldInfo requestedWorld;
     private WorldManager.WorldInfo pendingWorldExport;
     private WorldManager worldManager;
@@ -154,6 +155,20 @@ public final class MainActivity extends Activity {
             java.util.List<ApplicationExitInfo> exits =
                     manager.getHistoricalProcessExitReasons(getPackageName(), 0, 3);
             for (ApplicationExitInfo exit : exits) {
+                final int reason = exit.getReason();
+                if (reason == ApplicationExitInfo.REASON_CRASH
+                        || reason == ApplicationExitInfo.REASON_CRASH_NATIVE
+                        || reason == ApplicationExitInfo.REASON_ANR
+                        || reason == ApplicationExitInfo.REASON_LOW_MEMORY
+                        || reason == ApplicationExitInfo.REASON_SIGNALED
+                        || reason == ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE) {
+                    previousExitDiagnostic = "La ejecución anterior terminó de forma inesperada.\n"
+                            + "Motivo Android: " + reason + "\n"
+                            + "Código de salida: " + exit.getStatus() + "\n"
+                            + "Descripción: " + exit.getDescription() + "\n"
+                            + "Fecha (ms): " + exit.getTimestamp()
+                            + "\nEtiqueta: MinefadeCrashReport";
+                }
                 android.util.Log.e("MinefadeCrashReport",
                         "Previous process exit: reason=" + exit.getReason()
                                 + " status=" + exit.getStatus()
@@ -243,6 +258,21 @@ public final class MainActivity extends Activity {
         // Deliberately do not touch NativeBridge here. The menu must still work
         // if the native library is missing on a device or an ABI is unsupported.
         showHome();
+        if (previousExitDiagnostic != null) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Diagnóstico del cierre anterior")
+                    .setMessage(previousExitDiagnostic + "\n\nCopia este texto y envíalo para identificar el fallo.")
+                    .setNegativeButton("COPIAR", (dialog, which) -> {
+                        ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                        if (clipboard != null) {
+                            clipboard.setPrimaryClip(ClipData.newPlainText(
+                                    "Minefade crash diagnostic", previousExitDiagnostic));
+                            Toast.makeText(this, "Diagnóstico copiado", Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .setPositiveButton("CERRAR", null)
+                    .show();
+        }
     }
 
     private void applyImmersiveMode() {
