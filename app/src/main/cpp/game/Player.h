@@ -184,6 +184,11 @@ public:
     bool IsStorming() const { return weatherState_ == 3; }
     float LightningFlash() const { return lightningFlash_; }
     bool LightningVisible() const { return lightningVisibleSeconds_ > 0.0f; }
+    bool ConsumeThunderEvent() noexcept {
+        const bool pending = thunderEventPending_;
+        thunderEventPending_ = false;
+        return pending;
+    }
     float WeatherClock() const { return weatherClock_; }
     void SetTimeOfDay(float value);
 private:
@@ -196,6 +201,7 @@ private:
     float lightningFlash_{0.0f};
     std::uint32_t weatherSeed_{0x4d465745u};
     std::uint8_t weatherState_{0u};
+    bool thunderEventPending_{false};
 };
 
 } // namespace minefade
