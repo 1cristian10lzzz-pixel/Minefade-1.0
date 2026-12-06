@@ -140,8 +140,8 @@ def test_surface_caves_keep_a_deep_roof_and_do_not_create_huge_exposed_voids():
     world = (CPP / "world/VoxelWorld.cpp").read_text(encoding="utf-8")
     assert "minefade_terrain_build_chunk(" in world
     assert "let cave_gate = 0.67 + fy * 0.00055" in RUST_TERRAIN
-    assert "let broad_cavern = y > 10 && y < height - 10" in RUST_TERRAIN
-    assert "let winding_tunnel = y > 7 && y < height - 6" in RUST_TERRAIN
+    assert "y > 10 && y < height - 10 && cavern > 0.70" in RUST_TERRAIN
+    assert "y > 7 && y < height - 6 && cave_a > cave_gate" in RUST_TERRAIN
     assert "let spaghetti_tunnel = y > 9 && y < height - 7" in RUST_TERRAIN
     assert "noise.ore[y as usize]" in RUST_TERRAIN
 

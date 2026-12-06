@@ -28,6 +28,8 @@ def test_cave_generation_has_broad_and_sinuous_tunnel_paths():
     assert "broad_cavern" in TERRAIN
     assert "winding_tunnel" in TERRAIN
     assert "spaghetti_tunnel" in TERRAIN
+    assert "y > 9 && y < height - 7 && cave_a > 0.58" in TERRAIN
+    assert "if generation_version <= 1" in TERRAIN
     assert "if broad_cavern || winding_tunnel || spaghetti_tunnel" in TERRAIN
 
 
