@@ -467,6 +467,9 @@ int main() {
     assert(seamWorld.SetBlock(16, 80, 8, BlockId::Air));
     seamWorld.BuildMesh(seamMesh, 8, 8, 1, nullptr, &seamRanges);
     assert(hasVerticalFaceAt(seamMesh, 16.0f, 80.0f, 81.0f, 1.0f));
+    assert(seamWorld.SetBlock(16, 80, 8, BlockId::Stone));
+    seamWorld.BuildMesh(seamMesh, 8, 8, 1, nullptr, &seamRanges);
+    assert(!hasVerticalFaceAt(seamMesh, 16.0f, 80.0f, 81.0f, 1.0f));
 
     // Repeated block removal/replacement must never leave stale faces in the
     // cached chunk mesh after hundreds of edits at a chunk boundary.
