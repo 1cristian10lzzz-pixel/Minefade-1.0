@@ -2586,7 +2586,10 @@ void Engine::HandleUiAction(const std::string& action) {
     } else if (action == "inventory") {
         inventoryVisible_ = !inventoryVisible_;
         inventoryCursorSlot_ = -1;
-        if (inventoryVisible_) RefreshInventoryUi();
+        if (inventoryVisible_) {
+            RefreshInventoryUi();
+            RefreshCraftingUi();
+        }
         craftingVisible_ = false;
         ui_.SetPanelVisible("crafting-panel", false);
         ui_.SetPanelVisible("inventory-panel", inventoryVisible_);
@@ -4227,9 +4230,8 @@ void Engine::RefreshInventoryUi() {
     }
 
     ui_.SetInventoryContents(markup);
-    // The old duplicate material list was not a second inventory: it repeated
-    // the same stacks as text and stole room from the 36 real slots.
-    ui_.SetInventoryCatalogContents({});
+    // The JEI-style recipe catalog is refreshed independently and remains
+    // visible beside the real 36-slot backpack grid.
 
     std::string equipmentMarkup;
     const std::array<const char*,4> equipmentNames{{"Casco","Pechera","Grebas","Botas"}};
@@ -4601,6 +4603,14 @@ void Engine::RefreshCraftingUi() {
             addRecipe(recipe.id, label);
         }
     }
+    std::string inventoryMarkup = markup;
+    std::size_t recipeIdPosition = 0u;
+    while ((recipeIdPosition = inventoryMarkup.find("crafting-recipe-", recipeIdPosition))
+            != std::string::npos) {
+        inventoryMarkup.replace(recipeIdPosition, 16u, "inventory-recipe-");
+        recipeIdPosition += 17u;
+    }
+    ui_.SetInventoryCatalogContents(inventoryMarkup);
     ui_.SetCraftingContents(markup);
 }
 

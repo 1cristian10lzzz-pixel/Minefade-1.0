@@ -64,3 +64,18 @@ def test_inventory_and_major_menus_use_warm_pixel_surfaces_not_black_panels():
 def test_inventory_and_crafting_use_column_layout_display_mode():
     assert 'columnPanel ? "flex" : "block"' in RML
     assert "height: auto; flex: 1; min-height: 0dp" in RML
+
+
+def test_inventory_left_column_contains_real_clickable_recipe_catalog():
+    panel = RML[RML.index('<div id="inventory-panel"'):RML.index('<div id="crafting-panel"')]
+    assert 'id="inventory-catalog"' in panel
+    assert 'class="inventory-catalog"' in panel
+    assert "SetInventoryCatalogContents(inventoryMarkup)" in ENGINE
+    assert 'inventory-recipe-' in RML
+    assert "inventoryCatalogListeners_" in RML_H
+
+
+def test_inventory_recipe_catalog_and_crafting_panel_have_separate_listener_ids():
+    assert 'inventoryMarkup.find("crafting-recipe-"' in ENGINE
+    assert 'inventoryMarkup.replace(recipeIdPosition, 16u, "inventory-recipe-")' in ENGINE
+    assert 'id="crafting-recipes"' in RML

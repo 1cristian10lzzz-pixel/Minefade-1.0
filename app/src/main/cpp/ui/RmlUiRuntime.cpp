@@ -779,6 +779,8 @@ button:active { background: #a77b48; }
   </div>
   <div class="inventory-layout" id="inventory-layout">
     <div class="inventory-left" id="inventory-left">
+      <div class="inventory-heading">RECETAS · CATÁLOGO</div>
+      <div id="inventory-catalog" class="inventory-catalog"></div>
       <div class="inventory-heading">EQUIPO</div>
       <div class="inventory-equipment" id="equipment-items"></div>
       <div class="inventory-actions"><button id="eat">Comer</button></div>
@@ -1234,6 +1236,24 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
 .crafting-side-tip { color:#48633b; font-size:8dp; text-align:center; margin-top:12dp; }
 #minimap { box-shadow:0dp 3dp 9dp #00000055; }
 #minimap-grid { border:1dp #f5f0e7; }
+
+
+/* The JEI-style recipe catalog shares the left column with equipment. */
+.inventory-left { width:42%; flex:0 0 42%; }
+.inventory-right { width:58%; flex:1 1 58%; }
+.inventory-catalog {
+  display:flex; flex-direction:column; flex:1 1 auto; min-height:0dp;
+  overflow-y:auto; gap:4dp; padding:4dp 1dp;
+  background:#d6bd98; border:1dp #92724c; border-radius:6dp;
+}
+#inventory-catalog button {
+  width:100%; min-height:38dp; padding:4dp;
+  color:#392918; background:#f0e2c9; border:1dp #92724c;
+  border-radius:5dp; font-size:8dp;
+}
+#inventory-catalog .recipe-category { color:#60462e; border-bottom-color:#92724c; }
+#inventory-catalog .recipe-craftable { border-color:#63834c; background:#e0edc8; }
+#inventory-catalog .recipe-unavailable { opacity:0.82; }
 
 </style>
 </head>
@@ -1875,8 +1895,19 @@ void RmlUiRuntime::SetEquipmentContents(const std::string& markup) {
 
 void RmlUiRuntime::SetInventoryCatalogContents(const std::string& markup) {
     if (document_ == nullptr) return;
-    if (Rml::Element* element = document_->GetElementById("inventory-catalog"))
-        element->SetInnerRML(markup);
+    Rml::Element* container = document_->GetElementById("inventory-catalog");
+    if (container == nullptr) return;
+    container->SetInnerRML(markup);
+    inventoryCatalogListeners_.clear();
+    for (int index = 0; index < 128; ++index) {
+        const std::string elementId = "inventory-recipe-" + std::to_string(index);
+        Rml::Element* element = document_->GetElementById(elementId);
+        if (element == nullptr) continue;
+        const std::string action = element->GetAttribute<Rml::String>("data-action", "");
+        if (action.empty()) continue;
+        inventoryCatalogListeners_.push_back(std::make_unique<ActionListener>(callback_, action));
+        element->AddEventListener("click", inventoryCatalogListeners_.back().get());
+    }
 }
 
 void RmlUiRuntime::SetModResourceRoots(
