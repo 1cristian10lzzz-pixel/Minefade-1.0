@@ -48,6 +48,8 @@ public final class MainActivity extends Activity {
     private SoundEffects soundEffects;
     private LanMultiplayerService lanMultiplayer;
     private FrameLayout loadingOverlay;
+    private ProgressBar loadingProgress;
+    private TextView loadingProgressLabel;
     private FrameLayout gameContainer;
     private FrameLayout fallbackOverlay;
     private final TextView[] fallbackQuickbarSlots = new TextView[9];
@@ -212,6 +214,8 @@ public final class MainActivity extends Activity {
         }
         engineReady = false;
         loadingOverlay = null;
+        loadingProgress = null;
+        loadingProgressLabel = null;
         surfaceView = null;
         gameContainer = null;
         fallbackOverlay = null;
@@ -330,7 +334,12 @@ public final class MainActivity extends Activity {
                 gameMode, allowCheats, starterChest, flatWorld, difficulty, generateStructures,
                 multiplayer ? lanMultiplayer : null,
                 new MinefadeSurfaceView.InitializationListener() {
+                    @Override public void onEngineProgress(String stage, int completed, int total) {
+                        updateLoadingProgress(stage, completed, total);
+                    }
+
                     @Override public void onEngineReady() {
+                        updateLoadingProgress("Mundo listo", 3, 3);
                         engineReady = true;
                         mainHandler.removeCallbacks(engineTimeout);
                         mainHandler.postDelayed(exitPoll, 200L);
@@ -1371,11 +1380,13 @@ public final class MainActivity extends Activity {
         card.setBackground(cardBg);
         card.setElevation(dp(8));
 
-        ProgressBar spinner = new ProgressBar(this);
-        spinner.setIndeterminate(true);
-        LinearLayout.LayoutParams spinnerParams = new LinearLayout.LayoutParams(dp(38), dp(38));
-        spinnerParams.bottomMargin = dp(12);
-        card.addView(spinner, spinnerParams);
+        loadingProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        loadingProgress.setIndeterminate(false);
+        loadingProgress.setMax(3);
+        loadingProgress.setProgress(0);
+        LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(-1, dp(7));
+        progressParams.bottomMargin = dp(12);
+        card.addView(loadingProgress, progressParams);
 
         TextView titleView = statusText(title, 14, 0xffffffff, true);
         titleView.setGravity(Gravity.CENTER);
@@ -1385,6 +1396,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(-1, -2);
         detailParams.topMargin = dp(7);
         card.addView(detailView, detailParams);
+        loadingProgressLabel = detailView;
 
         FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
                 Math.min(getResources().getDisplayMetrics().widthPixels - dp(40), dp(420)),
@@ -1393,6 +1405,15 @@ public final class MainActivity extends Activity {
         loadingOverlay = overlay;
         root.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
         root.bringChildToFront(overlay);
+    }
+
+    private void updateLoadingProgress(String stage, int completed, int total) {
+        if (loadingOverlay == null || loadingProgress == null || loadingProgressLabel == null) return;
+        final int safeTotal = Math.max(1, total);
+        final int safeCompleted = Math.max(0, Math.min(safeTotal, completed));
+        loadingProgress.setMax(safeTotal);
+        loadingProgress.setProgress(safeCompleted);
+        loadingProgressLabel.setText(stage + " · " + safeCompleted + "/" + safeTotal);
     }
 
     private void showEngineError(String title, String detail) {
