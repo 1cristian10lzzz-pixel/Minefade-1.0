@@ -112,7 +112,7 @@ Se toman conceptos de interacción y arquitectura; no se copian código, textura
 - El catálogo de recetas también se muestra en el panel de inventario.
 - Las recetas tienen marcadores de favorito y un filtro de favoritos.
 - Los favoritos se guardan en un sidecar por mundo (`.favorites`) y no modifican el formato MFVOX.
-- El botón de preparación rellena una cuadrícula visual 3×3 con iconos y cantidades. Es una vista previa asistida: no mueve ni consume objetos; fabricar sigue usando la transacción del inventario existente.
+- El botón de transferencia retira ingredientes de la mochila mediante una copia transaccional del inventario y los coloca en nueve casillas reales del taller. La receta solo fabrica si la cuadrícula coincide exactamente con sus ingredientes.
 - Los controles de favorito/preparación detienen la propagación del clic para evitar fabricar accidentalmente al pulsarlos.
 
 La validación visual final debe comprobar que el catálogo y las 36 casillas caben correctamente en teléfonos estrechos y que la persistencia de favoritos funciona al reabrir el mundo.
