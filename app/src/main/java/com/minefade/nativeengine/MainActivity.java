@@ -1,6 +1,8 @@
 package com.minefade.nativeengine;
 
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.ApplicationExitInfo;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
@@ -9,6 +11,7 @@ import android.app.AlertDialog;
 import android.text.InputType;
 import android.widget.EditText;
 import android.os.Bundle;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.graphics.Color;
@@ -140,9 +143,47 @@ public final class MainActivity extends Activity {
         }
     };
 
+    private void logPreviousProcessExit() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
+        ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        if (manager == null) return;
+        try {
+            java.util.List<ApplicationExitInfo> exits =
+                    manager.getHistoricalProcessExitReasons(getPackageName(), 0, 3);
+            for (ApplicationExitInfo exit : exits) {
+                android.util.Log.e("MinefadeCrashReport",
+                        "Previous process exit: reason=" + exit.getReason()
+                                + " status=" + exit.getStatus()
+                                + " importance=" + exit.getImportance()
+                                + " timestamp=" + exit.getTimestamp()
+                                + " description=" + exit.getDescription());
+                // Native crash traces are supplied by Android for some exit reasons.
+                // Keep the log bounded so a damaged device cannot flood logcat.
+                try (java.io.InputStream trace = exit.getTraceInputStream()) {
+                    if (trace != null) {
+                        byte[] buffer = new byte[8192];
+                        int total = 0;
+                        int read;
+                        while (total < 65536 && (read = trace.read(buffer, 0,
+                                Math.min(buffer.length, 65536 - total))) > 0) {
+                            android.util.Log.e("MinefadeCrashReport", new String(buffer, 0, read,
+                                    java.nio.charset.StandardCharsets.UTF_8));
+                            total += read;
+                        }
+                    }
+                } catch (Exception traceError) {
+                    android.util.Log.w("MinefadeCrashReport", "Previous exit trace unavailable", traceError);
+                }
+            }
+        } catch (RuntimeException error) {
+            android.util.Log.w("MinefadeCrashReport", "Could not read Android process exit history", error);
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        logPreviousProcessExit();
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setBackgroundDrawable(new GradientDrawable(
