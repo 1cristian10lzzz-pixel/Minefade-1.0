@@ -149,7 +149,7 @@ def test_surface_caves_keep_a_deep_roof_and_do_not_create_huge_exposed_voids():
 
 def test_world_spawn_mesh_is_ready_before_first_visible_frame():
     engine = (CPP / "engine/Engine.cpp").read_text(encoding="utf-8")
-    assert "Build the spawn chunk synchronously" in engine
+    assert "Build only the spawn chunk synchronously" in engine
     assert "0, nullptr, nullptr, 0u, false" in engine
 
 
