@@ -70,6 +70,16 @@ def test_legacy_world_generator_version_one_is_preserved_for_future_chunks():
     assert "else { sample_column_v2(seed, x, z, flat) }" in TERRAIN
 
 
+def test_generator_v3_places_new_landmarks_without_changing_v1_v2_sampling():
+    assert "generationVersion_ >= 3u" in WORLD_CPP
+    assert "landmarkHash(0x544f5745u)" in WORLD_CPP
+    assert "landmarkHash(0x57454c4cu)" in WORLD_CPP
+    assert "landmarkHash(0x534e4f57u)" in WORLD_CPP
+    assert "validSite(5, 11, 5, 11)" in WORLD_CPP
+    assert "kCurrentGenerationVersion = 3u" in WORLD_H
+    assert "sample_column_v1" in TERRAIN and "sample_column_v2" in TERRAIN
+
+
 def test_cpp_smoke_tests_pass_saved_generator_versions_to_rust_ffi():
     smoke = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
     assert "0x4D464445u, -1, 2, 2u, 0u" in smoke
