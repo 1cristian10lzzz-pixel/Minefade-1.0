@@ -4768,7 +4768,8 @@ bool Engine::SaveInventoryFavorites() const {
     const std::filesystem::path path(storagePath_ + ".favorites");
     const std::filesystem::path temporary(path.string() + ".tmp");
     std::error_code error;
-    if (std::filesystem::is_symlink(path, error) || error) return false;
+    const bool targetExists = std::filesystem::exists(path, error);
+    if (error || (targetExists && std::filesystem::is_symlink(path, error)) || error) return false;
     {
         std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
         if (!output) return false;
