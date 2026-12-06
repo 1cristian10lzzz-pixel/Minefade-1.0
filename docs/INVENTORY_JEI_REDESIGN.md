@@ -105,3 +105,14 @@ JEI actual documenta las acciones de recetas/usos, overlay de catálogo, búsque
 - EMI/JEI/REI, ejemplo de catálogo no intrusivo y búsqueda bajo demanda: https://www.curseforge.com/minecraft/mc-mods/distraction-free-recipes
 
 Se toman conceptos de interacción y arquitectura; no se copian código, texturas, iconos ni recursos protegidos.
+
+
+## Implementación añadida en la rama 1.0.4
+
+- El catálogo de recetas también se muestra en el panel de inventario.
+- Las recetas tienen marcadores de favorito y un filtro de favoritos.
+- Los favoritos se guardan en un sidecar por mundo (`.favorites`) y no modifican el formato MFVOX.
+- El botón de preparación rellena una cuadrícula visual 3×3 con iconos y cantidades. Es una vista previa asistida: no mueve ni consume objetos; fabricar sigue usando la transacción del inventario existente.
+- Los controles de favorito/preparación detienen la propagación del clic para evitar fabricar accidentalmente al pulsarlos.
+
+La validación visual final debe comprobar que el catálogo y las 36 casillas caben correctamente en teléfonos estrechos y que la persistencia de favoritos funciona al reabrir el mundo.
