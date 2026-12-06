@@ -2739,10 +2739,10 @@ void Engine::HandleUiAction(const std::string& action) {
         ui_.SetCraftingFavoritesOnly(craftingFavoritesOnly_);
         RefreshCraftingUi();
     } else if (action.rfind("transfer-recipe:", 0) == 0) {
+        if (!ReturnCraftingInputs()) return;
         craftingInputRecipe_ = action.substr(16);
         craftingTransferPending_ = true;
         RefreshCraftingUi();
-        ui_.SetChatMessage("Ingredientes transferidos al taller. Se consumen al fabricar.");
     } else if (action == "craft-search") {
         craftingSearch_ = ui_.GetCraftingSearchValue();
         RefreshCraftingUi();
@@ -4777,6 +4777,7 @@ void Engine::RefreshCraftingUi() {
         }
         if (valid && required.size() <= craftingInputSlots_.size()) {
             inventory_ = stagedInventory;
+            ui_.SetChatMessage("Ingredientes transferidos al taller. Se consumen al fabricar.");
             craftingInputSlots_.fill(0u);
             std::size_t slot = 0u;
             for (const auto& item : required)
