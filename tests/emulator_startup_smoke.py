@@ -46,7 +46,7 @@ if MODE == "stability":
     )
     fatal = [marker for marker in fatal_markers if marker in logcat]
     app_pid = PID_FILE.read_text(encoding="utf-8", errors="replace").strip().split()[0]
-    if re.search(rf"Fatal signal[^\\n]*\\bpid[= ]{re.escape(app_pid)}\\b", logcat):
+    if re.search(rf"Fatal signal.*?pid[= ]{re.escape(app_pid)}\b", logcat):
         fatal.append("Fatal signal in Minefade process")
     if "FATAL EXCEPTION" in logcat:
         lines = logcat.splitlines()
