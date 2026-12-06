@@ -235,6 +235,8 @@ private:
     int generationWindowCenterX_{0};
     int generationWindowCenterZ_{0};
     int generationWindowRadius_{-1};
+    int generationWindowDirectionX_{0};
+    int generationWindowDirectionZ_{0};
     struct ChunkJob {
         std::pair<int, int> key;
         std::uint64_t requestEpoch{0};
