@@ -19,6 +19,8 @@ def test_render_distance_is_two_to_sixteen_chunks_everywhere():
     assert WORLD.count("std::clamp(radiusInChunks,0,16)") == 1
     assert "float forwardX = 0.0f, float forwardZ = 0.0f" in (ROOT / "app/src/main/cpp/world/VoxelWorld.h").read_text(encoding="utf-8")
     assert "const float aheadA" in WORLD and "return aheadA > aheadB" in WORLD
+    assert "generationWindowDirectionX_" in WORLD and "generationWindowDirectionZ_" in WORLD
+    assert "Eight-way heading quantisation" in WORLD
     assert "player_.Forward().x, player_.Forward().z" in ENGINE
     assert "frameTimeSampleCount_ >= 12u" in ENGINE
     assert "recentP95Ms >= 30.0f" in ENGINE
