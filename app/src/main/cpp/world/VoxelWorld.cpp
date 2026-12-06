@@ -1092,7 +1092,8 @@ void VoxelWorld::StartNextChunkJob() {
     }
 }
 
-void VoxelWorld::RequestGenerateAround(int worldX, int worldZ, int radiusInChunks) {
+void VoxelWorld::RequestGenerateAround(int worldX, int worldZ, int radiusInChunks,
+                                         float forwardX, float forwardZ) {
     const int centerX = FloorDiv(worldX, kChunkSize);
     const int centerZ = FloorDiv(worldZ, kChunkSize);
     radiusInChunks = std::clamp(radiusInChunks, 0, 16);
@@ -1131,10 +1132,25 @@ void VoxelWorld::RequestGenerateAround(int worldX, int worldZ, int radiusInChunk
             missing.push_back(key);
         }
     }
-    std::sort(missing.begin(), missing.end(), [centerX, centerZ](const auto& a, const auto& b) {
+    const float forwardLength = std::sqrt(forwardX * forwardX + forwardZ * forwardZ);
+    if (std::isfinite(forwardLength) && forwardLength > 0.0001f) {
+        forwardX /= forwardLength;
+        forwardZ /= forwardLength;
+    } else {
+        forwardX = 0.0f;
+        forwardZ = 0.0f;
+    }
+    std::sort(missing.begin(), missing.end(), [centerX, centerZ, forwardX, forwardZ](const auto& a, const auto& b) {
         const int da = (a.first - centerX) * (a.first - centerX) + (a.second - centerZ) * (a.second - centerZ);
         const int db = (b.first - centerX) * (b.first - centerX) + (b.second - centerZ) * (b.second - centerZ);
-        return da == db ? (a.second == b.second ? a.first < b.first : a.second < b.second) : da < db;
+        if (da != db) return da < db;
+        // Within the same distance ring, build chunks ahead of the camera first.
+        const float aheadA = static_cast<float>(a.first - centerX) * forwardX +
+                             static_cast<float>(a.second - centerZ) * forwardZ;
+        const float aheadB = static_cast<float>(b.first - centerX) * forwardX +
+                             static_cast<float>(b.second - centerZ) * forwardZ;
+        if (aheadA != aheadB) return aheadA > aheadB;
+        return a.second == b.second ? a.first < b.first : a.second < b.second;
     });
     for (const auto& key : missing) {
         generationQueue_.push_back(key);
