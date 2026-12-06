@@ -61,6 +61,7 @@ public:
     void SetMinimapShape(int shape);
     void SetMinimapVisible(bool visible);
     void SetMinimapPosition(int position);
+    void SetRenderDistanceChunks(int chunks);
     void SetMapExpanded(bool expanded);
     void ToggleMap();
     bool IsMapExpanded() const noexcept { return mapExpanded_; }
