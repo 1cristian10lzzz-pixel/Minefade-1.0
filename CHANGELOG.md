@@ -1,3 +1,10 @@
+## Minefade 1.0.6 — render distance and streaming controls
+
+- Added pause-menu controls to adjust render distance from 2 to 16 chunks.
+- Set the initial render distance to 8 chunks and clamp UI, engine and world streaming to the same supported range.
+- Expanded world generation and mesh view radius handling to 16 chunks; existing world format and block IDs remain unchanged.
+- Continued Phase 2 work conservatively: existing nearest-first generation queue, bounded workers, stale request rejection and distance-based LOD remain active. Chunk eviction and region persistence are not enabled until edited chunk data can be safely round-tripped.
+
 # Minefade — registro de cambios
 
 ## 1.0.4 — interfaz, minimapa y generación del mundo
