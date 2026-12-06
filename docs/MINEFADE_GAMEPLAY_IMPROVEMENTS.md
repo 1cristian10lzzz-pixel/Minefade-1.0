@@ -11,6 +11,7 @@ Base: `release/1.0.4-world-ui-phase1`, derivada de la Release 1.0.3. MF-003 (car
 - Barra de vida con el mismo tono rojo que el corazón.
 - Ajustes de minimapa: mostrar/ocultar, forma cuadrada/circular y cuatro posiciones.
 - Control de visibilidad de FPS desde los ajustes de pausa.
+- Inventario JEI: catálogo real de recetas clicables a la izquierda y mochila de 36 espacios en 9 columnas a la derecha.
 - Panel de crafteo dividido en catálogo a la izquierda y ayuda contextual a la derecha.
 - Nuevas variantes de sabana, taiga, llanura nevada, lagos del desierto y océanos por temperatura/profundidad.
 - Cuevas con túneles sinuosos y cámaras ampliadas, conservando el volumen de chunk actual.

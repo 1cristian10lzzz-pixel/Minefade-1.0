@@ -1227,7 +1227,7 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
 #pause-settings-panel button { flex:1 1 44%; min-width:0dp; min-height:38dp; color:#392918; background:#f0e2c9; border:1dp #92724c; border-radius:7dp; font-size:9dp; padding:6dp; }
 #pause-settings-panel button:active { background:#d6bd98; }
 .crafting-workspace { display:flex; flex-direction:row; gap:8dp; height:68%; min-height:0dp; }
-#crafting-recipes { flex:0 0 62%; width:62%; height:100%; min-height:0dp; overflow-y:auto; align-content:flex-start; background:#d6bd98; border:1dp #92724c; border-radius:7dp; padding:5dp; }
+#crafting-recipes { flex: 0 0 62%; width:62%; height:100%; min-height:0dp; overflow-y:auto; align-content:flex-start; background:#d6bd98; border:1dp #92724c; border-radius:7dp; padding:5dp; }
 #crafting-recipes button { width:48%; min-height:46dp; color:#392918; background:#f0e2c9; border-color:#92724c; }
 .crafting-side-info { flex:1; min-width:0dp; height:100%; overflow-y:auto; display:flex; flex-direction:column; align-items:center; padding:8dp; background:#ead9b9; border:1dp #92724c; border-radius:7dp; }
 .crafting-side-title { color:#62472e; font-size:11dp; font-weight:bold; text-align:center; }
