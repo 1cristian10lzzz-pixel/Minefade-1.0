@@ -468,6 +468,19 @@ int main() {
     seamWorld.BuildMesh(seamMesh, 8, 8, 1, nullptr, &seamRanges);
     assert(hasVerticalFaceAt(seamMesh, 16.0f, 80.0f, 81.0f, 1.0f));
 
+    // Repeated block removal/replacement must never leave stale faces in the
+    // cached chunk mesh after hundreds of edits at a chunk boundary.
+    for (int edit = 0; edit < 64; ++edit) {
+        assert(seamWorld.SetBlock(16, 80, 8, BlockId::Air));
+        seamWorld.BuildMesh(seamMesh, 8, 8, 1, nullptr, &seamRanges);
+        assert(hasVerticalFaceAt(seamMesh, 16.0f, 80.0f, 81.0f, 1.0f));
+        assert(!hasVerticalFaceAt(seamMesh, 16.0f, 80.0f, 81.0f, -1.0f));
+        assert(seamWorld.SetBlock(16, 80, 8, BlockId::Stone));
+        seamWorld.BuildMesh(seamMesh, 8, 8, 1, nullptr, &seamRanges);
+        assert(!hasVerticalFaceAt(seamMesh, 16.0f, 80.0f, 81.0f, 1.0f));
+        assert(!hasVerticalFaceAt(seamMesh, 16.0f, 80.0f, 81.0f, -1.0f));
+    }
+
     // Repeat the seam visibility test on the Z axis. This catches face winding
     // and halo-index mistakes that an X-only test cannot detect.
     const auto hasDepthFaceAt = [](const std::vector<WorldVertex>& vertices,
