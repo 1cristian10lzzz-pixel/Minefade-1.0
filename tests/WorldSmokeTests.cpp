@@ -358,6 +358,19 @@ int main() {
     assert(world.IsSolid(8, height, 8));
     assert(!world.IsSolid(8, height + 1, 8));
 
+    // Minimap sampling resolves the chunk once and tracks block edits through
+    // the world revision counter, without changing the save representation.
+    MinimapSurfaceSample mapSample{};
+    assert(world.GetMinimapSurfaceSample(8, 8, mapSample));
+    assert(mapSample.height == world.GetSurfaceHeight(8, 8));
+    const std::uint64_t revisionBeforeMapEdit = world.WorldRevision();
+    assert(world.SetBlock(8, mapSample.height + 1, 8, BlockId::Water));
+    assert(world.WorldRevision() > revisionBeforeMapEdit);
+    assert(world.GetMinimapSurfaceSample(8, 8, mapSample));
+    assert(mapSample.water);
+    assert(mapSample.height == world.GetSurfaceHeight(8, 8));
+
+
     assert(world.SetBlock(8, height + 5, 8, BlockId::Stone));
     Vec3 broken{};
     BlockId brokenType = BlockId::Air;
