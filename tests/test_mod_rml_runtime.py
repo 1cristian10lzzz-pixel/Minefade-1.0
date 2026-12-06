@@ -77,6 +77,11 @@ def test_pause_menu_lists_real_documents_and_engine_checks_indices():
     assert "ModContentRegistry::Instance().UiDocuments()" in ENGINE
     assert 'action.rfind("mod-ui-open:", 0u)' in ENGINE
     assert "index >= documents.size()" in ENGINE
+    assert 'id="render-distance-down"' in RUNTIME
+    assert 'id="render-distance-up"' in RUNTIME
+    assert "Ajustable de 2 a 16 chunks" in RUNTIME
+    assert "SetRenderDistanceChunks" in RUNTIME_H
+    assert "render-distance-down" in ENGINE and "render-distance-up" in ENGINE
     assert "ui_.OpenModDocument(documents[index].absolutePath)" in ENGINE
 
 
