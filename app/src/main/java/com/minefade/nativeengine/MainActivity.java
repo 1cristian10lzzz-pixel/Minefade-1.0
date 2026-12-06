@@ -1584,13 +1584,27 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-1, dp(42));
         ap.topMargin = dp(16);
         card.addView(actions, ap);
-        TextView retry = statusButton("REINTENTAR", true);
+        TextView retry = statusButton("REINTENTAR", false);
         retry.setOnClickListener(v -> startGame(requestedMultiplayer, requestedPlayerSlot, requestedWorld));
         actions.addView(retry, new LinearLayout.LayoutParams(0, -1, 1f));
+        TextView safe = statusButton("MODO SEGURO", true);
+        safe.setOnClickListener(v -> {
+            getSharedPreferences("minefade_ui", MODE_PRIVATE).edit()
+                    .putInt("graphics_quality", 0)
+                    .putInt("render_distance", 0)
+                    .putBoolean("water_waves", false)
+                    .putBoolean("contact_shadows", false)
+                    .putBoolean("lod_enabled", false)
+                    .apply();
+            startGame(requestedMultiplayer, requestedPlayerSlot, requestedWorld);
+        });
+        LinearLayout.LayoutParams safeParams = new LinearLayout.LayoutParams(0, -1, 1f);
+        safeParams.leftMargin = dp(6);
+        actions.addView(safe, safeParams);
         TextView back = statusButton("VOLVER", false);
         back.setOnClickListener(v -> showHome());
         LinearLayout.LayoutParams backParams = new LinearLayout.LayoutParams(0, -1, 1f);
-        backParams.leftMargin = dp(8);
+        backParams.leftMargin = dp(6);
         actions.addView(back, backParams);
 
         FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
