@@ -2284,7 +2284,8 @@ bool VoxelWorld::Load(const std::string& filePath,Vec3& playerPosition,
             encoded = 0u;
         }
     }
-    seed_=loadedSeed;generationVersion_=loadedGenerationVersion;chunks_=std::move(loadedChunks);chunkMeshCache_.clear();dirtyChunkMeshes_.clear();playerPosition=loadedPlayer;inventory=loadedInventory;return true;
+    // Saved chunks already contain their voxel data and must never be regenerated. Advance only the generator used for chunks created after this load.
+    seed_=loadedSeed;generationVersion_=kCurrentGenerationVersion;chunks_=std::move(loadedChunks);chunkMeshCache_.clear();dirtyChunkMeshes_.clear();playerPosition=loadedPlayer;inventory=loadedInventory;return true;
 }
 
 bool VoxelWorld::HasPendingMeshBuild(int centerWorldX, int centerWorldZ,
