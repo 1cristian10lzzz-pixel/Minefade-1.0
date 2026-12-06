@@ -17,6 +17,9 @@ def test_render_distance_is_two_to_sixteen_chunks_everywhere():
     assert "std::clamp(renderDistanceChunks_ + direction, 2, 16)" in ENGINE
     assert WORLD.count("std::clamp(radiusInChunks, 0, 16)") == 1
     assert WORLD.count("std::clamp(radiusInChunks,0,16)") == 1
+    assert "float forwardX = 0.0f, float forwardZ = 0.0f" in (ROOT / "app/src/main/cpp/world/VoxelWorld.h").read_text(encoding="utf-8")
+    assert "const float aheadA" in WORLD and "return aheadA > aheadB" in WORLD
+    assert "player_.Forward().x, player_.Forward().z" in ENGINE
 
 
 def test_pause_menu_has_operational_increment_and_decrement_controls():
