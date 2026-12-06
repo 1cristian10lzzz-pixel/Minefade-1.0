@@ -232,6 +232,7 @@ jobs:
             mkdir -p dist
             adb shell pidof com.minefade.nativeengine > dist/emulator-pid.txt
             python3 tests/emulator_startup_smoke.py startup
+            python3 tests/emulator_world_entry_smoke.py
             sleep 15
             adb logcat -d -t 12000 > dist/emulator-logcat.txt
             adb shell dumpsys activity activities > dist/emulator-activities.txt
