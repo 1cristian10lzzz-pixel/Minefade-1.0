@@ -829,6 +829,7 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     // Load data definitions before world/save loading, so the stable namespaced
     // block IDs are already registered when MFVOX data is decoded.
     LoadEnabledMods();
+    LoadInventoryFavorites();
     std::vector<std::uint8_t> expandedModAtlas;
     int expandedModAtlasWidth = atlasWidth;
     int expandedModAtlasHeight = atlasHeight;
@@ -2722,6 +2723,23 @@ void Engine::HandleUiAction(const std::string& action) {
         CraftRecipe("wooden_sword");
     } else if (action.rfind("craft-", 0) == 0) {
         CraftRecipe(action.substr(6));
+    } else if (action.rfind("favorite-recipe:", 0) == 0) {
+        const std::string recipeId = action.substr(16);
+        if (!recipeId.empty() && recipeId.size() <= 128u) {
+            const auto found = inventoryFavorites_.find(recipeId);
+            if (found == inventoryFavorites_.end()) inventoryFavorites_.insert(recipeId);
+            else inventoryFavorites_.erase(found);
+            SaveInventoryFavorites();
+            RefreshCraftingUi();
+        }
+    } else if (action == "craft-favorites-only") {
+        craftingFavoritesOnly_ = !craftingFavoritesOnly_;
+        ui_.SetCraftingFavoritesOnly(craftingFavoritesOnly_);
+        RefreshCraftingUi();
+    } else if (action.rfind("transfer-recipe:", 0) == 0) {
+        craftingInputRecipe_ = action.substr(16);
+        RefreshCraftingUi();
+        ui_.SetChatMessage("Ingredientes preparados en la cuadrícula. No se consumen hasta fabricar.");
     } else if (action == "craft-search") {
         craftingSearch_ = ui_.GetCraftingSearchValue();
         RefreshCraftingUi();
@@ -4555,6 +4573,7 @@ void Engine::RefreshCraftingUi() {
     };
     const auto addRecipe = [&](const std::string& recipe, const std::string& label) {
         if (craftingFilter_ != 0 && craftingFilter_ != recipeCategory) return;
+        if (craftingFavoritesOnly_ && inventoryFavorites_.find(recipe) == inventoryFavorites_.end()) return;
         const std::uint16_t outputId = recipeOutputId(recipe);
         const std::vector<Ingredient> ingredients = recipeIngredients(recipe);
         bool craftable = outputId > 0u && !ingredients.empty() && hasRequiredStation(recipe);
@@ -4570,9 +4589,10 @@ void Engine::RefreshCraftingUi() {
         if (!craftingSearch_.empty() && searchable.find(lower(craftingSearch_)) == std::string::npos)
             return;
 
+        const int recipeIndex = index++;
         markup += "<button class='craft-recipe-card ";
         markup += craftable ? "recipe-craftable" : "recipe-unavailable";
-        markup += "' id='crafting-recipe-" + std::to_string(index++) +
+        markup += "' id='crafting-recipe-" + std::to_string(recipeIndex) +
             "' data-action='craft-" + escapeMarkup(recipe) + "'>";
         std::uint16_t outputCount = recipeOutputCount(recipe);
         if (const ModRecipeDefinition* mod = ModContentRegistry::Instance().FindRecipe(recipe))
@@ -4601,7 +4621,14 @@ void Engine::RefreshCraftingUi() {
         else
             markup += "<span class='craft-recipe-status'>" +
                 std::string(craftable ? "LISTA" : "FALTAN RECURSOS") + "</span>";
-        markup += "</span></span></button>";
+        markup += "</span></span><span class='craft-recipe-tools'>";
+        markup += "<span class='craft-favorite-star' id='crafting-favorite-" +
+            std::to_string(recipeIndex) + "' data-action='favorite-recipe:" +
+            escapeMarkup(recipe) + "'>";
+        markup += inventoryFavorites_.find(recipe) != inventoryFavorites_.end() ? "★" : "☆";
+        markup += "</span><span class='craft-transfer' id='crafting-transfer-" +
+            std::to_string(recipeIndex) + "' data-action='transfer-recipe:" +
+            escapeMarkup(recipe) + "'>＋</span></span></button>";
     };
 
     if (craftingFilter_ == 0 || craftingFilter_ == 1)
@@ -4680,14 +4707,83 @@ void Engine::RefreshCraftingUi() {
         }
     }
     std::string inventoryMarkup = markup;
-    std::size_t recipeIdPosition = 0u;
-    while ((recipeIdPosition = inventoryMarkup.find("crafting-recipe-", recipeIdPosition))
-            != std::string::npos) {
-        inventoryMarkup.replace(recipeIdPosition, 16u, "inventory-recipe-");
-        recipeIdPosition += 17u;
-    }
+    const auto replaceAll = [](std::string& value, const std::string& from, const std::string& to) {
+        std::size_t position = 0u;
+        while ((position = value.find(from, position)) != std::string::npos) {
+            value.replace(position, from.size(), to);
+            position += to.size();
+        }
+    };
+    replaceAll(inventoryMarkup, "crafting-recipe-", "inventory-recipe-");
+    replaceAll(inventoryMarkup, "crafting-favorite-", "inventory-favorite-");
+    replaceAll(inventoryMarkup, "crafting-transfer-", "inventory-transfer-");
     ui_.SetInventoryCatalogContents(inventoryMarkup);
     ui_.SetCraftingContents(markup);
+
+    std::string inputMarkup;
+    if (!craftingInputRecipe_.empty()) {
+        const auto preview = recipeIngredients(craftingInputRecipe_);
+        for (std::size_t slot = 0u; slot < 9u; ++slot) {
+            inputMarkup += "<div class='craft-input-slot'>";
+            if (slot < preview.size()) {
+                const auto itemId = preview[slot].first;
+                const auto* item = GetBlockDefinition(static_cast<BlockId>(itemId));
+                inputMarkup += "<img src='minefade://block/" + std::to_string(itemId) + "'/>";
+                inputMarkup += "<span>×" + std::to_string(preview[slot].second) + "</span>";
+                if (item != nullptr) inputMarkup += "<i>" + escapeMarkup(item->nameEs) + "</i>";
+            }
+            inputMarkup += "</div>";
+        }
+    } else {
+        for (int slot = 0; slot < 9; ++slot) inputMarkup += "<div class='craft-input-slot'></div>";
+    }
+    ui_.SetCraftingInputContents(inputMarkup);
+}
+
+void Engine::LoadInventoryFavorites() {
+    inventoryFavorites_.clear();
+    if (storagePath_.empty()) return;
+    const std::filesystem::path path(storagePath_ + ".favorites");
+    std::error_code error;
+    const auto status = std::filesystem::symlink_status(path, error);
+    if (error || std::filesystem::is_symlink(status) ||
+        !std::filesystem::is_regular_file(status)) return;
+    const auto size = std::filesystem::file_size(path, error);
+    if (error || size == 0u || size > 32u * 1024u) return;
+    std::ifstream input(path, std::ios::binary);
+    std::string line;
+    if (!std::getline(input, line) || line != "MFFAV1") return;
+    while (std::getline(input, line) && inventoryFavorites_.size() < 256u) {
+        if (line.empty() || line.size() > 128u) continue;
+        const bool valid = std::all_of(line.begin(), line.end(), [](unsigned char c) {
+            return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+                   c == '_' || c == '-' || c == '.' || c == ':';
+        });
+        if (valid) inventoryFavorites_.insert(line);
+    }
+}
+
+bool Engine::SaveInventoryFavorites() const {
+    if (storagePath_.empty()) return false;
+    const std::filesystem::path path(storagePath_ + ".favorites");
+    const std::filesystem::path temporary(path.string() + ".tmp");
+    std::error_code error;
+    if (std::filesystem::is_symlink(path, error) || error) return false;
+    {
+        std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
+        if (!output) return false;
+        output << "MFFAV1\n";
+        std::size_t written = 0u;
+        for (const std::string& id : inventoryFavorites_) {
+            if (written++ >= 256u) break;
+            output << id << '\n';
+        }
+        output.flush();
+        if (!output) { output.close(); std::filesystem::remove(temporary, error); return false; }
+    }
+    std::filesystem::rename(temporary, path, error);
+    if (error) { std::filesystem::remove(temporary, error); return false; }
+    return true;
 }
 
 bool Engine::SaveWorld() {
