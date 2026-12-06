@@ -1252,16 +1252,60 @@ void EnvironmentSystem::SetTimeOfDay(float value) {
 }
 
 void EnvironmentSystem::Update(float deltaSeconds) {
+    const float dt = std::clamp(deltaSeconds, 0.0f, 0.25f);
     MfEnvironmentState state{timeOfDay_, daylight_};
-    minefade_environment_update(&state, deltaSeconds);
+    minefade_environment_update(&state, dt);
     timeOfDay_ = state.time_of_day;
     daylight_ = state.daylight;
+
+    weatherClock_ += dt;
+    weatherChangeTimer_ -= dt;
+    lightningVisibleSeconds_ = std::max(0.0f, lightningVisibleSeconds_ - dt);
+    lightningFlash_ = std::max(0.0f, lightningFlash_ - dt * 4.8f);
+    if (weatherChangeTimer_ <= 0.0f) {
+        // Xorshift keeps the weather independent from entity/world generation.
+        weatherSeed_ ^= weatherSeed_ << 13u;
+        weatherSeed_ ^= weatherSeed_ >> 17u;
+        weatherSeed_ ^= weatherSeed_ << 5u;
+        const std::uint32_t roll = weatherSeed_ % 100u;
+        weatherState_ = roll < 52u ? 0u : (roll < 78u ? 1u : (roll < 94u ? 2u : 3u));
+        weatherChangeTimer_ = 120.0f + static_cast<float>((weatherSeed_ >> 8u) % 181u);
+        if (weatherState_ == 3u) lightningCountdown_ = 7.0f + static_cast<float>((weatherSeed_ >> 16u) % 12u);
+    }
+    if (weatherState_ == 3u) {
+        lightningCountdown_ -= dt;
+        if (lightningCountdown_ <= 0.0f) {
+            lightningVisibleSeconds_ = 0.34f;
+            lightningFlash_ = 1.0f;
+            weatherSeed_ ^= weatherSeed_ << 13u;
+            weatherSeed_ ^= weatherSeed_ >> 17u;
+            weatherSeed_ ^= weatherSeed_ << 5u;
+            lightningCountdown_ = 8.0f + static_cast<float>(weatherSeed_ % 15u);
+        }
+    } else {
+        lightningVisibleSeconds_ = 0.0f;
+        lightningFlash_ = 0.0f;
+    }
+}
+
+float EnvironmentSystem::CloudCoverage() const {
+    switch (weatherState_) {
+        case 1u: return 0.48f;
+        case 2u: return 0.72f;
+        case 3u: return 0.94f;
+        default: return 0.12f;
+    }
 }
 
 std::array<float, 3> EnvironmentSystem::SkyColor() const {
     const MfEnvironmentState state{timeOfDay_, daylight_};
     std::array<float,3> colour{};
     minefade_environment_sky_color(&state, colour.data());
+    const float shade = 1.0f - CloudCoverage() * 0.27f;
+    for (float& channel : colour) {
+        channel *= shade;
+        channel = channel + (1.0f - channel) * lightningFlash_ * 0.82f;
+    }
     return colour;
 }
 
@@ -1272,4 +1316,3 @@ std::array<float, 3> EnvironmentSystem::SunDirection() const {
     return direction;
 }
 
-} // namespace minefade
