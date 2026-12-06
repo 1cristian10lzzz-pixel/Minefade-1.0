@@ -25,10 +25,14 @@ def test_recipe_catalog_has_favorite_and_assisted_transfer_actions():
     assert "inventory-transfer-" in RML
 
 
-def test_transfer_preview_does_not_consume_items_until_crafting():
-    assert "craftingInputRecipe_" in ENGINE_H
+def test_transfer_moves_real_items_into_grid_and_returns_them_if_cancelled():
+    assert "craftingInputSlots_" in ENGINE_H
+    assert "craftingTransferPending_" in ENGINE_H
+    assert "stagedInventory.ConsumeItem(item.first" in ENGINE
+    assert "ReturnCraftingInputs()" in ENGINE
+    assert "stagedInventory.Add(itemId, count)" in ENGINE
+    assert "required != supplied" in ENGINE
     assert "SetCraftingInputContents(inputMarkup)" in ENGINE
-    assert "No se consumen hasta fabricar" in ENGINE
     assert "crafting-input-grid" in RML
 
 
