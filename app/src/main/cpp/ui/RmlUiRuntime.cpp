@@ -1356,6 +1356,10 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
     AttachAction("toggle-shadows", "toggle-shadows");
     AttachAction("toggle-rain", "toggle-rain");
     AttachAction("toggle-animations", "toggle-animations");
+    AttachAction("toggle-minimap", "toggle-minimap");
+    AttachAction("map-shape", "map-shape");
+    AttachAction("map-position", "map-position");
+    AttachAction("toggle-stats", "toggle-stats");
     AttachAction("craft-filter-all", "craft-filter-all");
     AttachAction("craft-filter-basic", "craft-filter-basic");
     AttachAction("craft-filter-building", "craft-filter-building");
