@@ -184,26 +184,26 @@ jobs:
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee dist/signature-verification.txt
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$APK" > dist/apk-badging.txt
           grep -q "package: name='com.minefade.nativeengine'" dist/apk-badging.txt
-          grep -q "versionCode='45'" dist/apk-badging.txt
-          grep -q "versionName='1.0.7'" dist/apk-badging.txt
+          grep -q "versionCode='46'" dist/apk-badging.txt
+          grep -q "versionName='1.0.8'" dist/apk-badging.txt
           if [[ "$BUILD_KIND" == "release" ]] && grep -q "application-debuggable" dist/apk-badging.txt; then
             echo "::error::Release APK is marked debuggable."
             exit 1
           fi
           echo "$BUILD_KIND" > dist/build-type.txt
           if [[ "$BUILD_KIND" == "release" ]]; then
-            cp "$APK" dist/Minefade-1.0.7-release.apk
-            sha256sum dist/Minefade-1.0.7-release.apk > dist/SHA256SUMS.txt
+            cp "$APK" dist/Minefade-1.0.8-release.apk
+            sha256sum dist/Minefade-1.0.8-release.apk > dist/SHA256SUMS.txt
           else
-            cp "$APK" dist/Minefade-1.0.7-validation.apk
-            sha256sum dist/Minefade-1.0.7-validation.apk > dist/SHA256SUMS.txt
+            cp "$APK" dist/Minefade-1.0.8-validation.apk
+            sha256sum dist/Minefade-1.0.8-validation.apk > dist/SHA256SUMS.txt
           fi
 
       - name: Upload signed Release APK artifact only
         if: startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.0.7-SIGNED-RELEASE
+          name: Minefade-1.0.8-SIGNED-RELEASE
           path: dist/*
           if-no-files-found: error
           retention-days: 90
@@ -216,12 +216,16 @@ jobs:
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 35
+          api-level: 34
           arch: x86_64
           target: google_apis
-          profile: pixel_6
+          profile: pixel_2
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -memory 2048 -cores 2
           disable-animations: true
           script: |
+            mkdir -p dist
+            adb wait-for-device
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am force-stop com.minefade.nativeengine || true
             adb shell am start -n com.minefade.nativeengine/.MainActivity
@@ -243,9 +247,9 @@ jobs:
         if: success() && !startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.0.7-VALIDATED-APK
+          name: Minefade-1.0.8-VALIDATED-APK
           path: |
-            dist/Minefade-1.0.7-validation.apk
+            dist/Minefade-1.0.8-validation.apk
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
             dist/apk-badging.txt
@@ -256,7 +260,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Minefade-1.0.7-emulator-diagnostics
+          name: Minefade-1.0.8-emulator-diagnostics
           path: dist/emulator-*.txt
           if-no-files-found: warn
           retention-days: 14
@@ -272,27 +276,27 @@ jobs:
       - name: Download signed APK
         uses: actions/download-artifact@v7
         with:
-          name: Minefade-1.0.7-SIGNED-RELEASE
+          name: Minefade-1.0.8-SIGNED-RELEASE
           path: dist
 
       - name: Create draft release
         uses: softprops/action-gh-release@v3
         with:
-          name: Minefade 1.0.7
-          tag_name: v1.0.7
+          name: Minefade 1.0.8
+          tag_name: v1.0.8
           target_commitish: ${{ github.sha }}
           draft: true
           prerelease: true
           files: |
-            dist/Minefade-1.0.7-release.apk
+            dist/Minefade-1.0.8-release.apk
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
           body: |
-            Minefade 1.0.7 — actualización de rendimiento, minimapa y generación del mundo.
+            Minefade 1.0.8 — recuperación de inicio de mundos, carga inicial más ligera y diagnóstico Android.
 
             Application ID: com.minefade.nativeengine
-            versionCode: 45
-            versionName: 1.0.7
+            versionCode: 46
+            versionName: 1.0.8
             ABI: arm64-v8a + armeabi-v7a
 
             APK Release verificada por apksigner. Mantén la misma clave privada para las próximas actualizaciones. La publicación permanece como borrador hasta completar la validación física de instalación, arranque y guardado.
