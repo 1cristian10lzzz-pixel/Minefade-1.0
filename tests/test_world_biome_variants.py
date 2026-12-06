@@ -58,7 +58,7 @@ def test_fps_visibility_toggle_and_wordmark_are_present():
 
 def test_legacy_world_generator_version_one_is_preserved_for_future_chunks():
     assert "fn sample_column_v1(" in TERRAIN
-    assert "sample_column_for_version(seed, x, z, flat, generation_version)" in TERRAIN
+    assert "fn sample_column_for_version(seed: u32, x: i32, z: i32, flat: bool, generation_version: u32)" in TERRAIN
     assert "if generation_version <= 1" in TERRAIN
     assert "loadedGenerationVersion=version4?kCurrentGenerationVersion:1u" in WORLD_CPP
     assert "kCurrentGenerationVersion = 2u" in WORLD_H
