@@ -1277,6 +1277,7 @@ void EnvironmentSystem::Update(float deltaSeconds) {
         if (lightningCountdown_ <= 0.0f) {
             lightningVisibleSeconds_ = 0.34f;
             lightningFlash_ = 1.0f;
+            thunderEventPending_ = true;
             weatherSeed_ ^= weatherSeed_ << 13u;
             weatherSeed_ ^= weatherSeed_ >> 17u;
             weatherSeed_ ^= weatherSeed_ << 5u;
