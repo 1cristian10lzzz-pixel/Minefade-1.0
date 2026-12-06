@@ -1002,13 +1002,13 @@ mod tests {
         }
         assert_eq!(unsafe {
             minefade_terrain_place_vegetation(
-                42, 0, 0, 2, columns.as_ptr(), COLUMN_COUNT as u32,
+                42, 0, 0, columns.as_ptr(), COLUMN_COUNT as u32,
                 first.as_mut_ptr(), BLOCK_COUNT as u32,
             )
         }, 1);
         assert_eq!(unsafe {
             minefade_terrain_place_vegetation(
-                42, 0, 0, 2, columns.as_ptr(), COLUMN_COUNT as u32,
+                42, 0, 0, columns.as_ptr(), COLUMN_COUNT as u32,
                 second.as_mut_ptr(), BLOCK_COUNT as u32,
             )
         }, 1);
@@ -1023,7 +1023,7 @@ mod tests {
         let mut blocks = vec![0u16; BLOCK_COUNT];
         assert_eq!(unsafe {
             minefade_terrain_place_vegetation(
-                1, 0, 0, 2, columns.as_ptr(), 1, blocks.as_mut_ptr(), BLOCK_COUNT as u32,
+                1, 0, 0, columns.as_ptr(), 1, blocks.as_mut_ptr(), BLOCK_COUNT as u32,
             )
         }, 0);
         assert_eq!(unsafe {
@@ -1088,7 +1088,7 @@ mod tests {
         let structure_blocks = [MfTerrainStructureBlock::default(); 1];
         assert_eq!(unsafe {
             minefade_terrain_place_structures(
-                1, 0, 0, 2, columns.as_ptr(), COLUMN_COUNT as u32,
+                1, 0, 0, columns.as_ptr(), COLUMN_COUNT as u32,
                 definitions.as_ptr(), 1, structure_blocks.as_ptr(), 1,
                 blocks.as_mut_ptr(), BLOCK_COUNT as u32, 1,
             )
@@ -1118,7 +1118,7 @@ mod tests {
         }];
         assert_eq!(unsafe {
             minefade_terrain_place_structures(
-                1, 0, 0, 2, columns.as_ptr(), COLUMN_COUNT as u32,
+                1, 0, 0, columns.as_ptr(), COLUMN_COUNT as u32,
                 definitions.as_ptr(), 1, crossing_block.as_ptr(), 1,
                 blocks.as_mut_ptr(), BLOCK_COUNT as u32, 1,
             )
