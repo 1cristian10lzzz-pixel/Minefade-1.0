@@ -119,14 +119,15 @@ typedef struct MfRenderMeshBuffer {
 
 uint8_t minefade_terrain_sample_column(
     uint32_t seed, int32_t world_x, int32_t world_z,
-    uint8_t flat_world, MfTerrainColumn* output);
+    uint32_t generation_version, uint8_t flat_world, MfTerrainColumn* output);
 uint8_t minefade_terrain_generate_chunk(
-    uint32_t seed, int32_t chunk_x, int32_t chunk_z, uint8_t flat_world,
+    uint32_t seed, int32_t chunk_x, int32_t chunk_z,
+    uint32_t generation_version, uint8_t flat_world,
     MfTerrainColumn* columns, uint32_t column_capacity,
     MfTerrainNoiseColumn* noise_columns, uint32_t noise_capacity);
 
 uint8_t minefade_terrain_build_chunk(
-    uint32_t seed, int32_t chunk_x, int32_t chunk_z,
+    uint32_t seed, int32_t chunk_x, int32_t chunk_z, uint32_t generation_version,
     const MfTerrainColumn* columns, uint32_t column_capacity,
     const MfTerrainNoiseColumn* noise_columns, uint32_t noise_capacity,
     const uint16_t* custom_surface_blocks, const uint16_t* custom_filler_blocks,

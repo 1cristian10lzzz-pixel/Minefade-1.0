@@ -131,6 +131,11 @@ body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-
 .map-high { background: #8b9185; }
 .map-water { background: #326f9a; }
 .map-player { background: #d9ed94; border: 1dp #f8ffe8; border-radius: 5dp; }
+.map-sand { background: #c6a35c; }
+.map-snow { background: #d7e8ee; }
+.map-rock { background: #737c83; }
+.map-wet { background: #657d69; }
+.map-unknown { background: #1d2d3b; }
 #minimap-title { color: #dcebf5; font-size: 8dp; font-weight: bold; text-align: center; margin-bottom: 3dp; }
 #minimap-coords { margin-top: 3dp; text-align: center; color: #d4e4e9; font-size: 8dp; }
 .actions { display: flex; flex-direction: row; align-items: center; gap: 6dp; }
@@ -242,7 +247,7 @@ button:active { background: #47789b; }
 .vital-track { width: 62dp; height: 8dp; background: #0b1420; border: 1dp #8ba0b2aa; border-radius: 3dp; overflow: hidden; }
 .vital-fill { width: 100%; height: 8dp; border-radius: 2dp; transition: width 0.12s linear; }
 #vitals { position: absolute; z-index: 6; left: 50%; bottom: 72dp; width: 84%; margin-left: -42%; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 7dp; padding: 0dp; background: transparent; border: 0dp transparent; box-shadow: none; }
-#vitals-health-fill { background: #dd5964; }
+#vitals-health-fill { background: #ff5e63; }
 #vitals-hunger-fill { background: #e5a34e; }
 .vital-group { display: flex; flex-direction: row; align-items: center; gap: 1dp; white-space: nowrap; font-size: 10dp; }
 .heart-on { color: #ff5e63; } .heart-off { color: #713e4a; }
@@ -326,7 +331,7 @@ button:active { background: #765332; }
   width: 58dp; height: 8dp; background: #171412cc;
   border: 1dp #b69a75aa; border-radius: 3dp;
 }
-#vitals-health-fill { background: #e34b55; }
+#vitals-health-fill { background: #ff5e63; }
 #vitals-hunger-fill { background: #c98536; }
 #vitals-armor { display: flex; flex-direction: row; justify-content: center; gap: 2dp; }
 #vitals-level { width: 72dp; min-width: 72dp; color: #ffd18a; text-align: center; }
@@ -460,19 +465,19 @@ button:active { background: #a77b48; }
 }
 #world-map-title { color: #493523; font-size: 16dp; font-weight: bold; margin-bottom: 8dp; }
 #world-map-grid {
-  width: 180dp; height: 180dp; display: flex; flex-direction: row;
+  width: 195dp; height: 195dp; display: flex; flex-direction: row;
   flex-wrap: wrap; align-content: flex-start; gap: 1dp; overflow: hidden;
   background: #c4b08e; border: 1dp #92744f; border-radius: 7dp;
 }
-#world-map-grid .map-tile { width: 22dp; height: 22dp; }
+#world-map-grid .map-tile { width: 13dp; height: 13dp; }
 #world-map-grid .map-player { border: 2dp #fff4c4; }
 #world-map-coords { color: #4b3827; font-size: 10dp; margin: 8dp 0dp; }
 #world-map-close { min-width: 110dp; }
 
 #world-map-panel { position: absolute; z-index: 30; left: 4%; top: 6%; width: 92%; height: 88%; margin-left: 0dp; margin-top: 0dp; padding: 12dp; display: none; flex-direction: column; align-items: center; background: #e8d8bd; border: 2dp #a9875b; border-radius: 14dp; }
 #world-map-title { color: #493523; font-size: 16dp; font-weight: bold; margin-bottom: 8dp; }
-#world-map-grid { width: 180dp; height: 180dp; display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 1dp; overflow: hidden; background: #c4b08e; border: 1dp #92744f; border-radius: 7dp; }
-#world-map-grid .map-tile { width: 22dp; height: 22dp; }
+#world-map-grid { width: 195dp; height: 195dp; display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 1dp; overflow: hidden; background: #c4b08e; border: 1dp #92744f; border-radius: 7dp; }
+#world-map-grid .map-tile { width: 13dp; height: 13dp; }
 #world-map-coords { color: #4b3827; font-size: 10dp; margin: 8dp 0dp; }
 
 /* Pause menu redesign: Minecraft Java-inspired layout, keeping the existing action IDs. */
@@ -654,7 +659,23 @@ button:active { background: #a77b48; }
   background: #8a6239; border: 2dp #d8b47a; border-radius: 0dp;
   color: #fff4df; font-size: 8dp;
 }
-#inventory-catalog, #inventory-materials-heading { display: none; }
+#inventory-catalog {
+  display: flex; flex-direction: column; gap: 4dp; max-height: 190dp;
+  overflow-y: auto; padding: 3dp; background: #d8c19d; border: 1dp #9a7952;
+}
+#inventory-materials-heading { display: none; }
+.craft-recipe-tools { display:flex; flex-direction:column; gap:3dp; margin-left:3dp; }
+.craft-favorite-star, .craft-transfer {
+  min-width:22dp; min-height:20dp; display:flex; align-items:center; justify-content:center;
+  background:#f1e2c4; border:1dp #9a7952; color:#6c4b22; font-size:12dp;
+}
+.craft-transfer { color:#416b38; }
+#crafting-input-grid { display:flex; flex-direction:row; flex-wrap:wrap; gap:2dp; margin:4dp 0dp; }
+.craft-input-slot { width:30dp; height:30dp; display:flex; align-items:center; justify-content:center;
+  position:relative; background:#e9d8b8; border:1dp #9a7952; }
+.craft-input-slot img { width:22dp; height:22dp; }
+.craft-input-slot span { position:absolute; right:1dp; bottom:0dp; font-size:7dp; color:#392918; }
+.craft-input-slot i { display:none; }
 #crafting-panel { display: none; flex-direction: column; background: #e4d2b3; border: 3dp #735334; }
 .crafting-searchbar {
   display: flex; flex-direction: row; align-items: center; gap: 5dp;
@@ -669,7 +690,7 @@ button:active { background: #a77b48; }
   min-height: 30dp; padding: 3dp 7dp; background: #8a6239;
   border: 2dp #c49b66; border-radius: 0dp; color: #fff4df; font-size: 8dp;
 }
-#craft-only-available.filter-active {
+#craft-only-available.filter-active, #craft-favorites-only.filter-active {
   background: #557b45; border-color: #d5e7a5; color: #fffbe8;
 }
 #crafting-filters {
@@ -736,6 +757,10 @@ button:active { background: #a77b48; }
 }
 #minimap { background: #e0c9a2; border: 2dp #8a6842; border-radius: 0dp; }
 #minimap-title, #minimap-coords { color: #4b341e; }
+/* Keep the 36 inventory slots in four exact rows of nine at every landscape width. */
+#inventory-items { gap: 2dp; align-content: flex-start; }
+#inventory-items .inventory-row { width: 9.5%; min-width: 0dp; flex-shrink: 0; height: 42dp; padding: 1dp; }
+#inventory-items .inventory-row .inventory-icon { width: 70%; height: 70%; }
 
 </style>
 </head>
@@ -775,6 +800,8 @@ button:active { background: #a77b48; }
   </div>
   <div class="inventory-layout" id="inventory-layout">
     <div class="inventory-left" id="inventory-left">
+      <div class="inventory-heading">RECETAS · CATÁLOGO</div>
+      <div id="inventory-catalog" class="inventory-catalog"></div>
       <div class="inventory-heading">EQUIPO</div>
       <div class="inventory-equipment" id="equipment-items"></div>
       <div class="inventory-actions"><button id="eat">Comer</button></div>
@@ -796,6 +823,7 @@ button:active { background: #a77b48; }
     <input id="crafting-search" type="text" maxlength="48" placeholder="Buscar objeto o receta"/>
     <button id="craft-search">BUSCAR</button>
     <button id="craft-only-available">SOLO FABRICABLES</button>
+    <button id="craft-favorites-only">FAVORITOS</button>
   </div>
   <div id="crafting-filters" class="inventory-actions">
     <button id="craft-filter-all">Todo</button><button id="craft-filter-basic">Básico</button>
@@ -804,7 +832,15 @@ button:active { background: #a77b48; }
     <button id="craft-filter-mods">Mods</button>
   </div>
   <div class="crafting-hint">Toca una receta para fabricarla. Los ingredientes disponibles se muestran en verde.</div>
-  <div id="crafting-recipes"></div>
+  <div class="crafting-workspace">
+    <div id="crafting-recipes"></div>
+    <aside class="crafting-side-info">
+      <div class="crafting-side-title">TALLER</div>
+      <div class="crafting-side-title">CUADRÍCULA 3×3</div><div id="crafting-input-grid"></div><div class="crafting-side-mark">✦</div>
+      <div class="crafting-side-copy">Toca una receta de la lista para fabricarla. Si faltan materiales, vuelve al inventario y reúne los ingredientes necesarios.</div>
+      <div class="crafting-side-tip">Las recetas disponibles se resaltan en verde. Las que necesitan materiales adicionales permanecen visibles.</div>
+    </aside>
+  </div>
 </div>
 <div id="pause-panel" class="panel">
   <div class="pause-dim"></div>
@@ -839,7 +875,14 @@ button:active { background: #a77b48; }
   <div class="workbench-title">AJUSTES RÁPIDOS</div>
   <div class="actions"><button id="toggle-water">Ondas de agua</button><button id="toggle-shadows">Sombras</button></div>
   <div class="actions"><button id="toggle-lod">LOD: Activar / desactivar</button><button id="toggle-rain">Lluvia</button></div>
-  <div class="actions"><button id="toggle-animations">Animaciones</button></div>
+  <div class="actions"><button id="toggle-animations">Animaciones</button><button id="toggle-stats">FPS: mostrar / ocultar</button></div>
+  <div class="actions"><button id="toggle-minimap">Minimapa: mostrar / ocultar</button><button id="map-shape">Forma: cuadrado / circular</button></div>
+  <div class="actions"><button id="map-position">Mover minimapa</button></div>
+  <div class="render-distance-control">
+    <div class="render-distance-heading">DISTANCIA DE RENDERIZADO</div>
+    <div class="render-distance-row"><button id="render-distance-down">−</button><div id="render-distance-value">8 chunks</div><button id="render-distance-up">+</button></div>
+    <div class="render-distance-note">Ajustable de 2 a 16 chunks</div>
+  </div>
   <div class="inventory-actions"><button id="pause-settings-close">Volver</button></div>
 </div>
 <div id="starter-chest-panel" class="panel">
@@ -1046,7 +1089,7 @@ std::size_t RmlUiRuntime::MemoryOnlyFileInterface::Tell(Rml::FileHandle file) {
 }
 
 void RmlUiRuntime::ActionListener::ProcessEvent(Rml::Event& event) {
-    (void)event;
+    event.StopPropagation();
     if (callback_) callback_(action_);
 }
 
@@ -1128,7 +1171,38 @@ bool RmlUiRuntime::Initialise(int width, int height, float displayDensity, Actio
         replaceStyle("right: 82dp; bottom: 65dp;", "left: 82dp; right: auto; bottom: 65dp;");
         replaceStyle("right: 24dp; bottom: 126dp;", "left: 24dp; right: auto; bottom: 126dp;");
     }
-    document_ = context_->LoadDocumentFromMemory(hudMarkup, "minefade://hud.rml");
+    document_ = nullptr;
+    // The first enabled mod in deterministic package order may replace the
+    // complete HUD. A malformed/incomplete override is closed and vanilla HUD
+    // is loaded instead; it can never leave the game without core controls.
+    for (const auto& overridePath : hudOverridePaths_) {
+        if (!fileInterface_.SetActiveRootForPath(overridePath)) continue;
+        gLastRmlLogMessage.clear();
+        Rml::ElementDocument* candidate = context_->LoadDocument(overridePath.string());
+        if (candidate == nullptr) {
+            fileInterface_.ClearActiveRoot();
+            continue;
+        }
+        const bool hasCoreControls =
+            candidate->GetElementById("quickbar") != nullptr &&
+            candidate->GetElementById("inventory-panel") != nullptr &&
+            candidate->GetElementById("pause-panel") != nullptr;
+        if (!hasCoreControls) {
+            candidate->Close();
+            fileInterface_.ClearActiveRoot();
+            __android_log_print(ANDROID_LOG_WARN, kTag,
+                "Ignoring mod HUD override without quickbar/inventory/pause core elements");
+            continue;
+        }
+        // Keep the mod root active while RmlUi lazily resolves its images and stylesheets.
+        hudOverrideActiveRoot_ = true;
+        document_ = candidate;
+        __android_log_print(ANDROID_LOG_INFO, kTag,
+            "Loaded a validated full HUD override from an enabled mod");
+        break;
+    }
+    if (document_ == nullptr)
+        document_ = context_->LoadDocumentFromMemory(hudMarkup, "minefade://hud.rml");
     if (document_ == nullptr) {
         const std::string primaryError = gLastRmlLogMessage;
         __android_log_print(ANDROID_LOG_WARN, kTag,
@@ -1183,7 +1257,7 @@ button { background-color: rgba(52, 83, 105, 0.88); border: 1dp solid rgba(220, 
 .vital-bar { display: flex; flex-direction: row; align-items: center; gap: 3dp; width: 76dp; }
 .vital-track { width: 62dp; height: 8dp; background: #0b1420; border: 1dp solid #8ba0b2; border-radius: 3dp; overflow: hidden; }
 .vital-fill { width: 100%; height: 8dp; }
-#vitals-health-fill { background: #dd5964; }
+#vitals-health-fill { background: #ff5e63; }
 #vitals-hunger-fill { background: #e5a34e; }
 #vitals-level { color: #d5f38c; font-size: 10dp; }
 #vitals-xp { width: 62dp; height: 5dp; background: #243240; border: 1dp solid #8296a5; }
@@ -1204,6 +1278,48 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
 .pad-arrow { background: #795a39dd; border-color: #d6b27e; color: #fff4e3; }
 #jump { background: #a8783d; border-color: #f2d59a; }
 #attack { background: #a45e48; border-color: #e6b59a; }
+
+/* Minefade 1.0.4: responsive workbench and live minimap preferences. */
+#pause-settings-panel { width:92%; max-width:420dp; max-height:86%; margin-left:-46%; margin-top:-43%; padding:14dp; background:#e4d2b3; border:2dp #735334; border-radius:12dp; overflow-y:auto; }
+#pause-settings-panel .workbench-title { color:#392918; font-size:15dp; font-weight:bold; padding:3dp 2dp 9dp 2dp; border-bottom:2dp #98764f; }
+#pause-settings-panel .actions { display:flex; flex-direction:row; flex-wrap:wrap; gap:6dp; margin-top:7dp; }
+#pause-settings-panel button { flex:1 1 44%; min-width:0dp; min-height:38dp; color:#392918; background:#f0e2c9; border:1dp #92724c; border-radius:7dp; font-size:9dp; padding:6dp; }
+#pause-settings-panel button:active { background:#d6bd98; }
+#pause-settings-panel .render-distance-control { margin-top:10dp; padding:8dp; background:#d5c09f; border:1dp #92724c; border-radius:8dp; }
+#pause-settings-panel .render-distance-heading { color:#392918; font-size:10dp; font-weight:bold; text-align:center; }
+#pause-settings-panel .render-distance-row { display:flex; flex-direction:row; align-items:center; justify-content:center; gap:10dp; margin-top:6dp; }
+#pause-settings-panel .render-distance-row button { flex:0 0 44dp; min-height:36dp; font-size:18dp; }
+#pause-settings-panel #render-distance-value { min-width:100dp; color:#392918; font-size:15dp; font-weight:bold; text-align:center; }
+#pause-settings-panel .render-distance-note { color:#59432d; font-size:9dp; text-align:center; margin-top:4dp; }
+.crafting-workspace { display:flex; flex-direction:row; gap:8dp; height:68%; min-height:0dp; }
+#crafting-recipes { flex: 0 0 62%; width:62%; height:100%; min-height:0dp; overflow-y:auto; align-content:flex-start; background:#d6bd98; border:1dp #92724c; border-radius:7dp; padding:5dp; }
+#crafting-recipes button { width:48%; min-height:46dp; color:#392918; background:#f0e2c9; border-color:#92724c; }
+.crafting-side-info { flex:1; min-width:0dp; height:100%; overflow-y:auto; display:flex; flex-direction:column; align-items:center; padding:8dp; background:#ead9b9; border:1dp #92724c; border-radius:7dp; }
+.crafting-side-title { color:#62472e; font-size:11dp; font-weight:bold; text-align:center; }
+.crafting-side-mark { color:#8a6842; font-size:30dp; margin:12dp 0dp; }
+.crafting-side-copy { color:#493522; font-size:9dp; line-height:1.4; text-align:center; }
+.crafting-side-tip { color:#48633b; font-size:8dp; text-align:center; margin-top:12dp; }
+#minimap { box-shadow:0dp 3dp 9dp #00000055; }
+#minimap-grid { border:1dp #f5f0e7; }
+
+
+/* The JEI-style recipe catalog shares the left column with equipment. */
+.inventory-left { min-width:0dp; display:flex; flex-direction:column; align-items:stretch; }
+.inventory-right { min-width:0dp; }
+.inventory-catalog {
+  display:flex; flex-direction:column; flex:1 1 auto; min-height:0dp;
+  overflow-y:auto; gap:4dp; padding:4dp 1dp;
+  background:#d6bd98; border:1dp #92724c; border-radius:6dp;
+}
+#inventory-catalog button {
+  width:100%; min-height:38dp; padding:4dp;
+  color:#392918; background:#f0e2c9; border:1dp #92724c;
+  border-radius:5dp; font-size:8dp;
+}
+#inventory-catalog .recipe-category { color:#60462e; border-bottom-color:#92724c; }
+#inventory-catalog .recipe-craftable { border-color:#63834c; background:#e0edc8; }
+#inventory-catalog .recipe-unavailable { opacity:0.82; }
+
 </style>
 </head>
 <body>
@@ -1296,6 +1412,7 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
     AttachAction("save-exit", "save-exit");
     AttachAction("craft-search", "craft-search");
     AttachAction("craft-only-available", "craft-only-available");
+    AttachAction("craft-favorites-only", "craft-favorites-only");
     AttachAction("pause-settings", "pause-settings");
     AttachAction("mod-ui-open", "mod-ui-open");
     AttachAction("mod-ui-back", "mod-ui-back");
@@ -1305,6 +1422,12 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
     AttachAction("toggle-shadows", "toggle-shadows");
     AttachAction("toggle-rain", "toggle-rain");
     AttachAction("toggle-animations", "toggle-animations");
+    AttachAction("toggle-minimap", "toggle-minimap");
+    AttachAction("map-shape", "map-shape");
+    AttachAction("map-position", "map-position");
+    AttachAction("render-distance-down", "render-distance-down");
+    AttachAction("render-distance-up", "render-distance-up");
+    AttachAction("toggle-stats", "toggle-stats");
     AttachAction("craft-filter-all", "craft-filter-all");
     AttachAction("craft-filter-basic", "craft-filter-basic");
     AttachAction("craft-filter-building", "craft-filter-building");
@@ -1341,6 +1464,10 @@ void RmlUiRuntime::AttachAction(const char* elementId, const char* action) {
 }
 
 void RmlUiRuntime::Shutdown() {
+    if (hudOverrideActiveRoot_) {
+        fileInterface_.ClearActiveRoot();
+        hudOverrideActiveRoot_ = false;
+    }
     ready_ = false;
     usingSafeDocument_ = false;
     // Context/document destruction invokes listener detach callbacks, so listeners must outlive it.
@@ -1358,6 +1485,11 @@ void RmlUiRuntime::Shutdown() {
     listeners_.clear();
     holdListeners_.clear();
     inventoryListeners_.clear();
+    inventoryCatalogListeners_.clear();
+    craftingFavoriteListeners_.clear();
+    craftingTransferListeners_.clear();
+    inventoryFavoriteListeners_.clear();
+    inventoryTransferListeners_.clear();
     craftingListeners_.clear();
     containerListeners_.clear();
     modListListeners_.clear();
@@ -1368,6 +1500,12 @@ void RmlUiRuntime::Shutdown() {
     fontData_.clear();
     mouseCaptured_ = false;
     mousePointerId_ = -1;
+    lastRenderedMinimapMarkup_.clear();
+    lastRenderedMinimapCoordinates_.clear();
+    lastRenderedWorldMapMarkup_.clear();
+    lastRenderedWorldMapCoordinates_.clear();
+    mapExpanded_ = false;
+    minimapVisible_ = true;
     renderer_.Shutdown();
 }
 
@@ -1628,6 +1766,26 @@ void RmlUiRuntime::SetMinimapShape(int shape) {
     }
 }
 
+void RmlUiRuntime::SetMinimapVisible(bool visible) {
+    minimapVisible_ = visible;
+    if (document_ == nullptr || mapExpanded_) return;
+    if (Rml::Element* minimap = document_->GetElementById("minimap"))
+        minimap->SetProperty("display", visible ? "flex" : "none");
+}
+
+void RmlUiRuntime::SetMinimapPosition(int position) {
+    minimapPosition_ = std::clamp(position, 0, 3);
+    if (document_ == nullptr) return;
+    Rml::Element* minimap = document_->GetElementById("minimap");
+    if (minimap == nullptr) return;
+    const bool right = minimapPosition_ == 1 || minimapPosition_ == 3;
+    const bool bottom = minimapPosition_ >= 2;
+    minimap->SetProperty("left", right ? "auto" : "10dp");
+    minimap->SetProperty("right", right ? "10dp" : "auto");
+    minimap->SetProperty("top", bottom ? "auto" : "54dp");
+    minimap->SetProperty("bottom", bottom ? "58dp" : "auto");
+}
+
 void RmlUiRuntime::SetStatus(const std::string& status) {
     if (document_ == nullptr) return;
     if (Rml::Element* element = document_->GetElementById("stats")) element->SetInnerRML(status);
@@ -1699,20 +1857,39 @@ void RmlUiRuntime::SetChestContents(const std::string& markup) {
 }
 
 void RmlUiRuntime::SetMinimap(const std::string& gridMarkup, const std::string& coordinates) {
-    if (document_ == nullptr) return;
-    if (Rml::Element* minimap = document_->GetElementById("minimap")) {
-        minimap->SetProperty("display", mapExpanded_ ? "none" : "flex");
-        minimap->SetProperty("visibility", "visible");
-        minimap->SetProperty("opacity", "1");
-    }
+    if (document_ == nullptr || mapExpanded_ || !minimapVisible_) return;
+    if (Rml::Element* minimap = document_->GetElementById("minimap"))
+        minimap->SetProperty("display", "flex");
     if (Rml::Element* grid = document_->GetElementById("minimap-grid"))
-        grid->SetInnerRML(gridMarkup);
+        if (gridMarkup != lastRenderedMinimapMarkup_) grid->SetInnerRML(gridMarkup);
     if (Rml::Element* label = document_->GetElementById("minimap-coords"))
-        label->SetInnerRML(coordinates);
+        if (coordinates != lastRenderedMinimapCoordinates_) label->SetInnerRML(coordinates);
+    lastRenderedMinimapMarkup_ = gridMarkup;
+    lastRenderedMinimapCoordinates_ = coordinates;
+}
+
+void RmlUiRuntime::SetMinimapCoordinates(const std::string& coordinates) {
+    if (document_ == nullptr || mapExpanded_ || !minimapVisible_) return;
+    if (Rml::Element* label = document_->GetElementById("minimap-coords"))
+        if (coordinates != lastRenderedMinimapCoordinates_) label->SetInnerRML(coordinates);
+    lastRenderedMinimapCoordinates_ = coordinates;
+}
+
+void RmlUiRuntime::SetWorldMap(const std::string& gridMarkup, const std::string& coordinates) {
+    if (document_ == nullptr || !mapExpanded_) return;
     if (Rml::Element* grid = document_->GetElementById("world-map-grid"))
-        grid->SetInnerRML(gridMarkup);
+        if (gridMarkup != lastRenderedWorldMapMarkup_) grid->SetInnerRML(gridMarkup);
     if (Rml::Element* label = document_->GetElementById("world-map-coords"))
-        label->SetInnerRML(coordinates);
+        if (coordinates != lastRenderedWorldMapCoordinates_) label->SetInnerRML(coordinates);
+    lastRenderedWorldMapMarkup_ = gridMarkup;
+    lastRenderedWorldMapCoordinates_ = coordinates;
+}
+
+void RmlUiRuntime::SetWorldMapCoordinates(const std::string& coordinates) {
+    if (document_ == nullptr || !mapExpanded_) return;
+    if (Rml::Element* label = document_->GetElementById("world-map-coords"))
+        if (coordinates != lastRenderedWorldMapCoordinates_) label->SetInnerRML(coordinates);
+    lastRenderedWorldMapCoordinates_ = coordinates;
 }
 
 void RmlUiRuntime::SetMapExpanded(bool expanded) {
@@ -1721,7 +1898,7 @@ void RmlUiRuntime::SetMapExpanded(bool expanded) {
     if (Rml::Element* panel = document_->GetElementById("world-map-panel"))
         panel->SetProperty("display", expanded ? "flex" : "none");
     if (Rml::Element* minimap = document_->GetElementById("minimap"))
-        minimap->SetProperty("display", expanded ? "none" : "flex");
+        minimap->SetProperty("display", (expanded || !minimapVisible_) ? "none" : "flex");
 }
 
 void RmlUiRuntime::ToggleMap() {
@@ -1791,14 +1968,21 @@ void RmlUiRuntime::SetCraftingContents(const std::string& markup) {
     if (container == nullptr) return;
     container->SetInnerRML(markup);
     craftingListeners_.clear();
+    craftingFavoriteListeners_.clear();
+    craftingTransferListeners_.clear();
     for (int index = 0; index < 128; ++index) {
-        const std::string elementId = "crafting-recipe-" + std::to_string(index);
-        Rml::Element* element = document_->GetElementById(elementId);
-        if (element == nullptr) continue;
-        const std::string action = element->GetAttribute<Rml::String>("data-action", "");
-        if (action.empty()) continue;
-        craftingListeners_.push_back(std::make_unique<ActionListener>(callback_, action));
-        element->AddEventListener("click", craftingListeners_.back().get());
+        const auto attach = [this](const std::string& id,
+                std::vector<std::unique_ptr<ActionListener>>& listeners) {
+            Rml::Element* element = document_->GetElementById(id);
+            if (element == nullptr) return;
+            const std::string action = element->GetAttribute<Rml::String>("data-action", "");
+            if (action.empty()) return;
+            listeners.push_back(std::make_unique<ActionListener>(callback_, action));
+            element->AddEventListener("click", listeners.back().get());
+        };
+        attach("crafting-recipe-" + std::to_string(index), craftingListeners_);
+        attach("crafting-favorite-" + std::to_string(index), craftingFavoriteListeners_);
+        attach("crafting-transfer-" + std::to_string(index), craftingTransferListeners_);
     }
 }
 
@@ -1816,6 +2000,18 @@ void RmlUiRuntime::SetCraftingAvailableOnly(bool enabled) {
         element->SetClass("filter-active", enabled);
 }
 
+void RmlUiRuntime::SetCraftingFavoritesOnly(bool enabled) {
+    if (document_ == nullptr) return;
+    if (Rml::Element* element = document_->GetElementById("craft-favorites-only"))
+        element->SetClass("filter-active", enabled);
+}
+
+void RmlUiRuntime::SetCraftingInputContents(const std::string& markup) {
+    if (document_ == nullptr) return;
+    if (Rml::Element* element = document_->GetElementById("crafting-input-grid"))
+        element->SetInnerRML(markup);
+}
+
 void RmlUiRuntime::SetEquipmentContents(const std::string& markup) {
     if (document_ == nullptr) return;
     if (Rml::Element* element = document_->GetElementById("equipment-items"))
@@ -1824,13 +2020,48 @@ void RmlUiRuntime::SetEquipmentContents(const std::string& markup) {
 
 void RmlUiRuntime::SetInventoryCatalogContents(const std::string& markup) {
     if (document_ == nullptr) return;
-    if (Rml::Element* element = document_->GetElementById("inventory-catalog"))
-        element->SetInnerRML(markup);
+    Rml::Element* container = document_->GetElementById("inventory-catalog");
+    if (container == nullptr) return;
+    container->SetInnerRML(markup);
+    inventoryCatalogListeners_.clear();
+    inventoryFavoriteListeners_.clear();
+    inventoryTransferListeners_.clear();
+    for (int index = 0; index < 128; ++index) {
+        const auto attach = [this](const std::string& id,
+                std::vector<std::unique_ptr<ActionListener>>& listeners) {
+            Rml::Element* element = document_->GetElementById(id);
+            if (element == nullptr) return;
+            const std::string action = element->GetAttribute<Rml::String>("data-action", "");
+            if (action.empty()) return;
+            listeners.push_back(std::make_unique<ActionListener>(callback_, action));
+            element->AddEventListener("click", listeners.back().get());
+        };
+        attach("inventory-recipe-" + std::to_string(index), inventoryCatalogListeners_);
+        attach("inventory-favorite-" + std::to_string(index), inventoryFavoriteListeners_);
+        attach("inventory-transfer-" + std::to_string(index), inventoryTransferListeners_);
+    }
 }
 
 void RmlUiRuntime::SetModResourceRoots(
         const std::vector<std::filesystem::path>& roots) {
     fileInterface_.SetAllowedRoots(roots);
+    hudOverridePaths_.clear();
+    for (const auto& root : roots) {
+        const std::filesystem::path candidate = root / "assets" / "ui" / "hud_override.rml";
+        std::error_code statusError;
+        const auto status = std::filesystem::symlink_status(candidate, statusError);
+        if (statusError || std::filesystem::is_symlink(status) ||
+            !std::filesystem::is_regular_file(status)) continue;
+        const auto bytes = std::filesystem::file_size(candidate, statusError);
+        if (statusError || bytes == 0u || bytes > 512u * 1024u) continue;
+        const auto canonicalRoot = std::filesystem::weakly_canonical(root, statusError);
+        if (statusError) continue;
+        const auto canonicalFile = std::filesystem::weakly_canonical(candidate, statusError);
+        if (statusError) continue;
+        const auto relative = canonicalFile.lexically_relative(canonicalRoot);
+        if (relative.empty() || relative.is_absolute() || *relative.begin() == "..") continue;
+        hudOverridePaths_.push_back(canonicalFile);
+    }
     renderer_.SetModTextureLoader([this](const std::string& source,
             std::vector<std::uint8_t>& pixels, int& width, int& height) {
         return fileInterface_.ReadRgbaTexture(source, pixels, width, height);
@@ -1931,6 +2162,14 @@ void RmlUiRuntime::SetModUiDocuments(const std::vector<std::string>& labels) {
         modListListeners_.push_back(std::make_unique<ActionListener>(
             callback_, "mod-ui-open:" + std::to_string(index)));
         element->AddEventListener("click", modListListeners_.back().get());
+    }
+}
+
+void RmlUiRuntime::SetRenderDistanceChunks(int chunks) {
+    if (document_ == nullptr) return;
+    if (Rml::Element* element = document_->GetElementById("render-distance-value")) {
+        const int safeChunks = std::clamp(chunks, 2, 16);
+        element->SetInnerRML(std::to_string(safeChunks) + " chunks");
     }
 }
 

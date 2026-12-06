@@ -55,15 +55,24 @@ public:
     void SetChestContents(const std::string& markup);
     void SetChatMessage(const std::string& message);
     void SetMinimap(const std::string& gridMarkup, const std::string& coordinates);
+    void SetMinimapCoordinates(const std::string& coordinates);
+    void SetWorldMap(const std::string& gridMarkup, const std::string& coordinates);
+    void SetWorldMapCoordinates(const std::string& coordinates);
     void SetMinimapShape(int shape);
+    void SetMinimapVisible(bool visible);
+    void SetMinimapPosition(int position);
+    void SetRenderDistanceChunks(int chunks);
     void SetMapExpanded(bool expanded);
     void ToggleMap();
+    bool IsMapExpanded() const noexcept { return mapExpanded_; }
     void SetChestButtonVisible(bool visible);
     void SetQuickbarSlot(int slot, const std::string& label, bool selected);
     void SetInventoryContents(const std::string& markup);
     void SetCraftingContents(const std::string& markup);
     std::string GetCraftingSearchValue() const;
     void SetCraftingAvailableOnly(bool enabled);
+    void SetCraftingFavoritesOnly(bool enabled);
+    void SetCraftingInputContents(const std::string& markup);
     void SetInventoryCatalogContents(const std::string& markup);
     void SetEquipmentContents(const std::string& markup);
     void SetPanelVisible(const char* elementId, bool visible);
@@ -131,6 +140,13 @@ private:
     std::vector<std::unique_ptr<ActionListener>> listeners_;
     std::vector<std::unique_ptr<ActionListener>> holdListeners_;
     std::vector<std::unique_ptr<ActionListener>> inventoryListeners_;
+    std::vector<std::unique_ptr<ActionListener>> inventoryCatalogListeners_;
+    std::vector<std::unique_ptr<ActionListener>> craftingFavoriteListeners_;
+    std::vector<std::unique_ptr<ActionListener>> craftingTransferListeners_;
+    std::vector<std::unique_ptr<ActionListener>> inventoryFavoriteListeners_;
+    std::vector<std::unique_ptr<ActionListener>> inventoryTransferListeners_;
+    std::vector<std::filesystem::path> hudOverridePaths_;
+    bool hudOverrideActiveRoot_{false};
     std::vector<std::unique_ptr<ActionListener>> craftingListeners_;
     std::vector<std::unique_ptr<ActionListener>> containerListeners_;
     std::vector<std::unique_ptr<ActionListener>> modListListeners_;
@@ -144,6 +160,8 @@ private:
     float density_{1.0f};
     bool ready_{false};
     bool mapExpanded_{false};
+    bool minimapVisible_{true};
+    int minimapPosition_{0};
     bool usingSafeDocument_{false};
     bool rmlInitialised_{false};
     bool mouseCaptured_{false};
@@ -152,6 +170,10 @@ private:
     int controlMode_{0};
     int minimapShape_{0};
     bool showStats_{true};
+    std::string lastRenderedMinimapMarkup_;
+    std::string lastRenderedMinimapCoordinates_;
+    std::string lastRenderedWorldMapMarkup_;
+    std::string lastRenderedWorldMapCoordinates_;
     std::string lastError_;
 };
 

@@ -68,7 +68,9 @@ def test_chunk_mesh_work_is_budgeted_and_nearby_first():
     assert "std::size_t meshBuildBudget" in signature
     assert "if (meshBuildBudget > 0u)" in WORLD
     assert "if (scheduled < meshBuildBudget)" in WORLD
-    assert "const std::size_t meshBudget = graphicsQuality_ <= 0 ? 1u" in ENGINE
+    assert "std::size_t meshBudget = graphicsQuality_ <= 0 ? 1u" in ENGINE
+    assert "frameTimeSampleCount_ >= 12u" in ENGINE
+    assert "recentP95Ms >= 30.0f" in ENGINE
     assert "graphicsQuality_ >= 2 ? 3u : 2u" in ENGINE
     assert "kMeshWorkerCount,dirtyMeshCount" in WORLD
     assert "return distanceA < distanceB;" in WORLD

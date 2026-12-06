@@ -71,12 +71,17 @@ def test_pause_menu_lists_real_documents_and_engine_checks_indices():
     assert 'id="mod-ui-list"' in RUNTIME
     assert "mod-ui-empty" in RUNTIME
     assert "width: 36dp; height: 42dp" in RUNTIME
-    assert "versionCode = 39" in APP_GRADLE
-    assert 'versionName = "1.0.1"' in APP_GRADLE
+    assert "versionCode = 44" in APP_GRADLE
+    assert 'versionName = "1.0.6"' in APP_GRADLE
     assert '"mod-ui-open:" + std::to_string(index)' in RUNTIME
     assert "ModContentRegistry::Instance().UiDocuments()" in ENGINE
     assert 'action.rfind("mod-ui-open:", 0u)' in ENGINE
     assert "index >= documents.size()" in ENGINE
+    assert 'id="render-distance-down"' in RUNTIME
+    assert 'id="render-distance-up"' in RUNTIME
+    assert "Ajustable de 2 a 16 chunks" in RUNTIME
+    assert "SetRenderDistanceChunks" in RUNTIME_H
+    assert "render-distance-down" in ENGINE and "render-distance-up" in ENGINE
     assert "ui_.OpenModDocument(documents[index].absolutePath)" in ENGINE
 
 

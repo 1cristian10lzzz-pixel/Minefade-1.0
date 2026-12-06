@@ -30,17 +30,18 @@
 using namespace minefade;
 
 int main() {
+    static_assert(VoxelWorld::kCurrentGenerationVersion == 3u);
     // The C++ world generator consumes the same Rust ABI that Android links.
     static_assert(sizeof(MfTerrainColumn) == 16u);
     static_assert(sizeof(MfTerrainNoiseColumn) == 1540u);
     std::array<MfTerrainColumn, MINEFADE_TERRAIN_COLUMN_COUNT> terrainColumns{};
     std::vector<MfTerrainNoiseColumn> terrainNoise(MINEFADE_TERRAIN_COLUMN_COUNT);
     assert(minefade_terrain_generate_chunk(
-        0x4D464445u, -1, 2, 0u,
+        0x4D464445u, -1, 2, 2u, 0u,
         terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
         terrainNoise.data(), static_cast<std::uint32_t>(terrainNoise.size())) == 1u);
     MfTerrainColumn edgeSample{};
-    assert(minefade_terrain_sample_column(0x4D464445u, -1, 32, 0u, &edgeSample) == 1u);
+    assert(minefade_terrain_sample_column(0x4D464445u, -1, 32, 2u, 0u, &edgeSample) == 1u);
     assert(terrainColumns[15].biome == edgeSample.biome);
     assert(terrainColumns[15].height == edgeSample.height);
     assert(terrainColumns[15].temperature == edgeSample.temperature);
@@ -48,7 +49,7 @@ int main() {
     assert(std::isfinite(terrainNoise[15].cave_a[0]));
     assert(std::isfinite(terrainNoise[15].ore[static_cast<std::size_t>(terrainColumns[15].height)]));
     assert(minefade_terrain_generate_chunk(
-        0x4D464445u, 0, 0, 1u,
+        0x4D464445u, 0, 0, 2u, 1u,
         terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
         nullptr, 0u) == 1u);
     for (const MfTerrainColumn& column : terrainColumns) {
@@ -87,7 +88,7 @@ int main() {
         customFiller[i] = 401u;
     }
     assert(minefade_terrain_build_chunk(
-        42u, 0, 0, terrainColumns.data(),
+        42u, 0, 0, 2u, terrainColumns.data(),
         static_cast<std::uint32_t>(terrainColumns.size()), terrainNoise.data(),
         static_cast<std::uint32_t>(terrainNoise.size()), customSurface.data(),
         customFiller.data(), static_cast<std::uint32_t>(customSurface.size()),
@@ -130,7 +131,7 @@ int main() {
         customFiller[i] = 0u;
     }
     assert(minefade_terrain_build_chunk(
-        12u, 0, 0, terrainColumns.data(),
+        12u, 0, 0, 2u, terrainColumns.data(),
         static_cast<std::uint32_t>(terrainColumns.size()), terrainNoise.data(),
         static_cast<std::uint32_t>(terrainNoise.size()), customSurface.data(),
         customFiller.data(), static_cast<std::uint32_t>(customSurface.size()),
@@ -156,7 +157,7 @@ int main() {
             legacy.LegacyTerrainSampleForTesting(testCase.x, testCase.z);
         MfTerrainColumn actual{};
         assert(minefade_terrain_sample_column(
-            testCase.seed, testCase.x, testCase.z, 0u, &actual) == 1u);
+            testCase.seed, testCase.x, testCase.z, 1u, 0u, &actual) == 1u);
         assert(actual.biome == expected.biome);
         assert(actual.height == expected.height);
         assert(std::fabs(actual.temperature - expected.temperature) < 0.00001f);
@@ -287,6 +288,18 @@ int main() {
     std::filesystem::remove(modBlockSave);
     ClearModBlockDefinitions();
 
+    // Generator v3 landmarks must remain byte-for-byte deterministic for the
+    // same seed, chunk and saved generation settings.
+    VoxelWorld landmarkWorldA(0x564c4d33u, false, true);
+    VoxelWorld landmarkWorldB(0x564c4d33u, false, true);
+    landmarkWorldA.GenerateAround(8, 8, 0);
+    landmarkWorldB.GenerateAround(8, 8, 0);
+    for (int y = 0; y < VoxelWorld::kWorldHeight; ++y)
+        for (int z = 0; z < VoxelWorld::kChunkSize; ++z)
+            for (int x = 0; x < VoxelWorld::kChunkSize; ++x)
+                assert(landmarkWorldA.GetBlock(x, y, z) ==
+                       landmarkWorldB.GetBlock(x, y, z));
+
     // Inventory moves preserve quantities and durability. Equal stacks merge up
     // to the registered stack limit; splitting and dropping cannot create items.
     Inventory inventoryOps;
@@ -357,6 +370,19 @@ int main() {
     assert(height >= 3 && height < VoxelWorld::kWorldHeight);
     assert(world.IsSolid(8, height, 8));
     assert(!world.IsSolid(8, height + 1, 8));
+
+    // Minimap sampling resolves the chunk once and tracks block edits through
+    // the world revision counter, without changing the save representation.
+    MinimapSurfaceSample mapSample{};
+    assert(world.GetMinimapSurfaceSample(8, 8, mapSample));
+    assert(mapSample.height == world.GetSurfaceHeight(8, 8));
+    const std::uint64_t revisionBeforeMapEdit = world.WorldRevision();
+    assert(world.SetBlock(8, mapSample.height + 1, 8, BlockId::Water));
+    assert(world.WorldRevision() > revisionBeforeMapEdit);
+    assert(world.GetMinimapSurfaceSample(8, 8, mapSample));
+    assert(mapSample.water);
+    assert(mapSample.height == world.GetSurfaceHeight(8, 8));
+
 
     assert(world.SetBlock(8, height + 5, 8, BlockId::Stone));
     Vec3 broken{};
@@ -806,7 +832,8 @@ int main() {
     Vec3 legacyV3Player{};
     std::array<std::uint32_t, 36> legacyV3Inventory{};
     assert(legacyV3Loaded.Load(v3Path, legacyV3Player, legacyV3Inventory));
-    assert(legacyV3Loaded.GenerationVersion() == VoxelWorld::kCurrentGenerationVersion);
+    // Legacy v3 saves keep generator 1 when creating future chunks.
+    assert(legacyV3Loaded.GenerationVersion() == 1u);
     std::filesystem::remove(v3Path);
 
     VoxelWorld loaded(1u);
@@ -1174,6 +1201,23 @@ int main() {
     }
     sheepVisuals.Clear();
     assert(!sheepVisuals.IsSheepReady());
+
+    // Cactus survival: support, adjacency and upper-segment break propagation.
+    VoxelWorld cactusWorld(123u, true, false);
+    cactusWorld.GenerateAround(8, 8, 0);
+    assert(cactusWorld.SetBlock(8, 3, 8, BlockId::Grass));
+    assert(cactusWorld.SetBlock(8, 4, 8, BlockId::Cactus));
+    assert(cactusWorld.SetBlock(8, 5, 8, BlockId::Cactus));
+    assert(cactusWorld.SetBlock(8, 6, 8, BlockId::Cactus));
+    assert(cactusWorld.GetBlock(8, 6, 8) == BlockId::Cactus);
+    assert(cactusWorld.SetBlock(9, 4, 8, BlockId::Stone));
+    assert(cactusWorld.GetBlock(8, 4, 8) == BlockId::Air);
+    assert(cactusWorld.GetBlock(8, 5, 8) == BlockId::Air);
+    assert(cactusWorld.GetBlock(8, 6, 8) == BlockId::Air);
+    assert(cactusWorld.SetBlock(11, 3, 8, BlockId::Grass));
+    assert(cactusWorld.SetBlock(12, 4, 8, BlockId::Stone));
+    assert(!cactusWorld.SetBlock(11, 4, 8, BlockId::Cactus));
+    assert(!cactusWorld.SetBlock(13, 4, 8, BlockId::Cactus)); // no support
 
     std::cout << "Minefade world smoke tests passed.\n";
     return 0;

@@ -172,15 +172,36 @@ private:
 
 class EnvironmentSystem {
 public:
+    // Weather is deterministic per world session and consumes no gameplay RNG.
+    // 0=clear, 1=cloudy, 2=rain, 3=storm.
     void Update(float deltaSeconds);
     std::array<float, 3> SkyColor() const;
     std::array<float, 3> SunDirection() const;
     float Daylight() const { return daylight_; }
     float TimeOfDay() const { return timeOfDay_; }
+    float CloudCoverage() const;
+    bool IsRaining() const { return weatherState_ >= 2; }
+    bool IsStorming() const { return weatherState_ == 3; }
+    float LightningFlash() const { return lightningFlash_; }
+    bool LightningVisible() const { return lightningVisibleSeconds_ > 0.0f; }
+    bool ConsumeThunderEvent() noexcept {
+        const bool pending = thunderEventPending_;
+        thunderEventPending_ = false;
+        return pending;
+    }
+    float WeatherClock() const { return weatherClock_; }
     void SetTimeOfDay(float value);
 private:
     float timeOfDay_{0.25f};
     float daylight_{1.0f};
+    float weatherClock_{0.0f};
+    float weatherChangeTimer_{150.0f};
+    float lightningCountdown_{15.0f};
+    float lightningVisibleSeconds_{0.0f};
+    float lightningFlash_{0.0f};
+    std::uint32_t weatherSeed_{0x4d465745u};
+    std::uint8_t weatherState_{0u};
+    bool thunderEventPending_{false};
 };
 
 } // namespace minefade

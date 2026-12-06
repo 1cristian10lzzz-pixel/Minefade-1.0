@@ -22,6 +22,19 @@ def test_fps_and_minimap_are_present_in_the_live_hud():
     assert 'id="minimap"' in HUD
     assert 'id="minimap-grid"' in HUD
 
+def test_android_fallback_hud_keeps_fps_and_minimap_when_rmlui_is_unavailable():
+    assert 'output << "v2|"' in ENGINE
+    assert "minimapSnapshot_" in ENGINE
+    assert "fallbackStatsLabel" in FALLBACK
+    assert "fallbackMinimapLabel" in FALLBACK
+    assert "updateFallbackMinimap(values[11], mapX, mapZ)" in FALLBACK
+    assert "requestHudSnapshot" in FALLBACK
+
+
+def test_inventory_grid_keeps_nine_columns_at_mobile_landscape_widths():
+    assert "#inventory-items .inventory-row { width: 9.5%;" in HUD
+    assert "flex-shrink: 0" in HUD
+
 
 def test_inventory_does_not_offer_crafting_without_a_workbench():
     assert 'id="crafting-open"' not in HUD
@@ -41,7 +54,7 @@ def test_attack_uses_screen_tap_and_no_dedicated_attack_button():
 
 
 def test_health_bar_uses_heart_red_and_inventory_has_pixel_edges():
-    assert "#vitals-health-fill { background: #e34b55; }" in HUD
+    assert "#vitals-health-fill { background: #ff5e63; }" in HUD
     assert "border-radius: 0dp" in HUD
     assert "crafting_table" in ENGINE
 

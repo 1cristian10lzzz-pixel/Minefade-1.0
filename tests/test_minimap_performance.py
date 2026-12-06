@@ -1,0 +1,68 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ENGINE = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
+ENGINE_H = (ROOT / "app/src/main/cpp/engine/Engine.h").read_text(encoding="utf-8")
+WORLD = (ROOT / "app/src/main/cpp/world/VoxelWorld.cpp").read_text(encoding="utf-8")
+WORLD_H = (ROOT / "app/src/main/cpp/world/VoxelWorld.h").read_text(encoding="utf-8")
+RML = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
+RML_H = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.h").read_text(encoding="utf-8")
+
+
+def test_surface_height_avoids_repeated_map_lookups():
+    function = WORLD[WORLD.index("int VoxelWorld::GetSurfaceHeight"):
+                     WORLD.index("bool VoxelWorld::GetMinimapSurfaceSample")]
+    assert "FindChunk(" in function
+    assert "GetBlock(" not in function
+    assert "IsSolid(" not in function
+
+
+def test_minimap_sample_returns_height_surface_and_water_from_one_chunk():
+    assert "bool VoxelWorld::GetMinimapSurfaceSample" in WORLD
+    method = WORLD[WORLD.index("bool VoxelWorld::GetMinimapSurfaceSample"):
+                   WORLD.index("bool VoxelWorld::GetRayTargetBlock")]
+    assert method.count("FindChunk(") == 1
+    assert "output.surfaceBlock = block" in method
+    assert "output.water" in method
+    assert "WorldRevision()" in WORLD_H
+    assert "worldRevision_ =" in WORLD
+
+
+def test_minimap_cache_invalidates_on_block_and_chunk_revision_changes():
+    assert "world_.WorldRevision()" in ENGINE
+    assert "minimapWorldRevision_" in ENGINE_H
+    assert "worldMapWorldRevision_" in ENGINE_H
+    assert "minimapCacheValid_" in ENGINE_H
+    assert "worldMapCacheValid_" in ENGINE_H
+    assert "if (needsBuild)" in ENGINE
+
+
+def test_full_map_has_more_cells_than_minimap_and_does_not_repaint_hidden_dom():
+    assert "constexpr int radius = 6;" in ENGINE
+    assert "constexpr int step = 4;" in ENGINE
+    assert "constexpr int radius = 3;" in ENGINE
+    assert "SetWorldMap(markup, coordinates)" in ENGINE
+    assert "SetWorldMapCoordinates(coordinates)" in ENGINE
+    assert "gridMarkup != lastRenderedMinimapMarkup_" in RML
+    assert "gridMarkup != lastRenderedWorldMapMarkup_" in RML
+
+
+def test_minimap_refresh_preserves_user_visibility_and_supports_eight_heading_sectors():
+    assert "if (document_ == nullptr || mapExpanded_ || !minimapVisible_) return;" in RML
+    assert 'SetProperty("display", visible ? "flex" : "none")' in RML
+    assert "kFacingGlyphs[8]" in ENGINE
+
+
+def test_chunk_build_cpu_time_is_measured_separately_from_worker_pump_time():
+    assert "lastChunkBuildMs_" in WORLD_H
+    assert "recordGenerationTime()" in WORLD
+    assert "world_.LastChunkBuildMs()" in ENGINE
+    assert "chunk_build_ms=%.2f" in ENGINE
+
+
+def test_map_preferences_use_a_bounded_sidecar_not_the_world_save_format():
+    assert 'storagePath_ + ".hud"' in ENGINE
+    assert '"MFMAP1"' in ENGINE
+    assert "bytes > 64u" in ENGINE
+    assert "SaveMinimapPreferences()" in ENGINE
+    assert "MFMAP004" not in ENGINE

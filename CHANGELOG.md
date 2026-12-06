@@ -1,4 +1,33 @@
-# Minefade 1.0.1 — reconstrucción controlada sobre baseline 1.0.0
+## Minefade 1.0.6 — render distance and streaming controls
+
+- Added pause-menu controls to adjust render distance from 2 to 16 chunks.
+- Set the initial render distance to 8 chunks and clamp UI, engine and world streaming to the same supported range.
+- Expanded world generation and mesh view radius handling to 16 chunks; existing world format and block IDs remain unchanged.
+- Continued Phase 2 work conservatively: existing nearest-first generation queue, bounded workers, stale request rejection and distance-based LOD remain active. Chunk eviction and region persistence are not enabled until edited chunk data can be safely round-tripped.
+
+# Minefade — registro de cambios
+
+## 1.0.4 — interfaz, minimapa y generación del mundo
+
+- Añadidos controles para mostrar/ocultar el minimapa, alternar su forma y moverlo entre cuatro esquinas.
+- Añadido control para ocultar/mostrar las estadísticas FPS desde pausa.
+- Reorganizado el panel de crafteo en dos columnas, manteniendo las recetas reales y sus acciones.
+- Ampliados los biomas con variantes de sabana, taiga, llanuras nevadas, lagos del desierto y océanos por temperatura/profundidad.
+- Mejorada la variedad de cuevas con túneles sinuosos y cámaras más amplias.
+- Pantalla inicial simplificada para mostrar únicamente «Minefade».
+- Conservados los IDs anteriores de biomas y el volumen vertical de chunks para proteger mundos existentes.
+
+Pendiente para una fase posterior: migración segura a altura -72..288, simulación física de fluidos, clima completo y textura/modelo/interacción verificada de la mesa de crafteo.
+
+# Minefade 1.0.2 — reparación de HUD y publicación firmada
+
+- El contador FPS y el minimapa se incluyen también en el HUD Android de respaldo cuando RmlUi no puede cargar; se alimentan del mismo estado vivo del motor, no de valores simulados.
+- El minimapa distingue agua real por el bloque fluido de superficie y conserva coordenadas del jugador.
+- La cuadrícula del inventario fija cuatro filas de nueve espacios y adapta el tamaño de las casillas a pantallas móviles.
+- Se corrige el tipo de almacén de firma: el archivo entregado es JKS y se verifica/abre como JKS, sin convertirlo ni cambiar su identidad.
+- Android versionCode 40 / versionName 1.0.2. La publicación requiere superar CI, firma, instalación y smoke test antes de distribuirse.
+
+## Historial de Minefade 1.0.1 — reconstrucción controlada sobre baseline 1.0.0
 
 - Se conserva como baseline el commit 782 (1.0.0, versionCode 38).
 - Se crea la rama de continuidad minefade-1.0.0-next sin reescribir la versión original.

@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicReference;
 /** Owns EGL ES 3 and serialises native input/render calls on the GL thread. */
 public final class MinefadeSurfaceView extends GLSurfaceView {
     public interface InitializationListener {
+        void onEngineProgress(String stage, int completed, int total);
         void onEngineReady();
         void onEngineError(String message);
     }
@@ -55,6 +56,12 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
         setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
         setFocusable(true);
         setFocusableInTouchMode(true);
+    }
+
+    private void notifyProgress(String stage, int completed, int total) {
+        if (initializationListener != null) {
+            post(() -> initializationListener.onEngineProgress(stage, completed, total));
+        }
     }
 
     private void notifyReady() {
@@ -647,6 +654,7 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                 MinefadeSurfaceView.this.cacheBlockAtlas(atlas);
                 byte[] sheepModel = readOptionalSheepModel(assetManager);
                 byte[] sheepTexture = readOptionalSheepTexture(assetManager);
+                notifyProgress("Recursos y atlas cargados", 1, 3);
                 // The first EGL context configures gameplay. Later contexts only rebuild GL resources.
                 final float hudScale = preferences.getInt("hud_scale", 100) / 100.0f;
                 final float fieldOfView = preferences.getInt("field_of_view", 68);
@@ -671,6 +679,7 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                     boolean leftHanded = preferences.getBoolean("left_handed_controls", false);
                     int controlMode = 0;
                     preferences.edit().putInt("control_mode", 0).apply();
+                    notifyProgress("Opciones del mundo y controles preparados", 2, 3);
                     int minimapShape = Math.max(0, Math.min(1, preferences.getInt("minimap_shape", 0)));
                     NativeBridge.nativeSetMinimapShape(minimapShape);
                     boolean showHudStats = preferences.getBoolean("show_hud_stats", true);
@@ -739,6 +748,7 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                     nativeSessionInitialised = true;
                     preferences.edit().putBoolean("achievement_world_entered", true).apply();
                     Log.i(TAG, "Native renderer initialised successfully");
+                    notifyProgress("Motor nativo y renderizador iniciados", 3, 3);
                     notifyReady();
                 }
             } catch (LinkageError | RuntimeException error) {

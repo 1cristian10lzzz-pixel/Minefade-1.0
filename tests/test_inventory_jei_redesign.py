@@ -64,3 +64,32 @@ def test_inventory_and_major_menus_use_warm_pixel_surfaces_not_black_panels():
 def test_inventory_and_crafting_use_column_layout_display_mode():
     assert 'columnPanel ? "flex" : "block"' in RML
     assert "height: auto; flex: 1; min-height: 0dp" in RML
+
+
+def test_inventory_left_column_contains_real_clickable_recipe_catalog():
+    panel = RML[RML.index('<div id="inventory-panel"'):RML.index('<div id="crafting-panel"')]
+    assert 'id="inventory-catalog"' in panel
+    assert 'class="inventory-catalog"' in panel
+    assert "SetInventoryCatalogContents(inventoryMarkup)" in ENGINE
+    assert 'inventory-recipe-' in RML
+    assert "inventoryCatalogListeners_" in RML_H
+
+
+def test_inventory_recipe_catalog_and_crafting_panel_have_separate_listener_ids():
+    assert 'replaceAll(inventoryMarkup, "crafting-recipe-", "inventory-recipe-")' in ENGINE
+    assert 'replaceAll(inventoryMarkup, "crafting-favorite-", "inventory-favorite-")' in ENGINE
+    assert 'replaceAll(inventoryMarkup, "crafting-transfer-", "inventory-transfer-")' in ENGINE
+    assert 'id="crafting-recipes"' in RML
+
+
+def test_inventory_catalog_listeners_are_released_after_rml_context_shutdown():
+    shutdown = RML[RML.index("void RmlUiRuntime::Shutdown()"):RML.index("void RmlUiRuntime::SetBlockAtlas")]
+    assert "inventoryCatalogListeners_.clear();" in shutdown
+
+
+def test_recipe_catalog_keeps_the_existing_responsive_inventory_column_rules():
+    assert 'layout->SetProperty("flex-direction", wideLandscape ? "row" : "column")' in RML
+    assert 'left->SetProperty("width", wideLandscape ? "34%" : "100%")' in RML
+    assert 'right->SetProperty("width", wideLandscape ? "63%" : "100%")' in RML
+    assert ".inventory-left { min-width:0dp; display:flex; flex-direction:column;" in RML
+    assert ".inventory-left { width:42%; flex:0 0 42%; }" not in RML

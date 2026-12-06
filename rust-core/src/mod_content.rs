@@ -21,7 +21,7 @@ pub fn validate_content(mod_id: &str, input: &[u8]) -> Result<RegistrySummary, S
     let root: Value = serde_json::from_slice(input)
         .map_err(|e| format!("JSON de contenido inválido: {e}"))?;
     let object = root.as_object().ok_or("El registro debe ser un objeto JSON.")?;
-    const ALLOWED: &[&str] = &["blocks","items","recipes","entities","biomes","structures","events","resources"];
+    const ALLOWED: &[&str] = &["blocks","items","recipes","entities","biomes","structures","events","resources","overrides"];
     if object.keys().any(|key| !ALLOWED.contains(&key.as_str())) {
         return Err("El registro contiene una categoría desconocida.".into());
     }
@@ -36,6 +36,7 @@ pub fn validate_content(mod_id: &str, input: &[u8]) -> Result<RegistrySummary, S
     let resource_set: BTreeSet<String> = resources.iter().cloned().collect();
     let block_ids = ids(&blocks);
     let item_ids = ids(&items);
+    validate_resource_overrides(&root, mod_id, &resource_set, &block_ids, &item_ids)?;
 
     for block in &blocks {
         if let Some(drop) = block.get("drop") { check_reference_or_list(drop, mod_id, &item_ids, "drop")?; }
@@ -160,6 +161,51 @@ fn read_definitions(root: &Value, key: &str, namespace: &str, limit: usize) -> R
     Ok(array.clone())
 }
 
+fn validate_resource_overrides(
+    root: &Value,
+    namespace: &str,
+    resources: &BTreeSet<String>,
+    block_ids: &BTreeSet<String>,
+    item_ids: &BTreeSet<String>,
+) -> Result<(), String> {
+    let Some(raw) = root.get("overrides") else { return Ok(()); };
+    let entries = raw.as_array().ok_or("overrides debe ser un array.")?;
+    if entries.len() > 128 { return Err("Demasiados reemplazos de recursos.".into()); }
+    let mut targets = BTreeSet::new();
+    for entry in entries {
+        let kind = entry.get("type").and_then(Value::as_str)
+            .ok_or("Reemplazo sin type.")?;
+        let target = entry.get("target").and_then(Value::as_str)
+            .ok_or("Reemplazo sin target.")?;
+        let path = entry.get("path").and_then(Value::as_str)
+            .ok_or("Reemplazo sin path.")?;
+        if !["block_texture", "item_icon"].contains(&kind)
+            || !valid_namespaced_id(target, namespace)
+            || !resources.contains(path)
+            || path.len() > 240
+            || !targets.insert((kind.to_owned(), target.to_owned(),
+                entry.get("face").and_then(Value::as_str).unwrap_or("all").to_owned())) {
+            return Err("Tipo, target, ruta o duplicado de reemplazo inválido.".into());
+        }
+        let target_namespace = target.split_once(':').map(|pair| pair.0).unwrap_or("");
+        if target_namespace == namespace {
+            let known = if kind == "block_texture" {
+                block_ids.contains(target)
+            } else {
+                item_ids.contains(target) || block_ids.contains(target)
+            };
+            if !known { return Err(format!("Target de reemplazo local no resuelto: {target}")); }
+        }
+        if kind == "block_texture" {
+            let face = entry.get("face").and_then(Value::as_str).unwrap_or("all");
+            if !["all", "top", "side", "bottom"].contains(&face) {
+                return Err("face de reemplazo no admitida.".into());
+            }
+        }
+    }
+    Ok(())
+}
+
 fn read_resources(root: &Value) -> Result<Vec<String>, String> {
     let Some(raw) = root.get("resources") else { return Ok(Vec::new()); };
     let array = raw.as_array().ok_or("resources debe ser un array.")?;
@@ -282,6 +328,20 @@ mod tests {
         assert!(validate_content("addon", unsupported).unwrap_err().contains("Acción"));
         let missing = br#"{"blocks":[{"id":"addon:ore"}],"events":[{"id":"addon:bad","event":"block.break","block":"addon:ore","actions":[{"type":"drop_item","item":"addon:missing","count":1}]}]}"#;
         assert!(validate_content("addon", missing).unwrap_err().contains("no resuelta"));
+    }
+
+    #[test]
+    fn validates_vanilla_texture_and_icon_overrides_with_declared_resources() {
+        let valid = br#"{"blocks":[{"id":"addon:stone","name":"Stone"}],"items":[{"id":"addon:gem","name":"Gem"}],"resources":["assets/textures/stone.rgba","assets/icons/gem.rgba"],"overrides":[{"type":"block_texture","target":"minecraft:stone","face":"all","path":"assets/textures/stone.rgba"},{"type":"item_icon","target":"addon:gem","path":"assets/icons/gem.rgba"}]}"#;
+        assert!(validate_content("addon", valid).is_ok());
+    }
+
+    #[test]
+    fn rejects_undeclared_or_unknown_resource_overrides() {
+        let missing = br#"{"overrides":[{"type":"block_texture","target":"minecraft:stone","path":"assets/textures/missing.rgba"}]}"#;
+        assert!(validate_content("addon", missing).unwrap_err().contains("ruta"));
+        let unknown = br#"{"resources":["assets/textures/x.rgba"],"overrides":[{"type":"execute_code","target":"minecraft:stone","path":"assets/textures/x.rgba"}]}"#;
+        assert!(validate_content("addon", unknown).is_err());
     }
 
     #[test]

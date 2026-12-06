@@ -139,9 +139,10 @@ def test_player_avatar_front_axis_matches_camera_forward_and_three_camera_modes_
 def test_surface_caves_keep_a_deep_roof_and_do_not_create_huge_exposed_voids():
     world = (CPP / "world/VoxelWorld.cpp").read_text(encoding="utf-8")
     assert "minefade_terrain_build_chunk(" in world
-    assert "let cave_gate = 0.70 + fy * 0.0007" in RUST_TERRAIN
-    assert "let broad_cavern = y > 14 && y < height - 10" in RUST_TERRAIN
-    assert "let winding_tunnel = y > 8 && y < height - 6" in RUST_TERRAIN
+    assert "let cave_gate = 0.67 + fy * 0.00055" in RUST_TERRAIN
+    assert "y > 10 && y < height - 10 && cavern > 0.70" in RUST_TERRAIN
+    assert "y > 7 && y < height - 6 && cave_a > cave_gate" in RUST_TERRAIN
+    assert "y > 9 && y < height - 7 && cave_a > 0.58" in RUST_TERRAIN
     assert "noise.ore[y as usize]" in RUST_TERRAIN
 
 
@@ -178,7 +179,7 @@ def test_reference_hud_inventory_and_crafting_visuals_keep_real_actions():
     assert "void RmlUiRuntime::SetVitals" in rml and "SetVitals(" in header
     assert 'id="crafting-search"' in rml and "craft-recipe-ingredients" in rml
     craft_panel = rml[rml.index('<div id="crafting-panel"'):rml.index('<div id="pause-panel"')]
-    assert "crafting-input-grid" not in craft_panel
+    assert 'id="crafting-input-grid"' in craft_panel
     assert "craft-recipe-output" in engine and "craft-ingredient" in engine
     assert 'id="crafting-open"' not in rml
     assert 'HandleUiAction("crafting-open")' in engine
@@ -189,7 +190,8 @@ def test_reference_hud_inventory_and_crafting_visuals_keep_real_actions():
 
 def test_main_menu_style_refresh_preserves_navigation_handlers():
     home = (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeHomeScreen.java").read_text(encoding="utf-8")
-    assert "EXPLORA  ·  CREA  ·  JUEGA" in home
+    assert 'text("Minefade", 24, white, true)' in home
+    assert "EXPLORA  ·  CREA  ·  JUEGA" not in home
     assert '() -> showWorlds()' in home
     assert '() -> showSection("multiplayer")' in home
     assert '() -> showSection("avatar")' in home

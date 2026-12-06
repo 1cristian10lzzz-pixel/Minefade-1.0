@@ -12,6 +12,10 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.drawable.BitmapDrawable;
@@ -44,6 +48,8 @@ public final class MainActivity extends Activity {
     private SoundEffects soundEffects;
     private LanMultiplayerService lanMultiplayer;
     private FrameLayout loadingOverlay;
+    private ProgressBar loadingProgress;
+    private TextView loadingProgressLabel;
     private FrameLayout gameContainer;
     private FrameLayout fallbackOverlay;
     private final TextView[] fallbackQuickbarSlots = new TextView[9];
@@ -55,6 +61,9 @@ public final class MainActivity extends Activity {
     private View fallbackInventoryView;
     private View fallbackPerspectiveView;
     private View fallbackPauseView;
+    private TextView fallbackStatsLabel;
+    private TextView fallbackMinimapLabel;
+    private TextView fallbackMinimapCoords;
     private TextView fallbackTargetLabel;
     private TextView fallbackLevelLabel;
     private TextView fallbackArmorLabel;
@@ -205,9 +214,14 @@ public final class MainActivity extends Activity {
         }
         engineReady = false;
         loadingOverlay = null;
+        loadingProgress = null;
+        loadingProgressLabel = null;
         surfaceView = null;
         gameContainer = null;
         fallbackOverlay = null;
+        fallbackStatsLabel = null;
+        fallbackMinimapLabel = null;
+        fallbackMinimapCoords = null;
         commandButton = null;
         activeChatHistory = null;
         activeChatScroll = null;
@@ -320,7 +334,12 @@ public final class MainActivity extends Activity {
                 gameMode, allowCheats, starterChest, flatWorld, difficulty, generateStructures,
                 multiplayer ? lanMultiplayer : null,
                 new MinefadeSurfaceView.InitializationListener() {
+                    @Override public void onEngineProgress(String stage, int completed, int total) {
+                        updateLoadingProgress(stage, completed, total);
+                    }
+
                     @Override public void onEngineReady() {
+                        updateLoadingProgress("Mundo listo", 3, 3);
                         engineReady = true;
                         mainHandler.removeCallbacks(engineTimeout);
                         mainHandler.postDelayed(exitPoll, 200L);
@@ -391,6 +410,39 @@ public final class MainActivity extends Activity {
         overlay.setBackgroundColor(Color.TRANSPARENT);
         overlay.setClickable(true);
         overlay.setFocusable(false);
+
+        // RmlUi safe-document fallback must keep the requested FPS counter and live minimap.
+        LinearLayout fallbackTelemetry = new LinearLayout(this);
+        fallbackTelemetry.setOrientation(LinearLayout.VERTICAL);
+        fallbackTelemetry.setGravity(Gravity.CENTER_HORIZONTAL);
+        fallbackTelemetry.setPadding(dp(4), dp(4), dp(4), dp(4));
+        GradientDrawable telemetryBackground = new GradientDrawable();
+        telemetryBackground.setColor(0xe6221d18);
+        telemetryBackground.setStroke(dp(1), 0xffb89b72);
+        telemetryBackground.setCornerRadius(dp(3));
+        fallbackTelemetry.setBackground(telemetryBackground);
+        fallbackStatsLabel = statusText("FPS --", 9, 0xffffe7bd, true);
+        fallbackStatsLabel.setGravity(Gravity.CENTER);
+        fallbackStatsLabel.setPadding(dp(3), dp(2), dp(3), dp(2));
+        fallbackStatsLabel.setVisibility(getSharedPreferences("minefade_ui", MODE_PRIVATE)
+                .getBoolean("show_hud_stats", true) ? View.VISIBLE : View.GONE);
+        fallbackTelemetry.addView(fallbackStatsLabel, new LinearLayout.LayoutParams(-1, dp(20)));
+        fallbackMinimapLabel = statusText(".......\n.......\n.......\n...@...\n.......\n.......\n.......", 8, 0xff9bc982, true);
+        fallbackMinimapLabel.setTypeface(Typeface.MONOSPACE);
+        fallbackMinimapLabel.setGravity(Gravity.CENTER);
+        fallbackMinimapLabel.setIncludeFontPadding(false);
+        fallbackMinimapLabel.setLineSpacing(0f, 0.9f);
+        fallbackMinimapLabel.setPadding(dp(4), dp(3), dp(4), dp(3));
+        fallbackMinimapLabel.setBackgroundColor(0xff342b22);
+        fallbackTelemetry.addView(fallbackMinimapLabel, new LinearLayout.LayoutParams(-1, -2));
+        fallbackMinimapCoords = statusText("X 0 · Z 0", 7, 0xffffe7bd, true);
+        fallbackMinimapCoords.setGravity(Gravity.CENTER);
+        fallbackTelemetry.addView(fallbackMinimapCoords, new LinearLayout.LayoutParams(-1, dp(14)));
+        FrameLayout.LayoutParams telemetryParams = new FrameLayout.LayoutParams(dp(100), -2,
+                Gravity.TOP | Gravity.LEFT);
+        telemetryParams.topMargin = dp(8);
+        telemetryParams.leftMargin = dp(8);
+        overlay.addView(fallbackTelemetry, telemetryParams);
 
         // Centre reticle and targeted-block label are also present when RmlUi is unavailable.
         TextView crosshair = statusText("+", 25, Color.WHITE, true);
@@ -767,8 +819,10 @@ public final class MainActivity extends Activity {
 
     private void updateFallbackHudSnapshot(String snapshot) {
         if (snapshot == null || snapshot.isEmpty() || fallbackOverlay == null) return;
-        String[] values = snapshot.split("\\|", 8);
-        if (values.length < 8 || !"v1".equals(values[0])) return;
+        String[] values = snapshot.split("\\|", 12);
+        boolean versionOne = values.length >= 8 && "v1".equals(values[0]);
+        boolean versionTwo = values.length >= 12 && "v2".equals(values[0]);
+        if (!versionOne && !versionTwo) return;
         try {
             int health = Math.max(0, Math.min(100, Integer.parseInt(values[1])));
             int hunger = Math.max(0, Math.min(100, Integer.parseInt(values[2])));
@@ -782,6 +836,13 @@ public final class MainActivity extends Activity {
             if (fallbackXpBar != null) fallbackXpBar.setProgress(xp);
             if (fallbackLevelLabel != null) fallbackLevelLabel.setText("NV " + level);
             if (fallbackArmorLabel != null) fallbackArmorLabel.setText("⬟" + armor);
+            if (versionTwo) {
+                int fps = Math.max(0, Math.min(1000, Integer.parseInt(values[8])));
+                int mapX = Integer.parseInt(values[9]);
+                int mapZ = Integer.parseInt(values[10]);
+                if (fallbackStatsLabel != null) fallbackStatsLabel.setText("FPS " + fps);
+                updateFallbackMinimap(values[11], mapX, mapZ);
+            }
             if (fallbackTargetLabel != null) {
                 if (target.isEmpty()) {
                     fallbackTargetLabel.setText("");
@@ -795,6 +856,24 @@ public final class MainActivity extends Activity {
         } catch (NumberFormatException error) {
             android.util.Log.w("Minefade", "Ignored malformed fallback HUD snapshot", error);
         }
+    }
+
+    private void updateFallbackMinimap(String mapData, int centerX, int centerZ) {
+        if (fallbackMinimapLabel == null || mapData == null || mapData.length() != 49) return;
+        SpannableStringBuilder grid = new SpannableStringBuilder();
+        for (int i = 0; i < mapData.length(); ++i) {
+            char tile = mapData.charAt(i);
+            int color = tile == '@' ? 0xffffd36a : tile == '~' ? 0xff69bce8 :
+                    tile == '^' ? 0xffd2d4ce : tile == ',' ? 0xffb29b70 : 0xff91c77d;
+            int start = grid.length();
+            grid.append(tile);
+            grid.setSpan(new ForegroundColorSpan(color), start, start + 1,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if (i % 7 == 6 && i < 48) grid.append('\n');
+        }
+        fallbackMinimapLabel.setText(grid);
+        if (fallbackMinimapCoords != null)
+            fallbackMinimapCoords.setText("X " + centerX + " · Z " + centerZ);
     }
 
     private String fallbackItemGlyph(String name) {
@@ -1301,11 +1380,13 @@ public final class MainActivity extends Activity {
         card.setBackground(cardBg);
         card.setElevation(dp(8));
 
-        ProgressBar spinner = new ProgressBar(this);
-        spinner.setIndeterminate(true);
-        LinearLayout.LayoutParams spinnerParams = new LinearLayout.LayoutParams(dp(38), dp(38));
-        spinnerParams.bottomMargin = dp(12);
-        card.addView(spinner, spinnerParams);
+        loadingProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        loadingProgress.setIndeterminate(false);
+        loadingProgress.setMax(3);
+        loadingProgress.setProgress(0);
+        LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(-1, dp(7));
+        progressParams.bottomMargin = dp(12);
+        card.addView(loadingProgress, progressParams);
 
         TextView titleView = statusText(title, 14, 0xffffffff, true);
         titleView.setGravity(Gravity.CENTER);
@@ -1315,6 +1396,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(-1, -2);
         detailParams.topMargin = dp(7);
         card.addView(detailView, detailParams);
+        loadingProgressLabel = detailView;
 
         FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
                 Math.min(getResources().getDisplayMetrics().widthPixels - dp(40), dp(420)),
@@ -1323,6 +1405,15 @@ public final class MainActivity extends Activity {
         loadingOverlay = overlay;
         root.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
         root.bringChildToFront(overlay);
+    }
+
+    private void updateLoadingProgress(String stage, int completed, int total) {
+        if (loadingOverlay == null || loadingProgress == null || loadingProgressLabel == null) return;
+        final int safeTotal = Math.max(1, total);
+        final int safeCompleted = Math.max(0, Math.min(safeTotal, completed));
+        loadingProgress.setMax(safeTotal);
+        loadingProgress.setProgress(safeCompleted);
+        loadingProgressLabel.setText(stage + " · " + safeCompleted + "/" + safeTotal);
     }
 
     private void showEngineError(String title, String detail) {

@@ -77,8 +77,9 @@ def test_emulator_smoke_captures_diagnostics_and_allows_slow_startup():
     assert "adb logcat -d -t 12000 > dist/emulator-logcat.txt" in workflow
     assert "adb shell dumpsys activity activities > dist/emulator-activities.txt" in workflow
     assert "adb shell dumpsys meminfo com.minefade.nativeengine > dist/emulator-meminfo.txt" in workflow
-    assert "ResumedActivity: ActivityRecord.*com.minefade.nativeengine/.MainActivity" in workflow
-    assert "topResumedActivity=ActivityRecord.*com.minefade.nativeengine/.MainActivity" in workflow
+    assert '"ResumedActivity: ActivityRecord" in activities' in workflow
+    assert '"topResumedActivity=ActivityRecord" in activities' in workflow
+    assert "com.minefade.nativeengine/.MainActivity" in workflow
     assert "pidof -s com.minefade.nativeengine" not in workflow
     assert "Upload emulator diagnostics" in workflow
     assert "if: always()" in workflow

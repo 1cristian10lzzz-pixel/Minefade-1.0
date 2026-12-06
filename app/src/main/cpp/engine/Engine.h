@@ -16,6 +16,7 @@
 #include <chrono>
 #include <cstdint>
 #include <map>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -113,6 +114,11 @@ private:
     bool SaveContainers() const;
     void RefreshInventoryUi();
     void RefreshCraftingUi();
+    void LoadInventoryFavorites();
+    bool SaveInventoryFavorites() const;
+    void LoadMinimapPreferences();
+    bool SaveMinimapPreferences() const;
+    bool ReturnCraftingInputs();
     bool HasNearbyBlock(const std::string& blockKey) const;
     bool HasNearbyCraftingTable() const;
     bool HasNearbyFurnace() const;
@@ -183,8 +189,8 @@ private:
     bool generateStructures_{true};
     int graphicsQuality_{1};
     int pendingGraphicsQuality_{1};
-    int renderDistanceChunks_{2};
-    int pendingRenderDistanceChunks_{2};
+    int renderDistanceChunks_{8};
+    int pendingRenderDistanceChunks_{8};
     bool waterWaves_{true};
     bool lavaAnimations_{true};
     bool leafWind_{true};
@@ -213,6 +219,8 @@ private:
     bool showHudStats_{true};
     bool pendingShowHudStats_{true};
     int minimapShape_{0};
+    bool minimapVisible_{true};
+    int minimapPosition_{0};
     int animationQuality_{2};
     int pendingAnimationQuality_{2};
     bool animationsEnabled_{true};
@@ -225,6 +233,11 @@ private:
     int craftingFilter_{0};
     std::string craftingSearch_;
     bool craftingOnlyAvailable_{false};
+    bool craftingFavoritesOnly_{false};
+    std::set<std::string> inventoryFavorites_;
+    std::string craftingInputRecipe_;
+    std::array<std::uint32_t, 9> craftingInputSlots_{};
+    bool craftingTransferPending_{false};
     bool pauseSettingsVisible_{false};
     bool rainEnabled_{false};
     float rainClock_{0.0f};
@@ -258,6 +271,7 @@ private:
     float starvationTimer_{0.0f};
     float regenerationTimer_{0.0f};
     float hostileDamageCooldown_{0.0f};
+    float cactusDamageCooldown_{0.0f};
     float hostileSpawnTimer_{0.0f};
     std::uint32_t hostileSpawnSequence_{0u};
     struct ContainerData {
@@ -342,6 +356,18 @@ private:
     float entityMeshAccumulator_{0.0f};
     float itemMeshAccumulator_{0.0f};
     float minimapAccumulator_{0.0f};
+    std::string minimapSnapshot_ = std::string(49u, '.');
+    std::string worldMapSnapshot_;
+    int minimapCenterX_{0};
+    int minimapCenterZ_{0};
+    int minimapFacingSector_{-1};
+    int worldMapCenterX_{0};
+    int worldMapCenterZ_{0};
+    int worldMapFacingSector_{-1};
+    std::uint64_t minimapWorldRevision_{0u};
+    std::uint64_t worldMapWorldRevision_{0u};
+    bool minimapCacheValid_{false};
+    bool worldMapCacheValid_{false};
     std::string pickupToastText_;
     std::chrono::steady_clock::time_point pickupToastUntil_{};
     std::chrono::steady_clock::time_point lastFrame_{};

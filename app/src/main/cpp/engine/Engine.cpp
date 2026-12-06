@@ -741,6 +741,8 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     entityMeshAccumulator_ = 0.0f;
     itemMeshAccumulator_ = 0.0f;
     minimapAccumulator_ = 0.0f;
+    minimapSnapshot_.assign(49u, '.');
+    minimapCenterX_ = minimapCenterZ_ = 0;
     playerHealth_ = 20.0f;
     playerHunger_ = 20.0f;
     hungerExhaustion_ = 0.0f;
@@ -827,6 +829,7 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     // Load data definitions before world/save loading, so the stable namespaced
     // block IDs are already registered when MFVOX data is decoded.
     LoadEnabledMods();
+    LoadInventoryFavorites();
     std::vector<std::uint8_t> expandedModAtlas;
     int expandedModAtlasWidth = atlasWidth;
     int expandedModAtlasHeight = atlasHeight;
@@ -952,7 +955,8 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
         const int generationZ = isExistingHostWorld
             ? static_cast<int>(std::floor(player_.position.z)) : spawnZ;
         world_.GenerateAround(generationX, generationZ, 1);
-        world_.RequestGenerateAround(generationX, generationZ, renderDistanceChunks_);
+        world_.RequestGenerateAround(generationX, generationZ, renderDistanceChunks_,
+                                     player_.Forward().x, player_.Forward().z);
     } else if (!storagePath_.empty()) {
         loadedExistingWorld = world_.Load(storagePath_, player_.position, inventory_.counts);
         if (loadedExistingWorld) world_.SetGenerationOptions(flatWorld_, generateStructures_);
@@ -1116,7 +1120,8 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
         // on lower-end Android GPUs and trigger the world's loading timeout.
         world_.RequestGenerateAround(static_cast<int>(std::floor(player_.position.x)),
                                      static_cast<int>(std::floor(player_.position.z)),
-                                     renderDistanceChunks_);
+                                     renderDistanceChunks_,
+                                     player_.Forward().x, player_.Forward().z);
     }
     footstepElapsed_ = 0.0f;
     lastChunkX_ = static_cast<int>(std::floor(player_.position.x / 16.0f));
@@ -1187,6 +1192,7 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     for (const ModUiDocument& entry : ModContentRegistry::Instance().UiDocuments())
         modUiLabels.push_back(entry.modId + " · " + entry.relativePath);
     ui_.SetModUiDocuments(modUiLabels);
+    ui_.SetRenderDistanceChunks(renderDistanceChunks_);
     lastFrame_ = std::chrono::steady_clock::now();
     lastStats_ = lastFrame_;
     ready_ = true;
@@ -1197,6 +1203,10 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     fallbackMovementButtons_.fill(false);
     ui_.SetPerspectiveEnabled(false);
     ui_.SetMinimapShape(minimapShape_);
+    ui_.SetMinimapVisible(minimapVisible_);
+    ui_.SetMinimapPosition(minimapPosition_);
+    minimapCacheValid_ = false;
+    worldMapCacheValid_ = false;
     ui_.SetChestButtonVisible(false);
     RefreshInventoryUi();
     ENGINE_LOGI("World ready: %zu chunks, %d GPU vertices, seed=%u",
@@ -1316,6 +1326,7 @@ bool Engine::RestoreGlContext(float displayDensity, const std::uint8_t* atlasPix
     for (const ModUiDocument& entry : ModContentRegistry::Instance().UiDocuments())
         restoredModUiLabels.push_back(entry.modId + " · " + entry.relativePath);
     ui_.SetModUiDocuments(restoredModUiLabels);
+    ui_.SetRenderDistanceChunks(renderDistanceChunks_);
     ui_.Resize(width_, height_);
     ui_.SetPerspectiveEnabled(thirdPerson_);
     ui_.SetMinimapShape(minimapShape_);
@@ -1400,8 +1411,21 @@ void Engine::RebuildWorldMesh() {
     // Scale CPU meshing throughput with the selected graphics profile. Low
     // quality keeps one background job; balanced/high schedule more dirty
     // chunks and let VoxelWorld's bounded two-worker mesher process them.
-    const std::size_t meshBudget = graphicsQuality_ <= 0 ? 1u
+    std::size_t meshBudget = graphicsQuality_ <= 0 ? 1u
         : (graphicsQuality_ >= 2 ? 3u : 2u);
+    // Adapt meshing throughput to the measured recent p95 frame time. Under
+    // load, keep one background build in flight rather than stealing frame CPU;
+    // when the device has headroom, the selected quality profile can build more.
+    if (frameTimeSampleCount_ >= 12u) {
+        std::array<float, 120> sortedFrameTimes = frameTimeSamplesMs_;
+        std::sort(sortedFrameTimes.begin(),
+                  sortedFrameTimes.begin() + static_cast<std::ptrdiff_t>(frameTimeSampleCount_));
+        const std::size_t p95Index = std::min(frameTimeSampleCount_ - 1u,
+            static_cast<std::size_t>(std::ceil(0.95 * static_cast<double>(frameTimeSampleCount_))) - 1u);
+        const float recentP95Ms = sortedFrameTimes[p95Index];
+        if (recentP95Ms >= 30.0f) meshBudget = 1u;
+        else if (recentP95Ms >= 20.0f) meshBudget = std::min<std::size_t>(meshBudget, 2u);
+    }
     world_.BuildMesh(meshBuildScratch_, static_cast<int>(std::floor(player_.position.x)),
                      static_cast<int>(std::floor(player_.position.z)),
                      renderDistanceChunks_, nullptr, nullptr, meshBudget, false, lodEnabled_);
@@ -1483,7 +1507,7 @@ void Engine::RebuildEntityMesh() {
         remote.SetAnimationOptions(static_cast<std::uint8_t>(animationQuality_), animationsEnabled_);
         remote.AppendMesh(entityMesh_);
     }
-    if (rainEnabled_ && graphicsQuality_ > 0) {
+    if ((rainEnabled_ || environment_.IsRaining()) && graphicsQuality_ > 0) {
         const Vec3 facing = ViewDirection();
         Vec3 side{-facing.z, 0.0f, facing.x};
         const float sideLength = std::sqrt(side.x * side.x + side.z * side.z);
@@ -1506,6 +1530,80 @@ void Engine::RebuildEntityMesh() {
             const Vec3 d{b.x-side.x*0.055f,y-0.42f,b.z-side.z*0.055f};
             addRainVertex(a); addRainVertex(c); addRainVertex(d);
             addRainVertex(a); addRainVertex(d); addRainVertex(b);
+        }
+    }
+    // World-space sky objects follow the player so the low-cost sky pass
+    // remains visible at every render distance without a skybox texture.
+    const Vec3 skyForward = ViewDirection();
+    Vec3 skyRight{-skyForward.z, 0.0f, skyForward.x};
+    const float rightLength = std::sqrt(skyRight.x * skyRight.x + skyRight.z * skyRight.z);
+    if (rightLength > 0.001f) { skyRight.x /= rightLength; skyRight.z /= rightLength; }
+    else skyRight = {1.0f, 0.0f, 0.0f};
+    Vec3 skyUp{0.0f, 1.0f, 0.0f};
+    const auto appendDisc = [this, &skyRight, &skyUp](const Vec3& center, float radius,
+            const std::array<float,3>& color, int segments) {
+        const Vec3 normal = ViewDirection();
+        for (int i = 0; i < segments; ++i) {
+            const float a0 = static_cast<float>(i) * (2.0f * kPi / static_cast<float>(segments));
+            const float a1 = static_cast<float>(i + 1) * (2.0f * kPi / static_cast<float>(segments));
+            const Vec3 p0{center.x + skyRight.x * std::cos(a0) * radius + skyUp.x * std::sin(a0) * radius,
+                          center.y + skyRight.y * std::cos(a0) * radius + skyUp.y * std::sin(a0) * radius,
+                          center.z + skyRight.z * std::cos(a0) * radius + skyUp.z * std::sin(a0) * radius};
+            const Vec3 p1{center.x + skyRight.x * std::cos(a1) * radius + skyUp.x * std::sin(a1) * radius,
+                          center.y + skyRight.y * std::cos(a1) * radius + skyUp.y * std::sin(a1) * radius,
+                          center.z + skyRight.z * std::cos(a1) * radius + skyUp.z * std::sin(a1) * radius};
+            const auto vertex = [&color, &normal](const Vec3& p) {
+                return WorldVertex{p.x,p.y,p.z,normal.x,normal.y,normal.z,
+                    color[0],color[1],color[2],0.0f,0.0f,0.0f};
+            };
+            entityMesh_.push_back(vertex(center));
+            entityMesh_.push_back(vertex(p0));
+            entityMesh_.push_back(vertex(p1));
+            entityMesh_.push_back(vertex(center));
+            entityMesh_.push_back(vertex(p1));
+            entityMesh_.push_back(vertex(p0));
+        }
+    };
+    const auto sunDirection = environment_.SunDirection();
+    const Vec3 sunCenter{player_.position.x + sunDirection[0] * 62.0f,
+                         player_.position.y + sunDirection[1] * 62.0f,
+                         player_.position.z + sunDirection[2] * 62.0f};
+    if (sunDirection[1] > -0.08f) {
+        appendDisc(sunCenter, 3.0f, {1.0f, 0.82f, 0.42f}, 20);
+        appendDisc({sunCenter.x, sunCenter.y, sunCenter.z}, 3.45f,
+                   {1.0f, 0.64f, 0.24f}, 20);
+    }
+    const Vec3 moonCenter{player_.position.x - sunDirection[0] * 62.0f,
+                          player_.position.y - sunDirection[1] * 62.0f,
+                          player_.position.z - sunDirection[2] * 62.0f};
+    if (sunDirection[1] < 0.12f) {
+        appendDisc(moonCenter, 2.35f, {0.72f, 0.82f, 0.96f}, 20);
+    }
+
+    // Animated layered cloud banks drift slowly; storm coverage increases
+    // density while preserving a bounded vertex budget on mobile GPUs.
+    const float cloudDrift = std::fmod(environment_.WeatherClock() * 0.32f, 38.0f);
+    const float cloudCoverage = environment_.CloudCoverage();
+    const int cloudCount = graphicsQuality_ >= 2 ? 12 : 6;
+    for (int i = 0; i < cloudCount; ++i) {
+        const float seed = static_cast<float>(i);
+        const float x = player_.position.x + std::fmod(seed * 11.7f + cloudDrift, 54.0f) - 27.0f;
+        const float z = player_.position.z + std::fmod(seed * 17.3f - cloudDrift * 0.38f + 54.0f, 54.0f) - 27.0f;
+        const float y = player_.position.y + 23.0f + std::fmod(seed * 1.7f, 4.0f);
+        const float brightness = 0.84f - cloudCoverage * 0.42f;
+        const std::array<float,3> cloudColor{brightness, brightness * 1.02f, brightness * 1.08f};
+        AppendCube(entityMesh_, {x,y,z}, {3.2f,0.24f,1.25f}, cloudColor);
+        AppendCube(entityMesh_, {x-1.8f,y+0.12f,z+0.25f}, {1.55f,0.20f,1.05f}, cloudColor);
+        AppendCube(entityMesh_, {x+1.7f,y+0.08f,z-0.15f}, {1.85f,0.22f,1.0f}, cloudColor);
+    }
+    if (environment_.LightningVisible()) {
+        const float strikeX = player_.position.x + std::fmod(environment_.WeatherClock() * 2.7f, 24.0f) - 12.0f;
+        const float strikeZ = player_.position.z + std::fmod(environment_.WeatherClock() * 4.1f, 24.0f) - 12.0f;
+        const std::array<float,3> boltColor{0.82f,0.90f,1.0f};
+        for (int segment = 0; segment < 7; ++segment) {
+            const float y = player_.position.y + 22.0f - static_cast<float>(segment) * 2.8f;
+            const float offset = (segment % 2 == 0 ? 0.0f : 0.72f);
+            AppendCube(entityMesh_, {strikeX + offset,y,strikeZ}, {0.075f,1.55f,0.075f}, boltColor);
         }
     }
     // Block items use their own atlas-backed draw pass; entity models remain
@@ -1641,7 +1739,7 @@ Vec3 Engine::ViewPosition() const {
 Vec3 Engine::ViewTarget() const {
     if (!thirdPerson_) {
         const Vec3 eye = player_.CameraPosition();
-        const Vec3 forward = player_.Forward();
+        const Vec3 forward = ViewDirection();
         return Add(eye, forward);
     }
     const Vec3 flatForward{std::cos(player_.yaw), 0.0f, std::sin(player_.yaw)};
@@ -1685,6 +1783,8 @@ void Engine::Render() {
         const float safeDelta = std::clamp(delta, 0.0f, 0.05f);
         if (rainEnabled_) rainClock_ = std::fmod(rainClock_ + safeDelta * 2.8f, 32.0f);
         environment_.Update(safeDelta * modDaySpeed_);
+        if (environment_.ConsumeThunderEvent())
+            soundEvents_.fetch_or(1u << 20u, std::memory_order_release);
         const bool wasGrounded = player_.grounded;
         const float incomingVerticalVelocity = player_.verticalVelocity;
         player_.Update(world_, safeDelta);
@@ -1733,6 +1833,40 @@ void Engine::Render() {
                     ui_.SetPanelVisible("death-panel", true);
                 }
             };
+
+            // Contact with cactus thorns causes periodic damage rather than
+            // damaging once per rendered frame. Use the inset plant collision box.
+            cactusDamageCooldown_ = std::max(0.0f, cactusDamageCooldown_ - safeDelta);
+            if (cactusDamageCooldown_ <= 0.0f) {
+                const float pMinX = player_.position.x - 0.30f, pMaxX = player_.position.x + 0.30f;
+                const float pMinY = player_.position.y + 0.08f, pMaxY = player_.position.y + 1.78f;
+                const float pMinZ = player_.position.z - 0.30f, pMaxZ = player_.position.z + 0.30f;
+                bool touchingCactus = false;
+                for (int bx = static_cast<int>(std::floor(pMinX)) - 1;
+                     !touchingCactus && bx <= static_cast<int>(std::floor(pMaxX)) + 1; ++bx) {
+                    for (int bz = static_cast<int>(std::floor(pMinZ)) - 1;
+                         !touchingCactus && bz <= static_cast<int>(std::floor(pMaxZ)) + 1; ++bz) {
+                        const float cMinX = static_cast<float>(bx) - 0.2375f;
+                        const float cMaxX = static_cast<float>(bx) + 1.2375f;
+                        const float cMinZ = static_cast<float>(bz) - 0.2375f;
+                        const float cMaxZ = static_cast<float>(bz) + 1.2375f;
+                        if (pMaxX <= cMinX || pMinX >= cMaxX ||
+                            pMaxZ <= cMinZ || pMinZ >= cMaxZ) continue;
+                        for (int by = static_cast<int>(std::floor(pMinY));
+                             by <= static_cast<int>(std::floor(pMaxY)); ++by) {
+                            if (world_.GetBlock(bx, by, bz) == BlockId::Cactus &&
+                                pMaxY > static_cast<float>(by) && pMinY < static_cast<float>(by + 1)) {
+                                touchingCactus = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (touchingCactus) {
+                    applyPlayerDamage(1.0f, "Espinas de cactus");
+                    cactusDamageCooldown_ = 0.75f;
+                }
+            }
 
             // A fall only causes damage when the movement solver reports a new landing.
             if (!wasGrounded && player_.grounded && incomingVerticalVelocity < -10.0f) {
@@ -1845,30 +1979,142 @@ void Engine::Render() {
         }
         entities_.Update(world_, player_, safeDelta);
         minimapAccumulator_ += safeDelta;
-        if (minimapAccumulator_ >= 0.75f) {
-            minimapAccumulator_ = std::fmod(minimapAccumulator_, 0.75f);
-            const int centerX = static_cast<int>(std::floor(player_.position.x));
-            const int centerZ = static_cast<int>(std::floor(player_.position.z));
-            const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
-            std::string mapMarkup;
-            mapMarkup.reserve(7u * 7u * 40u);
-            for (int dz = -3; dz <= 3; ++dz) {
-                for (int dx = -3; dx <= 3; ++dx) {
-                    if (dx == 0 && dz == 0) {
-                        mapMarkup += "<div class=\"map-tile map-player\">▲</div>";
-                        continue;
+        if (minimapAccumulator_ >= 0.5f) {
+            minimapAccumulator_ = std::fmod(minimapAccumulator_, 0.5f);
+            const int playerX = static_cast<int>(std::floor(player_.position.x));
+            const int playerZ = static_cast<int>(std::floor(player_.position.z));
+            const int centerX = static_cast<int>(std::floor(static_cast<float>(playerX) / 3.0f)) * 3;
+            const int centerZ = static_cast<int>(std::floor(static_cast<float>(playerZ) / 3.0f)) * 3;
+            const Vec3 forward = player_.Forward();
+            const float facingRadians = std::atan2(forward.x, -forward.z);
+            int facingSector = static_cast<int>(std::lround(facingRadians / (kPi / 4.0f)));
+            facingSector = (facingSector % 8 + 8) % 8;
+            static constexpr const char* kFacingGlyphs[8] = {
+                "↑", "↗", "→", "↘", "↓", "↙", "←", "↖"
+            };
+            const std::string coordinates = "X " + std::to_string(playerX) +
+                " · Z " + std::to_string(playerZ);
+            const std::uint64_t revision = world_.WorldRevision();
+            const bool expanded = ui_.IsMapExpanded();
+            if (expanded) {
+                const bool needsBuild = !worldMapCacheValid_ || worldMapCenterX_ != centerX ||
+                    worldMapCenterZ_ != centerZ || worldMapWorldRevision_ != revision ||
+                    worldMapFacingSector_ != facingSector;
+                if (needsBuild) {
+                    constexpr int radius = 6;
+                    constexpr int step = 4;
+                    constexpr int size = radius * 2 + 1;
+                    const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
+                    std::string markup, data;
+                    markup.reserve(static_cast<std::size_t>(size * size) * 44u);
+                    data.reserve(static_cast<std::size_t>(size * size));
+                    for (int dz = -radius; dz <= radius; ++dz) {
+                        for (int dx = -radius; dx <= radius; ++dx) {
+                            if (dx == 0 && dz == 0) {
+                                data.push_back('@');
+                                markup += "<div class=\"map-tile map-player\">";
+                                markup += kFacingGlyphs[facingSector];
+                                markup += "</div>";
+                                continue;
+                            }
+                            MinimapSurfaceSample sample{};
+                            if (!world_.GetMinimapSurfaceSample(centerX + dx * step,
+                                    centerZ + dz * step, sample)) {
+                                data.push_back('?');
+                                markup += "<div class=\"map-tile map-unknown\"></div>";
+                                continue;
+                            }
+                            const int delta = sample.height - centerHeight;
+                            const BlockId surface = sample.surfaceBlock;
+                            const bool sand = surface == BlockId::Sand || surface == BlockId::RedSandstone;
+                            const bool snow = surface == BlockId::Snow || surface == BlockId::SnowLayer ||
+                                surface == BlockId::Ice || surface == BlockId::PackedIce ||
+                                surface == BlockId::BlueIce || surface == BlockId::FrostedIce;
+                            const bool rock = surface == BlockId::Stone || surface == BlockId::Cobblestone ||
+                                surface == BlockId::Deepslate || surface == BlockId::Stonebrick ||
+                                surface == BlockId::Basalt || surface == BlockId::Tuff;
+                            const bool wet = surface == BlockId::Mud || surface == BlockId::Clay ||
+                                surface == BlockId::Gravel;
+                            const char* terrain = sample.water ? "map-water" : sand ? "map-sand" :
+                                snow ? "map-snow" : rock ? "map-rock" : wet ? "map-wet" :
+                                delta >= 4 ? "map-high" : delta <= -4 ? "map-low" : "map-mid";
+                            data.push_back(sample.water ? '~' : sand ? 's' : snow ? '*' :
+                                rock ? '#' : wet ? ':' : delta >= 4 ? '^' : delta <= -4 ? ',' : '.');
+                            markup += "<div class=\"map-tile ";
+                            markup += terrain;
+                            markup += "\"></div>";
+                        }
                     }
-                    const int height = world_.GetSurfaceHeight(centerX + dx * 3, centerZ + dz * 3);
-                    const char* terrainClass = height <= VoxelWorld::kSeaLevel ? "map-water"
-                        : (height >= centerHeight + 4 ? "map-high"
-                        : (height <= centerHeight - 4 ? "map-low" : "map-mid"));
-                    mapMarkup += "<div class=\"map-tile ";
-                    mapMarkup += terrainClass;
-                    mapMarkup += "\"></div>";
+                    worldMapSnapshot_ = std::move(data);
+                    worldMapCenterX_ = centerX;
+                    worldMapCenterZ_ = centerZ;
+                    worldMapWorldRevision_ = revision;
+                    worldMapFacingSector_ = facingSector;
+                    worldMapCacheValid_ = true;
+                    ui_.SetWorldMap(markup, coordinates);
+                } else {
+                    ui_.SetWorldMapCoordinates(coordinates);
+                }
+            } else if (minimapVisible_) {
+                const bool needsBuild = !minimapCacheValid_ || minimapCenterX_ != centerX ||
+                    minimapCenterZ_ != centerZ || minimapWorldRevision_ != revision ||
+                    minimapFacingSector_ != facingSector;
+                if (needsBuild) {
+                    constexpr int radius = 3;
+                    constexpr int step = 3;
+                    constexpr int size = radius * 2 + 1;
+                    const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
+                    std::string markup, data;
+                    markup.reserve(static_cast<std::size_t>(size * size) * 44u);
+                    data.reserve(static_cast<std::size_t>(size * size));
+                    for (int dz = -radius; dz <= radius; ++dz) {
+                        for (int dx = -radius; dx <= radius; ++dx) {
+                            if (dx == 0 && dz == 0) {
+                                data.push_back('@');
+                                markup += "<div class=\"map-tile map-player\">";
+                                markup += kFacingGlyphs[facingSector];
+                                markup += "</div>";
+                                continue;
+                            }
+                            MinimapSurfaceSample sample{};
+                            if (!world_.GetMinimapSurfaceSample(centerX + dx * step,
+                                    centerZ + dz * step, sample)) {
+                                data.push_back('?');
+                                markup += "<div class=\"map-tile map-unknown\"></div>";
+                                continue;
+                            }
+                            const int delta = sample.height - centerHeight;
+                            const BlockId surface = sample.surfaceBlock;
+                            const bool sand = surface == BlockId::Sand || surface == BlockId::RedSandstone;
+                            const bool snow = surface == BlockId::Snow || surface == BlockId::SnowLayer ||
+                                surface == BlockId::Ice || surface == BlockId::PackedIce ||
+                                surface == BlockId::BlueIce || surface == BlockId::FrostedIce;
+                            const bool rock = surface == BlockId::Stone || surface == BlockId::Cobblestone ||
+                                surface == BlockId::Deepslate || surface == BlockId::Stonebrick ||
+                                surface == BlockId::Basalt || surface == BlockId::Tuff;
+                            const bool wet = surface == BlockId::Mud || surface == BlockId::Clay ||
+                                surface == BlockId::Gravel;
+                            const char* terrain = sample.water ? "map-water" : sand ? "map-sand" :
+                                snow ? "map-snow" : rock ? "map-rock" : wet ? "map-wet" :
+                                delta >= 4 ? "map-high" : delta <= -4 ? "map-low" : "map-mid";
+                            data.push_back(sample.water ? '~' : sand ? 's' : snow ? '*' :
+                                rock ? '#' : wet ? ':' : delta >= 4 ? '^' : delta <= -4 ? ',' : '.');
+                            markup += "<div class=\"map-tile ";
+                            markup += terrain;
+                            markup += "\"></div>";
+                        }
+                    }
+                    minimapSnapshot_ = std::move(data);
+                    minimapCenterX_ = centerX;
+                    minimapCenterZ_ = centerZ;
+                    minimapWorldRevision_ = revision;
+                    minimapFacingSector_ = facingSector;
+                    minimapCacheValid_ = true;
+                    ui_.SetMinimap(markup, coordinates);
+                } else {
+                    ui_.SetMinimapCoordinates(coordinates);
                 }
             }
-            ui_.SetMinimap(mapMarkup, "X " + std::to_string(centerX) +
-                " · Z " + std::to_string(centerZ));
         }
 
         const bool walking = player_.grounded &&
@@ -1937,7 +2183,8 @@ void Engine::Render() {
         if (playerChunkX != lastChunkX_ || playerChunkZ != lastChunkZ_) {
             world_.RequestGenerateAround(static_cast<int>(std::floor(player_.position.x)),
                                          static_cast<int>(std::floor(player_.position.z)),
-                                         renderDistanceChunks_);
+                                         renderDistanceChunks_,
+                                         player_.Forward().x, player_.Forward().z);
             lastChunkX_ = playerChunkX;
             lastChunkZ_ = playerChunkZ;
             chunkMeshAccumulator_ = 1.0f / 30.0f;
@@ -2193,9 +2440,10 @@ void Engine::Render() {
 
         if (lastPerfLog_.time_since_epoch().count() == 0 ||
             now - lastPerfLog_ >= std::chrono::seconds(5)) {
-            ENGINE_LOGI("perf frame_ms p50=%.2f p95=%.2f p99=%.2f generation_pump_ms=%.2f mesh_ms=%.2f upload_ms=%.2f chunks=%zu pending_generation=%zu cpu_blocks_MiB=%.2f cpu_mesh_MiB=%.2f gpu_MiB=%.2f uploads=%zu upload_bytes=%zu pending_uploads=%zu pending_bytes=%zu",
-                frameP50, frameP95, frameP99, lastChunkGenerationPumpMs_, lastMeshBuildMs_,
-                lastGpuUploadMs_, world_.ChunkCount(), world_.PendingChunkCount(),
+            ENGINE_LOGI("perf frame_ms p50=%.2f p95=%.2f p99=%.2f generation_pump_ms=%.2f chunk_build_ms=%.2f mesh_ms=%.2f upload_ms=%.2f chunks=%zu pending_generation=%zu cpu_blocks_MiB=%.2f cpu_mesh_MiB=%.2f gpu_MiB=%.2f uploads=%zu upload_bytes=%zu pending_uploads=%zu pending_bytes=%zu",
+                frameP50, frameP95, frameP99, lastChunkGenerationPumpMs_,
+                world_.LastChunkBuildMs(), lastMeshBuildMs_, lastGpuUploadMs_,
+                world_.ChunkCount(), world_.PendingChunkCount(),
                 static_cast<double>(world_.ChunkStorageBytes()) / (1024.0 * 1024.0),
                 static_cast<double>(world_.MeshCacheMemoryBytes()) / (1024.0 * 1024.0),
                 static_cast<double>(worldRenderer_.ResidentGpuBytes()) / (1024.0 * 1024.0),
@@ -2534,7 +2782,10 @@ void Engine::HandleUiAction(const std::string& action) {
     } else if (action == "inventory") {
         inventoryVisible_ = !inventoryVisible_;
         inventoryCursorSlot_ = -1;
-        if (inventoryVisible_) RefreshInventoryUi();
+        if (inventoryVisible_) {
+            RefreshInventoryUi();
+            RefreshCraftingUi();
+        }
         craftingVisible_ = false;
         ui_.SetPanelVisible("crafting-panel", false);
         ui_.SetPanelVisible("inventory-panel", inventoryVisible_);
@@ -2547,6 +2798,7 @@ void Engine::HandleUiAction(const std::string& action) {
             paused_ = pauseVisible_;
         }
     } else if (action == "inventory-close") {
+        if (!ReturnCraftingInputs()) return;
         inventoryVisible_ = false;
         inventoryCursorSlot_ = -1;
         craftingVisible_ = false;
@@ -2564,6 +2816,7 @@ void Engine::HandleUiAction(const std::string& action) {
         RefreshCraftingUi();
         ui_.SetPanelVisible("crafting-panel", true);
     } else if (action == "crafting-close") {
+        if (!ReturnCraftingInputs()) return;
         craftingVisible_ = false;
         inventoryCursorSlot_ = -1;
         ui_.SetPanelVisible("crafting-panel", false);
@@ -2591,6 +2844,24 @@ void Engine::HandleUiAction(const std::string& action) {
         CraftRecipe("wooden_sword");
     } else if (action.rfind("craft-", 0) == 0) {
         CraftRecipe(action.substr(6));
+    } else if (action.rfind("favorite-recipe:", 0) == 0) {
+        const std::string recipeId = action.substr(16);
+        if (!recipeId.empty() && recipeId.size() <= 128u) {
+            const auto found = inventoryFavorites_.find(recipeId);
+            if (found == inventoryFavorites_.end()) inventoryFavorites_.insert(recipeId);
+            else inventoryFavorites_.erase(found);
+            SaveInventoryFavorites();
+            RefreshCraftingUi();
+        }
+    } else if (action == "craft-favorites-only") {
+        craftingFavoritesOnly_ = !craftingFavoritesOnly_;
+        ui_.SetCraftingFavoritesOnly(craftingFavoritesOnly_);
+        RefreshCraftingUi();
+    } else if (action.rfind("transfer-recipe:", 0) == 0) {
+        if (!ReturnCraftingInputs()) return;
+        craftingInputRecipe_ = action.substr(16);
+        craftingTransferPending_ = true;
+        RefreshCraftingUi();
     } else if (action == "craft-search") {
         craftingSearch_ = ui_.GetCraftingSearchValue();
         RefreshCraftingUi();
@@ -2612,6 +2883,42 @@ void Engine::HandleUiAction(const std::string& action) {
         pauseSettingsVisible_ = false;
         ui_.SetPanelVisible("pause-settings-panel", false);
         ui_.SetPanelVisible("pause-panel", pauseVisible_);
+    } else if (action == "map-toggle") {
+        ui_.ToggleMap();
+        worldMapCacheValid_ = false;
+    } else if (action == "map-close") {
+        ui_.SetMapExpanded(false);
+        worldMapCacheValid_ = false;
+    } else if (action == "toggle-minimap") {
+        minimapVisible_ = !minimapVisible_;
+        ui_.SetMinimapVisible(minimapVisible_);
+        SaveMinimapPreferences();
+        ui_.SetChatMessage(minimapVisible_ ? "Minimapa visible." : "Minimapa oculto.");
+    } else if (action == "map-shape") {
+        minimapShape_ = minimapShape_ == 0 ? 1 : 0;
+        ui_.SetMinimapShape(minimapShape_);
+        SaveMinimapPreferences();
+        ui_.SetChatMessage(minimapShape_ == 1 ? "Minimapa circular." : "Minimapa cuadrado.");
+    } else if (action == "map-position") {
+        minimapPosition_ = (minimapPosition_ + 1) % 4;
+        ui_.SetMinimapPosition(minimapPosition_);
+        SaveMinimapPreferences();
+        ui_.SetChatMessage("Posición del minimapa actualizada.");
+    } else if (action == "toggle-stats") {
+        showHudStats_ = !showHudStats_;
+        pendingShowHudStats_ = showHudStats_;
+        ui_.SetStatusVisible(showHudStats_);
+        ui_.SetChatMessage(showHudStats_ ? "Estadísticas FPS activadas." : "Estadísticas FPS ocultas.");
+    } else if (action == "render-distance-down" || action == "render-distance-up") {
+        const int direction = action == "render-distance-up" ? 1 : -1;
+        const int nextDistance = std::clamp(renderDistanceChunks_ + direction, 2, 16);
+        if (nextDistance != renderDistanceChunks_) {
+            SetGraphicsOptions(graphicsQuality_, nextDistance, waterWaves_,
+                               fieldOfView_, contactShadows_, lodEnabled_);
+            ui_.SetRenderDistanceChunks(renderDistanceChunks_);
+            ui_.SetChatMessage("Distancia de renderizado: " +
+                std::to_string(renderDistanceChunks_) + " chunks.");
+        }
     } else if (action == "toggle-water") {
         waterWaves_ = !waterWaves_;
         ui_.SetChatMessage(waterWaves_ ? "Ondas de agua activadas." : "Ondas de agua desactivadas.");
@@ -2662,10 +2969,13 @@ void Engine::HandleUiAction(const std::string& action) {
         ui_.SetPanelVisible("pause-panel", false);
         ui_.SetPanelVisible("pause-settings-panel", false);
     } else if (action == "save") {
-        SaveWorld();
-        ui_.SetStatus("Mundo guardado");
+        if (ReturnCraftingInputs() && SaveWorld()) ui_.SetStatus("Mundo guardado");
+        else ui_.SetChatMessage("No se pudo guardar: revisa los ingredientes del taller.");
     } else if (action == "save-exit") {
-        SaveWorld();
+        if (!ReturnCraftingInputs() || !SaveWorld()) {
+            ui_.SetChatMessage("No se pudo guardar la partida; no se cerró el mundo.");
+            return;
+        }
         exitRequested_.store(true, std::memory_order_release);
     } else if (action == "jump") {
         const bool wasGrounded = player_.grounded;
@@ -3121,13 +3431,39 @@ bool Engine::CraftRecipe(const std::string& recipe) {
         ui_.SetChatMessage("Necesitas un yunque cerca para fabricar esta pieza.");
         return false;
     }
+    // A matching 3x3 input grid is already removed from the backpack.
+    // Validate its exact multiset before allowing the atomic output transaction.
+    bool useCraftingGrid = false;
+    const bool hasCraftingInputs = std::any_of(craftingInputSlots_.begin(),
+        craftingInputSlots_.end(), [](std::uint32_t value) { return value != 0u; });
+    if (hasCraftingInputs) {
+        if (craftingInputRecipe_ != recipe) {
+            ui_.SetChatMessage("Vacía o utiliza primero los ingredientes del taller.");
+            return false;
+        }
+        std::map<std::uint16_t, std::uint32_t> required, supplied;
+        for (std::size_t i = 0; i < ingredientCount; ++i)
+            required[ingredients[i].id] += ingredients[i].amount;
+        for (const std::uint32_t encoded : craftingInputSlots_) {
+            const std::uint16_t id = static_cast<std::uint16_t>(encoded / 1000u);
+            const std::uint32_t count = encoded % 1000u;
+            if (id != 0u && count != 0u) supplied[id] += count;
+        }
+        if (required != supplied) {
+            ui_.SetChatMessage("Los ingredientes del taller no coinciden con esta receta.");
+            return false;
+        }
+        useCraftingGrid = true;
+    }
     // Craft against a private inventory copy. Either the ingredients and output
     // are committed together, or the live inventory stays unchanged.
     Inventory stagedInventory = inventory_;
-    for (std::size_t i = 0; i < ingredientCount; ++i) {
-        if (!stagedInventory.ConsumeItem(ingredients[i].id, ingredients[i].amount)) {
-            ui_.SetChatMessage("Faltan materiales para esta receta.");
-            return false;
+    if (!useCraftingGrid) {
+        for (std::size_t i = 0; i < ingredientCount; ++i) {
+            if (!stagedInventory.ConsumeItem(ingredients[i].id, ingredients[i].amount)) {
+                ui_.SetChatMessage("Faltan materiales para esta receta.");
+                return false;
+            }
         }
     }
     if (!stagedInventory.Add(outputId, outputAmount)) {
@@ -3135,6 +3471,10 @@ bool Engine::CraftRecipe(const std::string& recipe) {
         return false;
     }
     inventory_ = stagedInventory;
+    if (useCraftingGrid) {
+        craftingInputSlots_.fill(0u);
+        craftingInputRecipe_.clear();
+    }
     if (gameMode_ != 1) AddProgressionXp(5u);
     const BlockDefinition* output = GetBlockDefinition(static_cast<BlockId>(outputId));
     ui_.SetChatMessage(output != nullptr ? std::string("Fabricado: ") + output->nameEs :
@@ -3206,9 +3546,14 @@ std::string Engine::HudSnapshot() const {
         inventory_.equippedArmor.begin(), inventory_.equippedArmor.end(),
         [](std::uint16_t item) { return item != 0u; }));
     std::ostringstream output;
-    output << "v1|" << healthPercent << '|' << hungerPercent << '|'
+    const int currentFps = std::clamp(static_cast<int>(std::lround(fps_)), 0, 1000);
+    const std::string mapData = minimapSnapshot_.size() == 49u
+        ? minimapSnapshot_ : std::string(49u, '.');
+    output << "v2|" << healthPercent << '|' << hungerPercent << '|'
            << armorPieces << '|' << level << '|' << xpPercent << '|'
-           << targetPercent << '|' << targetBlockName_;
+           << targetPercent << '|' << targetBlockName_ << '|'
+           << currentFps << '|' << minimapCenterX_ << '|' << minimapCenterZ_ << '|'
+           << mapData;
     return output.str();
 }
 
@@ -4153,9 +4498,8 @@ void Engine::RefreshInventoryUi() {
     }
 
     ui_.SetInventoryContents(markup);
-    // The old duplicate material list was not a second inventory: it repeated
-    // the same stacks as text and stole room from the 36 real slots.
-    ui_.SetInventoryCatalogContents({});
+    // The JEI-style recipe catalog is refreshed independently and remains
+    // visible beside the real 36-slot backpack grid.
 
     std::string equipmentMarkup;
     const std::array<const char*,4> equipmentNames{{"Casco","Pechera","Grebas","Botas"}};
@@ -4403,6 +4747,7 @@ void Engine::RefreshCraftingUi() {
     };
     const auto addRecipe = [&](const std::string& recipe, const std::string& label) {
         if (craftingFilter_ != 0 && craftingFilter_ != recipeCategory) return;
+        if (craftingFavoritesOnly_ && inventoryFavorites_.find(recipe) == inventoryFavorites_.end()) return;
         const std::uint16_t outputId = recipeOutputId(recipe);
         const std::vector<Ingredient> ingredients = recipeIngredients(recipe);
         bool craftable = outputId > 0u && !ingredients.empty() && hasRequiredStation(recipe);
@@ -4418,9 +4763,10 @@ void Engine::RefreshCraftingUi() {
         if (!craftingSearch_.empty() && searchable.find(lower(craftingSearch_)) == std::string::npos)
             return;
 
+        const int recipeIndex = index++;
         markup += "<button class='craft-recipe-card ";
         markup += craftable ? "recipe-craftable" : "recipe-unavailable";
-        markup += "' id='crafting-recipe-" + std::to_string(index++) +
+        markup += "' id='crafting-recipe-" + std::to_string(recipeIndex) +
             "' data-action='craft-" + escapeMarkup(recipe) + "'>";
         std::uint16_t outputCount = recipeOutputCount(recipe);
         if (const ModRecipeDefinition* mod = ModContentRegistry::Instance().FindRecipe(recipe))
@@ -4449,7 +4795,14 @@ void Engine::RefreshCraftingUi() {
         else
             markup += "<span class='craft-recipe-status'>" +
                 std::string(craftable ? "LISTA" : "FALTAN RECURSOS") + "</span>";
-        markup += "</span></span></button>";
+        markup += "</span></span><span class='craft-recipe-tools'>";
+        markup += "<span class='craft-favorite-star' id='crafting-favorite-" +
+            std::to_string(recipeIndex) + "' data-action='favorite-recipe:" +
+            escapeMarkup(recipe) + "'>";
+        markup += inventoryFavorites_.find(recipe) != inventoryFavorites_.end() ? "★" : "☆";
+        markup += "</span><span class='craft-transfer' id='crafting-transfer-" +
+            std::to_string(recipeIndex) + "' data-action='transfer-recipe:" +
+            escapeMarkup(recipe) + "'>＋</span></span></button>";
     };
 
     if (craftingFilter_ == 0 || craftingFilter_ == 1)
@@ -4527,10 +4880,144 @@ void Engine::RefreshCraftingUi() {
             addRecipe(recipe.id, label);
         }
     }
+    std::string inventoryMarkup = markup;
+    const auto replaceAll = [](std::string& value, const std::string& from, const std::string& to) {
+        std::size_t position = 0u;
+        while ((position = value.find(from, position)) != std::string::npos) {
+            value.replace(position, from.size(), to);
+            position += to.size();
+        }
+    };
+    replaceAll(inventoryMarkup, "crafting-recipe-", "inventory-recipe-");
+    replaceAll(inventoryMarkup, "crafting-favorite-", "inventory-favorite-");
+    replaceAll(inventoryMarkup, "crafting-transfer-", "inventory-transfer-");
+    ui_.SetInventoryCatalogContents(inventoryMarkup);
     ui_.SetCraftingContents(markup);
+
+    if (craftingTransferPending_) {
+        craftingTransferPending_ = false;
+        const auto ingredients = recipeIngredients(craftingInputRecipe_);
+        std::map<std::uint16_t, std::uint32_t> required;
+        bool valid = !ingredients.empty() && ingredients.size() <= 9u;
+        for (const auto& ingredient : ingredients) required[ingredient.first] += ingredient.second;
+        for (const auto& item : required) {
+            if (item.second == 0u || item.second > 999u ||
+                inventory_.CountItem(item.first) < item.second) valid = false;
+        }
+        Inventory stagedInventory = inventory_;
+        if (valid) {
+            for (const auto& item : required) {
+                if (!stagedInventory.ConsumeItem(item.first, static_cast<std::uint16_t>(item.second))) {
+                    valid = false;
+                    break;
+                }
+            }
+        }
+        if (valid && required.size() <= craftingInputSlots_.size()) {
+            inventory_ = stagedInventory;
+            ui_.SetChatMessage("Ingredientes transferidos al taller. Se consumen al fabricar.");
+            craftingInputSlots_.fill(0u);
+            std::size_t slot = 0u;
+            for (const auto& item : required)
+                craftingInputSlots_[slot++] = static_cast<std::uint32_t>(item.first) * 1000u + item.second;
+            RefreshInventoryUi();
+        } else {
+            craftingInputRecipe_.clear();
+            craftingInputSlots_.fill(0u);
+            ui_.SetChatMessage("No hay materiales suficientes para transferir esta receta.");
+        }
+    }
+
+    std::string inputMarkup;
+    for (std::size_t slot = 0u; slot < craftingInputSlots_.size(); ++slot) {
+        inputMarkup += "<div class='craft-input-slot'>";
+        const std::uint16_t itemId = static_cast<std::uint16_t>(craftingInputSlots_[slot] / 1000u);
+        const std::uint32_t count = craftingInputSlots_[slot] % 1000u;
+        if (itemId != 0u && count != 0u) {
+            const auto* item = GetBlockDefinition(static_cast<BlockId>(itemId));
+            inputMarkup += "<img src='minefade://block/" + std::to_string(itemId) + "'/>";
+            inputMarkup += "<span>×" + std::to_string(count) + "</span>";
+            if (item != nullptr) inputMarkup += "<i>" + escapeMarkup(item->nameEs) + "</i>";
+        }
+        inputMarkup += "</div>";
+    }
+    ui_.SetCraftingInputContents(inputMarkup);
+}
+
+void Engine::LoadInventoryFavorites() {
+    inventoryFavorites_.clear();
+    if (storagePath_.empty()) return;
+    const std::filesystem::path path(storagePath_ + ".favorites");
+    std::error_code error;
+    const auto status = std::filesystem::symlink_status(path, error);
+    if (error || std::filesystem::is_symlink(status) ||
+        !std::filesystem::is_regular_file(status)) return;
+    const auto size = std::filesystem::file_size(path, error);
+    if (error || size == 0u || size > 32u * 1024u) return;
+    std::ifstream input(path, std::ios::binary);
+    std::string line;
+    if (!std::getline(input, line) || line != "MFFAV1") return;
+    while (std::getline(input, line) && inventoryFavorites_.size() < 256u) {
+        if (line.empty() || line.size() > 128u) continue;
+        const bool valid = std::all_of(line.begin(), line.end(), [](unsigned char c) {
+            return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+                   c == '_' || c == '-' || c == '.' || c == ':';
+        });
+        if (valid) inventoryFavorites_.insert(line);
+    }
+}
+
+bool Engine::SaveInventoryFavorites() const {
+    if (storagePath_.empty()) return false;
+    const std::filesystem::path path(storagePath_ + ".favorites");
+    const std::filesystem::path temporary(path.string() + ".tmp");
+    std::error_code error;
+    const bool targetExists = std::filesystem::exists(path, error);
+    if (error || (targetExists && std::filesystem::is_symlink(path, error)) || error) return false;
+    {
+        std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
+        if (!output) return false;
+        output << "MFFAV1\n";
+        std::size_t written = 0u;
+        for (const std::string& id : inventoryFavorites_) {
+            if (written++ >= 256u) break;
+            output << id << '\n';
+        }
+        output.flush();
+        if (!output) { output.close(); std::filesystem::remove(temporary, error); return false; }
+    }
+    std::filesystem::rename(temporary, path, error);
+    if (error) { std::filesystem::remove(temporary, error); return false; }
+    return true;
+}
+
+bool Engine::ReturnCraftingInputs() {
+    bool hasInputs = false;
+    for (const std::uint32_t value : craftingInputSlots_) hasInputs = hasInputs || value != 0u;
+    if (!hasInputs) {
+        craftingInputRecipe_.clear();
+        craftingTransferPending_ = false;
+        return true;
+    }
+    Inventory stagedInventory = inventory_;
+    for (const std::uint32_t encoded : craftingInputSlots_) {
+        const std::uint16_t itemId = static_cast<std::uint16_t>(encoded / 1000u);
+        const std::uint16_t count = static_cast<std::uint16_t>(encoded % 1000u);
+        if (itemId != 0u && count != 0u && !stagedInventory.Add(itemId, count)) {
+            ui_.SetChatMessage("No hay espacio para devolver los ingredientes; el taller permanece abierto.");
+            return false;
+        }
+    }
+    inventory_ = stagedInventory;
+    craftingInputSlots_.fill(0u);
+    craftingInputRecipe_.clear();
+    craftingTransferPending_ = false;
+    RefreshInventoryUi();
+    return true;
 }
 
 bool Engine::SaveWorld() {
+    if (!ReturnCraftingInputs()) return false;
     if (multiplayerMode_ && multiplayerSlot_ != 0) return true;
     if (storagePath_.empty()) {
         ENGINE_LOGE("Cannot save: Android private storage path has not been supplied");
@@ -4891,6 +5378,51 @@ void Engine::SetStoragePath(std::string path) {
         storagePath_ = std::move(path);
     else
         storagePath_ = std::move(path) + "/worlds/default.mfworld";
+    LoadMinimapPreferences();
+}
+
+void Engine::LoadMinimapPreferences() {
+    if (storagePath_.empty()) return;
+    const std::filesystem::path path(storagePath_ + ".hud");
+    std::error_code error;
+    if (!std::filesystem::exists(path, error) || error) return;
+    const auto status = std::filesystem::symlink_status(path, error);
+    if (error || std::filesystem::is_symlink(status) ||
+        !std::filesystem::is_regular_file(status)) return;
+    const auto bytes = std::filesystem::file_size(path, error);
+    if (error || bytes == 0u || bytes > 64u) return;
+    std::ifstream input(path, std::ios::binary);
+    std::string magic;
+    int visible = 0, shape = 0, position = 0;
+    if (!(input >> magic >> visible >> shape >> position) || magic != "MFMAP1" ||
+        (visible != 0 && visible != 1) || shape < 0 || shape > 1 ||
+        position < 0 || position > 3) return;
+    minimapVisible_ = visible != 0;
+    minimapShape_ = shape;
+    minimapPosition_ = position;
+}
+
+bool Engine::SaveMinimapPreferences() const {
+    if (storagePath_.empty()) return false;
+    const std::filesystem::path path(storagePath_ + ".hud");
+    const std::filesystem::path temporary(path.string() + ".tmp");
+    std::error_code error;
+    const bool exists = std::filesystem::exists(path, error);
+    if (error || (exists && std::filesystem::is_symlink(path, error)) || error) return false;
+    if (std::filesystem::exists(temporary, error) &&
+        (error || std::filesystem::is_symlink(temporary, error) || error)) return false;
+    if (error) return false;
+    {
+        std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
+        if (!output) return false;
+        output << "MFMAP1\n" << (minimapVisible_ ? 1 : 0) << ' '
+               << minimapShape_ << ' ' << minimapPosition_ << '\n';
+        output.flush();
+        if (!output) { output.close(); std::filesystem::remove(temporary, error); return false; }
+    }
+    std::filesystem::rename(temporary, path, error);
+    if (error) { std::filesystem::remove(temporary, error); return false; }
+    return true;
 }
 
 void Engine::SetWorldOptions(int gameMode, bool allowCheats, bool starterChest, std::uint32_t seed, bool flatWorld, int difficulty, bool generateStructures) {
@@ -5222,7 +5754,7 @@ void Engine::SetMultiplayerMode(bool enabled, int playerSlot) {
 void Engine::SetGraphicsOptions(int quality,int renderDistanceChunks,bool waterWaves,
                                  float fieldOfView,bool contactShadows,bool lodEnabled) {
     pendingGraphicsQuality_=std::clamp(quality,0,2);
-    pendingRenderDistanceChunks_=std::clamp(renderDistanceChunks,1,3);
+    pendingRenderDistanceChunks_=std::clamp(renderDistanceChunks,2,16);
     pendingWaterWaves_=waterWaves;
     pendingFieldOfView_=std::clamp(fieldOfView,60.0f,100.0f);
     pendingContactShadows_=contactShadows;
@@ -5238,7 +5770,8 @@ void Engine::SetGraphicsOptions(int quality,int renderDistanceChunks,bool waterW
         entities_.SetContactShadows(contactShadows_);
         world_.RequestGenerateAround(static_cast<int>(std::floor(player_.position.x)),
                                      static_cast<int>(std::floor(player_.position.z)),
-                                     renderDistanceChunks_);
+                                     renderDistanceChunks_,
+                                     player_.Forward().x, player_.Forward().z);
         RebuildWorldMesh();
         UploadWorldMesh();
         UploadTransparentWorldMesh();

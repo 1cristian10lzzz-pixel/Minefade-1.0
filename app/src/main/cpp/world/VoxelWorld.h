@@ -3,12 +3,14 @@
 #include "../blocks/BlockRegistry.h"
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <future>
 #include <set>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -78,12 +80,18 @@ struct ChunkMeshView {
     const std::vector<WorldVertex>* transparent{nullptr};
 };
 
+struct MinimapSurfaceSample {
+    int height{0};
+    BlockId surfaceBlock{BlockId::Air};
+    bool water{false};
+};
+
 class VoxelWorld {
 public:
     static constexpr int kChunkSize = 16;
     static constexpr int kWorldHeight = 96;
     static constexpr int kSeaLevel = 34;
-    static constexpr std::uint32_t kCurrentGenerationVersion = 1u;
+    static constexpr std::uint32_t kCurrentGenerationVersion = 3u;
     static constexpr std::size_t kChunkVolume =
         static_cast<std::size_t>(kChunkSize * kWorldHeight * kChunkSize);
 
@@ -96,7 +104,8 @@ public:
         flatWorld_ = flatWorld;
         generateStructures_ = generateStructures;
     }
-    void RequestGenerateAround(int worldX, int worldZ, int radiusInChunks = 1);
+    void RequestGenerateAround(int worldX, int worldZ, int radiusInChunks = 1,
+                               float forwardX = 0.0f, float forwardZ = 0.0f);
     bool PumpChunkGeneration();
     void WaitForChunkGeneration();
     std::size_t PendingChunkCount() const;
@@ -105,6 +114,11 @@ public:
     bool IsSolid(int x, int y, int z) const;
     bool IsOpaque(int x, int y, int z) const;
     int GetSurfaceHeight(int x, int z) const;
+    bool GetMinimapSurfaceSample(int x, int z, MinimapSurfaceSample& output) const noexcept;
+    std::uint64_t WorldRevision() const noexcept { return worldRevision_; }
+    float LastChunkBuildMs() const noexcept {
+        return lastChunkBuildMs_->load(std::memory_order_relaxed);
+    }
 #ifdef MINEFADE_TEST_LEGACY_TERRAIN
     struct LegacyTerrainSample {
         std::uint8_t biome{0};
@@ -178,7 +192,10 @@ private:
     enum class Biome : std::uint8_t {
         Plains, Forest, Desert, Snow, Ocean, Mountains, Swamp, Savanna, River,
         Beach, Taiga, BirchForest, DarkForest, Jungle, CherryGrove, Badlands,
-        MushroomFields, IceSpikes, MangroveSwamp, StonyPeaks
+        MushroomFields, IceSpikes, MangroveSwamp, StonyPeaks,
+        SavannaPlateau, WindsweptSavanna, OldGrowthPineTaiga, SnowyTaiga,
+        SnowyPlains, WarmOcean, LukewarmOcean, ColdOcean, DeepOcean,
+        DeepColdOcean, DeepFrozenOcean, DesertLakes
     };
 
     static int FloorDiv(int value, int divisor);
@@ -198,6 +215,10 @@ private:
 
     std::uint32_t seed_;
     std::uint32_t generationVersion_{kCurrentGenerationVersion};
+    std::uint64_t worldRevision_{1u};
+    std::shared_ptr<std::atomic<float>> lastChunkBuildMs_{
+        std::make_shared<std::atomic<float>>(0.0f)
+    };
     bool flatWorld_{false};
     bool generateStructures_{true};
     std::map<std::pair<int, int>, Chunk> chunks_;
@@ -214,6 +235,8 @@ private:
     int generationWindowCenterX_{0};
     int generationWindowCenterZ_{0};
     int generationWindowRadius_{-1};
+    int generationWindowDirectionX_{0};
+    int generationWindowDirectionZ_{0};
     struct ChunkJob {
         std::pair<int, int> key;
         std::uint64_t requestEpoch{0};

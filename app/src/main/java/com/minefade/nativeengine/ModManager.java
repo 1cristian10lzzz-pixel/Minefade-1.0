@@ -472,13 +472,16 @@ public final class ModManager {
             JSONArray capabilities = manifest.getJSONArray("capabilities");
             Set<String> allowedCapabilities = new HashSet<>();
             Collections.addAll(allowedCapabilities, "blocks", "items", "recipes", "entities",
-                    "biomes", "structures", "textures", "models", "animations", "sounds", "ui");
+                    "biomes", "structures", "textures", "models", "animations", "sounds", "ui",
+                    "resource_overrides");
             Set<String> declaredCapabilities = new HashSet<>();
             for (int i = 0; i < capabilities.length(); ++i) {
                 String capability = capabilities.getString(i);
                 if (!allowedCapabilities.contains(capability) || !declaredCapabilities.add(capability))
                     return null;
             }
+            if (entries.containsKey("data/overrides.json") &&
+                    !declaredCapabilities.contains("resource_overrides")) return null;
             if (!validateMod3Definitions(entries, id, declaredCapabilities)) return null;
 
             File checkRoot = new File(modsDirectory, "." + id + "-" + System.nanoTime() + ".part");
@@ -628,6 +631,11 @@ public final class ModManager {
             JSONArray resources = new JSONArray();
             for (String path : files.keySet()) if (path.startsWith("assets/")) resources.put(path);
             registry.put("resources", resources);
+            byte[] overrides = files.get("data/overrides.json");
+            if (overrides != null) {
+                if (!capabilities.contains("resource_overrides")) return false;
+                registry.put("overrides", new JSONArray(new String(overrides, StandardCharsets.UTF_8)));
+            }
             String rustError = NativeBridge.nativeValidateModContent(
                     modId, registry.toString().getBytes(StandardCharsets.UTF_8));
             if (rustError == null || !rustError.isEmpty()) {
