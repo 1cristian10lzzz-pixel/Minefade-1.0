@@ -751,6 +751,11 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                     notifyProgress("Motor nativo y renderizador iniciados", 3, 3);
                     notifyReady();
                 }
+            } catch (OutOfMemoryError error) {
+                nativeReady = false;
+                nativeSessionInitialised = false;
+                Log.e(TAG, "Not enough Java heap to prepare the Minefade world", error);
+                notifyError("Memoria insuficiente al preparar el mundo. Cierra otras aplicaciones y vuelve a intentarlo; el mundo guardado no se elimina.");
             } catch (LinkageError | RuntimeException error) {
                 nativeReady = false;
                 nativeSessionInitialised = false;
