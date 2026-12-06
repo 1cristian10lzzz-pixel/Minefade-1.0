@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Creates a disposable world through the Android UI and verifies world entry."""
+"""Creates a disposable world, exits safely, and re-enters its saved world."""
 from pathlib import Path
 import re
 import subprocess
@@ -41,6 +41,10 @@ def hierarchy():
     return ET.parse(TREE).getroot()
 
 
+def labels_now():
+    return [node.attrib.get("text", "").strip() for node in hierarchy().iter("node")]
+
+
 def bounds_center(node):
     numbers = [int(part) for part in re.findall(r"-?\d+", node.attrib.get("bounds", ""))]
     if len(numbers) != 4:
@@ -52,8 +56,7 @@ def tap_text(target: str, timeout: int = 35):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
-            root = hierarchy()
-            for node in root.iter("node"):
+            for node in hierarchy().iter("node"):
                 if node.attrib.get("text", "").strip() == target and node.attrib.get("clickable") == "true":
                     center = bounds_center(node)
                     if center:
@@ -81,6 +84,70 @@ def tap_first_edit_text(timeout: int = 30):
     fail("World creation screen did not expose its world-name input.")
 
 
+def wait_for_gameplay(stage: str, timeout: int = 120) -> str:
+    deadline = time.monotonic() + timeout
+    last_state = ""
+    loading_tokens = (
+        "PREPARANDO", "CARGANDO", "GENERANDO", "MOTOR NATIVO",
+        "RECURSOS Y ATLAS", "OPCIONES DEL MUNDO",
+    )
+    error_tokens = (
+        "No se pudo iniciar", "No se pudo cargar el motor",
+        "El motor encontró un error", "El renderizador dejó de responder",
+        "Falló la configuración",
+    )
+    while time.monotonic() < deadline:
+        try:
+            labels = labels_now()
+            last_state = " | ".join(label for label in labels if label)[:1600]
+            if not adb("shell", "pidof", "com.minefade.nativeengine", check=False).strip():
+                fail(f"Minefade process exited during {stage}. Last UI state: {last_state}")
+            error = next((token for token in error_tokens if any(token in label for label in labels)), None)
+            if error:
+                fail(f"Minefade reported an engine error during {stage}: {last_state}")
+            if "AVATAR" in labels and "AJUSTES" in labels:
+                fail(f"Minefade returned to the home menu during {stage}: {last_state}")
+            loading = any(token in label for label in labels for token in loading_tokens)
+            if not loading and "CREAR Y JUGAR" not in labels:
+                return last_state
+        except SystemExit:
+            raise
+        except Exception as error:
+            last_state = str(error)
+        time.sleep(4)
+    fail(f"Timed out during {stage}. Last UI state: {last_state}")
+
+
+def wait_for_menu(timeout: int = 45):
+    deadline = time.monotonic() + timeout
+    last_state = ""
+    while time.monotonic() < deadline:
+        try:
+            labels = labels_now()
+            last_state = " | ".join(label for label in labels if label)[:1200]
+            if "JUGAR" in labels and "AVATAR" in labels and "AJUSTES" in labels:
+                return
+        except Exception:
+            pass
+        time.sleep(2)
+    fail("Could not return safely to the Minefade home menu: " + last_state)
+
+
+def wait_for_saved_world(timeout: int = 45):
+    deadline = time.monotonic() + timeout
+    last_state = ""
+    while time.monotonic() < deadline:
+        try:
+            labels = labels_now()
+            last_state = " | ".join(label for label in labels if label)[:1200]
+            if "MUNDOS" in labels and "MinefadeSmoke" in labels:
+                return
+        except Exception:
+            pass
+        time.sleep(2)
+    fail("The saved MinefadeSmoke world was not listed after returning to the menu: " + last_state)
+
+
 def main():
     ROOT.mkdir(parents=True, exist_ok=True)
     tap_text("JUGAR")
@@ -91,36 +158,25 @@ def main():
     adb("shell", "input", "text", "MinefadeSmoke")
     adb("shell", "input", "keyevent", "4")  # close the soft keyboard
     tap_text("CREAR Y JUGAR")
-    deadline = time.monotonic() + 120
-    last_state = ""
-    while time.monotonic() < deadline:
-        try:
-            root = hierarchy()
-            labels = [node.attrib.get("text", "").strip() for node in root.iter("node")]
-            last_state = " | ".join(label for label in labels if label)[:1200]
-            adb("shell", "pidof", "com.minefade.nativeengine")
-            if "No se pudo iniciar el mundo." in last_state:
-                fail("Minefade returned an engine startup error after creating a world: " + last_state)
-            if "JUGAR" in labels and "CREAR Y JUGAR" not in labels:
-                fail("Minefade returned to the home/world menu instead of entering the created world.")
-            loading = any(
-                token in label
-                for label in labels
-                for token in ("PREPARANDO MINEFADE", "CARGANDO EL MUNDO", "MUNDO LISTO")
-            )
-            if not loading and "CREAR Y JUGAR" not in labels:
-                (ROOT / "emulator-world-entry.txt").write_text(
-                    "World creation flow completed; MainActivity remains in gameplay view.\n" + last_state,
-                    encoding="utf-8",
-                )
-                print("Minefade created a world and remained in the gameplay view.")
-                return
-        except subprocess.CalledProcessError:
-            fail("Minefade process exited while entering the created world.")
-        except Exception as error:
-            last_state = str(error)
-        time.sleep(4)
-    fail("Timed out entering the created world. Last UI state: " + last_state)
+    first_entry = wait_for_gameplay("first entry into the newly-created world")
+
+    # MainActivity.onBackPressed returns to the menu only after nativePause
+    # confirms that the world has been saved successfully.
+    adb("shell", "input", "keyevent", "4")
+    wait_for_menu()
+    tap_text("JUGAR")
+    wait_for_saved_world()
+    tap_text("JUGAR")
+    second_entry = wait_for_gameplay("re-entry into the saved world")
+
+    (ROOT / "emulator-world-entry.txt").write_text(
+        "PASS: created a world, returned through the save-confirmed menu path, "
+        "and re-entered the persisted world.\n"
+        "First entry UI: " + first_entry + "\n"
+        "Saved-world re-entry UI: " + second_entry + "\n",
+        encoding="utf-8",
+    )
+    print("Minefade world creation and saved-world re-entry passed.")
 
 
 if __name__ == "__main__":
