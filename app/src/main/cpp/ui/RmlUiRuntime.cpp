@@ -131,6 +131,11 @@ body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-
 .map-high { background: #8b9185; }
 .map-water { background: #326f9a; }
 .map-player { background: #d9ed94; border: 1dp #f8ffe8; border-radius: 5dp; }
+.map-sand { background: #c6a35c; }
+.map-snow { background: #d7e8ee; }
+.map-rock { background: #737c83; }
+.map-wet { background: #657d69; }
+.map-unknown { background: #1d2d3b; }
 #minimap-title { color: #dcebf5; font-size: 8dp; font-weight: bold; text-align: center; margin-bottom: 3dp; }
 #minimap-coords { margin-top: 3dp; text-align: center; color: #d4e4e9; font-size: 8dp; }
 .actions { display: flex; flex-direction: row; align-items: center; gap: 6dp; }
@@ -460,19 +465,19 @@ button:active { background: #a77b48; }
 }
 #world-map-title { color: #493523; font-size: 16dp; font-weight: bold; margin-bottom: 8dp; }
 #world-map-grid {
-  width: 180dp; height: 180dp; display: flex; flex-direction: row;
+  width: 195dp; height: 195dp; display: flex; flex-direction: row;
   flex-wrap: wrap; align-content: flex-start; gap: 1dp; overflow: hidden;
   background: #c4b08e; border: 1dp #92744f; border-radius: 7dp;
 }
-#world-map-grid .map-tile { width: 22dp; height: 22dp; }
+#world-map-grid .map-tile { width: 13dp; height: 13dp; }
 #world-map-grid .map-player { border: 2dp #fff4c4; }
 #world-map-coords { color: #4b3827; font-size: 10dp; margin: 8dp 0dp; }
 #world-map-close { min-width: 110dp; }
 
 #world-map-panel { position: absolute; z-index: 30; left: 4%; top: 6%; width: 92%; height: 88%; margin-left: 0dp; margin-top: 0dp; padding: 12dp; display: none; flex-direction: column; align-items: center; background: #e8d8bd; border: 2dp #a9875b; border-radius: 14dp; }
 #world-map-title { color: #493523; font-size: 16dp; font-weight: bold; margin-bottom: 8dp; }
-#world-map-grid { width: 180dp; height: 180dp; display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 1dp; overflow: hidden; background: #c4b08e; border: 1dp #92744f; border-radius: 7dp; }
-#world-map-grid .map-tile { width: 22dp; height: 22dp; }
+#world-map-grid { width: 195dp; height: 195dp; display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 1dp; overflow: hidden; background: #c4b08e; border: 1dp #92744f; border-radius: 7dp; }
+#world-map-grid .map-tile { width: 13dp; height: 13dp; }
 #world-map-coords { color: #4b3827; font-size: 10dp; margin: 8dp 0dp; }
 
 /* Pause menu redesign: Minecraft Java-inspired layout, keeping the existing action IDs. */
@@ -634,7 +639,7 @@ button:active { background: #a77b48; }
   background: #ead9b9; border: 1dp #9a7952; border-radius: 0dp;
   color: #3e2c1c; font-size: 8dp;
 }
- .inventory-row .inventory-icon { width: 22dp; height: 22dp; }
+ .inventory-row .inventory-icon { width: 13dp; height: 13dp; }
 .inventory-row .inventory-item-name { display: none; }
 .inventory-count {
   position: absolute; right: 1dp; bottom: 0dp; min-width: 9dp;
@@ -1482,6 +1487,12 @@ void RmlUiRuntime::Shutdown() {
     fontData_.clear();
     mouseCaptured_ = false;
     mousePointerId_ = -1;
+    lastRenderedMinimapMarkup_.clear();
+    lastRenderedMinimapCoordinates_.clear();
+    lastRenderedWorldMapMarkup_.clear();
+    lastRenderedWorldMapCoordinates_.clear();
+    mapExpanded_ = false;
+    minimapVisible_ = true;
     renderer_.Shutdown();
 }
 
@@ -1833,20 +1844,39 @@ void RmlUiRuntime::SetChestContents(const std::string& markup) {
 }
 
 void RmlUiRuntime::SetMinimap(const std::string& gridMarkup, const std::string& coordinates) {
-    if (document_ == nullptr) return;
-    if (Rml::Element* minimap = document_->GetElementById("minimap")) {
-        minimap->SetProperty("display", mapExpanded_ ? "none" : "flex");
-        minimap->SetProperty("visibility", "visible");
-        minimap->SetProperty("opacity", "1");
-    }
+    if (document_ == nullptr || mapExpanded_ || !minimapVisible_) return;
+    if (Rml::Element* minimap = document_->GetElementById("minimap"))
+        minimap->SetProperty("display", "flex");
     if (Rml::Element* grid = document_->GetElementById("minimap-grid"))
-        grid->SetInnerRML(gridMarkup);
+        if (gridMarkup != lastRenderedMinimapMarkup_) grid->SetInnerRML(gridMarkup);
     if (Rml::Element* label = document_->GetElementById("minimap-coords"))
-        label->SetInnerRML(coordinates);
+        if (coordinates != lastRenderedMinimapCoordinates_) label->SetInnerRML(coordinates);
+    lastRenderedMinimapMarkup_ = gridMarkup;
+    lastRenderedMinimapCoordinates_ = coordinates;
+}
+
+void RmlUiRuntime::SetMinimapCoordinates(const std::string& coordinates) {
+    if (document_ == nullptr || mapExpanded_ || !minimapVisible_) return;
+    if (Rml::Element* label = document_->GetElementById("minimap-coords"))
+        if (coordinates != lastRenderedMinimapCoordinates_) label->SetInnerRML(coordinates);
+    lastRenderedMinimapCoordinates_ = coordinates;
+}
+
+void RmlUiRuntime::SetWorldMap(const std::string& gridMarkup, const std::string& coordinates) {
+    if (document_ == nullptr || !mapExpanded_) return;
     if (Rml::Element* grid = document_->GetElementById("world-map-grid"))
-        grid->SetInnerRML(gridMarkup);
+        if (gridMarkup != lastRenderedWorldMapMarkup_) grid->SetInnerRML(gridMarkup);
     if (Rml::Element* label = document_->GetElementById("world-map-coords"))
-        label->SetInnerRML(coordinates);
+        if (coordinates != lastRenderedWorldMapCoordinates_) label->SetInnerRML(coordinates);
+    lastRenderedWorldMapMarkup_ = gridMarkup;
+    lastRenderedWorldMapCoordinates_ = coordinates;
+}
+
+void RmlUiRuntime::SetWorldMapCoordinates(const std::string& coordinates) {
+    if (document_ == nullptr || !mapExpanded_) return;
+    if (Rml::Element* label = document_->GetElementById("world-map-coords"))
+        if (coordinates != lastRenderedWorldMapCoordinates_) label->SetInnerRML(coordinates);
+    lastRenderedWorldMapCoordinates_ = coordinates;
 }
 
 void RmlUiRuntime::SetMapExpanded(bool expanded) {
