@@ -806,7 +806,8 @@ int main() {
     Vec3 legacyV3Player{};
     std::array<std::uint32_t, 36> legacyV3Inventory{};
     assert(legacyV3Loaded.Load(v3Path, legacyV3Player, legacyV3Inventory));
-    assert(legacyV3Loaded.GenerationVersion() == VoxelWorld::kCurrentGenerationVersion);
+    // Legacy v3 saves keep generator 1 when creating future chunks.
+    assert(legacyV3Loaded.GenerationVersion() == 1u);
     std::filesystem::remove(v3Path);
 
     VoxelWorld loaded(1u);
