@@ -291,7 +291,7 @@ int main() {
     // Generator v3 landmarks must remain byte-for-byte deterministic for the
     // same seed, chunk and saved generation settings.
     VoxelWorld landmarkWorldA(0x564c4d33u, false, true);
-    VoxelWorld landmarkWorldB(0x564c4c33u, false, true);
+    VoxelWorld landmarkWorldB(0x564c4d33u, false, true);
     landmarkWorldA.GenerateAround(8, 8, 0);
     landmarkWorldB.GenerateAround(8, 8, 0);
     for (int y = 0; y < VoxelWorld::kWorldHeight; ++y)
