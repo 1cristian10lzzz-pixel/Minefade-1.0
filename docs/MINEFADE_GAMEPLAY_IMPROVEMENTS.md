@@ -1,14 +1,26 @@
 # Minefade — mejoras solicitadas de gameplay y presentación
 
-Base: `release/1.0.3-phase1`, derivada de la Release 1.0.2. MF-003 (caras fantasma) permanece cerrado por confirmación del usuario.
+Base: `release/1.0.4-world-ui-phase1`, derivada de la Release 1.0.3. MF-003 (caras fantasma) permanece cerrado por confirmación del usuario.
 
-## Implementado en este cambio
+## Implementado en este cambio (1.0.4, fase 1)
 - Cactus: soporte válido, perímetro horizontal libre, rotura automática al colocar un bloque a su lado.
 - Romper un segmento de cactus elimina también todos los segmentos superiores.
 - Generación de cactus separada dentro de cada chunk y sin columnas en los bordes, evitando adyacencias entre chunks generados en paralelo.
 - Daño por espinas al rozar el volumen de contacto, con cooldown de 0,75 s; se respeta el modo creativo y el cálculo de armadura.
 - Pruebas C++ de soporte, adyacencia y rotura en cadena.
 - Barra de vida con el mismo tono rojo que el corazón.
+- Ajustes de minimapa: mostrar/ocultar, forma cuadrada/circular y cuatro posiciones.
+- Control de visibilidad de FPS desde los ajustes de pausa.
+- Panel de crafteo dividido en catálogo a la izquierda y ayuda contextual a la derecha.
+- Nuevas variantes de sabana, taiga, llanura nevada, lagos del desierto y océanos por temperatura/profundidad.
+- Cuevas con túneles sinuosos y cámaras ampliadas, conservando el volumen de chunk actual.
+
+## Trabajo pendiente (no declarar como terminado)
+- Altura -72 a 288: exige migración versionada del almacenamiento de chunks, offsets verticales, colisiones, raycast, mallas, estructuras y guardados. Se conserva la altura 96 para no invalidar mundos existentes.
+- Física real de agua/lava: las ondas y animaciones actuales no equivalen a fuentes, propagación y cascadas; falta simulación por ticks con niveles persistentes y pruebas de compatibilidad.
+- Clima completo: faltan nubes, tormentas, rayos y truenos; la lluvia visual actual no es un sistema meteorológico completo.
+- Carga: falta instrumentar etapas reales de lectura, generación, meshing y subida GPU; no se mostrará progreso inventado.
+- Mesa de crafteo: falta rehacer su textura/modelo de atlas y comprobar apertura al tocarla en el mundo. El catálogo de recetas actual se conserva.
 
 ## Trabajo pendiente
 1. **Textura y modelo del cactus:** rehacer el atlas con píxeles nítidos, espinas laterales y top/bottom diferenciados; el ID 99 y sus referencias de atlas deben mantenerse.

@@ -266,14 +266,11 @@ public final class MinefadeHomeScreen extends FrameLayout {
         addView(shell, new LayoutParams(-1, -1));
 
         LinearLayout header = row();
-        TextView mark = text("◆", 23, 0xffffc66e, true);
-        header.addView(mark, new LinearLayout.LayoutParams(dp(28), dp(34)));
         LinearLayout brand = column();
-        TextView name = text("MINEFADE", 21, white, true);
-        brand.addView(name);
-        TextView slogan = text("EXPLORA  ·  CREA  ·  JUEGA", 8, 0xffddc8a8, true);
-        brand.addView(slogan);
-        header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView name = text("Minefade", 24, white, true);
+        name.setGravity(Gravity.CENTER_VERTICAL);
+        brand.addView(name, new LinearLayout.LayoutParams(-1, dp(38)));
+        header.addView(brand, new LinearLayout.LayoutParams(0, dp(38), 1f));
         shell.addView(header, new LinearLayout.LayoutParams(-1, dp(38)));
 
         LinearLayout body = row();

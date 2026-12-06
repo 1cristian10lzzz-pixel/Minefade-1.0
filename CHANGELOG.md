@@ -1,3 +1,17 @@
+# Minefade — registro de cambios
+
+## 1.0.4 — interfaz, minimapa y generación del mundo
+
+- Añadidos controles para mostrar/ocultar el minimapa, alternar su forma y moverlo entre cuatro esquinas.
+- Añadido control para ocultar/mostrar las estadísticas FPS desde pausa.
+- Reorganizado el panel de crafteo en dos columnas, manteniendo las recetas reales y sus acciones.
+- Ampliados los biomas con variantes de sabana, taiga, llanuras nevadas, lagos del desierto y océanos por temperatura/profundidad.
+- Mejorada la variedad de cuevas con túneles sinuosos y cámaras más amplias.
+- Pantalla inicial simplificada para mostrar únicamente «Minefade».
+- Conservados los IDs anteriores de biomas y el volumen vertical de chunks para proteger mundos existentes.
+
+Pendiente para una fase posterior: migración segura a altura -72..288, simulación física de fluidos, clima completo y textura/modelo/interacción verificada de la mesa de crafteo.
+
 # Minefade 1.0.2 — reparación de HUD y publicación firmada
 
 - El contador FPS y el minimapa se incluyen también en el HUD Android de respaldo cuando RmlUi no puede cargar; se alimentan del mismo estado vivo del motor, no de valores simulados.
