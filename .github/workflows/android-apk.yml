@@ -184,26 +184,26 @@ jobs:
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee dist/signature-verification.txt
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$APK" > dist/apk-badging.txt
           grep -q "package: name='com.minefade.nativeengine'" dist/apk-badging.txt
-          grep -q "versionCode='44'" dist/apk-badging.txt
-          grep -q "versionName='1.0.6'" dist/apk-badging.txt
+          grep -q "versionCode='45'" dist/apk-badging.txt
+          grep -q "versionName='1.0.7'" dist/apk-badging.txt
           if [[ "$BUILD_KIND" == "release" ]] && grep -q "application-debuggable" dist/apk-badging.txt; then
             echo "::error::Release APK is marked debuggable."
             exit 1
           fi
           echo "$BUILD_KIND" > dist/build-type.txt
           if [[ "$BUILD_KIND" == "release" ]]; then
-            cp "$APK" dist/Minefade-1.0.6-release.apk
-            sha256sum dist/Minefade-1.0.6-release.apk > dist/SHA256SUMS.txt
+            cp "$APK" dist/Minefade-1.0.7-release.apk
+            sha256sum dist/Minefade-1.0.7-release.apk > dist/SHA256SUMS.txt
           else
-            cp "$APK" dist/Minefade-1.0.6-validation.apk
-            sha256sum dist/Minefade-1.0.6-validation.apk > dist/SHA256SUMS.txt
+            cp "$APK" dist/Minefade-1.0.7-validation.apk
+            sha256sum dist/Minefade-1.0.7-validation.apk > dist/SHA256SUMS.txt
           fi
 
       - name: Upload signed Release APK artifact only
         if: startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.0.6-SIGNED-RELEASE
+          name: Minefade-1.0.7-SIGNED-RELEASE
           path: dist/*
           if-no-files-found: error
           retention-days: 90
@@ -229,56 +229,22 @@ jobs:
             adb logcat -d -t 12000 > dist/emulator-logcat.txt
             adb shell dumpsys activity activities > dist/emulator-activities.txt
             adb shell dumpsys meminfo com.minefade.nativeengine > dist/emulator-meminfo.txt
-            python3 - <<'PY'
-            from pathlib import Path
-            import sys
-
-            activities = Path("dist/emulator-activities.txt").read_text(errors="replace")
-            resumed = (
-                "ResumedActivity: ActivityRecord" in activities
-                or "topResumedActivity=ActivityRecord" in activities
-            ) and "com.minefade.nativeengine/.MainActivity" in activities
-            if not resumed:
-                print("Minefade MainActivity is not resumed after startup.")
-                sys.exit(1)
-            PY
+            mkdir -p dist
+            adb shell pidof com.minefade.nativeengine > dist/emulator-pid.txt
+            python3 tests/emulator_startup_smoke.py startup
             sleep 15
             adb logcat -d -t 12000 > dist/emulator-logcat.txt
             adb shell dumpsys activity activities > dist/emulator-activities.txt
-            python3 - <<'PY'
-            from pathlib import Path
-            import re
-            import sys
-
-            activities = Path("dist/emulator-activities.txt").read_text(errors="replace")
-            logcat = Path("dist/emulator-logcat.txt").read_text(errors="replace")
-            resumed = (
-                "ResumedActivity: ActivityRecord" in activities
-                or "topResumedActivity=ActivityRecord" in activities
-            ) and "com.minefade.nativeengine/.MainActivity" in activities
-            if not resumed:
-                print("Minefade MainActivity stopped being resumed during the stability window.")
-                sys.exit(1)
-            fatal_markers = (
-                "FATAL EXCEPTION",
-                "Fatal signal",
-                "ANR in com.minefade.nativeengine",
-                "Process: com.minefade.nativeengine",
-            )
-            fatal = [marker for marker in fatal_markers if marker in logcat]
-            if fatal:
-                print("Minefade reported a fatal startup error:")
-                print("\\n".join(fatal))
-                sys.exit(1)
-            PY
+            adb shell pidof com.minefade.nativeengine > dist/emulator-pid.txt
+            python3 tests/emulator_startup_smoke.py stability
 
       - name: Upload validated installable APK
         if: success() && !startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.0.6-VALIDATED-APK
+          name: Minefade-1.0.7-VALIDATED-APK
           path: |
-            dist/Minefade-1.0.6-validation.apk
+            dist/Minefade-1.0.7-validation.apk
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
             dist/apk-badging.txt
@@ -289,7 +255,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Minefade-1.0.6-emulator-diagnostics
+          name: Minefade-1.0.7-emulator-diagnostics
           path: dist/emulator-*.txt
           if-no-files-found: warn
           retention-days: 14
@@ -305,27 +271,27 @@ jobs:
       - name: Download signed APK
         uses: actions/download-artifact@v7
         with:
-          name: Minefade-1.0.6-SIGNED-RELEASE
+          name: Minefade-1.0.7-SIGNED-RELEASE
           path: dist
 
       - name: Create draft release
         uses: softprops/action-gh-release@v3
         with:
-          name: Minefade 1.0.6
-          tag_name: v1.0.6
+          name: Minefade 1.0.7
+          tag_name: v1.0.7
           target_commitish: ${{ github.sha }}
           draft: true
           prerelease: true
           files: |
-            dist/Minefade-1.0.6-release.apk
+            dist/Minefade-1.0.7-release.apk
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
           body: |
-            Minefade 1.0.6 — actualización de rendimiento, minimapa y generación del mundo.
+            Minefade 1.0.7 — actualización de rendimiento, minimapa y generación del mundo.
 
             Application ID: com.minefade.nativeengine
-            versionCode: 43
-            versionName: 1.0.6
+            versionCode: 45
+            versionName: 1.0.7
             ABI: arm64-v8a + armeabi-v7a
 
             APK Release verificada por apksigner. Mantén la misma clave privada para las próximas actualizaciones. La publicación permanece como borrador hasta completar la validación física de instalación, arranque y guardado.
