@@ -94,6 +94,9 @@ def test_emulator_smoke_captures_diagnostics_and_allows_slow_startup():
     assert "getTraceInputStream" in MAIN
     assert "Diagnóstico del cierre anterior" in MAIN
     assert "Minefade crash diagnostic" in MAIN
+    assert "MODO SEGURO" in MAIN
+    assert '.putInt("graphics_quality", 0)' in MAIN
+    assert '.putInt("render_distance", 0)' in MAIN
     assert "if: always()" in workflow
 
 
