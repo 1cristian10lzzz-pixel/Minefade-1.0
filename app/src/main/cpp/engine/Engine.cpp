@@ -1748,10 +1748,10 @@ void Engine::Render() {
                      !touchingCactus && bx <= static_cast<int>(std::floor(pMaxX)) + 1; ++bx) {
                     for (int bz = static_cast<int>(std::floor(pMinZ)) - 1;
                          !touchingCactus && bz <= static_cast<int>(std::floor(pMaxZ)) + 1; ++bz) {
-                        const float cMinX = static_cast<float>(bx) + 0.0625f;
-                        const float cMaxX = static_cast<float>(bx) + 0.9375f;
-                        const float cMinZ = static_cast<float>(bz) + 0.0625f;
-                        const float cMaxZ = static_cast<float>(bz) + 0.9375f;
+                        const float cMinX = static_cast<float>(bx) - 0.2375f;
+                        const float cMaxX = static_cast<float>(bx) + 1.2375f;
+                        const float cMinZ = static_cast<float>(bz) - 0.2375f;
+                        const float cMaxZ = static_cast<float>(bz) + 1.2375f;
                         if (pMaxX <= cMinX || pMinX >= cMaxX ||
                             pMaxZ <= cMinZ || pMinZ >= cMaxZ) continue;
                         for (int by = static_cast<int>(std::floor(pMinY));
