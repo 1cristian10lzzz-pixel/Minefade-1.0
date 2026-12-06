@@ -287,7 +287,7 @@ public final class SoundEffects {
         if ((events & 131072) != 0) playEvent("chest_open", chestOpen, 0.72f, 0.96f);
         if ((events & 262144) != 0) playEvent("command_success", commandSuccess, 0.54f, 1.0f);
         if ((events & 524288) != 0) playEvent("water_splash", waterSplash, 0.48f, 0.92f);
-        if ((events & (1 << 20)) != 0) playEvent("thunder", blockStone, 0.92f, 0.62f);
+        if ((events & (1 << 20)) != 0) playEvent("thunder", 0, 0.92f, 0.62f);
     }
 
     public int loadedSampleCount() {
