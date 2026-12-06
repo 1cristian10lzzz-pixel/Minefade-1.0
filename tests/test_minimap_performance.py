@@ -53,6 +53,13 @@ def test_minimap_refresh_preserves_user_visibility_and_supports_eight_heading_se
     assert "kFacingGlyphs[8]" in ENGINE
 
 
+def test_chunk_build_cpu_time_is_measured_separately_from_worker_pump_time():
+    assert "lastChunkBuildMs_" in WORLD_H
+    assert "recordGenerationTime()" in WORLD
+    assert "world_.LastChunkBuildMs()" in ENGINE
+    assert "chunk_build_ms=%.2f" in ENGINE
+
+
 def test_map_preferences_use_a_bounded_sidecar_not_the_world_save_format():
     assert 'storagePath_ + ".hud"' in ENGINE
     assert '"MFMAP1"' in ENGINE
