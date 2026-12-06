@@ -654,7 +654,23 @@ button:active { background: #a77b48; }
   background: #8a6239; border: 2dp #d8b47a; border-radius: 0dp;
   color: #fff4df; font-size: 8dp;
 }
-#inventory-catalog, #inventory-materials-heading { display: none; }
+#inventory-catalog {
+  display: flex; flex-direction: column; gap: 4dp; max-height: 190dp;
+  overflow-y: auto; padding: 3dp; background: #d8c19d; border: 1dp #9a7952;
+}
+#inventory-materials-heading { display: none; }
+.craft-recipe-tools { display:flex; flex-direction:column; gap:3dp; margin-left:3dp; }
+.craft-favorite-star, .craft-transfer {
+  min-width:22dp; min-height:20dp; display:flex; align-items:center; justify-content:center;
+  background:#f1e2c4; border:1dp #9a7952; color:#6c4b22; font-size:12dp;
+}
+.craft-transfer { color:#416b38; }
+#crafting-input-grid { display:flex; flex-direction:row; flex-wrap:wrap; gap:2dp; margin:4dp 0dp; }
+.craft-input-slot { width:30dp; height:30dp; display:flex; align-items:center; justify-content:center;
+  position:relative; background:#e9d8b8; border:1dp #9a7952; }
+.craft-input-slot img { width:22dp; height:22dp; }
+.craft-input-slot span { position:absolute; right:1dp; bottom:0dp; font-size:7dp; color:#392918; }
+.craft-input-slot i { display:none; }
 #crafting-panel { display: none; flex-direction: column; background: #e4d2b3; border: 3dp #735334; }
 .crafting-searchbar {
   display: flex; flex-direction: row; align-items: center; gap: 5dp;
@@ -802,6 +818,7 @@ button:active { background: #a77b48; }
     <input id="crafting-search" type="text" maxlength="48" placeholder="Buscar objeto o receta"/>
     <button id="craft-search">BUSCAR</button>
     <button id="craft-only-available">SOLO FABRICABLES</button>
+    <button id="craft-favorites-only">FAVORITOS</button>
   </div>
   <div id="crafting-filters" class="inventory-actions">
     <button id="craft-filter-all">Todo</button><button id="craft-filter-basic">Básico</button>
@@ -813,7 +830,8 @@ button:active { background: #a77b48; }
   <div class="crafting-workspace">
     <div id="crafting-recipes"></div>
     <aside class="crafting-side-info">
-      <div class="crafting-side-title">TALLER</div><div class="crafting-side-mark">✦</div>
+      <div class="crafting-side-title">TALLER</div>
+      <div class="crafting-side-title">CUADRÍCULA 3×3</div><div id="crafting-input-grid"></div><div class="crafting-side-mark">✦</div>
       <div class="crafting-side-copy">Toca una receta de la lista para fabricarla. Si faltan materiales, vuelve al inventario y reúne los ingredientes necesarios.</div>
       <div class="crafting-side-tip">Las recetas disponibles se resaltan en verde. Las que necesitan materiales adicionales permanecen visibles.</div>
     </aside>
@@ -1061,7 +1079,7 @@ std::size_t RmlUiRuntime::MemoryOnlyFileInterface::Tell(Rml::FileHandle file) {
 }
 
 void RmlUiRuntime::ActionListener::ProcessEvent(Rml::Event& event) {
-    (void)event;
+    event.StopPropagation();
     if (callback_) callback_(action_);
 }
 
@@ -1378,6 +1396,7 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
     AttachAction("save-exit", "save-exit");
     AttachAction("craft-search", "craft-search");
     AttachAction("craft-only-available", "craft-only-available");
+    AttachAction("craft-favorites-only", "craft-favorites-only");
     AttachAction("pause-settings", "pause-settings");
     AttachAction("mod-ui-open", "mod-ui-open");
     AttachAction("mod-ui-back", "mod-ui-back");
@@ -1449,6 +1468,10 @@ void RmlUiRuntime::Shutdown() {
     holdListeners_.clear();
     inventoryListeners_.clear();
     inventoryCatalogListeners_.clear();
+    craftingFavoriteListeners_.clear();
+    craftingTransferListeners_.clear();
+    inventoryFavoriteListeners_.clear();
+    inventoryTransferListeners_.clear();
     craftingListeners_.clear();
     containerListeners_.clear();
     modListListeners_.clear();
@@ -1902,14 +1925,21 @@ void RmlUiRuntime::SetCraftingContents(const std::string& markup) {
     if (container == nullptr) return;
     container->SetInnerRML(markup);
     craftingListeners_.clear();
+    craftingFavoriteListeners_.clear();
+    craftingTransferListeners_.clear();
     for (int index = 0; index < 128; ++index) {
-        const std::string elementId = "crafting-recipe-" + std::to_string(index);
-        Rml::Element* element = document_->GetElementById(elementId);
-        if (element == nullptr) continue;
-        const std::string action = element->GetAttribute<Rml::String>("data-action", "");
-        if (action.empty()) continue;
-        craftingListeners_.push_back(std::make_unique<ActionListener>(callback_, action));
-        element->AddEventListener("click", craftingListeners_.back().get());
+        const auto attach = [this](const std::string& id,
+                std::vector<std::unique_ptr<ActionListener>>& listeners) {
+            Rml::Element* element = document_->GetElementById(id);
+            if (element == nullptr) return;
+            const std::string action = element->GetAttribute<Rml::String>("data-action", "");
+            if (action.empty()) return;
+            listeners.push_back(std::make_unique<ActionListener>(callback_, action));
+            element->AddEventListener("click", listeners.back().get());
+        };
+        attach("crafting-recipe-" + std::to_string(index), craftingListeners_);
+        attach("crafting-favorite-" + std::to_string(index), craftingFavoriteListeners_);
+        attach("crafting-transfer-" + std::to_string(index), craftingTransferListeners_);
     }
 }
 
@@ -1927,6 +1957,18 @@ void RmlUiRuntime::SetCraftingAvailableOnly(bool enabled) {
         element->SetClass("filter-active", enabled);
 }
 
+void RmlUiRuntime::SetCraftingFavoritesOnly(bool enabled) {
+    if (document_ == nullptr) return;
+    if (Rml::Element* element = document_->GetElementById("craft-favorites-only"))
+        element->SetClass("filter-active", enabled);
+}
+
+void RmlUiRuntime::SetCraftingInputContents(const std::string& markup) {
+    if (document_ == nullptr) return;
+    if (Rml::Element* element = document_->GetElementById("crafting-input-grid"))
+        element->SetInnerRML(markup);
+}
+
 void RmlUiRuntime::SetEquipmentContents(const std::string& markup) {
     if (document_ == nullptr) return;
     if (Rml::Element* element = document_->GetElementById("equipment-items"))
@@ -1939,14 +1981,21 @@ void RmlUiRuntime::SetInventoryCatalogContents(const std::string& markup) {
     if (container == nullptr) return;
     container->SetInnerRML(markup);
     inventoryCatalogListeners_.clear();
+    inventoryFavoriteListeners_.clear();
+    inventoryTransferListeners_.clear();
     for (int index = 0; index < 128; ++index) {
-        const std::string elementId = "inventory-recipe-" + std::to_string(index);
-        Rml::Element* element = document_->GetElementById(elementId);
-        if (element == nullptr) continue;
-        const std::string action = element->GetAttribute<Rml::String>("data-action", "");
-        if (action.empty()) continue;
-        inventoryCatalogListeners_.push_back(std::make_unique<ActionListener>(callback_, action));
-        element->AddEventListener("click", inventoryCatalogListeners_.back().get());
+        const auto attach = [this](const std::string& id,
+                std::vector<std::unique_ptr<ActionListener>>& listeners) {
+            Rml::Element* element = document_->GetElementById(id);
+            if (element == nullptr) return;
+            const std::string action = element->GetAttribute<Rml::String>("data-action", "");
+            if (action.empty()) return;
+            listeners.push_back(std::make_unique<ActionListener>(callback_, action));
+            element->AddEventListener("click", listeners.back().get());
+        };
+        attach("inventory-recipe-" + std::to_string(index), inventoryCatalogListeners_);
+        attach("inventory-favorite-" + std::to_string(index), inventoryFavoriteListeners_);
+        attach("inventory-transfer-" + std::to_string(index), inventoryTransferListeners_);
     }
 }
 
