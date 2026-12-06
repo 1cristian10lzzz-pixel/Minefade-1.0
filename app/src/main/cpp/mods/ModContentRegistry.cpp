@@ -281,6 +281,7 @@ void ModContentRegistry::Clear() noexcept {
     blockBreakEvents_.clear();
     packageRoots_.clear();
     uiDocuments_.clear();
+    resourceOverrides_.clear();
     pendingBlockDrops_.clear();
     blockDrops_.clear();
     textureTiles_.clear();
@@ -581,6 +582,7 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
                         canonicalFile.lexically_relative(canonicalRoot);
                     if (relative.empty() || relative.is_absolute() ||
                         *relative.begin() == "..") continue;
+                    if (relative.generic_string() == "assets/ui/hud_override.rml") continue;
                     uiDocuments_.push_back(ModUiDocument{
                         modId, relative.generic_string(), canonicalFile
                     });
@@ -720,6 +722,49 @@ bool ModContentRegistry::RegisterTexture(const std::filesystem::path& packageRoo
     textureTiles_.emplace(cacheKey, tile);
     return true;
 }
+
+namespace {
+bool ReplaceAtlasTile(const std::filesystem::path& packageRoot, std::string_view relativePath,
+                      std::uint16_t tile, std::vector<std::uint8_t>& atlas,
+                      int atlasWidth, int atlasHeight, std::string& error) {
+    if (!SafeAssetPath(relativePath)) { error = "ruta de textura de reemplazo no permitida"; return false; }
+    std::string lower(relativePath);
+    std::transform(lower.begin(), lower.end(), lower.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (lower.size() < 5u || lower.compare(lower.size() - 5u, 5u, ".rgba") != 0) {
+        error = "reemplazo de textura: usa RGBA 16x16";
+        return false;
+    }
+    std::vector<std::uint8_t> pixels;
+    if (!ReadFile(packageRoot / std::filesystem::path(relativePath), 1024u, pixels) ||
+        pixels.size() != 1024u) {
+        error = "textura de reemplazo no válida: " + std::string(relativePath);
+        return false;
+    }
+    const std::size_t column = static_cast<std::size_t>(tile) % kBlockAtlasColumns;
+    const std::size_t row = static_cast<std::size_t>(tile) / kBlockAtlasColumns;
+    const std::size_t originX = column * kBlockAtlasCellSize;
+    const std::size_t originY = row * kBlockAtlasCellSize;
+    if (originX + kBlockAtlasCellSize > static_cast<std::size_t>(atlasWidth) ||
+        originY + kBlockAtlasCellSize > static_cast<std::size_t>(atlasHeight) ||
+        atlas.size() != static_cast<std::size_t>(atlasWidth) *
+                        static_cast<std::size_t>(atlasHeight) * 4u) {
+        error = "tile objetivo fuera del atlas base";
+        return false;
+    }
+    for (std::size_t y = 0; y < kBlockAtlasCellSize; ++y) {
+        const std::size_t sourceY = std::clamp<std::size_t>(y, 1u, 16u) - 1u;
+        for (std::size_t x = 0; x < kBlockAtlasCellSize; ++x) {
+            const std::size_t sourceX = std::clamp<std::size_t>(x, 1u, 16u) - 1u;
+            const std::size_t sourceIndex = (sourceY * 16u + sourceX) * 4u;
+            const std::size_t targetIndex =
+                ((originY + y) * static_cast<std::size_t>(atlasWidth) + originX + x) * 4u;
+            std::copy_n(pixels.data() + sourceIndex, 4u, atlas.data() + targetIndex);
+        }
+    }
+    return true;
+}
+} // namespace
 
 bool ModContentRegistry::LoadPackage(const std::filesystem::path& packageRoot,
                                      std::vector<std::uint8_t>& atlas, int atlasWidth,
@@ -1134,7 +1179,65 @@ bool ModContentRegistry::LoadPackage(const std::filesystem::path& packageRoot,
             entities_.push_back(std::move(entity));
         }
     }
+
+    // Resource overrides are data-only. The atlas starts from the original
+    // game's pixels on every load, so disabling a mod restores vanilla content.
+    JsonValue overridesJson;
+    if (!ReadOptionalJson(packageRoot / "data" / "overrides.json",
+                          "data/overrides.json", overridesJson, error)) return false;
+    const auto* overrides = overridesJson.Items();
+    if (overrides == nullptr || overrides->size() > 128u) {
+        error = "data/overrides.json inválido o supera 128 entradas";
+        return false;
+    }
+    for (const JsonValue& value : *overrides) {
+        const std::string kind = GetString(value, "type");
+        const std::string target = GetString(value, "target");
+        const std::string path = GetString(value, "path");
+        if ((kind != "block_texture" && kind != "item_icon") ||
+            !NamespacedReference(target, expectedModId) || !SafeAssetPath(path)) {
+            error = "reemplazo de recurso con tipo, target o ruta no permitidos";
+            return false;
+        }
+        const BlockId targetId = ResolveModBlockId(target);
+        const BlockDefinition* definition = GetBlockDefinition(targetId);
+        if (targetId == BlockId::Air || definition == nullptr) {
+            error = "el recurso de reemplazo apunta a un bloque/objeto inexistente: " + target;
+            return false;
+        }
+        const std::string face = GetString(value, "face", "all");
+        if (kind == "block_texture") {
+            if (face != "all" && face != "top" && face != "side" && face != "bottom") {
+                error = "face debe ser all, top, side o bottom";
+                return false;
+            }
+            if ((face == "all" || face == "top") &&
+                !ReplaceAtlasTile(packageRoot, path, definition->tileTop,
+                                  atlas, atlasWidth, atlasHeight, error)) return false;
+            if ((face == "all" || face == "side") &&
+                !ReplaceAtlasTile(packageRoot, path, definition->tileSide,
+                                  atlas, atlasWidth, atlasHeight, error)) return false;
+            if ((face == "all" || face == "bottom") &&
+                !ReplaceAtlasTile(packageRoot, path, definition->tileBottom,
+                                  atlas, atlasWidth, atlasHeight, error)) return false;
+        } else {
+            if (!ReplaceAtlasTile(packageRoot, path, definition->tileTop,
+                                  atlas, atlasWidth, atlasHeight, error)) return false;
+        }
+        resourceOverrides_.push_back(ModResourceOverride{
+            std::string(expectedModId), kind, target, path,
+            packageRoot / std::filesystem::path(path)
+        });
+    }
     return true;
+}
+
+const ModResourceOverride* ModContentRegistry::FindResourceOverride(
+        std::string_view kind, std::string_view target) const noexcept {
+    for (auto it = resourceOverrides_.rbegin(); it != resourceOverrides_.rend(); ++it) {
+        if (it->kind == kind && it->target == target) return &*it;
+    }
+    return nullptr;
 }
 
 const std::vector<ModBlockDropRule>* ModContentRegistry::DropsForBlock(BlockId block) const noexcept {
