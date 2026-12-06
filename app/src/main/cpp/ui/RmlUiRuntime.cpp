@@ -639,7 +639,7 @@ button:active { background: #a77b48; }
   background: #ead9b9; border: 1dp #9a7952; border-radius: 0dp;
   color: #3e2c1c; font-size: 8dp;
 }
- .inventory-row .inventory-icon { width: 13dp; height: 13dp; }
+ .inventory-row .inventory-icon { width: 22dp; height: 22dp; }
 .inventory-row .inventory-item-name { display: none; }
 .inventory-count {
   position: absolute; right: 1dp; bottom: 0dp; min-width: 9dp;
