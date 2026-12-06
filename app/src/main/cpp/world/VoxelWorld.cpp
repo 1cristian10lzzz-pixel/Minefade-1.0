@@ -1112,9 +1112,12 @@ void VoxelWorld::RequestGenerateAround(int worldX, int worldZ, int radiusInChunk
 
     // The engine requests terrain every frame. A repeated request for the same
     // chunk window and heading is not a new generation epoch.
-    if (generationWindowValid_ && generationWindowCenterX_ == centerX &&
-        generationWindowCenterZ_ == centerZ && generationWindowRadius_ == radiusInChunks &&
-        generationWindowDirectionX_ == directionX && generationWindowDirectionZ_ == directionZ) {
+    const bool sameWindow = generationWindowValid_ &&
+        generationWindowCenterX_ == centerX && generationWindowCenterZ_ == centerZ &&
+        generationWindowRadius_ == radiusInChunks;
+    const bool sameHeading = generationWindowDirectionX_ == directionX &&
+                             generationWindowDirectionZ_ == directionZ;
+    if (sameWindow && sameHeading) {
         StartNextChunkJob();
         return;
     }
@@ -1125,10 +1128,14 @@ void VoxelWorld::RequestGenerateAround(int worldX, int worldZ, int radiusInChunk
     generationWindowDirectionX_ = directionX;
     generationWindowDirectionZ_ = directionZ;
 
-    if (generationRequestEpoch_ == std::numeric_limits<std::uint64_t>::max())
-        generationRequestEpoch_ = 1u;
-    else
-        ++generationRequestEpoch_;
+    // A heading-only reprioritisation keeps in-flight jobs valid. A genuinely
+    // new player window advances the epoch so results from distant regions drop.
+    if (!sameWindow) {
+        if (generationRequestEpoch_ == std::numeric_limits<std::uint64_t>::max())
+            generationRequestEpoch_ = 1u;
+        else
+            ++generationRequestEpoch_;
+    }
     generationQueue_.clear();
     queuedChunks_.clear();
 
