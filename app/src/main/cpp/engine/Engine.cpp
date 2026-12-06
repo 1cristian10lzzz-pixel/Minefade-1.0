@@ -2422,9 +2422,10 @@ void Engine::Render() {
 
         if (lastPerfLog_.time_since_epoch().count() == 0 ||
             now - lastPerfLog_ >= std::chrono::seconds(5)) {
-            ENGINE_LOGI("perf frame_ms p50=%.2f p95=%.2f p99=%.2f generation_pump_ms=%.2f mesh_ms=%.2f upload_ms=%.2f chunks=%zu pending_generation=%zu cpu_blocks_MiB=%.2f cpu_mesh_MiB=%.2f gpu_MiB=%.2f uploads=%zu upload_bytes=%zu pending_uploads=%zu pending_bytes=%zu",
-                frameP50, frameP95, frameP99, lastChunkGenerationPumpMs_, lastMeshBuildMs_,
-                lastGpuUploadMs_, world_.ChunkCount(), world_.PendingChunkCount(),
+            ENGINE_LOGI("perf frame_ms p50=%.2f p95=%.2f p99=%.2f generation_pump_ms=%.2f chunk_build_ms=%.2f mesh_ms=%.2f upload_ms=%.2f chunks=%zu pending_generation=%zu cpu_blocks_MiB=%.2f cpu_mesh_MiB=%.2f gpu_MiB=%.2f uploads=%zu upload_bytes=%zu pending_uploads=%zu pending_bytes=%zu",
+                frameP50, frameP95, frameP99, lastChunkGenerationPumpMs_,
+                world_.LastChunkBuildMs(), lastMeshBuildMs_, lastGpuUploadMs_,
+                world_.ChunkCount(), world_.PendingChunkCount(),
                 static_cast<double>(world_.ChunkStorageBytes()) / (1024.0 * 1024.0),
                 static_cast<double>(world_.MeshCacheMemoryBytes()) / (1024.0 * 1024.0),
                 static_cast<double>(worldRenderer_.ResidentGpuBytes()) / (1024.0 * 1024.0),
