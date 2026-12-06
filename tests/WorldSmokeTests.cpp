@@ -832,8 +832,13 @@ int main() {
     Vec3 legacyV3Player{};
     std::array<std::uint32_t, 36> legacyV3Inventory{};
     assert(legacyV3Loaded.Load(v3Path, legacyV3Player, legacyV3Inventory));
-    // Legacy v3 saves keep generator 1 when creating future chunks.
-    assert(legacyV3Loaded.GenerationVersion() == 1u);
+    // Legacy v3 voxel data remains untouched, while newly generated chunks use the current generator.
+    assert(legacyV3Loaded.GenerationVersion() == VoxelWorld::kCurrentGenerationVersion);
+    assert(legacyV3Loaded.GetBlock(8, height + 1, 8) == world.GetBlock(8, height + 1, 8));
+    const std::size_t legacyChunkCount = legacyV3Loaded.ChunkCount();
+    legacyV3Loaded.GenerateAround(640, 640, 0);
+    assert(legacyV3Loaded.ChunkCount() == legacyChunkCount + 1u);
+    assert(legacyV3Loaded.GenerationVersion() == VoxelWorld::kCurrentGenerationVersion);
     std::filesystem::remove(v3Path);
 
     VoxelWorld loaded(1u);
