@@ -955,7 +955,8 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
         const int generationZ = isExistingHostWorld
             ? static_cast<int>(std::floor(player_.position.z)) : spawnZ;
         world_.GenerateAround(generationX, generationZ, 1);
-        world_.RequestGenerateAround(generationX, generationZ, renderDistanceChunks_);
+        world_.RequestGenerateAround(generationX, generationZ, renderDistanceChunks_,
+                                     player_.Forward().x, player_.Forward().z);
     } else if (!storagePath_.empty()) {
         loadedExistingWorld = world_.Load(storagePath_, player_.position, inventory_.counts);
         if (loadedExistingWorld) world_.SetGenerationOptions(flatWorld_, generateStructures_);
@@ -1119,7 +1120,8 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
         // on lower-end Android GPUs and trigger the world's loading timeout.
         world_.RequestGenerateAround(static_cast<int>(std::floor(player_.position.x)),
                                      static_cast<int>(std::floor(player_.position.z)),
-                                     renderDistanceChunks_);
+                                     renderDistanceChunks_,
+                                     player_.Forward().x, player_.Forward().z);
     }
     footstepElapsed_ = 0.0f;
     lastChunkX_ = static_cast<int>(std::floor(player_.position.x / 16.0f));
