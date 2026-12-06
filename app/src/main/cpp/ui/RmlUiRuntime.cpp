@@ -685,7 +685,7 @@ button:active { background: #a77b48; }
   min-height: 30dp; padding: 3dp 7dp; background: #8a6239;
   border: 2dp #c49b66; border-radius: 0dp; color: #fff4df; font-size: 8dp;
 }
-#craft-only-available.filter-active {
+#craft-only-available.filter-active, #craft-favorites-only.filter-active {
   background: #557b45; border-color: #d5e7a5; color: #fffbe8;
 }
 #crafting-filters {
