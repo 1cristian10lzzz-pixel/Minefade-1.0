@@ -321,7 +321,7 @@ jobs:
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
           body: |
-            Minefade 1.0.5 — primera publicación Release firmada de la nueva línea Minefade 1.0.
+            Minefade 1.0.5 — actualización de rendimiento, minimapa y generación del mundo.
 
             Application ID: com.minefade.nativeengine
             versionCode: 43
