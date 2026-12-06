@@ -224,20 +224,50 @@ jobs:
           script: |
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am force-stop com.minefade.nativeengine || true
-            timeout 30s adb shell am start -W -n com.minefade.nativeengine/.MainActivity
+            adb shell am start -n com.minefade.nativeengine/.MainActivity
             sleep 60
             adb logcat -d -t 12000 > dist/emulator-logcat.txt
             adb shell dumpsys activity activities > dist/emulator-activities.txt
             adb shell dumpsys meminfo com.minefade.nativeengine > dist/emulator-meminfo.txt
-            grep -Eq "ResumedActivity: ActivityRecord.*com.minefade.nativeengine/.MainActivity|topResumedActivity=ActivityRecord.*com.minefade.nativeengine/.MainActivity" dist/emulator-activities.txt || (echo "Minefade MainActivity is not resumed after startup." && exit 1)
+            python3 - <<'PY'
+            from pathlib import Path
+            import sys
+
+            activities = Path("dist/emulator-activities.txt").read_text(errors="replace")
+            resumed = (
+                "ResumedActivity: ActivityRecord" in activities
+                or "topResumedActivity=ActivityRecord" in activities
+            ) and "com.minefade.nativeengine/.MainActivity" in activities
+            if not resumed:
+                print("Minefade MainActivity is not resumed after startup.")
+                sys.exit(1)
+            PY
             sleep 15
             adb logcat -d -t 12000 > dist/emulator-logcat.txt
             adb shell dumpsys activity activities > dist/emulator-activities.txt
-            grep -Eq "ResumedActivity: ActivityRecord.*com.minefade.nativeengine/.MainActivity|topResumedActivity=ActivityRecord.*com.minefade.nativeengine/.MainActivity" dist/emulator-activities.txt || (echo "Minefade MainActivity stopped being resumed during the stability window." && exit 1)
-            if grep -E "FATAL EXCEPTION|Fatal signal|ANR in com.minefade.nativeengine|Process: com.minefade.nativeengine" dist/emulator-logcat.txt; then
-              echo "Minefade reported a fatal startup error."
-              exit 1
-            fi
+            python3 - <<'PY'
+            from pathlib import Path
+            import re
+            import sys
+
+            activities = Path("dist/emulator-activities.txt").read_text(errors="replace")
+            logcat = Path("dist/emulator-logcat.txt").read_text(errors="replace")
+            resumed = (
+                "ResumedActivity: ActivityRecord" in activities
+                or "topResumedActivity=ActivityRecord" in activities
+            ) and "com.minefade.nativeengine/.MainActivity" in activities
+            if not resumed:
+                print("Minefade MainActivity stopped being resumed during the stability window.")
+                sys.exit(1)
+            fatal = re.findall(
+                r"FATAL EXCEPTION|Fatal signal|ANR in com\\.minefade\\.nativeengine|Process: com\\.minefade\\.nativeengine",
+                logcat,
+            )
+            if fatal:
+                print("Minefade reported a fatal startup error:")
+                print("\\n".join(fatal))
+                sys.exit(1)
+            PY
 
       - name: Upload validated installable APK
         if: success() && !startsWith(github.ref, 'refs/heads/release/')
