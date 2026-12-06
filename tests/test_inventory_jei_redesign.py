@@ -84,3 +84,11 @@ def test_inventory_recipe_catalog_and_crafting_panel_have_separate_listener_ids(
 def test_inventory_catalog_listeners_are_released_after_rml_context_shutdown():
     shutdown = RML[RML.index("void RmlUiRuntime::Shutdown()"):RML.index("void RmlUiRuntime::SetBlockAtlas")]
     assert "inventoryCatalogListeners_.clear();" in shutdown
+
+
+def test_recipe_catalog_keeps_the_existing_responsive_inventory_column_rules():
+    assert 'layout->SetProperty("flex-direction", wideLandscape ? "row" : "column")' in RML
+    assert 'left->SetProperty("width", wideLandscape ? "34%" : "100%")' in RML
+    assert 'right->SetProperty("width", wideLandscape ? "63%" : "100%")' in RML
+    assert ".inventory-left { min-width:0dp; display:flex; flex-direction:column;" in RML
+    assert ".inventory-left { width:42%; flex:0 0 42%; }" not in RML

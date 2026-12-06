@@ -1239,8 +1239,8 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
 
 
 /* The JEI-style recipe catalog shares the left column with equipment. */
-.inventory-left { width:42%; flex:0 0 42%; }
-.inventory-right { width:58%; flex:1 1 58%; }
+.inventory-left { min-width:0dp; display:flex; flex-direction:column; align-items:stretch; }
+.inventory-right { min-width:0dp; }
 .inventory-catalog {
   display:flex; flex-direction:column; flex:1 1 auto; min-height:0dp;
   overflow-y:auto; gap:4dp; padding:4dp 1dp;
