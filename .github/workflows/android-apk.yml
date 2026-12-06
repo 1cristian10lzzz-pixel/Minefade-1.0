@@ -184,26 +184,26 @@ jobs:
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee dist/signature-verification.txt
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$APK" > dist/apk-badging.txt
           grep -q "package: name='com.minefade.nativeengine'" dist/apk-badging.txt
-          grep -q "versionCode='42'" dist/apk-badging.txt
-          grep -q "versionName='1.0.4'" dist/apk-badging.txt
+          grep -q "versionCode='43'" dist/apk-badging.txt
+          grep -q "versionName='1.0.5'" dist/apk-badging.txt
           if [[ "$BUILD_KIND" == "release" ]] && grep -q "application-debuggable" dist/apk-badging.txt; then
             echo "::error::Release APK is marked debuggable."
             exit 1
           fi
           echo "$BUILD_KIND" > dist/build-type.txt
           if [[ "$BUILD_KIND" == "release" ]]; then
-            cp "$APK" dist/Minefade-1.0.4-release.apk
-            sha256sum dist/Minefade-1.0.4-release.apk > dist/SHA256SUMS.txt
+            cp "$APK" dist/Minefade-1.0.5-release.apk
+            sha256sum dist/Minefade-1.0.5-release.apk > dist/SHA256SUMS.txt
           else
-            cp "$APK" dist/Minefade-1.0.4-validation.apk
-            sha256sum dist/Minefade-1.0.4-validation.apk > dist/SHA256SUMS.txt
+            cp "$APK" dist/Minefade-1.0.5-validation.apk
+            sha256sum dist/Minefade-1.0.5-validation.apk > dist/SHA256SUMS.txt
           fi
 
       - name: Upload signed Release APK artifact only
         if: startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.0.4-SIGNED-RELEASE
+          name: Minefade-1.0.5-SIGNED-RELEASE
           path: dist/*
           if-no-files-found: error
           retention-days: 90
@@ -276,9 +276,9 @@ jobs:
         if: success() && !startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.0.4-VALIDATED-APK
+          name: Minefade-1.0.5-VALIDATED-APK
           path: |
-            dist/Minefade-1.0.4-validation.apk
+            dist/Minefade-1.0.5-validation.apk
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
             dist/apk-badging.txt
@@ -289,7 +289,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Minefade-1.0.4-emulator-diagnostics
+          name: Minefade-1.0.5-emulator-diagnostics
           path: dist/emulator-*.txt
           if-no-files-found: warn
           retention-days: 14
@@ -305,27 +305,27 @@ jobs:
       - name: Download signed APK
         uses: actions/download-artifact@v7
         with:
-          name: Minefade-1.0.4-SIGNED-RELEASE
+          name: Minefade-1.0.5-SIGNED-RELEASE
           path: dist
 
       - name: Create draft release
         uses: softprops/action-gh-release@v3
         with:
-          name: Minefade 1.0.4
-          tag_name: v1.0.4
+          name: Minefade 1.0.5
+          tag_name: v1.0.5
           target_commitish: ${{ github.sha }}
           draft: true
           prerelease: true
           files: |
-            dist/Minefade-1.0.4-release.apk
+            dist/Minefade-1.0.5-release.apk
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
           body: |
-            Minefade 1.0.4 — primera publicación Release firmada de la nueva línea Minefade 1.0.
+            Minefade 1.0.5 — primera publicación Release firmada de la nueva línea Minefade 1.0.
 
             Application ID: com.minefade.nativeengine
-            versionCode: 42
-            versionName: 1.0.4
+            versionCode: 43
+            versionName: 1.0.5
             ABI: arm64-v8a + armeabi-v7a
 
             APK Release verificada por apksigner. Mantén la misma clave privada para las próximas actualizaciones. La publicación permanece como borrador hasta completar la validación física de instalación, arranque y guardado.
