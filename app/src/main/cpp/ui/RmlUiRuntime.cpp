@@ -1143,7 +1143,33 @@ bool RmlUiRuntime::Initialise(int width, int height, float displayDensity, Actio
         replaceStyle("right: 82dp; bottom: 65dp;", "left: 82dp; right: auto; bottom: 65dp;");
         replaceStyle("right: 24dp; bottom: 126dp;", "left: 24dp; right: auto; bottom: 126dp;");
     }
-    document_ = context_->LoadDocumentFromMemory(hudMarkup, "minefade://hud.rml");
+    document_ = nullptr;
+    // The first enabled mod in deterministic package order may replace the
+    // complete HUD. A malformed/incomplete override is closed and vanilla HUD
+    // is loaded instead; it can never leave the game without core controls.
+    for (const auto& overridePath : hudOverridePaths_) {
+        if (!fileInterface_.SetActiveRootForPath(overridePath)) continue;
+        gLastRmlLogMessage.clear();
+        Rml::ElementDocument* candidate = context_->LoadDocument(overridePath.string());
+        fileInterface_.ClearActiveRoot();
+        if (candidate == nullptr) continue;
+        const bool hasCoreControls =
+            candidate->GetElementById("quickbar") != nullptr &&
+            candidate->GetElementById("inventory-panel") != nullptr &&
+            candidate->GetElementById("pause-panel") != nullptr;
+        if (!hasCoreControls) {
+            candidate->Close();
+            __android_log_print(ANDROID_LOG_WARN, kTag,
+                "Ignoring mod HUD override without quickbar/inventory/pause core elements");
+            continue;
+        }
+        document_ = candidate;
+        __android_log_print(ANDROID_LOG_INFO, kTag,
+            "Loaded a validated full HUD override from an enabled mod");
+        break;
+    }
+    if (document_ == nullptr)
+        document_ = context_->LoadDocumentFromMemory(hudMarkup, "minefade://hud.rml");
     if (document_ == nullptr) {
         const std::string primaryError = gLastRmlLogMessage;
         __android_log_print(ANDROID_LOG_WARN, kTag,
@@ -1918,6 +1944,23 @@ void RmlUiRuntime::SetInventoryCatalogContents(const std::string& markup) {
 void RmlUiRuntime::SetModResourceRoots(
         const std::vector<std::filesystem::path>& roots) {
     fileInterface_.SetAllowedRoots(roots);
+    hudOverridePaths_.clear();
+    for (const auto& root : roots) {
+        const std::filesystem::path candidate = root / "assets" / "ui" / "hud_override.rml";
+        std::error_code statusError;
+        const auto status = std::filesystem::symlink_status(candidate, statusError);
+        if (statusError || std::filesystem::is_symlink(status) ||
+            !std::filesystem::is_regular_file(status)) continue;
+        const auto bytes = std::filesystem::file_size(candidate, statusError);
+        if (statusError || bytes == 0u || bytes > 512u * 1024u) continue;
+        const auto canonicalRoot = std::filesystem::weakly_canonical(root, statusError);
+        if (statusError) continue;
+        const auto canonicalFile = std::filesystem::weakly_canonical(candidate, statusError);
+        if (statusError) continue;
+        const auto relative = canonicalFile.lexically_relative(canonicalRoot);
+        if (relative.empty() || relative.is_absolute() || *relative.begin() == "..") continue;
+        hudOverridePaths_.push_back(canonicalFile);
+    }
     renderer_.SetModTextureLoader([this](const std::string& source,
             std::vector<std::uint8_t>& pixels, int& width, int& height) {
         return fileInterface_.ReadRgbaTexture(source, pixels, width, height);
