@@ -3,6 +3,7 @@
 #include "../blocks/BlockRegistry.h"
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -113,6 +114,9 @@ public:
     int GetSurfaceHeight(int x, int z) const;
     bool GetMinimapSurfaceSample(int x, int z, MinimapSurfaceSample& output) const noexcept;
     std::uint64_t WorldRevision() const noexcept { return worldRevision_; }
+    float LastChunkBuildMs() const noexcept {
+        return lastChunkBuildMs_.load(std::memory_order_relaxed);
+    }
 #ifdef MINEFADE_TEST_LEGACY_TERRAIN
     struct LegacyTerrainSample {
         std::uint8_t biome{0};
@@ -210,6 +214,7 @@ private:
     std::uint32_t seed_;
     std::uint32_t generationVersion_{kCurrentGenerationVersion};
     std::uint64_t worldRevision_{1u};
+    mutable std::atomic<float> lastChunkBuildMs_{0.0f};
     bool flatWorld_{false};
     bool generateStructures_{true};
     std::map<std::pair<int, int>, Chunk> chunks_;
