@@ -242,7 +242,7 @@ button:active { background: #47789b; }
 .vital-track { width: 62dp; height: 8dp; background: #0b1420; border: 1dp #8ba0b2aa; border-radius: 3dp; overflow: hidden; }
 .vital-fill { width: 100%; height: 8dp; border-radius: 2dp; transition: width 0.12s linear; }
 #vitals { position: absolute; z-index: 6; left: 50%; bottom: 72dp; width: 84%; margin-left: -42%; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 7dp; padding: 0dp; background: transparent; border: 0dp transparent; box-shadow: none; }
-#vitals-health-fill { background: #dd5964; }
+#vitals-health-fill { background: #ff5e63; }
 #vitals-hunger-fill { background: #e5a34e; }
 .vital-group { display: flex; flex-direction: row; align-items: center; gap: 1dp; white-space: nowrap; font-size: 10dp; }
 .heart-on { color: #ff5e63; } .heart-off { color: #713e4a; }
@@ -326,7 +326,7 @@ button:active { background: #765332; }
   width: 58dp; height: 8dp; background: #171412cc;
   border: 1dp #b69a75aa; border-radius: 3dp;
 }
-#vitals-health-fill { background: #e34b55; }
+#vitals-health-fill { background: #ff5e63; }
 #vitals-hunger-fill { background: #c98536; }
 #vitals-armor { display: flex; flex-direction: row; justify-content: center; gap: 2dp; }
 #vitals-level { width: 72dp; min-width: 72dp; color: #ffd18a; text-align: center; }
@@ -1187,7 +1187,7 @@ button { background-color: rgba(52, 83, 105, 0.88); border: 1dp solid rgba(220, 
 .vital-bar { display: flex; flex-direction: row; align-items: center; gap: 3dp; width: 76dp; }
 .vital-track { width: 62dp; height: 8dp; background: #0b1420; border: 1dp solid #8ba0b2; border-radius: 3dp; overflow: hidden; }
 .vital-fill { width: 100%; height: 8dp; }
-#vitals-health-fill { background: #dd5964; }
+#vitals-health-fill { background: #ff5e63; }
 #vitals-hunger-fill { background: #e5a34e; }
 #vitals-level { color: #d5f38c; font-size: 10dp; }
 #vitals-xp { width: 62dp; height: 5dp; background: #243240; border: 1dp solid #8296a5; }

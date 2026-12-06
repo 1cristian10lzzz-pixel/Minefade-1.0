@@ -1736,6 +1736,40 @@ void Engine::Render() {
                 }
             };
 
+            // Contact with cactus thorns causes periodic damage rather than
+            // damaging once per rendered frame. Use the inset plant collision box.
+            cactusDamageCooldown_ = std::max(0.0f, cactusDamageCooldown_ - safeDelta);
+            if (cactusDamageCooldown_ <= 0.0f) {
+                const float pMinX = player_.position.x - 0.30f, pMaxX = player_.position.x + 0.30f;
+                const float pMinY = player_.position.y + 0.08f, pMaxY = player_.position.y + 1.78f;
+                const float pMinZ = player_.position.z - 0.30f, pMaxZ = player_.position.z + 0.30f;
+                bool touchingCactus = false;
+                for (int bx = static_cast<int>(std::floor(pMinX)) - 1;
+                     !touchingCactus && bx <= static_cast<int>(std::floor(pMaxX)) + 1; ++bx) {
+                    for (int bz = static_cast<int>(std::floor(pMinZ)) - 1;
+                         !touchingCactus && bz <= static_cast<int>(std::floor(pMaxZ)) + 1; ++bz) {
+                        const float cMinX = static_cast<float>(bx) + 0.0625f;
+                        const float cMaxX = static_cast<float>(bx) + 0.9375f;
+                        const float cMinZ = static_cast<float>(bz) + 0.0625f;
+                        const float cMaxZ = static_cast<float>(bz) + 0.9375f;
+                        if (pMaxX <= cMinX || pMinX >= cMaxX ||
+                            pMaxZ <= cMinZ || pMinZ >= cMaxZ) continue;
+                        for (int by = static_cast<int>(std::floor(pMinY));
+                             by <= static_cast<int>(std::floor(pMaxY)); ++by) {
+                            if (world_.GetBlock(bx, by, bz) == BlockId::Cactus &&
+                                pMaxY > static_cast<float>(by) && pMinY < static_cast<float>(by + 1)) {
+                                touchingCactus = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (touchingCactus) {
+                    applyPlayerDamage(1.0f, "Espinas de cactus");
+                    cactusDamageCooldown_ = 0.75f;
+                }
+            }
+
             // A fall only causes damage when the movement solver reports a new landing.
             if (!wasGrounded && player_.grounded && incomingVerticalVelocity < -10.0f) {
                 const float fallDamage = std::ceil((-incomingVerticalVelocity - 10.0f) * 0.45f);

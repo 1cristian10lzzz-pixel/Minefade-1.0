@@ -787,7 +787,18 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         }
         if((biome==Biome::Desert || biome==Biome::Savanna) && height+4<kWorldHeight && (cellHash%47u)==0u) {
             const int cactusHeight=2+static_cast<int>((cellHash>>8u)%3u);
-            for(int dy=1;dy<=cactusHeight;++dy)chunk.blocks[Index(x,height+dy,z)]=BlockId::Cactus;
+            // Keep columns separated and away from chunk seams so asynchronous
+            // neighbour generation cannot produce touching cactus columns.
+            bool adjacentCactus = x == 0 || x == kChunkSize - 1 ||
+                                  z == 0 || z == kChunkSize - 1;
+            for (int checkY = 1; !adjacentCactus && checkY < kWorldHeight; ++checkY) {
+                if ((x > 0 && chunk.blocks[Index(x - 1, checkY, z)] == BlockId::Cactus) ||
+                    (z > 0 && chunk.blocks[Index(x, checkY, z - 1)] == BlockId::Cactus))
+                    adjacentCactus = true;
+            }
+            if (!adjacentCactus)
+                for(int dy=1;dy<=cactusHeight;++dy)
+                    chunk.blocks[Index(x,height+dy,z)]=BlockId::Cactus;
         }
         }
     }
@@ -1143,18 +1154,47 @@ BlockId VoxelWorld::GetBlock(int x,int y,int z) const {
 }
 
 bool VoxelWorld::SetBlock(int x,int y,int z,BlockId block) {
-    if(y<0||y>=kWorldHeight||!IsValidBlock(block))return false;
-    Chunk* chunk=FindChunk(FloorDiv(x,kChunkSize),FloorDiv(z,kChunkSize));if(chunk==nullptr)return false;
+    if (y < 0 || y >= kWorldHeight || !IsValidBlock(block)) return false;
+    Chunk* chunk = FindChunk(FloorDiv(x, kChunkSize), FloorDiv(z, kChunkSize));
+    if (chunk == nullptr) return false;
     const int localX = PositiveMod(x, kChunkSize);
     const int localZ = PositiveMod(z, kChunkSize);
     BlockId& stored = chunk->blocks[Index(localX, y, localZ)];
     if (stored == block) return true;
+
+    // Cacti need a supporting block and a clear horizontal perimeter.
+    if (block == BlockId::Cactus) {
+        const BlockId support = GetBlock(x, y - 1, z);
+        if (support != BlockId::Sand && support != BlockId::Grass &&
+            support != BlockId::Cactus) return false;
+        if (GetBlock(x + 1, y, z) != BlockId::Air ||
+            GetBlock(x - 1, y, z) != BlockId::Air ||
+            GetBlock(x, y, z + 1) != BlockId::Air ||
+            GetBlock(x, y, z - 1) != BlockId::Air) return false;
+    }
+
+    const BlockId previous = stored;
     stored = block;
     InvalidateChunkMesh(chunk->x, chunk->z);
     if (localX == 0) InvalidateChunkMesh(chunk->x - 1, chunk->z);
     if (localX == kChunkSize - 1) InvalidateChunkMesh(chunk->x + 1, chunk->z);
     if (localZ == 0) InvalidateChunkMesh(chunk->x, chunk->z - 1);
     if (localZ == kChunkSize - 1) InvalidateChunkMesh(chunk->x, chunk->z + 1);
+
+    // Breaking any cactus segment removes every segment above it.
+    if (previous == BlockId::Cactus && block != BlockId::Cactus &&
+        y + 1 < kWorldHeight && GetBlock(x, y + 1, z) == BlockId::Cactus)
+        (void)SetBlock(x, y + 1, z, BlockId::Air);
+
+    // Placing any non-air block horizontally beside a cactus breaks the plant.
+    if (block != BlockId::Air && block != BlockId::Cactus) {
+        constexpr int offsets[4][2] = {{1,0},{-1,0},{0,1},{0,-1}};
+        for (const auto& offset : offsets) {
+            const int nx = x + offset[0], nz = z + offset[1];
+            if (GetBlock(nx, y, nz) == BlockId::Cactus)
+                (void)SetBlock(nx, y, nz, BlockId::Air);
+        }
+    }
     return true;
 }
 bool VoxelWorld::IsSolid(int x,int y,int z) const {

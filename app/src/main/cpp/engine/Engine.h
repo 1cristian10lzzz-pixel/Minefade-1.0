@@ -258,6 +258,7 @@ private:
     float starvationTimer_{0.0f};
     float regenerationTimer_{0.0f};
     float hostileDamageCooldown_{0.0f};
+    float cactusDamageCooldown_{0.0f};
     float hostileSpawnTimer_{0.0f};
     std::uint32_t hostileSpawnSequence_{0u};
     struct ContainerData {
