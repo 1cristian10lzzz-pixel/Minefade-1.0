@@ -92,6 +92,8 @@ def test_emulator_smoke_captures_diagnostics_and_allows_slow_startup():
     assert "getHistoricalProcessExitReasons" in MAIN
     assert "MinefadeCrashReport" in MAIN
     assert "getTraceInputStream" in MAIN
+    assert "Diagnóstico del cierre anterior" in MAIN
+    assert "Minefade crash diagnostic" in MAIN
     assert "if: always()" in workflow
 
 
