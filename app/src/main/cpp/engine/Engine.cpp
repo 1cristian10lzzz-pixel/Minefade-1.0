@@ -1485,7 +1485,7 @@ void Engine::RebuildEntityMesh() {
         remote.SetAnimationOptions(static_cast<std::uint8_t>(animationQuality_), animationsEnabled_);
         remote.AppendMesh(entityMesh_);
     }
-    if (rainEnabled_ && graphicsQuality_ > 0) {
+    if ((rainEnabled_ || environment_.IsRaining()) && graphicsQuality_ > 0) {
         const Vec3 facing = ViewDirection();
         Vec3 side{-facing.z, 0.0f, facing.x};
         const float sideLength = std::sqrt(side.x * side.x + side.z * side.z);
@@ -1508,6 +1508,80 @@ void Engine::RebuildEntityMesh() {
             const Vec3 d{b.x-side.x*0.055f,y-0.42f,b.z-side.z*0.055f};
             addRainVertex(a); addRainVertex(c); addRainVertex(d);
             addRainVertex(a); addRainVertex(d); addRainVertex(b);
+        }
+    }
+    // World-space sky objects follow the player so the low-cost sky pass
+    // remains visible at every render distance without a skybox texture.
+    const Vec3 skyForward = ViewDirection();
+    Vec3 skyRight{-skyForward.z, 0.0f, skyForward.x};
+    const float rightLength = std::sqrt(skyRight.x * skyRight.x + skyRight.z * skyRight.z);
+    if (rightLength > 0.001f) { skyRight.x /= rightLength; skyRight.z /= rightLength; }
+    else skyRight = {1.0f, 0.0f, 0.0f};
+    Vec3 skyUp{0.0f, 1.0f, 0.0f};
+    const auto appendDisc = [this, &skyRight, &skyUp](const Vec3& center, float radius,
+            const std::array<float,3>& color, int segments) {
+        const Vec3 normal = ViewDirection();
+        for (int i = 0; i < segments; ++i) {
+            const float a0 = static_cast<float>(i) * (2.0f * kPi / static_cast<float>(segments));
+            const float a1 = static_cast<float>(i + 1) * (2.0f * kPi / static_cast<float>(segments));
+            const Vec3 p0{center.x + skyRight.x * std::cos(a0) * radius + skyUp.x * std::sin(a0) * radius,
+                          center.y + skyRight.y * std::cos(a0) * radius + skyUp.y * std::sin(a0) * radius,
+                          center.z + skyRight.z * std::cos(a0) * radius + skyUp.z * std::sin(a0) * radius};
+            const Vec3 p1{center.x + skyRight.x * std::cos(a1) * radius + skyUp.x * std::sin(a1) * radius,
+                          center.y + skyRight.y * std::cos(a1) * radius + skyUp.y * std::sin(a1) * radius,
+                          center.z + skyRight.z * std::cos(a1) * radius + skyUp.z * std::sin(a1) * radius};
+            const auto vertex = [&color, &normal](const Vec3& p) {
+                return WorldVertex{p.x,p.y,p.z,normal.x,normal.y,normal.z,
+                    color[0],color[1],color[2],0.0f,0.0f,0.0f};
+            };
+            entityMesh_.push_back(vertex(center));
+            entityMesh_.push_back(vertex(p0));
+            entityMesh_.push_back(vertex(p1));
+            entityMesh_.push_back(vertex(center));
+            entityMesh_.push_back(vertex(p1));
+            entityMesh_.push_back(vertex(p0));
+        }
+    };
+    const auto sunDirection = environment_.SunDirection();
+    const Vec3 sunCenter{player_.position.x + sunDirection[0] * 62.0f,
+                         player_.position.y + sunDirection[1] * 62.0f,
+                         player_.position.z + sunDirection[2] * 62.0f};
+    if (sunDirection[1] > -0.08f) {
+        appendDisc(sunCenter, 3.0f, {1.0f, 0.82f, 0.42f}, 20);
+        appendDisc({sunCenter.x, sunCenter.y, sunCenter.z}, 3.45f,
+                   {1.0f, 0.64f, 0.24f}, 20);
+    }
+    const Vec3 moonCenter{player_.position.x - sunDirection[0] * 62.0f,
+                          player_.position.y - sunDirection[1] * 62.0f,
+                          player_.position.z - sunDirection[2] * 62.0f};
+    if (sunDirection[1] < 0.12f) {
+        appendDisc(moonCenter, 2.35f, {0.72f, 0.82f, 0.96f}, 20);
+    }
+
+    // Animated layered cloud banks drift slowly; storm coverage increases
+    // density while preserving a bounded vertex budget on mobile GPUs.
+    const float cloudDrift = std::fmod(environment_.WeatherClock() * 0.32f, 38.0f);
+    const float cloudCoverage = environment_.CloudCoverage();
+    const int cloudCount = graphicsQuality_ >= 2 ? 12 : 6;
+    for (int i = 0; i < cloudCount; ++i) {
+        const float seed = static_cast<float>(i);
+        const float x = player_.position.x + std::fmod(seed * 11.7f + cloudDrift, 54.0f) - 27.0f;
+        const float z = player_.position.z + std::fmod(seed * 17.3f - cloudDrift * 0.38f + 54.0f, 54.0f) - 27.0f;
+        const float y = player_.position.y + 23.0f + std::fmod(seed * 1.7f, 4.0f);
+        const float brightness = 0.84f - cloudCoverage * 0.42f;
+        const std::array<float,3> cloudColor{brightness, brightness * 1.02f, brightness * 1.08f};
+        AppendCube(entityMesh_, {x,y,z}, {3.2f,0.24f,1.25f}, cloudColor);
+        AppendCube(entityMesh_, {x-1.8f,y+0.12f,z+0.25f}, {1.55f,0.20f,1.05f}, cloudColor);
+        AppendCube(entityMesh_, {x+1.7f,y+0.08f,z-0.15f}, {1.85f,0.22f,1.0f}, cloudColor);
+    }
+    if (environment_.LightningVisible()) {
+        const float strikeX = player_.position.x + std::fmod(environment_.WeatherClock() * 2.7f, 24.0f) - 12.0f;
+        const float strikeZ = player_.position.z + std::fmod(environment_.WeatherClock() * 4.1f, 24.0f) - 12.0f;
+        const std::array<float,3> boltColor{0.82f,0.90f,1.0f};
+        for (int segment = 0; segment < 7; ++segment) {
+            const float y = player_.position.y + 22.0f - static_cast<float>(segment) * 2.8f;
+            const float offset = (segment % 2 == 0 ? 0.0f : 0.72f);
+            AppendCube(entityMesh_, {strikeX + offset,y,strikeZ}, {0.075f,1.55f,0.075f}, boltColor);
         }
     }
     // Block items use their own atlas-backed draw pass; entity models remain
