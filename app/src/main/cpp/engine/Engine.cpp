@@ -1190,6 +1190,7 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     for (const ModUiDocument& entry : ModContentRegistry::Instance().UiDocuments())
         modUiLabels.push_back(entry.modId + " · " + entry.relativePath);
     ui_.SetModUiDocuments(modUiLabels);
+    ui_.SetRenderDistanceChunks(renderDistanceChunks_);
     lastFrame_ = std::chrono::steady_clock::now();
     lastStats_ = lastFrame_;
     ready_ = true;
@@ -1323,6 +1324,7 @@ bool Engine::RestoreGlContext(float displayDensity, const std::uint8_t* atlasPix
     for (const ModUiDocument& entry : ModContentRegistry::Instance().UiDocuments())
         restoredModUiLabels.push_back(entry.modId + " · " + entry.relativePath);
     ui_.SetModUiDocuments(restoredModUiLabels);
+    ui_.SetRenderDistanceChunks(renderDistanceChunks_);
     ui_.Resize(width_, height_);
     ui_.SetPerspectiveEnabled(thirdPerson_);
     ui_.SetMinimapShape(minimapShape_);
@@ -2891,6 +2893,16 @@ void Engine::HandleUiAction(const std::string& action) {
         pendingShowHudStats_ = showHudStats_;
         ui_.SetStatusVisible(showHudStats_);
         ui_.SetChatMessage(showHudStats_ ? "Estadísticas FPS activadas." : "Estadísticas FPS ocultas.");
+    } else if (action == "render-distance-down" || action == "render-distance-up") {
+        const int direction = action == "render-distance-up" ? 1 : -1;
+        const int nextDistance = std::clamp(renderDistanceChunks_ + direction, 2, 16);
+        if (nextDistance != renderDistanceChunks_) {
+            SetGraphicsOptions(graphicsQuality_, nextDistance, waterWaves_,
+                               fieldOfView_, contactShadows_, lodEnabled_);
+            ui_.SetRenderDistanceChunks(renderDistanceChunks_);
+            ui_.SetChatMessage("Distancia de renderizado: " +
+                std::to_string(renderDistanceChunks_) + " chunks.");
+        }
     } else if (action == "toggle-water") {
         waterWaves_ = !waterWaves_;
         ui_.SetChatMessage(waterWaves_ ? "Ondas de agua activadas." : "Ondas de agua desactivadas.");
@@ -5726,7 +5738,7 @@ void Engine::SetMultiplayerMode(bool enabled, int playerSlot) {
 void Engine::SetGraphicsOptions(int quality,int renderDistanceChunks,bool waterWaves,
                                  float fieldOfView,bool contactShadows,bool lodEnabled) {
     pendingGraphicsQuality_=std::clamp(quality,0,2);
-    pendingRenderDistanceChunks_=std::clamp(renderDistanceChunks,1,3);
+    pendingRenderDistanceChunks_=std::clamp(renderDistanceChunks,2,16);
     pendingWaterWaves_=waterWaves;
     pendingFieldOfView_=std::clamp(fieldOfView,60.0f,100.0f);
     pendingContactShadows_=contactShadows;
