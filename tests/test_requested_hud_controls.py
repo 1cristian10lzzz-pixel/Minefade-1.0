@@ -54,7 +54,7 @@ def test_attack_uses_screen_tap_and_no_dedicated_attack_button():
 
 
 def test_health_bar_uses_heart_red_and_inventory_has_pixel_edges():
-    assert "#vitals-health-fill { background: #e34b55; }" in HUD
+    assert "#vitals-health-fill { background: #ff5e63; }" in HUD
     assert "border-radius: 0dp" in HUD
     assert "crafting_table" in ENGINE
 
