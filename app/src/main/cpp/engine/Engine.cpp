@@ -1411,8 +1411,21 @@ void Engine::RebuildWorldMesh() {
     // Scale CPU meshing throughput with the selected graphics profile. Low
     // quality keeps one background job; balanced/high schedule more dirty
     // chunks and let VoxelWorld's bounded two-worker mesher process them.
-    const std::size_t meshBudget = graphicsQuality_ <= 0 ? 1u
+    std::size_t meshBudget = graphicsQuality_ <= 0 ? 1u
         : (graphicsQuality_ >= 2 ? 3u : 2u);
+    // Adapt meshing throughput to the measured recent p95 frame time. Under
+    // load, keep one background build in flight rather than stealing frame CPU;
+    // when the device has headroom, the selected quality profile can build more.
+    if (frameTimeSampleCount_ >= 12u) {
+        std::array<float, 120> sortedFrameTimes = frameTimeSamplesMs_;
+        std::sort(sortedFrameTimes.begin(),
+                  sortedFrameTimes.begin() + static_cast<std::ptrdiff_t>(frameTimeSampleCount_));
+        const std::size_t p95Index = std::min(frameTimeSampleCount_ - 1u,
+            static_cast<std::size_t>(std::ceil(0.95 * static_cast<double>(frameTimeSampleCount_))) - 1u);
+        const float recentP95Ms = sortedFrameTimes[p95Index];
+        if (recentP95Ms >= 30.0f) meshBudget = 1u;
+        else if (recentP95Ms >= 20.0f) meshBudget = std::min<std::size_t>(meshBudget, 2u);
+    }
     world_.BuildMesh(meshBuildScratch_, static_cast<int>(std::floor(player_.position.x)),
                      static_cast<int>(std::floor(player_.position.z)),
                      renderDistanceChunks_, nullptr, nullptr, meshBudget, false, lodEnabled_);
