@@ -1761,6 +1761,8 @@ void Engine::Render() {
         const float safeDelta = std::clamp(delta, 0.0f, 0.05f);
         if (rainEnabled_) rainClock_ = std::fmod(rainClock_ + safeDelta * 2.8f, 32.0f);
         environment_.Update(safeDelta * modDaySpeed_);
+        if (environment_.ConsumeThunderEvent())
+            soundEvents_.fetch_or(1u << 20u, std::memory_order_release);
         const bool wasGrounded = player_.grounded;
         const float incomingVerticalVelocity = player_.verticalVelocity;
         player_.Update(world_, safeDelta);
