@@ -2679,6 +2679,7 @@ void Engine::HandleUiAction(const std::string& action) {
             paused_ = pauseVisible_;
         }
     } else if (action == "inventory-close") {
+        if (!ReturnCraftingInputs()) return;
         inventoryVisible_ = false;
         inventoryCursorSlot_ = -1;
         craftingVisible_ = false;
@@ -2696,6 +2697,7 @@ void Engine::HandleUiAction(const std::string& action) {
         RefreshCraftingUi();
         ui_.SetPanelVisible("crafting-panel", true);
     } else if (action == "crafting-close") {
+        if (!ReturnCraftingInputs()) return;
         craftingVisible_ = false;
         inventoryCursorSlot_ = -1;
         ui_.SetPanelVisible("crafting-panel", false);
@@ -2738,8 +2740,9 @@ void Engine::HandleUiAction(const std::string& action) {
         RefreshCraftingUi();
     } else if (action.rfind("transfer-recipe:", 0) == 0) {
         craftingInputRecipe_ = action.substr(16);
+        craftingTransferPending_ = true;
         RefreshCraftingUi();
-        ui_.SetChatMessage("Ingredientes preparados en la cuadrícula. No se consumen hasta fabricar.");
+        ui_.SetChatMessage("Ingredientes transferidos al taller. Se consumen al fabricar.");
     } else if (action == "craft-search") {
         craftingSearch_ = ui_.GetCraftingSearchValue();
         RefreshCraftingUi();
@@ -2828,10 +2831,13 @@ void Engine::HandleUiAction(const std::string& action) {
         ui_.SetPanelVisible("pause-panel", false);
         ui_.SetPanelVisible("pause-settings-panel", false);
     } else if (action == "save") {
-        SaveWorld();
-        ui_.SetStatus("Mundo guardado");
+        if (ReturnCraftingInputs() && SaveWorld()) ui_.SetStatus("Mundo guardado");
+        else ui_.SetChatMessage("No se pudo guardar: revisa los ingredientes del taller.");
     } else if (action == "save-exit") {
-        SaveWorld();
+        if (!ReturnCraftingInputs() || !SaveWorld()) {
+            ui_.SetChatMessage("No se pudo guardar la partida; no se cerró el mundo.");
+            return;
+        }
         exitRequested_.store(true, std::memory_order_release);
     } else if (action == "jump") {
         const bool wasGrounded = player_.grounded;
@@ -3287,13 +3293,39 @@ bool Engine::CraftRecipe(const std::string& recipe) {
         ui_.SetChatMessage("Necesitas un yunque cerca para fabricar esta pieza.");
         return false;
     }
+    // A matching 3x3 input grid is already removed from the backpack.
+    // Validate its exact multiset before allowing the atomic output transaction.
+    bool useCraftingGrid = false;
+    const bool hasCraftingInputs = std::any_of(craftingInputSlots_.begin(),
+        craftingInputSlots_.end(), [](std::uint32_t value) { return value != 0u; });
+    if (hasCraftingInputs) {
+        if (craftingInputRecipe_ != recipe) {
+            ui_.SetChatMessage("Vacía o utiliza primero los ingredientes del taller.");
+            return false;
+        }
+        std::map<std::uint16_t, std::uint32_t> required, supplied;
+        for (std::size_t i = 0; i < ingredientCount; ++i)
+            required[ingredients[i].id] += ingredients[i].amount;
+        for (const std::uint32_t encoded : craftingInputSlots_) {
+            const std::uint16_t id = static_cast<std::uint16_t>(encoded / 1000u);
+            const std::uint32_t count = encoded % 1000u;
+            if (id != 0u && count != 0u) supplied[id] += count;
+        }
+        if (required != supplied) {
+            ui_.SetChatMessage("Los ingredientes del taller no coinciden con esta receta.");
+            return false;
+        }
+        useCraftingGrid = true;
+    }
     // Craft against a private inventory copy. Either the ingredients and output
     // are committed together, or the live inventory stays unchanged.
     Inventory stagedInventory = inventory_;
-    for (std::size_t i = 0; i < ingredientCount; ++i) {
-        if (!stagedInventory.ConsumeItem(ingredients[i].id, ingredients[i].amount)) {
-            ui_.SetChatMessage("Faltan materiales para esta receta.");
-            return false;
+    if (!useCraftingGrid) {
+        for (std::size_t i = 0; i < ingredientCount; ++i) {
+            if (!stagedInventory.ConsumeItem(ingredients[i].id, ingredients[i].amount)) {
+                ui_.SetChatMessage("Faltan materiales para esta receta.");
+                return false;
+            }
         }
     }
     if (!stagedInventory.Add(outputId, outputAmount)) {
@@ -3301,6 +3333,10 @@ bool Engine::CraftRecipe(const std::string& recipe) {
         return false;
     }
     inventory_ = stagedInventory;
+    if (useCraftingGrid) {
+        craftingInputSlots_.fill(0u);
+        craftingInputRecipe_.clear();
+    }
     if (gameMode_ != 1) AddProgressionXp(5u);
     const BlockDefinition* output = GetBlockDefinition(static_cast<BlockId>(outputId));
     ui_.SetChatMessage(output != nullptr ? std::string("Fabricado: ") + output->nameEs :
@@ -4720,22 +4756,51 @@ void Engine::RefreshCraftingUi() {
     ui_.SetInventoryCatalogContents(inventoryMarkup);
     ui_.SetCraftingContents(markup);
 
-    std::string inputMarkup;
-    if (!craftingInputRecipe_.empty()) {
-        const auto preview = recipeIngredients(craftingInputRecipe_);
-        for (std::size_t slot = 0u; slot < 9u; ++slot) {
-            inputMarkup += "<div class='craft-input-slot'>";
-            if (slot < preview.size()) {
-                const auto itemId = preview[slot].first;
-                const auto* item = GetBlockDefinition(static_cast<BlockId>(itemId));
-                inputMarkup += "<img src='minefade://block/" + std::to_string(itemId) + "'/>";
-                inputMarkup += "<span>×" + std::to_string(preview[slot].second) + "</span>";
-                if (item != nullptr) inputMarkup += "<i>" + escapeMarkup(item->nameEs) + "</i>";
-            }
-            inputMarkup += "</div>";
+    if (craftingTransferPending_) {
+        craftingTransferPending_ = false;
+        const auto ingredients = recipeIngredients(craftingInputRecipe_);
+        std::map<std::uint16_t, std::uint32_t> required;
+        bool valid = !ingredients.empty() && ingredients.size() <= 9u;
+        for (const auto& ingredient : ingredients) required[ingredient.first] += ingredient.second;
+        for (const auto& item : required) {
+            if (item.second == 0u || item.second > 999u ||
+                inventory_.CountItem(item.first) < item.second) valid = false;
         }
-    } else {
-        for (int slot = 0; slot < 9; ++slot) inputMarkup += "<div class='craft-input-slot'></div>";
+        Inventory stagedInventory = inventory_;
+        if (valid) {
+            for (const auto& item : required) {
+                if (!stagedInventory.ConsumeItem(item.first, static_cast<std::uint16_t>(item.second))) {
+                    valid = false;
+                    break;
+                }
+            }
+        }
+        if (valid && required.size() <= craftingInputSlots_.size()) {
+            inventory_ = stagedInventory;
+            craftingInputSlots_.fill(0u);
+            std::size_t slot = 0u;
+            for (const auto& item : required)
+                craftingInputSlots_[slot++] = static_cast<std::uint32_t>(item.first) * 1000u + item.second;
+            RefreshInventoryUi();
+        } else {
+            craftingInputRecipe_.clear();
+            craftingInputSlots_.fill(0u);
+            ui_.SetChatMessage("No hay materiales suficientes para transferir esta receta.");
+        }
+    }
+
+    std::string inputMarkup;
+    for (std::size_t slot = 0u; slot < craftingInputSlots_.size(); ++slot) {
+        inputMarkup += "<div class='craft-input-slot'>";
+        const std::uint16_t itemId = static_cast<std::uint16_t>(craftingInputSlots_[slot] / 1000u);
+        const std::uint32_t count = craftingInputSlots_[slot] % 1000u;
+        if (itemId != 0u && count != 0u) {
+            const auto* item = GetBlockDefinition(static_cast<BlockId>(itemId));
+            inputMarkup += "<img src='minefade://block/" + std::to_string(itemId) + "'/>";
+            inputMarkup += "<span>×" + std::to_string(count) + "</span>";
+            if (item != nullptr) inputMarkup += "<i>" + escapeMarkup(item->nameEs) + "</i>";
+        }
+        inputMarkup += "</div>";
     }
     ui_.SetCraftingInputContents(inputMarkup);
 }
@@ -4787,7 +4852,33 @@ bool Engine::SaveInventoryFavorites() const {
     return true;
 }
 
+bool Engine::ReturnCraftingInputs() {
+    bool hasInputs = false;
+    for (const std::uint32_t value : craftingInputSlots_) hasInputs = hasInputs || value != 0u;
+    if (!hasInputs) {
+        craftingInputRecipe_.clear();
+        craftingTransferPending_ = false;
+        return true;
+    }
+    Inventory stagedInventory = inventory_;
+    for (const std::uint32_t encoded : craftingInputSlots_) {
+        const std::uint16_t itemId = static_cast<std::uint16_t>(encoded / 1000u);
+        const std::uint16_t count = static_cast<std::uint16_t>(encoded % 1000u);
+        if (itemId != 0u && count != 0u && !stagedInventory.Add(itemId, count)) {
+            ui_.SetChatMessage("No hay espacio para devolver los ingredientes; el taller permanece abierto.");
+            return false;
+        }
+    }
+    inventory_ = stagedInventory;
+    craftingInputSlots_.fill(0u);
+    craftingInputRecipe_.clear();
+    craftingTransferPending_ = false;
+    RefreshInventoryUi();
+    return true;
+}
+
 bool Engine::SaveWorld() {
+    if (!ReturnCraftingInputs()) return false;
     if (multiplayerMode_ && multiplayerSlot_ != 0) return true;
     if (storagePath_.empty()) {
         ENGINE_LOGE("Cannot save: Android private storage path has not been supplied");
