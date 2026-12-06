@@ -812,7 +812,7 @@ button:active { background: #a77b48; }
     <div id="crafting-recipes"></div>
     <aside class="crafting-side-info">
       <div class="crafting-side-title">TALLER</div><div class="crafting-side-mark">✦</div>
-      <div class="crafting-side-copy">Elige una receta en la lista. Aquí puedes revisar el estado de fabricación y volver al inventario para reunir materiales.</div>
+      <div class="crafting-side-copy">Toca una receta de la lista para fabricarla. Si faltan materiales, vuelve al inventario y reúne los ingredientes necesarios.</div>
       <div class="crafting-side-tip">Las recetas disponibles se resaltan en verde. Las que necesitan materiales adicionales permanecen visibles.</div>
     </aside>
   </div>

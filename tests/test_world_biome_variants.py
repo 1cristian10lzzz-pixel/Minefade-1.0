@@ -4,6 +4,9 @@ ROOT = Path(__file__).resolve().parents[1]
 TERRAIN = (ROOT / "rust-core/src/terrain.rs").read_text(encoding="utf-8")
 WORLD_H = (ROOT / "app/src/main/cpp/world/VoxelWorld.h").read_text(encoding="utf-8")
 WORLD_CPP = (ROOT / "app/src/main/cpp/world/VoxelWorld.cpp").read_text(encoding="utf-8")
+RML = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
+ENGINE = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
+HOME = (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeHomeScreen.java").read_text(encoding="utf-8")
 
 
 def test_biome_variants_are_appended_without_reordering_legacy_ids():
@@ -31,3 +34,21 @@ def test_cave_generation_has_broad_and_sinuous_tunnel_paths():
 def test_legacy_chunk_height_is_not_silently_reinterpreted():
     assert "pub const WORLD_HEIGHT: usize = 96;" in TERRAIN
     assert "static constexpr int kWorldHeight = 96;" in WORLD_H
+
+
+def test_minimap_preferences_are_connected_to_real_engine_actions():
+    assert 'id="toggle-minimap"' in RML
+    assert 'id="map-shape"' in RML
+    assert 'id="map-position"' in RML
+    assert 'action == "toggle-minimap"' in ENGINE
+    assert 'action == "map-shape"' in ENGINE
+    assert 'action == "map-position"' in ENGINE
+    assert "SetMinimapPosition" in RML
+    assert "SetMinimapVisible" in RML
+
+
+def test_fps_visibility_toggle_and_wordmark_are_present():
+    assert 'id="toggle-stats"' in RML
+    assert 'action == "toggle-stats"' in ENGINE
+    assert 'text("Minefade", 24' in HOME
+    assert 'text("EXPLORA' not in HOME

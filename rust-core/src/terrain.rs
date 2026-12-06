@@ -466,7 +466,7 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
 
             if height < SEA_LEVEL && matches!(biome,
                 OCEAN | WARM_OCEAN | LUKEWARM_OCEAN | COLD_OCEAN
-                | DEEP_OCEAN | DEEP_COLD_OCEAN | DEEP_FROZEN_OCEAN
+                | DEEP_OCEAN | DEEP_COLD_OCEAN | DEEP_FROZEN_OCEAN | DESERT_LAKES
                 | SWAMP | MANGROVE_SWAMP | RIVER | BEACH) {
                 for water_y in (height + 1)..=SEA_LEVEL {
                     output[voxel_index(x, water_y as usize, z)] = 9;
