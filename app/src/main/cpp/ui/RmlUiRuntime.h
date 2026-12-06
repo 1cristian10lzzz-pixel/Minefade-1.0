@@ -56,6 +56,8 @@ public:
     void SetChatMessage(const std::string& message);
     void SetMinimap(const std::string& gridMarkup, const std::string& coordinates);
     void SetMinimapShape(int shape);
+    void SetMinimapVisible(bool visible);
+    void SetMinimapPosition(int position);
     void SetMapExpanded(bool expanded);
     void ToggleMap();
     void SetChestButtonVisible(bool visible);
@@ -144,6 +146,8 @@ private:
     float density_{1.0f};
     bool ready_{false};
     bool mapExpanded_{false};
+    bool minimapVisible_{true};
+    int minimapPosition_{0};
     bool usingSafeDocument_{false};
     bool rmlInitialised_{false};
     bool mouseCaptured_{false};

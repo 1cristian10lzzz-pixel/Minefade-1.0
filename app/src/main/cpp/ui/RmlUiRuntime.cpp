@@ -808,7 +808,14 @@ button:active { background: #a77b48; }
     <button id="craft-filter-mods">Mods</button>
   </div>
   <div class="crafting-hint">Toca una receta para fabricarla. Los ingredientes disponibles se muestran en verde.</div>
-  <div id="crafting-recipes"></div>
+  <div class="crafting-workspace">
+    <div id="crafting-recipes"></div>
+    <aside class="crafting-side-info">
+      <div class="crafting-side-title">TALLER</div><div class="crafting-side-mark">✦</div>
+      <div class="crafting-side-copy">Elige una receta en la lista. Aquí puedes revisar el estado de fabricación y volver al inventario para reunir materiales.</div>
+      <div class="crafting-side-tip">Las recetas disponibles se resaltan en verde. Las que necesitan materiales adicionales permanecen visibles.</div>
+    </aside>
+  </div>
 </div>
 <div id="pause-panel" class="panel">
   <div class="pause-dim"></div>
@@ -843,7 +850,9 @@ button:active { background: #a77b48; }
   <div class="workbench-title">AJUSTES RÁPIDOS</div>
   <div class="actions"><button id="toggle-water">Ondas de agua</button><button id="toggle-shadows">Sombras</button></div>
   <div class="actions"><button id="toggle-lod">LOD: Activar / desactivar</button><button id="toggle-rain">Lluvia</button></div>
-  <div class="actions"><button id="toggle-animations">Animaciones</button></div>
+  <div class="actions"><button id="toggle-animations">Animaciones</button><button id="toggle-stats">FPS: mostrar / ocultar</button></div>
+  <div class="actions"><button id="toggle-minimap">Minimapa: mostrar / ocultar</button><button id="map-shape">Forma: cuadrado / circular</button></div>
+  <div class="actions"><button id="map-position">Mover minimapa</button></div>
   <div class="inventory-actions"><button id="pause-settings-close">Volver</button></div>
 </div>
 <div id="starter-chest-panel" class="panel">
@@ -1208,6 +1217,24 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
 .pad-arrow { background: #795a39dd; border-color: #d6b27e; color: #fff4e3; }
 #jump { background: #a8783d; border-color: #f2d59a; }
 #attack { background: #a45e48; border-color: #e6b59a; }
+
+/* Minefade 1.0.4: responsive workbench and live minimap preferences. */
+#pause-settings-panel { width:92%; max-width:420dp; max-height:86%; margin-left:-46%; margin-top:-43%; padding:14dp; background:#e4d2b3; border:2dp #735334; border-radius:12dp; overflow-y:auto; }
+#pause-settings-panel .workbench-title { color:#392918; font-size:15dp; font-weight:bold; padding:3dp 2dp 9dp 2dp; border-bottom:2dp #98764f; }
+#pause-settings-panel .actions { display:flex; flex-direction:row; flex-wrap:wrap; gap:6dp; margin-top:7dp; }
+#pause-settings-panel button { flex:1 1 44%; min-width:0dp; min-height:38dp; color:#392918; background:#f0e2c9; border:1dp #92724c; border-radius:7dp; font-size:9dp; padding:6dp; }
+#pause-settings-panel button:active { background:#d6bd98; }
+.crafting-workspace { display:flex; flex-direction:row; gap:8dp; height:68%; min-height:0dp; }
+#crafting-recipes { flex:0 0 62%; width:62%; height:100%; min-height:0dp; overflow-y:auto; align-content:flex-start; background:#d6bd98; border:1dp #92724c; border-radius:7dp; padding:5dp; }
+#crafting-recipes button { width:48%; min-height:46dp; color:#392918; background:#f0e2c9; border-color:#92724c; }
+.crafting-side-info { flex:1; min-width:0dp; height:100%; overflow-y:auto; display:flex; flex-direction:column; align-items:center; padding:8dp; background:#ead9b9; border:1dp #92724c; border-radius:7dp; }
+.crafting-side-title { color:#62472e; font-size:11dp; font-weight:bold; text-align:center; }
+.crafting-side-mark { color:#8a6842; font-size:30dp; margin:12dp 0dp; }
+.crafting-side-copy { color:#493522; font-size:9dp; line-height:1.4; text-align:center; }
+.crafting-side-tip { color:#48633b; font-size:8dp; text-align:center; margin-top:12dp; }
+#minimap { box-shadow:0dp 3dp 9dp #00000055; }
+#minimap-grid { border:1dp #f5f0e7; }
+
 </style>
 </head>
 <body>
@@ -1632,6 +1659,26 @@ void RmlUiRuntime::SetMinimapShape(int shape) {
     }
 }
 
+void RmlUiRuntime::SetMinimapVisible(bool visible) {
+    minimapVisible_ = visible;
+    if (document_ == nullptr || mapExpanded_) return;
+    if (Rml::Element* minimap = document_->GetElementById("minimap"))
+        minimap->SetProperty("display", visible ? "flex" : "none");
+}
+
+void RmlUiRuntime::SetMinimapPosition(int position) {
+    minimapPosition_ = std::clamp(position, 0, 3);
+    if (document_ == nullptr) return;
+    Rml::Element* minimap = document_->GetElementById("minimap");
+    if (minimap == nullptr) return;
+    const bool right = minimapPosition_ == 1 || minimapPosition_ == 3;
+    const bool bottom = minimapPosition_ >= 2;
+    minimap->SetProperty("left", right ? "auto" : "10dp");
+    minimap->SetProperty("right", right ? "10dp" : "auto");
+    minimap->SetProperty("top", bottom ? "auto" : "54dp");
+    minimap->SetProperty("bottom", bottom ? "58dp" : "auto");
+}
+
 void RmlUiRuntime::SetStatus(const std::string& status) {
     if (document_ == nullptr) return;
     if (Rml::Element* element = document_->GetElementById("stats")) element->SetInnerRML(status);
@@ -1725,7 +1772,7 @@ void RmlUiRuntime::SetMapExpanded(bool expanded) {
     if (Rml::Element* panel = document_->GetElementById("world-map-panel"))
         panel->SetProperty("display", expanded ? "flex" : "none");
     if (Rml::Element* minimap = document_->GetElementById("minimap"))
-        minimap->SetProperty("display", expanded ? "none" : "flex");
+        minimap->SetProperty("display", (expanded || !minimapVisible_) ? "none" : "flex");
 }
 
 void RmlUiRuntime::ToggleMap() {

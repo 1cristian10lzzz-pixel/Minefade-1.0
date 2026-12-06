@@ -213,6 +213,8 @@ private:
     bool showHudStats_{true};
     bool pendingShowHudStats_{true};
     int minimapShape_{0};
+    bool minimapVisible_{true};
+    int minimapPosition_{0};
     int animationQuality_{2};
     int pendingAnimationQuality_{2};
     bool animationsEnabled_{true};

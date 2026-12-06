@@ -2664,6 +2664,23 @@ void Engine::HandleUiAction(const std::string& action) {
         pauseSettingsVisible_ = false;
         ui_.SetPanelVisible("pause-settings-panel", false);
         ui_.SetPanelVisible("pause-panel", pauseVisible_);
+    } else if (action == "toggle-minimap") {
+        minimapVisible_ = !minimapVisible_;
+        ui_.SetMinimapVisible(minimapVisible_);
+        ui_.SetChatMessage(minimapVisible_ ? "Minimapa visible." : "Minimapa oculto.");
+    } else if (action == "map-shape") {
+        minimapShape_ = minimapShape_ == 0 ? 1 : 0;
+        ui_.SetMinimapShape(minimapShape_);
+        ui_.SetChatMessage(minimapShape_ == 1 ? "Minimapa circular." : "Minimapa cuadrado.");
+    } else if (action == "map-position") {
+        minimapPosition_ = (minimapPosition_ + 1) % 4;
+        ui_.SetMinimapPosition(minimapPosition_);
+        ui_.SetChatMessage("Posición del minimapa actualizada.");
+    } else if (action == "toggle-stats") {
+        showHudStats_ = !showHudStats_;
+        pendingShowHudStats_ = showHudStats_;
+        ui_.SetStatusVisible(showHudStats_);
+        ui_.SetChatMessage(showHudStats_ ? "Estadísticas FPS activadas." : "Estadísticas FPS ocultas.");
     } else if (action == "toggle-water") {
         waterWaves_ = !waterWaves_;
         ui_.SetChatMessage(waterWaves_ ? "Ondas de agua activadas." : "Ondas de agua desactivadas.");
