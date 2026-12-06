@@ -12,7 +12,7 @@ La interfaz tenía una cuadrícula 7×7 con muestras separadas tres bloques. Cad
 
 El proyecto ya cuenta con dos trabajadores de generación, cola por distancia, deduplicación de ventanas, publicación por epoch, revisión de chunks, greedy meshing en Rust con fallback C++, dos trabajadores de malla, LOD, frustum culling y subida GPU presupuestada por chunk/bytes/tiempo. Rust calcula en lote las 256 columnas de un chunk y sus campos de ruido; mods y estructuras atraviesan FFI como IDs numéricos estables.
 
-Los siguientes límites siguen siendo reales: el mapa pedía altura mediante búsquedas redundantes; el mundo conserva los chunks residentes y no tiene todavía evicción segura con deltas persistidos; faltan estadísticas p95/p99 separadas por generación, CPU meshing y GPU upload; las estructuras naturales son pequeñas y repetitivas; no hay occlusion culling ni sistema regional de pueblos/ruinas conectadas. No se sustituye el renderer actual, porque ya usa buffers persistentes por chunk y presupuestos adaptativos.
+Los siguientes límites siguen siendo reales: el mundo conserva los chunks residentes y no tiene todavía evicción segura con deltas persistidos; falta desglosar el tiempo de construcción de cada chunk frente al coste de recoger resultados; no hay occlusion culling ni sistema regional de pueblos/ruinas conectadas. El motor ya registra p50/p95/p99 de frame time, tiempo de la bomba de generación, CPU meshing, subida GPU, bytes de subida, cola de generación y MiB de bloques/mallas/GPU. La fase 1 añade el tiempo directo de `MakeChunk` y lo expone en ese mismo log. No se sustituye el renderer actual, porque ya usa buffers persistentes por chunk y presupuestos adaptativos.
 
 ### Generación antes de la fase 1
 
@@ -54,13 +54,13 @@ La fase 1 no implementa niebla de guerra persistente, iconos de estructuras/mobs
 11. Persistir forma, visibilidad y esquina del mapa por mundo.
 12. Probar coherencia entre altura de terreno y altura del minimapa.
 13. Probar invalidación tras romper/colocar bloques.
-14. Medir tiempo de generación por chunk.
-15. Medir meshing CPU por chunk y perfil gráfico.
-16. Medir bytes de subida GPU por frame.
-17. Medir p50/p95/p99 de frame time.
-18. Exponer profundidad de cola de chunks/mallas en diagnóstico.
-19. Probar determinismo de generación entre ABI.
-20. Reutilizar buffers de trabajo y limitar reservas temporales.
+14. Medir tiempo CPU real de `MakeChunk` por chunk, separado de la bomba de resultados.
+15. Mantener medición del meshing CPU por chunk y perfil gráfico ya presente.
+16. Mantener bytes de subida GPU por frame ya presentes.
+17. Mantener p50/p95/p99 de frame time ya presentes.
+18. Mantener métricas de profundidad de cola y MiB de bloques/mallas/GPU ya registradas.
+19. Probar determinismo de landmarks y generación entre ABI.
+20. Conservar reutilización de buffers de trabajo y reservas limitadas ya existentes.
 21. Añadir perfiles de estructura por bioma.
 22. Generar torres de vigilancia forestales.
 23. Generar pozos de arenisca en desiertos.
