@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Creates a disposable world through the Android UI and verifies world entry."""
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -24,7 +25,11 @@ def fail(message: str) -> None:
     print(message, file=sys.stderr)
     try:
         ROOT.mkdir(parents=True, exist_ok=True)
-        adb("logcat", "-d", "-t", "16000", ">", str(ROOT / "emulator-world-entry-logcat.txt"), check=False)
+        output = subprocess.run(
+            ["adb", "logcat", "-d", "-t", "16000"],
+            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30,
+        ).stdout
+        (ROOT / "emulator-world-entry-logcat.txt").write_text(output, encoding="utf-8")
     except Exception:
         pass
     raise SystemExit(1)
@@ -37,8 +42,7 @@ def hierarchy():
 
 
 def bounds_center(node):
-    value = node.attrib.get("bounds", "")
-    numbers = [int(part) for part in __import__("re").findall(r"-?\d+", value)]
+    numbers = [int(part) for part in re.findall(r"-?\d+", node.attrib.get("bounds", ""))]
     if len(numbers) != 4:
         return None
     return ((numbers[0] + numbers[2]) // 2, (numbers[1] + numbers[3]) // 2)
@@ -85,6 +89,7 @@ def main():
     # The fresh emulator's default world name is eight characters: "Mi mundo".
     adb("shell", "input", "keyevent", "123", "67", "67", "67", "67", "67", "67", "67", "67")
     adb("shell", "input", "text", "MinefadeSmoke")
+    adb("shell", "input", "keyevent", "4")  # close the soft keyboard
     tap_text("CREAR Y JUGAR")
     deadline = time.monotonic() + 120
     last_state = ""
@@ -98,7 +103,11 @@ def main():
                 fail("Minefade returned an engine startup error after creating a world: " + last_state)
             if "JUGAR" in labels and "CREAR Y JUGAR" not in labels:
                 fail("Minefade returned to the home/world menu instead of entering the created world.")
-            loading = any("PREPARANDO MINEFADE" in label for label in labels)
+            loading = any(
+                token in label
+                for label in labels
+                for token in ("PREPARANDO MINEFADE", "CARGANDO EL MUNDO", "MUNDO LISTO")
+            )
             if not loading and "CREAR Y JUGAR" not in labels:
                 (ROOT / "emulator-world-entry.txt").write_text(
                     "World creation flow completed; MainActivity remains in gameplay view.\n" + last_state,
