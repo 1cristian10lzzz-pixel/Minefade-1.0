@@ -198,42 +198,6 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void logPreviousProcessExit() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
-        ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
-        if (manager == null) return;
-        try {
-            java.util.List<ApplicationExitInfo> exits =
-                    manager.getHistoricalProcessExitReasons(getPackageName(), 0, 3);
-            for (ApplicationExitInfo exit : exits) {
-                android.util.Log.e("MinefadeCrashReport",
-                        "Previous process exit: reason=" + exit.getReason()
-                                + " status=" + exit.getStatus()
-                                + " importance=" + exit.getImportance()
-                                + " timestamp=" + exit.getTimestamp()
-                                + " description=" + exit.getDescription());
-                // Android may provide a native tombstone/trace for the previous process.
-                try (java.io.InputStream trace = exit.getTraceInputStream()) {
-                    if (trace != null) {
-                        byte[] buffer = new byte[8192];
-                        int total = 0;
-                        int read;
-                        while (total < 65536 && (read = trace.read(buffer, 0,
-                                Math.min(buffer.length, 65536 - total))) > 0) {
-                            android.util.Log.e("MinefadeCrashReport", new String(buffer, 0, read,
-                                    java.nio.charset.StandardCharsets.UTF_8));
-                            total += read;
-                        }
-                    }
-                } catch (Exception traceError) {
-                    android.util.Log.w("MinefadeCrashReport", "Previous exit trace unavailable", traceError);
-                }
-            }
-        } catch (RuntimeException error) {
-            android.util.Log.w("MinefadeCrashReport", "Could not read Android process exit history", error);
-        }
-    }
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
