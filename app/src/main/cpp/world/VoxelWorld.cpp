@@ -1350,6 +1350,13 @@ bool VoxelWorld::GetMinimapSurfaceSample(int x, int z,
         const BlockId above = y + 1 < kWorldHeight
             ? chunk->blocks[Index(localX, y + 1, localZ)] : BlockId::Air;
         output.water = HasBlockFlag(block, BlockFluid) || HasBlockFlag(above, BlockFluid);
+        // Surface height excludes non-collidable water, so detect the sea column
+        // directly in this already-resolved chunk instead of re-running GetBlock.
+        for (int waterY = y + 1; !output.water && waterY <= kSeaLevel; ++waterY) {
+            if (waterY >= kWorldHeight) break;
+            output.water = HasBlockFlag(
+                chunk->blocks[Index(localX, waterY, localZ)], BlockFluid);
+        }
         return true;
     }
     return true;
