@@ -912,6 +912,122 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
 
     }
 
+    // Generator v3 adds deterministic biome landmarks. The terrain sampler
+    // keeps the v2 noise formulas; old MFVOX saves retain their saved version.
+    if (generateStructures_ && generationVersion_ >= 3u && !flatWorld_) {
+        const int centerX = kChunkSize / 2;
+        const int centerZ = kChunkSize / 2;
+        const std::size_t centerIndex = static_cast<std::size_t>(centerZ * kChunkSize + centerX);
+        const int baseY = terrainColumns[centerIndex].height;
+        const Biome centerBiome = rustTerrainReady
+            ? static_cast<Biome>(terrainColumns[centerIndex].biome)
+            : GetBiome(chunkX * kChunkSize + centerX, chunkZ * kChunkSize + centerZ);
+        const auto landmarkHash = [&](std::uint32_t salt) {
+            return Hash(seed_ ^ static_cast<std::uint32_t>(chunkX) * 0x9e3779b9u ^
+                        static_cast<std::uint32_t>(chunkZ) * 0x85ebca6bu ^ salt);
+        };
+        const auto validSite = [&](int minX, int maxX, int minZ, int maxZ) {
+            if (baseY <= kSeaLevel + 1 || baseY + 8 >= kWorldHeight) return false;
+            for (const int x : {minX, maxX}) for (const int z : {minZ, maxZ}) {
+                const int sampleHeight = terrainColumns[static_cast<std::size_t>(z * kChunkSize + x)].height;
+                if (std::abs(sampleHeight - baseY) > 2) return false;
+            }
+            for (int z = minZ; z <= maxZ; ++z) for (int x = minX; x <= maxX; ++x) {
+                const BlockId ground = chunk.blocks[Index(x, baseY, z)];
+                if (ground == BlockId::Water || ground == BlockId::FlowingWater ||
+                    ground == BlockId::Lava || ground == BlockId::FlowingLava) return false;
+                for (int y = baseY + 1; y <= baseY + 6; ++y) {
+                    const BlockId existing = chunk.blocks[Index(x, y, z)];
+                    if (existing != BlockId::Air && existing != BlockId::Tallgrass &&
+                        existing != BlockId::YellowFlower && existing != BlockId::RedFlower &&
+                        existing != BlockId::SnowLayer) return false;
+                }
+            }
+            return true;
+        };
+        const auto put = [&chunk](int x, int y, int z, BlockId id) {
+            if (x >= 0 && x < kChunkSize && z >= 0 && z < kChunkSize &&
+                y >= 0 && y < kWorldHeight) chunk.blocks[Index(x, y, z)] = id;
+        };
+        const bool land = centerBiome != Biome::Ocean && centerBiome != Biome::River &&
+            centerBiome != Biome::Beach && centerBiome != Biome::Swamp &&
+            centerBiome != Biome::MangroveSwamp && centerBiome != Biome::WarmOcean &&
+            centerBiome != Biome::LukewarmOcean && centerBiome != Biome::ColdOcean &&
+            centerBiome != Biome::DeepOcean && centerBiome != Biome::DeepColdOcean &&
+            centerBiome != Biome::DeepFrozenOcean;
+
+        // Forest watchtower with an elevated platform, fences and ladder access.
+        if (land && (centerBiome == Biome::Forest || centerBiome == Biome::Plains ||
+            centerBiome == Biome::Taiga || centerBiome == Biome::BirchForest ||
+            centerBiome == Biome::DarkForest || centerBiome == Biome::OldGrowthPineTaiga ||
+            centerBiome == Biome::CherryGrove) && landmarkHash(0x544f5745u) % 61u == 0u &&
+            validSite(5, 11, 5, 11)) {
+            for (int dy = 1; dy <= 6; ++dy) {
+                put(6, baseY + dy, 6, BlockId::Log);
+                put(10, baseY + dy, 6, BlockId::Log);
+                put(6, baseY + dy, 10, BlockId::Log);
+                put(10, baseY + dy, 10, BlockId::Log);
+            }
+            for (int z = 6; z <= 10; ++z) for (int x = 6; x <= 10; ++x)
+                put(x, baseY + 4, z, BlockId::Planks);
+            for (int x = 6; x <= 10; ++x) {
+                put(x, baseY + 5, 6, BlockId::Fence);
+                put(x, baseY + 5, 10, BlockId::Fence);
+            }
+            for (int z = 7; z <= 9; ++z) {
+                put(6, baseY + 5, z, BlockId::Fence);
+                put(10, baseY + 5, z, BlockId::Fence);
+            }
+            for (int x = 7; x <= 9; ++x) for (int z = 7; z <= 9; ++z)
+                put(x, baseY + 6, z, BlockId::Planks);
+            for (int dy = 1; dy <= 4; ++dy) put(8, baseY + dy, 6, BlockId::Ladder);
+            put(8, baseY + 5, 8, BlockId::Torch);
+        }
+
+        // Desert well: sandstone perimeter, recessed water and four roof posts.
+        if (land && (centerBiome == Biome::Desert || centerBiome == Biome::DesertLakes ||
+            centerBiome == Biome::Savanna || centerBiome == Biome::SavannaPlateau) &&
+            landmarkHash(0x57454c4cu) % 47u == 0u && validSite(6, 10, 6, 10)) {
+            for (int z = 6; z <= 10; ++z) for (int x = 6; x <= 10; ++x) {
+                if (x == 6 || x == 10 || z == 6 || z == 10)
+                    put(x, baseY + 1, z, BlockId::Sandstone);
+            }
+            for (int z = 7; z <= 9; ++z) for (int x = 7; x <= 9; ++x)
+                put(x, baseY + 1, z, BlockId::Water);
+            for (const int x : {6, 10}) for (const int z : {6, 10}) {
+                for (int dy = 2; dy <= 4; ++dy) put(x, baseY + dy, z, BlockId::Sandstone);
+                put(x, baseY + 5, z, BlockId::StoneSlab);
+            }
+            for (int x = 7; x <= 9; ++x) {
+                put(x, baseY + 5, 6, BlockId::StoneSlab);
+                put(x, baseY + 5, 10, BlockId::StoneSlab);
+            }
+            for (int z = 7; z <= 9; ++z) {
+                put(6, baseY + 5, z, BlockId::StoneSlab);
+                put(10, baseY + 5, z, BlockId::StoneSlab);
+            }
+        }
+
+        // Snow shrine: low stone ring, alternating mossy blocks and ice monolith.
+        if (land && (centerBiome == Biome::Snow || centerBiome == Biome::SnowyPlains ||
+            centerBiome == Biome::SnowyTaiga || centerBiome == Biome::IceSpikes) &&
+            landmarkHash(0x534e4f57u) % 73u == 0u && validSite(5, 11, 5, 11)) {
+            for (int z = 5; z <= 11; ++z) for (int x = 5; x <= 11; ++x) {
+                const int edge = std::min(std::min(x - 5, 11 - x), std::min(z - 5, 11 - z));
+                if (edge == 0) put(x, baseY + 1, z, BlockId::Stonebrick);
+                else if (edge == 1 && (x + z) % 2 == 0)
+                    put(x, baseY + 1, z, BlockId::MossyCobblestone);
+            }
+            put(8, baseY + 1, 8, BlockId::BlueIce);
+            put(8, baseY + 2, 8, BlockId::PackedIce);
+            put(8, baseY + 3, 8, BlockId::BlueIce);
+            for (const int x : {6, 10}) for (const int z : {6, 10}) {
+                put(x, baseY + 2, z, BlockId::Stonebrick);
+                put(x, baseY + 3, z, BlockId::Torch);
+            }
+        }
+    }
+
     return chunk;
 }
 
@@ -923,6 +1039,8 @@ VoxelWorld::Chunk* VoxelWorld::FindChunk(int chunkX,int chunkZ) {
 }
 
 void VoxelWorld::InvalidateChunkMesh(int chunkX, int chunkZ) {
+    worldRevision_ = worldRevision_ == std::numeric_limits<std::uint64_t>::max()
+        ? 1u : worldRevision_ + 1u;
     dirtyChunkMeshes_.insert({chunkX, chunkZ});
     // Neighbour edits affect this mesh too. Advance every resident chunk's
     // revision so asynchronous results based on older neighbour voxels are
@@ -1203,9 +1321,38 @@ bool VoxelWorld::IsSolid(int x,int y,int z) const {
 bool VoxelWorld::IsOpaque(int x,int y,int z) const {
     const BlockId block=GetBlock(x,y,z);return HasBlockFlag(block,BlockOpaque);
 }
-int VoxelWorld::GetSurfaceHeight(int x,int z) const {
-    for(int y=kWorldHeight-1;y>=0;--y)if(IsSolid(x,y,z))return y;
+int VoxelWorld::GetSurfaceHeight(int x, int z) const {
+    // Resolve the owning chunk once rather than performing up to 96 ordered-map
+    // lookups through IsSolid/GetBlock for a single terrain column.
+    const Chunk* chunk = FindChunk(FloorDiv(x, kChunkSize), FloorDiv(z, kChunkSize));
+    if (chunk == nullptr) return 0;
+    const int localX = PositiveMod(x, kChunkSize);
+    const int localZ = PositiveMod(z, kChunkSize);
+    for (int y = kWorldHeight - 1; y >= 0; --y) {
+        const BlockId block = chunk->blocks[Index(localX, y, localZ)];
+        if (HasBlockFlag(block, BlockCollidable)) return y;
+    }
     return 0;
+}
+
+bool VoxelWorld::GetMinimapSurfaceSample(int x, int z,
+        MinimapSurfaceSample& output) const noexcept {
+    output = {};
+    const Chunk* chunk = FindChunk(FloorDiv(x, kChunkSize), FloorDiv(z, kChunkSize));
+    if (chunk == nullptr) return false;
+    const int localX = PositiveMod(x, kChunkSize);
+    const int localZ = PositiveMod(z, kChunkSize);
+    for (int y = kWorldHeight - 1; y >= 0; --y) {
+        const BlockId block = chunk->blocks[Index(localX, y, localZ)];
+        if (!HasBlockFlag(block, BlockCollidable)) continue;
+        output.height = y;
+        output.surfaceBlock = block;
+        const BlockId above = y + 1 < kWorldHeight
+            ? chunk->blocks[Index(localX, y + 1, localZ)] : BlockId::Air;
+        output.water = HasBlockFlag(block, BlockFluid) || HasBlockFlag(above, BlockFluid);
+        return true;
+    }
+    return true;
 }
 
 
