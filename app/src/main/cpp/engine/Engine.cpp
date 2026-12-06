@@ -5380,11 +5380,14 @@ bool Engine::SaveMinimapPreferences() const {
     std::error_code error;
     const bool exists = std::filesystem::exists(path, error);
     if (error || (exists && std::filesystem::is_symlink(path, error)) || error) return false;
+    if (std::filesystem::exists(temporary, error) &&
+        (error || std::filesystem::is_symlink(temporary, error) || error)) return false;
+    if (error) return false;
     {
         std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
         if (!output) return false;
-        output << "MFMAP1\\n" << (minimapVisible_ ? 1 : 0) << ' '
-               << minimapShape_ << ' ' << minimapPosition_ << '\\n';
+        output << "MFMAP1\n" << (minimapVisible_ ? 1 : 0) << ' '
+               << minimapShape_ << ' ' << minimapPosition_ << '\n';
         output.flush();
         if (!output) { output.close(); std::filesystem::remove(temporary, error); return false; }
     }
