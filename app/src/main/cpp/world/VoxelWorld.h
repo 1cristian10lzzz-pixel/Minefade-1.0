@@ -178,7 +178,10 @@ private:
     enum class Biome : std::uint8_t {
         Plains, Forest, Desert, Snow, Ocean, Mountains, Swamp, Savanna, River,
         Beach, Taiga, BirchForest, DarkForest, Jungle, CherryGrove, Badlands,
-        MushroomFields, IceSpikes, MangroveSwamp, StonyPeaks
+        MushroomFields, IceSpikes, MangroveSwamp, StonyPeaks,
+        SavannaPlateau, WindsweptSavanna, OldGrowthPineTaiga, SnowyTaiga,
+        SnowyPlains, WarmOcean, LukewarmOcean, ColdOcean, DeepOcean,
+        DeepColdOcean, DeepFrozenOcean, DesertLakes
     };
 
     static int FloorDiv(int value, int divisor);

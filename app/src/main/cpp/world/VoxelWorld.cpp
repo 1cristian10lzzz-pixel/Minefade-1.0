@@ -392,7 +392,7 @@ VoxelWorld::Biome VoxelWorld::GetBiome(int x,int z) const {
 #ifndef MINEFADE_TEST_LEGACY_TERRAIN
     MfTerrainColumn rustSample{};
     if (minefade_terrain_sample_column(seed_, x, z, flatWorld_ ? 1u : 0u, &rustSample) != 0u &&
-        rustSample.biome <= static_cast<std::uint8_t>(Biome::StonyPeaks)) {
+        rustSample.biome <= static_cast<std::uint8_t>(Biome::DesertLakes)) {
         return static_cast<Biome>(rustSample.biome);
     }
 #endif

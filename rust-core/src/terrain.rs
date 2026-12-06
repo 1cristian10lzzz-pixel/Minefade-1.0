@@ -146,6 +146,18 @@ const MUSHROOM_FIELDS: u8 = 16;
 const ICE_SPIKES: u8 = 17;
 const MANGROVE_SWAMP: u8 = 18;
 const STONY_PEAKS: u8 = 19;
+const SAVANNA_PLATEAU: u8 = 20;
+const WINDSWEPT_SAVANNA: u8 = 21;
+const OLD_GROWTH_PINE_TAIGA: u8 = 22;
+const SNOWY_TAIGA: u8 = 23;
+const SNOWY_PLAINS: u8 = 24;
+const WARM_OCEAN: u8 = 25;
+const LUKEWARM_OCEAN: u8 = 26;
+const COLD_OCEAN: u8 = 27;
+const DEEP_OCEAN: u8 = 28;
+const DEEP_COLD_OCEAN: u8 = 29;
+const DEEP_FROZEN_OCEAN: u8 = 30;
+const DESERT_LAKES: u8 = 31;
 
 fn sample_column(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
     if flat {
@@ -164,15 +176,31 @@ fn sample_column(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
         fz * 0.0105 - river_warp * 2.0 - 93.0,
     );
 
-    let biome = if continental < -0.50 { OCEAN }
-    else if continental > -0.30 && continental < 0.43 && river_field.abs() < 0.026 { RIVER }
+    let biome = if continental < -0.68 {
+        if temperature > 0.50 { WARM_OCEAN }
+        else if temperature > 0.15 { LUKEWARM_OCEAN }
+        else if temperature < -0.48 { DEEP_FROZEN_OCEAN }
+        else if temperature < -0.15 { DEEP_COLD_OCEAN }
+        else { DEEP_OCEAN }
+    } else if continental < -0.50 {
+        if temperature > 0.50 { WARM_OCEAN }
+        else if temperature > 0.15 { LUKEWARM_OCEAN }
+        else if temperature < -0.30 { COLD_OCEAN }
+        else { OCEAN }
+    } else if continental > -0.30 && continental < 0.43 && river_field.abs() < 0.026 { RIVER }
     else if continental > -0.55 && continental < -0.39 && river_field.abs() > 0.045 { BEACH }
     else if temperature < -0.52 && mountain_field > 0.12 { ICE_SPIKES }
+    else if temperature > 0.40 && humidity < -0.16 && continental > 0.20 { DESERT_LAKES }
     else if temperature > 0.38 && humidity < -0.14 { BADLANDS }
     else if temperature > 0.27 && humidity > 0.42 && continental < 0.24 { JUNGLE }
     else if temperature > 0.16 && humidity > 0.47 && continental < 0.10 { MANGROVE_SWAMP }
     else if humidity > 0.48 && temperature > -0.12 && continental < 0.24 { SWAMP }
+    else if temperature < -0.38 && humidity > 0.28 { SNOWY_TAIGA }
+    else if temperature < -0.46 { SNOWY_PLAINS }
+    else if temperature < -0.15 && humidity > 0.42 && continental > 0.12 { OLD_GROWTH_PINE_TAIGA }
     else if temperature < -0.15 && humidity > 0.08 { TAIGA }
+    else if temperature > 0.20 && humidity < 0.12 && mountain_field > 0.48 { WINDSWEPT_SAVANNA }
+    else if temperature > 0.28 && humidity < 0.12 && mountain_field > 0.20 { SAVANNA_PLATEAU }
     else if temperature > 0.02 && temperature < 0.38 && humidity > 0.17 && humidity < 0.44 && mountain_field > 0.02 { CHERRY_GROVE }
     else if continental > 0.38 && mountain_field > 0.24 && temperature > 0.10 { STONY_PEAKS }
     else if continental > 0.38 && mountain_field > -0.10 { MOUNTAINS }
@@ -195,16 +223,29 @@ fn sample_column(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
         + continental_mask * 4.0 + mountain_mask * (ridged * 34.0 - 5.0)
         + detail * 2.6;
 
-    if biome == DESERT || biome == SAVANNA || biome == BADLANDS { height += 1.5; }
-    if biome == SNOW { height += 3.0; }
+    if biome == DESERT || biome == SAVANNA || biome == SAVANNA_PLATEAU
+        || biome == WINDSWEPT_SAVANNA || biome == BADLANDS { height += 1.5; }
+    if biome == SNOW || biome == SNOWY_PLAINS || biome == SNOWY_TAIGA { height += 3.0; }
     if biome == ICE_SPIKES { height += 11.0 + peak_noise.max(0.0) * 13.0; }
     if biome == STONY_PEAKS { height += 8.0 + ridged * 7.0; }
+    if biome == SAVANNA_PLATEAU { height += 7.0 + mountain_field.max(0.0) * 5.0; }
+    if biome == WINDSWEPT_SAVANNA { height += 8.0 + ridged * 10.0; }
+    if biome == OLD_GROWTH_PINE_TAIGA { height += 2.0 + ridged * 2.0; }
+    if biome == SNOWY_PLAINS { height = 42.0 + erosion * 3.0 + detail * 1.0; }
+    if biome == SNOWY_TAIGA { height += 1.5 + detail.abs() * 1.5; }
+    if biome == DESERT_LAKES { height = 31.0 + erosion * 1.2 + detail * 0.5; }
     if biome == BADLANDS { height = 48.0 + continental * 5.0 + erosion.abs() * 4.0 + detail * 1.3; }
     if biome == MUSHROOM_FIELDS { height = 42.0 + erosion * 2.2 + detail * 1.1; }
     if biome == SWAMP || biome == MANGROVE_SWAMP { height = 33.4 + erosion * 1.9 + detail * 0.7; }
     if biome == BEACH { height = 29.0 + erosion * 1.0 + detail * 0.45; }
     if biome == RIVER { height = 30.2 + erosion * 1.1 + detail * 0.45; }
-    if biome == OCEAN { height = 22.5 + continental * 4.5 + erosion * 1.8; }
+    if biome == OCEAN || biome == WARM_OCEAN || biome == LUKEWARM_OCEAN
+        || biome == COLD_OCEAN || biome == DEEP_OCEAN
+        || biome == DEEP_COLD_OCEAN || biome == DEEP_FROZEN_OCEAN {
+        let depth_bias = if biome == DEEP_OCEAN || biome == DEEP_COLD_OCEAN
+            || biome == DEEP_FROZEN_OCEAN { -5.0 } else { 0.0 };
+        height = 22.5 + continental * 4.5 + erosion * 1.8 + depth_bias;
+    }
 
     MfTerrainColumn {
         biome,
@@ -339,20 +380,23 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
                 let mut block: u16 = if y < 17 { 285 } else { 1 }; // deepslate / stone
                 if y == height {
                     block = match biome {
-                        DESERT | OCEAN | BEACH => 12,
+                        DESERT | OCEAN | BEACH | WARM_OCEAN | LUKEWARM_OCEAN
+                            | COLD_OCEAN | DEEP_OCEAN | DEEP_COLD_OCEAN
+                            | DEEP_FROZEN_OCEAN | DESERT_LAKES => 12,
                         RIVER => 13,
                         BADLANDS => 210,
                         MUSHROOM_FIELDS => 137,
                         MANGROVE_SWAMP => 321,
                         ICE_SPIKES => 212,
-                        SNOW => 98,
+                        SNOW | SNOWY_PLAINS | SNOWY_TAIGA => 98,
                         MOUNTAINS if height > 69 => 98,
                         STONY_PEAKS if height > 63 => 1,
                         _ => 2,
                     };
                 } else if y >= height - 3 {
                     block = match biome {
-                        DESERT | SAVANNA | BEACH => 12,
+                        DESERT | SAVANNA | BEACH | SAVANNA_PLATEAU
+                            | WINDSWEPT_SAVANNA | DESERT_LAKES => 12,
                         BADLANDS => 217,
                         MANGROVE_SWAMP => 321,
                         _ => 3,
@@ -362,10 +406,14 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
                     let cave_a = noise.cave_a[y as usize];
                     let cave_b = noise.cave_b[y as usize];
                     let cavern = noise.cavern[y as usize];
-                    let cave_gate = 0.70 + fy * 0.0007;
-                    let broad_cavern = y > 14 && y < height - 10 && cavern > 0.73 && cave_b > 0.05;
-                    let winding_tunnel = y > 8 && y < height - 6 && cave_a > cave_gate && cave_b > 0.16;
-                    if broad_cavern || winding_tunnel {
+                    let cave_gate = 0.67 + fy * 0.00055;
+                    let broad_cavern = y > 10 && y < height - 10
+                        && cavern > 0.70 && cave_b > 0.02;
+                    let winding_tunnel = y > 7 && y < height - 6
+                        && cave_a > cave_gate && cave_b > 0.12;
+                    let spaghetti_tunnel = y > 9 && y < height - 7
+                        && cave_a > 0.58 && cave_b > 0.34 && cavern < 0.82;
+                    if broad_cavern || winding_tunnel || spaghetti_tunnel {
                         block = 0;
                         let cave_climate = noise.cave_climate;
                         let cave_hash = |a: i32, b: i32, c: i32| -> u32 {
@@ -416,7 +464,10 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
                 y += 1;
             }
 
-            if height < SEA_LEVEL && matches!(biome, OCEAN | SWAMP | MANGROVE_SWAMP | RIVER | BEACH) {
+            if height < SEA_LEVEL && matches!(biome,
+                OCEAN | WARM_OCEAN | LUKEWARM_OCEAN | COLD_OCEAN
+                | DEEP_OCEAN | DEEP_COLD_OCEAN | DEEP_FROZEN_OCEAN
+                | SWAMP | MANGROVE_SWAMP | RIVER | BEACH) {
                 for water_y in (height + 1)..=SEA_LEVEL {
                     output[voxel_index(x, water_y as usize, z)] = 9;
                 }
@@ -702,7 +753,7 @@ mod tests {
         let b = sample_column(0x4d464445, -123, 456, false);
         assert_eq!(a, b);
         assert!((5..=(WORLD_HEIGHT as i32 - 7)).contains(&a.height));
-        assert!(a.biome <= STONY_PEAKS);
+        assert!(a.biome <= DESERT_LAKES);
         assert!(a.temperature.is_finite() && a.humidity.is_finite());
         assert_ne!(a, sample_column(0x12345678, -123, 456, false));
     }
