@@ -107,6 +107,8 @@ def wait_for_gameplay(stage: str, timeout: int = 120) -> str:
                 fail(f"Minefade reported an engine error during {stage}: {last_state}")
             if "AVATAR" in labels and "AJUSTES" in labels:
                 fail(f"Minefade returned to the home menu during {stage}: {last_state}")
+            if "MUNDOS" in labels and "JUGAR" in labels:
+                fail(f"Minefade returned to the world list instead of gameplay during {stage}: {last_state}")
             loading = any(token in label for label in labels for token in loading_tokens)
             if not loading and "CREAR Y JUGAR" not in labels:
                 return last_state
