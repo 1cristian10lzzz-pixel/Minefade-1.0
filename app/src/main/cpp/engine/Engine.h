@@ -116,6 +116,7 @@ private:
     void RefreshCraftingUi();
     void LoadInventoryFavorites();
     bool SaveInventoryFavorites() const;
+    bool ReturnCraftingInputs();
     bool HasNearbyBlock(const std::string& blockKey) const;
     bool HasNearbyCraftingTable() const;
     bool HasNearbyFurnace() const;
@@ -233,6 +234,8 @@ private:
     bool craftingFavoritesOnly_{false};
     std::set<std::string> inventoryFavorites_;
     std::string craftingInputRecipe_;
+    std::array<std::uint32_t, 9> craftingInputSlots_{};
+    bool craftingTransferPending_{false};
     bool pauseSettingsVisible_{false};
     bool rainEnabled_{false};
     float rainClock_{0.0f};
