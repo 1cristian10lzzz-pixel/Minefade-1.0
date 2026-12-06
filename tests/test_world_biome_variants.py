@@ -61,7 +61,9 @@ def test_legacy_world_generator_version_one_is_preserved_for_future_chunks():
     assert "fn sample_column_for_version(seed: u32, x: i32, z: i32, flat: bool, generation_version: u32)" in TERRAIN
     assert "if generation_version <= 1" in TERRAIN
     assert "loadedGenerationVersion=version4?kCurrentGenerationVersion:1u" in WORLD_CPP
-    assert "kCurrentGenerationVersion = 2u" in WORLD_H
+    assert "kCurrentGenerationVersion = 3u" in WORLD_H
+    assert "if generation_version <= 1" in TERRAIN
+    assert "else { sample_column_v2(seed, x, z, flat) }" in TERRAIN
 
 
 def test_cpp_smoke_tests_pass_saved_generator_versions_to_rust_ffi():
@@ -69,3 +71,33 @@ def test_cpp_smoke_tests_pass_saved_generator_versions_to_rust_ffi():
     assert "0x4D464445u, -1, 2, 2u, 0u" in smoke
     assert "testCase.seed, testCase.x, testCase.z, 1u, 0u, &actual" in smoke
     assert "42u, 0, 0, 2u, terrainColumns.data()" in smoke
+
+def test_minimap_reads_each_loaded_column_once_and_caches_by_world_revision():
+    assert "GetMinimapSurfaceSample" in WORLD_H
+    assert "const Chunk* chunk = FindChunk(FloorDiv(x, kChunkSize), FloorDiv(z, kChunkSize));" in WORLD_CPP
+    assert "WorldRevision()" in WORLD_H
+    assert "world_.WorldRevision()" in ENGINE
+    assert "minimapWorldRevision_" in ENGINE_H
+    assert "minimapCacheValid_" in ENGINE_H
+    assert "GetMinimapSurfaceSample(centerX + dx * step" in ENGINE
+
+
+def test_map_visibility_is_not_overridden_by_refresh_and_expanded_map_is_independent():
+    assert "(mapExpanded_ ? \"none\" : \"flex\")" not in RML
+    assert "if (document_ == nullptr || mapExpanded_ || !minimapVisible_) return;" in RML
+    assert "SetWorldMap(" in RML_H
+    assert "SetWorldMapCoordinates(" in RML_H
+    assert "IsMapExpanded() const" in RML_H
+    assert "constexpr int radius = 6;" in ENGINE
+    assert "constexpr int step = 4;" in ENGINE
+    assert "constexpr int radius = 3;" in ENGINE
+
+
+def test_minimap_has_heading_biome_colours_and_persistent_per_world_options():
+    assert "kFacingGlyphs[8]" in ENGINE
+    assert "map-sand" in ENGINE and "map-snow" in ENGINE and "map-rock" in ENGINE
+    assert 'storagePath_ + ".hud"' in ENGINE
+    assert '"MFMAP1"' in ENGINE
+    assert "SaveMinimapPreferences()" in ENGINE
+    assert "SetMinimapPosition(minimapPosition_)" in ENGINE
+
