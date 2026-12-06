@@ -492,7 +492,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
     const auto recordGenerationTime = [this, generationStarted]() {
         const float elapsed = std::chrono::duration<float, std::milli>(
             std::chrono::steady_clock::now() - generationStarted).count();
-        lastChunkBuildMs_.store(elapsed, std::memory_order_relaxed);
+        lastChunkBuildMs_->store(elapsed, std::memory_order_relaxed);
     };
     Chunk chunk; chunk.x=chunkX;chunk.z=chunkZ;chunk.blocks.fill(BlockId::Air);
     if (flatWorld_) {
