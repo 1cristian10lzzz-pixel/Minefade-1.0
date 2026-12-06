@@ -1175,6 +1175,23 @@ int main() {
     sheepVisuals.Clear();
     assert(!sheepVisuals.IsSheepReady());
 
+    // Cactus survival: support, adjacency and upper-segment break propagation.
+    VoxelWorld cactusWorld(123u, true, false);
+    cactusWorld.GenerateAround(8, 8, 0);
+    assert(cactusWorld.SetBlock(8, 3, 8, BlockId::Grass));
+    assert(cactusWorld.SetBlock(8, 4, 8, BlockId::Cactus));
+    assert(cactusWorld.SetBlock(8, 5, 8, BlockId::Cactus));
+    assert(cactusWorld.SetBlock(8, 6, 8, BlockId::Cactus));
+    assert(cactusWorld.GetBlock(8, 6, 8) == BlockId::Cactus);
+    assert(cactusWorld.SetBlock(9, 4, 8, BlockId::Stone));
+    assert(cactusWorld.GetBlock(8, 4, 8) == BlockId::Air);
+    assert(cactusWorld.GetBlock(8, 5, 8) == BlockId::Air);
+    assert(cactusWorld.GetBlock(8, 6, 8) == BlockId::Air);
+    assert(cactusWorld.SetBlock(11, 3, 8, BlockId::Grass));
+    assert(cactusWorld.SetBlock(12, 4, 8, BlockId::Stone));
+    assert(!cactusWorld.SetBlock(11, 4, 8, BlockId::Cactus));
+    assert(!cactusWorld.SetBlock(13, 4, 8, BlockId::Cactus)); // no support
+
     std::cout << "Minefade world smoke tests passed.\n";
     return 0;
 }

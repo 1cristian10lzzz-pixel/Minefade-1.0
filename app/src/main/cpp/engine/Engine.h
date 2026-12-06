@@ -258,6 +258,7 @@ private:
     float starvationTimer_{0.0f};
     float regenerationTimer_{0.0f};
     float hostileDamageCooldown_{0.0f};
+    float cactusDamageCooldown_{0.0f};
     float hostileSpawnTimer_{0.0f};
     std::uint32_t hostileSpawnSequence_{0u};
     struct ContainerData {
@@ -342,6 +343,9 @@ private:
     float entityMeshAccumulator_{0.0f};
     float itemMeshAccumulator_{0.0f};
     float minimapAccumulator_{0.0f};
+    std::string minimapSnapshot_ = std::string(49u, '.');
+    int minimapCenterX_{0};
+    int minimapCenterZ_{0};
     std::string pickupToastText_;
     std::chrono::steady_clock::time_point pickupToastUntil_{};
     std::chrono::steady_clock::time_point lastFrame_{};
