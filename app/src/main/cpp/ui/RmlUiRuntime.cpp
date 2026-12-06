@@ -878,6 +878,11 @@ button:active { background: #a77b48; }
   <div class="actions"><button id="toggle-animations">Animaciones</button><button id="toggle-stats">FPS: mostrar / ocultar</button></div>
   <div class="actions"><button id="toggle-minimap">Minimapa: mostrar / ocultar</button><button id="map-shape">Forma: cuadrado / circular</button></div>
   <div class="actions"><button id="map-position">Mover minimapa</button></div>
+  <div class="render-distance-control">
+    <div class="render-distance-heading">DISTANCIA DE RENDERIZADO</div>
+    <div class="render-distance-row"><button id="render-distance-down">−</button><div id="render-distance-value">8 chunks</div><button id="render-distance-up">+</button></div>
+    <div class="render-distance-note">Ajustable de 2 a 16 chunks</div>
+  </div>
   <div class="inventory-actions"><button id="pause-settings-close">Volver</button></div>
 </div>
 <div id="starter-chest-panel" class="panel">
@@ -1280,6 +1285,12 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
 #pause-settings-panel .actions { display:flex; flex-direction:row; flex-wrap:wrap; gap:6dp; margin-top:7dp; }
 #pause-settings-panel button { flex:1 1 44%; min-width:0dp; min-height:38dp; color:#392918; background:#f0e2c9; border:1dp #92724c; border-radius:7dp; font-size:9dp; padding:6dp; }
 #pause-settings-panel button:active { background:#d6bd98; }
+#pause-settings-panel .render-distance-control { margin-top:10dp; padding:8dp; background:#d5c09f; border:1dp #92724c; border-radius:8dp; }
+#pause-settings-panel .render-distance-heading { color:#392918; font-size:10dp; font-weight:bold; text-align:center; }
+#pause-settings-panel .render-distance-row { display:flex; flex-direction:row; align-items:center; justify-content:center; gap:10dp; margin-top:6dp; }
+#pause-settings-panel .render-distance-row button { flex:0 0 44dp; min-height:36dp; font-size:18dp; }
+#pause-settings-panel #render-distance-value { min-width:100dp; color:#392918; font-size:15dp; font-weight:bold; text-align:center; }
+#pause-settings-panel .render-distance-note { color:#59432d; font-size:9dp; text-align:center; margin-top:4dp; }
 .crafting-workspace { display:flex; flex-direction:row; gap:8dp; height:68%; min-height:0dp; }
 #crafting-recipes { flex: 0 0 62%; width:62%; height:100%; min-height:0dp; overflow-y:auto; align-content:flex-start; background:#d6bd98; border:1dp #92724c; border-radius:7dp; padding:5dp; }
 #crafting-recipes button { width:48%; min-height:46dp; color:#392918; background:#f0e2c9; border-color:#92724c; }
@@ -1414,6 +1425,8 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
     AttachAction("toggle-minimap", "toggle-minimap");
     AttachAction("map-shape", "map-shape");
     AttachAction("map-position", "map-position");
+    AttachAction("render-distance-down", "render-distance-down");
+    AttachAction("render-distance-up", "render-distance-up");
     AttachAction("toggle-stats", "toggle-stats");
     AttachAction("craft-filter-all", "craft-filter-all");
     AttachAction("craft-filter-basic", "craft-filter-basic");
@@ -2149,6 +2162,14 @@ void RmlUiRuntime::SetModUiDocuments(const std::vector<std::string>& labels) {
         modListListeners_.push_back(std::make_unique<ActionListener>(
             callback_, "mod-ui-open:" + std::to_string(index)));
         element->AddEventListener("click", modListListeners_.back().get());
+    }
+}
+
+void RmlUiRuntime::SetRenderDistanceChunks(int chunks) {
+    if (document_ == nullptr) return;
+    if (Rml::Element* element = document_->GetElementById("render-distance-value")) {
+        const int safeChunks = std::clamp(chunks, 2, 16);
+        element->SetInnerRML(std::to_string(safeChunks) + " chunks");
     }
 }
 
