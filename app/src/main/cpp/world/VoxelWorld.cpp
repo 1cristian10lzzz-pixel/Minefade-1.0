@@ -1097,12 +1097,24 @@ void VoxelWorld::RequestGenerateAround(int worldX, int worldZ, int radiusInChunk
     const int centerX = FloorDiv(worldX, kChunkSize);
     const int centerZ = FloorDiv(worldZ, kChunkSize);
     radiusInChunks = std::clamp(radiusInChunks, 0, 16);
+    const float forwardLength = std::sqrt(forwardX * forwardX + forwardZ * forwardZ);
+    if (std::isfinite(forwardLength) && forwardLength > 0.0001f) {
+        forwardX /= forwardLength;
+        forwardZ /= forwardLength;
+    } else {
+        forwardX = 0.0f;
+        forwardZ = 0.0f;
+    }
+    // Eight-way heading quantisation prevents a new streaming epoch on every
+    // tiny camera movement while still reprioritising when the player turns.
+    const int directionX = forwardX > 0.382683f ? 1 : (forwardX < -0.382683f ? -1 : 0);
+    const int directionZ = forwardZ > 0.382683f ? 1 : (forwardZ < -0.382683f ? -1 : 0);
 
     // The engine requests terrain every frame. A repeated request for the same
-    // chunk window is not a new generation epoch: invalidating it would make
-    // already-running workers stale and enqueue the same missing chunks again.
+    // chunk window and heading is not a new generation epoch.
     if (generationWindowValid_ && generationWindowCenterX_ == centerX &&
-        generationWindowCenterZ_ == centerZ && generationWindowRadius_ == radiusInChunks) {
+        generationWindowCenterZ_ == centerZ && generationWindowRadius_ == radiusInChunks &&
+        generationWindowDirectionX_ == directionX && generationWindowDirectionZ_ == directionZ) {
         StartNextChunkJob();
         return;
     }
@@ -1110,6 +1122,8 @@ void VoxelWorld::RequestGenerateAround(int worldX, int worldZ, int radiusInChunk
     generationWindowCenterX_ = centerX;
     generationWindowCenterZ_ = centerZ;
     generationWindowRadius_ = radiusInChunks;
+    generationWindowDirectionX_ = directionX;
+    generationWindowDirectionZ_ = directionZ;
 
     if (generationRequestEpoch_ == std::numeric_limits<std::uint64_t>::max())
         generationRequestEpoch_ = 1u;
@@ -1131,14 +1145,6 @@ void VoxelWorld::RequestGenerateAround(int worldX, int worldZ, int radiusInChunk
             if (alreadyBuilding) continue;
             missing.push_back(key);
         }
-    }
-    const float forwardLength = std::sqrt(forwardX * forwardX + forwardZ * forwardZ);
-    if (std::isfinite(forwardLength) && forwardLength > 0.0001f) {
-        forwardX /= forwardLength;
-        forwardZ /= forwardLength;
-    } else {
-        forwardX = 0.0f;
-        forwardZ = 0.0f;
     }
     std::sort(missing.begin(), missing.end(), [centerX, centerZ, forwardX, forwardZ](const auto& a, const auto& b) {
         const int da = (a.first - centerX) * (a.first - centerX) + (a.second - centerZ) * (a.second - centerZ);
