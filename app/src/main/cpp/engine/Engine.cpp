@@ -928,6 +928,9 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     containers_.clear();
     starterChestContents_ = {{1064u, 5064u, 64016u, 6004u, 3064u, 0u, 0u, 0u, 0u}};
     bool loadedExistingWorld = false;
+    ENGINE_LOGI("World startup: mode=%s storage=%s seed=%u",
+        multiplayerMode_ ? "multiplayer" : "singleplayer",
+        storagePath_.empty() ? "<empty>" : storagePath_.c_str(), requestedWorldSeed_);
     if (multiplayerMode_) {
         // The host opens the selected local save; joining peers generate the same
         // deterministic terrain from the host's advertised seed and settings.
@@ -949,12 +952,14 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
                                 static_cast<float>(spawnZ)};
         }
         // Loaded worlds may have their player thousands of blocks from origin.
-        // Generate the first resident ring around the actual saved position.
+        // Generate only the spawn chunk synchronously; the surrounding ring is
+        // queued below so lower-memory Android devices do not allocate nine
+        // full chunks while EGL is still initialising.
         const int generationX = isExistingHostWorld
             ? static_cast<int>(std::floor(player_.position.x)) : spawnX;
         const int generationZ = isExistingHostWorld
             ? static_cast<int>(std::floor(player_.position.z)) : spawnZ;
-        world_.GenerateAround(generationX, generationZ, 1);
+        world_.GenerateAround(generationX, generationZ, 0);
         world_.RequestGenerateAround(generationX, generationZ, renderDistanceChunks_,
                                      player_.Forward().x, player_.Forward().z);
     } else if (!storagePath_.empty()) {
@@ -980,6 +985,8 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
         world_.GenerateAround(8, 8, 0);
         player_.position = {8.0f, static_cast<float>(world_.GetSurfaceHeight(8, 8)) + 1.05f, 8.0f};
     }
+    ENGINE_LOGI("World data ready: loaded=%d chunks=%zu blockBytes=%zu seed=%u",
+        loadedExistingWorld ? 1 : 0, world_.ChunkCount(), world_.ChunkStorageBytes(), world_.Seed());
     if (loadedExistingWorld && !storagePath_.empty()) {
         // Progression uses a sidecar to keep old MFVOX world formats byte-compatible.
         std::ifstream progressionFile(storagePath_ + ".progression", std::ios::binary);
@@ -1150,7 +1157,9 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
                     modEntity.health, modEntity.damage, modEntity.hostile, world_)) break;
         }
     }
-    // Build the spawn chunk synchronously so the first world frame contains terrain.
+    // Build only the spawn chunk synchronously so the first world frame contains terrain.
+    // All neighbouring chunks are streamed by the bounded generation/mesh queues.
+    ENGINE_LOGI("Building initial spawn mesh");
     world_.BuildMesh(meshBuildScratch_, static_cast<int>(std::floor(player_.position.x)),
         static_cast<int>(std::floor(player_.position.z)), 0, nullptr, nullptr, 0u, false, lodEnabled_);
     UploadWorldMesh();
@@ -1158,6 +1167,9 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     RebuildEntityMesh();
     UploadEntityMesh();
     UploadItemMesh();
+    ENGINE_LOGI("Initial mesh upload complete: opaque=%zu transparent=%zu entity=%zu item=%zu",
+        worldRenderer_.OpaqueVertexCount(), worldRenderer_.TransparentVertexCount(),
+        entityVertices_.size(), itemVertices_.size());
     if (const GLenum error = glGetError(); error != GL_NO_ERROR) {
         char code[24]{};
         std::snprintf(code, sizeof(code), "0x%04X", static_cast<unsigned int>(error));
@@ -1215,7 +1227,9 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
                 world_.Seed());
     // Commit the first generated world immediately. This makes the first launch
     // distinguishable from an empty menu and ensures the next launch can continue it.
-    SaveWorld();
+    if (!SaveWorld()) {
+        ENGINE_LOGW("World entered, but the initial save did not complete; the session remains playable");
+    }
     return true;
 }
 
