@@ -488,6 +488,12 @@ VoxelWorld::LegacyTerrainSample VoxelWorld::LegacyTerrainSampleForTesting(int x,
 #endif
 
 VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
+    const auto generationStarted = std::chrono::steady_clock::now();
+    const auto recordGenerationTime = [this, generationStarted]() {
+        const float elapsed = std::chrono::duration<float, std::milli>(
+            std::chrono::steady_clock::now() - generationStarted).count();
+        lastChunkBuildMs_.store(elapsed, std::memory_order_relaxed);
+    };
     Chunk chunk; chunk.x=chunkX;chunk.z=chunkZ;chunk.blocks.fill(BlockId::Air);
     if (flatWorld_) {
         // Classic Flat preset: one grass layer, two dirt layers and bedrock.
@@ -500,6 +506,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
                 chunk.blocks[Index(x, 3, z)] = BlockId::Grass;
             }
         }
+        recordGenerationTime();
         return chunk;
     }
 
@@ -1028,6 +1035,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         }
     }
 
+    recordGenerationTime();
     return chunk;
 }
 
