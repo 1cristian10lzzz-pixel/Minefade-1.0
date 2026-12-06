@@ -325,7 +325,7 @@ jobs:
 
             Application ID: com.minefade.nativeengine
             versionCode: 43
-            versionName: 1.0.5
+            versionName: 1.0.6
             ABI: arm64-v8a + armeabi-v7a
 
             APK Release verificada por apksigner. Mantén la misma clave privada para las próximas actualizaciones. La publicación permanece como borrador hasta completar la validación física de instalación, arranque y guardado.
