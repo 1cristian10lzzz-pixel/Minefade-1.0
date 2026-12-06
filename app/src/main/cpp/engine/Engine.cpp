@@ -1200,6 +1200,10 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     fallbackMovementButtons_.fill(false);
     ui_.SetPerspectiveEnabled(false);
     ui_.SetMinimapShape(minimapShape_);
+    ui_.SetMinimapVisible(minimapVisible_);
+    ui_.SetMinimapPosition(minimapPosition_);
+    minimapCacheValid_ = false;
+    worldMapCacheValid_ = false;
     ui_.SetChestButtonVisible(false);
     RefreshInventoryUi();
     ENGINE_LOGI("World ready: %zu chunks, %d GPU vertices, seed=%u",
@@ -1958,46 +1962,142 @@ void Engine::Render() {
         }
         entities_.Update(world_, player_, safeDelta);
         minimapAccumulator_ += safeDelta;
-        if (minimapAccumulator_ >= 0.75f) {
-            minimapAccumulator_ = std::fmod(minimapAccumulator_, 0.75f);
-            const int centerX = static_cast<int>(std::floor(player_.position.x));
-            const int centerZ = static_cast<int>(std::floor(player_.position.z));
-            const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
-            std::string mapMarkup;
-            std::string mapData;
-            mapMarkup.reserve(7u * 7u * 40u);
-            mapData.reserve(49u);
-            for (int dz = -3; dz <= 3; ++dz) {
-                for (int dx = -3; dx <= 3; ++dx) {
-                    if (dx == 0 && dz == 0) {
-                        mapData.push_back('@');
-                        mapMarkup += "<div class=\"map-tile map-player\">▲</div>";
-                        continue;
+        if (minimapAccumulator_ >= 0.5f) {
+            minimapAccumulator_ = std::fmod(minimapAccumulator_, 0.5f);
+            const int playerX = static_cast<int>(std::floor(player_.position.x));
+            const int playerZ = static_cast<int>(std::floor(player_.position.z));
+            const int centerX = static_cast<int>(std::floor(static_cast<float>(playerX) / 3.0f)) * 3;
+            const int centerZ = static_cast<int>(std::floor(static_cast<float>(playerZ) / 3.0f)) * 3;
+            const Vec3 forward = player_.Forward();
+            const float facingRadians = std::atan2(forward.x, -forward.z);
+            int facingSector = static_cast<int>(std::lround(facingRadians / (kPi / 4.0f)));
+            facingSector = (facingSector % 8 + 8) % 8;
+            static constexpr const char* kFacingGlyphs[8] = {
+                "↑", "↗", "→", "↘", "↓", "↙", "←", "↖"
+            };
+            const std::string coordinates = "X " + std::to_string(playerX) +
+                " · Z " + std::to_string(playerZ);
+            const std::uint64_t revision = world_.WorldRevision();
+            const bool expanded = ui_.IsMapExpanded();
+            if (expanded) {
+                const bool needsBuild = !worldMapCacheValid_ || worldMapCenterX_ != centerX ||
+                    worldMapCenterZ_ != centerZ || worldMapWorldRevision_ != revision ||
+                    worldMapFacingSector_ != facingSector;
+                if (needsBuild) {
+                    constexpr int radius = 6;
+                    constexpr int step = 4;
+                    constexpr int size = radius * 2 + 1;
+                    const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
+                    std::string markup, data;
+                    markup.reserve(static_cast<std::size_t>(size * size) * 44u);
+                    data.reserve(static_cast<std::size_t>(size * size));
+                    for (int dz = -radius; dz <= radius; ++dz) {
+                        for (int dx = -radius; dx <= radius; ++dx) {
+                            if (dx == 0 && dz == 0) {
+                                data.push_back('@');
+                                markup += "<div class=\"map-tile map-player\">";
+                                markup += kFacingGlyphs[facingSector];
+                                markup += "</div>";
+                                continue;
+                            }
+                            MinimapSurfaceSample sample{};
+                            if (!world_.GetMinimapSurfaceSample(centerX + dx * step,
+                                    centerZ + dz * step, sample)) {
+                                data.push_back('?');
+                                markup += "<div class=\"map-tile map-unknown\"></div>";
+                                continue;
+                            }
+                            const int delta = sample.height - centerHeight;
+                            const BlockId surface = sample.surfaceBlock;
+                            const bool sand = surface == BlockId::Sand || surface == BlockId::RedSandstone;
+                            const bool snow = surface == BlockId::Snow || surface == BlockId::SnowLayer ||
+                                surface == BlockId::Ice || surface == BlockId::PackedIce ||
+                                surface == BlockId::BlueIce || surface == BlockId::FrostedIce;
+                            const bool rock = surface == BlockId::Stone || surface == BlockId::Cobblestone ||
+                                surface == BlockId::Deepslate || surface == BlockId::Stonebrick ||
+                                surface == BlockId::Basalt || surface == BlockId::Tuff;
+                            const bool wet = surface == BlockId::Mud || surface == BlockId::Clay ||
+                                surface == BlockId::Gravel;
+                            const char* terrain = sample.water ? "map-water" : sand ? "map-sand" :
+                                snow ? "map-snow" : rock ? "map-rock" : wet ? "map-wet" :
+                                delta >= 4 ? "map-high" : delta <= -4 ? "map-low" : "map-mid";
+                            data.push_back(sample.water ? '~' : sand ? 's' : snow ? '*' :
+                                rock ? '#' : wet ? ':' : delta >= 4 ? '^' : delta <= -4 ? ',' : '.');
+                            markup += "<div class=\"map-tile ";
+                            markup += terrain;
+                            markup += "\"></div>";
+                        }
                     }
-                    const int sampleX = centerX + dx * 3;
-                    const int sampleZ = centerZ + dz * 3;
-                    const int height = world_.GetSurfaceHeight(sampleX, sampleZ);
-                    const BlockId surfaceBlock = world_.GetBlock(sampleX, height, sampleZ);
-                    const BlockId aboveBlock = height + 1 < VoxelWorld::kWorldHeight
-                        ? world_.GetBlock(sampleX, height + 1, sampleZ) : BlockId::Air;
-                    const bool water = HasBlockFlag(surfaceBlock, BlockFluid) ||
-                                       HasBlockFlag(aboveBlock, BlockFluid);
-                    const char* terrainClass = water ? "map-water"
-                        : (height >= centerHeight + 4 ? "map-high"
-                        : (height <= centerHeight - 4 ? "map-low" : "map-mid"));
-                    mapData.push_back(water ? '~' :
-                        (height >= centerHeight + 4 ? '^' :
-                        (height <= centerHeight - 4 ? ',' : '.')));
-                    mapMarkup += "<div class=\"map-tile ";
-                    mapMarkup += terrainClass;
-                    mapMarkup += "\"></div>";
+                    worldMapSnapshot_ = std::move(data);
+                    worldMapCenterX_ = centerX;
+                    worldMapCenterZ_ = centerZ;
+                    worldMapWorldRevision_ = revision;
+                    worldMapFacingSector_ = facingSector;
+                    worldMapCacheValid_ = true;
+                    ui_.SetWorldMap(markup, coordinates);
+                } else {
+                    ui_.SetWorldMapCoordinates(coordinates);
+                }
+            } else if (minimapVisible_) {
+                const bool needsBuild = !minimapCacheValid_ || minimapCenterX_ != centerX ||
+                    minimapCenterZ_ != centerZ || minimapWorldRevision_ != revision ||
+                    minimapFacingSector_ != facingSector;
+                if (needsBuild) {
+                    constexpr int radius = 3;
+                    constexpr int step = 3;
+                    constexpr int size = radius * 2 + 1;
+                    const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
+                    std::string markup, data;
+                    markup.reserve(static_cast<std::size_t>(size * size) * 44u);
+                    data.reserve(static_cast<std::size_t>(size * size));
+                    for (int dz = -radius; dz <= radius; ++dz) {
+                        for (int dx = -radius; dx <= radius; ++dx) {
+                            if (dx == 0 && dz == 0) {
+                                data.push_back('@');
+                                markup += "<div class=\"map-tile map-player\">";
+                                markup += kFacingGlyphs[facingSector];
+                                markup += "</div>";
+                                continue;
+                            }
+                            MinimapSurfaceSample sample{};
+                            if (!world_.GetMinimapSurfaceSample(centerX + dx * step,
+                                    centerZ + dz * step, sample)) {
+                                data.push_back('?');
+                                markup += "<div class=\"map-tile map-unknown\"></div>";
+                                continue;
+                            }
+                            const int delta = sample.height - centerHeight;
+                            const BlockId surface = sample.surfaceBlock;
+                            const bool sand = surface == BlockId::Sand || surface == BlockId::RedSandstone;
+                            const bool snow = surface == BlockId::Snow || surface == BlockId::SnowLayer ||
+                                surface == BlockId::Ice || surface == BlockId::PackedIce ||
+                                surface == BlockId::BlueIce || surface == BlockId::FrostedIce;
+                            const bool rock = surface == BlockId::Stone || surface == BlockId::Cobblestone ||
+                                surface == BlockId::Deepslate || surface == BlockId::Stonebrick ||
+                                surface == BlockId::Basalt || surface == BlockId::Tuff;
+                            const bool wet = surface == BlockId::Mud || surface == BlockId::Clay ||
+                                surface == BlockId::Gravel;
+                            const char* terrain = sample.water ? "map-water" : sand ? "map-sand" :
+                                snow ? "map-snow" : rock ? "map-rock" : wet ? "map-wet" :
+                                delta >= 4 ? "map-high" : delta <= -4 ? "map-low" : "map-mid";
+                            data.push_back(sample.water ? '~' : sand ? 's' : snow ? '*' :
+                                rock ? '#' : wet ? ':' : delta >= 4 ? '^' : delta <= -4 ? ',' : '.');
+                            markup += "<div class=\"map-tile ";
+                            markup += terrain;
+                            markup += "\"></div>";
+                        }
+                    }
+                    minimapSnapshot_ = std::move(data);
+                    minimapCenterX_ = centerX;
+                    minimapCenterZ_ = centerZ;
+                    minimapWorldRevision_ = revision;
+                    minimapFacingSector_ = facingSector;
+                    minimapCacheValid_ = true;
+                    ui_.SetMinimap(markup, coordinates);
+                } else {
+                    ui_.SetMinimapCoordinates(coordinates);
                 }
             }
-            minimapSnapshot_ = std::move(mapData);
-            minimapCenterX_ = centerX;
-            minimapCenterZ_ = centerZ;
-            ui_.SetMinimap(mapMarkup, "X " + std::to_string(centerX) +
-                " · Z " + std::to_string(centerZ));
         }
 
         const bool walking = player_.grounded &&
@@ -2764,17 +2864,26 @@ void Engine::HandleUiAction(const std::string& action) {
         pauseSettingsVisible_ = false;
         ui_.SetPanelVisible("pause-settings-panel", false);
         ui_.SetPanelVisible("pause-panel", pauseVisible_);
+    } else if (action == "map-toggle") {
+        ui_.ToggleMap();
+        worldMapCacheValid_ = false;
+    } else if (action == "map-close") {
+        ui_.SetMapExpanded(false);
+        worldMapCacheValid_ = false;
     } else if (action == "toggle-minimap") {
         minimapVisible_ = !minimapVisible_;
         ui_.SetMinimapVisible(minimapVisible_);
+        SaveMinimapPreferences();
         ui_.SetChatMessage(minimapVisible_ ? "Minimapa visible." : "Minimapa oculto.");
     } else if (action == "map-shape") {
         minimapShape_ = minimapShape_ == 0 ? 1 : 0;
         ui_.SetMinimapShape(minimapShape_);
+        SaveMinimapPreferences();
         ui_.SetChatMessage(minimapShape_ == 1 ? "Minimapa circular." : "Minimapa cuadrado.");
     } else if (action == "map-position") {
         minimapPosition_ = (minimapPosition_ + 1) % 4;
         ui_.SetMinimapPosition(minimapPosition_);
+        SaveMinimapPreferences();
         ui_.SetChatMessage("Posición del minimapa actualizada.");
     } else if (action == "toggle-stats") {
         showHudStats_ = !showHudStats_;
@@ -5240,6 +5349,48 @@ void Engine::SetStoragePath(std::string path) {
         storagePath_ = std::move(path);
     else
         storagePath_ = std::move(path) + "/worlds/default.mfworld";
+    LoadMinimapPreferences();
+}
+
+void Engine::LoadMinimapPreferences() {
+    if (storagePath_.empty()) return;
+    const std::filesystem::path path(storagePath_ + ".hud");
+    std::error_code error;
+    if (!std::filesystem::exists(path, error) || error) return;
+    const auto status = std::filesystem::symlink_status(path, error);
+    if (error || std::filesystem::is_symlink(status) ||
+        !std::filesystem::is_regular_file(status)) return;
+    const auto bytes = std::filesystem::file_size(path, error);
+    if (error || bytes == 0u || bytes > 64u) return;
+    std::ifstream input(path, std::ios::binary);
+    std::string magic;
+    int visible = 0, shape = 0, position = 0;
+    if (!(input >> magic >> visible >> shape >> position) || magic != "MFMAP1" ||
+        (visible != 0 && visible != 1) || shape < 0 || shape > 1 ||
+        position < 0 || position > 3) return;
+    minimapVisible_ = visible != 0;
+    minimapShape_ = shape;
+    minimapPosition_ = position;
+}
+
+bool Engine::SaveMinimapPreferences() const {
+    if (storagePath_.empty()) return false;
+    const std::filesystem::path path(storagePath_ + ".hud");
+    const std::filesystem::path temporary(path.string() + ".tmp");
+    std::error_code error;
+    const bool exists = std::filesystem::exists(path, error);
+    if (error || (exists && std::filesystem::is_symlink(path, error)) || error) return false;
+    {
+        std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
+        if (!output) return false;
+        output << "MFMAP1\\n" << (minimapVisible_ ? 1 : 0) << ' '
+               << minimapShape_ << ' ' << minimapPosition_ << '\\n';
+        output.flush();
+        if (!output) { output.close(); std::filesystem::remove(temporary, error); return false; }
+    }
+    std::filesystem::rename(temporary, path, error);
+    if (error) { std::filesystem::remove(temporary, error); return false; }
+    return true;
 }
 
 void Engine::SetWorldOptions(int gameMode, bool allowCheats, bool starterChest, std::uint32_t seed, bool flatWorld, int difficulty, bool generateStructures) {
