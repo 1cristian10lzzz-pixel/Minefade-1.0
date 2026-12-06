@@ -71,8 +71,8 @@ def test_pause_menu_lists_real_documents_and_engine_checks_indices():
     assert 'id="mod-ui-list"' in RUNTIME
     assert "mod-ui-empty" in RUNTIME
     assert "width: 36dp; height: 42dp" in RUNTIME
-    assert "versionCode = 45" in APP_GRADLE
-    assert 'versionName = "1.0.7"' in APP_GRADLE
+    assert "versionCode = 46" in APP_GRADLE
+    assert 'versionName = "1.0.8"' in APP_GRADLE
     assert '"mod-ui-open:" + std::to_string(index)' in RUNTIME
     assert "ModContentRegistry::Instance().UiDocuments()" in ENGINE
     assert 'action.rfind("mod-ui-open:", 0u)' in ENGINE
