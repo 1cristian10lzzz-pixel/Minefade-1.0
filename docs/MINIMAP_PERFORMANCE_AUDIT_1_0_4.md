@@ -1,4 +1,4 @@
-# Auditoría de minimapa, rendimiento y generación de Minefade 1.0.4
+# Auditoría de minimapa, rendimiento y generación de Minefade 1.0.5
 
 Revisión de código: rama `release/1.0.4-world-ui-phase1`, diciembre de 2026.
 
