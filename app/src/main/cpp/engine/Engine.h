@@ -16,6 +16,7 @@
 #include <chrono>
 #include <cstdint>
 #include <map>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -113,6 +114,8 @@ private:
     bool SaveContainers() const;
     void RefreshInventoryUi();
     void RefreshCraftingUi();
+    void LoadInventoryFavorites();
+    bool SaveInventoryFavorites() const;
     bool HasNearbyBlock(const std::string& blockKey) const;
     bool HasNearbyCraftingTable() const;
     bool HasNearbyFurnace() const;
@@ -227,6 +230,9 @@ private:
     int craftingFilter_{0};
     std::string craftingSearch_;
     bool craftingOnlyAvailable_{false};
+    bool craftingFavoritesOnly_{false};
+    std::set<std::string> inventoryFavorites_;
+    std::string craftingInputRecipe_;
     bool pauseSettingsVisible_{false};
     bool rainEnabled_{false};
     float rainClock_{0.0f};
