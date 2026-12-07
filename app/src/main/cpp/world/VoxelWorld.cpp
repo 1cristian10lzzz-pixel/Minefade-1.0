@@ -2048,7 +2048,7 @@ bool VoxelWorld::Load(const std::string& filePath,Vec3& playerPosition,
         file.read(reinterpret_cast<char*>(loadedInventory.data()),static_cast<std::streamsize>(sizeof(loadedInventory)));
     }
     file.read(reinterpret_cast<char*>(&count),sizeof(count));
-    if(!file||count>kMaxSavedChunks||loadedGenerationVersion==0u||loadedGenerationVersion>kCurrentGenerationVersion||
+    if(!file||count>kMaxSavedChunks||loadedGenerationVersion==0u||loadedGenerationVersion>4u||
        !std::isfinite(loadedPlayer.x)||!std::isfinite(loadedPlayer.y)||!std::isfinite(loadedPlayer.z)||
        std::abs(loadedPlayer.x)>kMaxSavedPlayerXZ||std::abs(loadedPlayer.z)>kMaxSavedPlayerXZ||
        loadedPlayer.y < -kMaxSavedPlayerY||loadedPlayer.y > kMaxSavedPlayerY)return false;
@@ -2083,7 +2083,7 @@ bool VoxelWorld::Load(const std::string& filePath,Vec3& playerPosition,
             encoded = 0u;
         }
     }
-    // Saved chunks already contain their voxel data and must never be regenerated. Advance only the generator used for chunks created after this load.
+    // Saved chunks already contain their voxel data and must never be regenerated. Accept V1–V4 metadata from old MFVOX004 files, but all future chunks use unified V1.
     seed_=loadedSeed;generationVersion_=kCurrentGenerationVersion;chunks_=std::move(loadedChunks);chunkMeshCache_.clear();dirtyChunkMeshes_.clear();playerPosition=loadedPlayer;inventory=loadedInventory;return true;
 }
 
