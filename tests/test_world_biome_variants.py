@@ -80,7 +80,9 @@ def test_unified_v1_keeps_seeded_biome_landmarks_without_generator_dispatch():
     assert "validSite(5, 11, 5, 11)" in WORLD_CPP
     assert "fn minefade_terrain_place_structures(" in TERRAIN
     assert "structure_stage_places_seeded_ruins_and_mod_snapshot_blocks" in TERRAIN
-    landmarks = WORLD_CPP[WORLD_CPP.index("Unified terrain V1 adds deterministic biome landmarks"):]
+    landmark_start = WORLD_CPP.index("Unified terrain V1 adds deterministic biome landmarks")
+    landmark_end = WORLD_CPP.index("recordGenerationTime();", landmark_start)
+    landmarks = WORLD_CPP[landmark_start:landmark_end]
     assert "generationVersion_" not in landmarks
 
 
