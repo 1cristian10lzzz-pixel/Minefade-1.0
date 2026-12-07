@@ -1133,6 +1133,10 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
                                      player_.Forward().x, player_.Forward().z);
     }
     footstepElapsed_ = 0.0f;
+    surfaceParticles_.clear();
+    particleSequence_ = 0u;
+    wasInWater_ = false;
+    wasInLava_ = false;
     lastChunkX_ = static_cast<int>(std::floor(player_.position.x / 16.0f));
     lastChunkZ_ = static_cast<int>(std::floor(player_.position.z / 16.0f));
     player_.SetSpeedMultiplier(modPlayerSpeed_);
