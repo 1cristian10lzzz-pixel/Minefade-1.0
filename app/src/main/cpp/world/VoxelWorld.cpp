@@ -349,143 +349,29 @@ std::size_t VoxelWorld::Index(int x,int y,int z) {
     return static_cast<std::size_t>((y*kChunkSize+z)*kChunkSize+x);
 }
 
-float VoxelWorld::Noise2D(float x,float z) const {
-    const int ix=static_cast<int>(std::floor(x));
-    const int iz=static_cast<int>(std::floor(z));
-    const float fx=x-static_cast<float>(ix), fz=z-static_cast<float>(iz);
-    // Gradient Perlin noise avoids the square-cell look of the original value
-    // noise while remaining deterministic across chunks and Android ABIs.
-    const auto gradient=[this](int px,int pz,float dx,float dz) {
-        std::uint32_t h=seed_;
-        h^=static_cast<std::uint32_t>(px)*0x9e3779b9u;
-        h^=static_cast<std::uint32_t>(pz)*0x85ebca6bu;
-        static constexpr std::array<std::array<float,2>,8> directions{{
-            {{1.0f,0.0f}},{{-1.0f,0.0f}},{{0.0f,1.0f}},{{0.0f,-1.0f}},
-            {{0.7071067f,0.7071067f}},{{-0.7071067f,0.7071067f}},
-            {{0.7071067f,-0.7071067f}},{{-0.7071067f,-0.7071067f}}
-        }};
-        const auto& g=directions[Hash(h)&7u];
-        return g[0]*dx+g[1]*dz;
-    };
-    const float u=fx*fx*fx*(fx*(fx*6.0f-15.0f)+10.0f);
-    const float v=fz*fz*fz*(fz*(fz*6.0f-15.0f)+10.0f);
-    const float n00=gradient(ix,iz,fx,fz);
-    const float n10=gradient(ix+1,iz,fx-1.0f,fz);
-    const float n01=gradient(ix,iz+1,fx,fz-1.0f);
-    const float n11=gradient(ix+1,iz+1,fx-1.0f,fz-1.0f);
-    return std::clamp(Lerp(Lerp(n00,n10,u),Lerp(n01,n11,u),v)*1.4142135f,-1.0f,1.0f);
-}
 
-float VoxelWorld::FractalNoise2D(float x,float z,int octaves,float persistence,float lacunarity) const {
-    float amplitude=1.0f,frequency=1.0f,total=0.0f,normalizer=0.0f;
-    const int count=std::clamp(octaves,1,6);
-    for(int octave=0;octave<count;++octave) {
-        total+=Noise2D(x*frequency,z*frequency)*amplitude;
-        normalizer+=amplitude;
-        amplitude*=std::clamp(persistence,0.2f,0.85f);
-        frequency*=std::clamp(lacunarity,1.5f,3.0f);
+
+
+
+VoxelWorld::Biome VoxelWorld::GetBiome(int x, int z) const {
+    MfTerrainColumn sample{};
+    if (minefade_terrain_sample_column(seed_, x, z, 1u, flatWorld_ ? 1u : 0u, &sample) == 0u ||
+        sample.biome > static_cast<std::uint8_t>(Biome::DesertLakes)) {
+        return Biome::Plains;
     }
-    return normalizer>0.0f?std::clamp(total/normalizer,-1.0f,1.0f):0.0f;
+    return static_cast<Biome>(sample.biome);
 }
 
-VoxelWorld::Biome VoxelWorld::GetBiome(int x,int z) const {
-#ifndef MINEFADE_TEST_LEGACY_TERRAIN
-    MfTerrainColumn rustSample{};
-    if (minefade_terrain_sample_column(seed_, x, z, generationVersion_, flatWorld_ ? 1u : 0u, &rustSample) != 0u &&
-        rustSample.biome <= static_cast<std::uint8_t>(Biome::DesertLakes)) {
-        return static_cast<Biome>(rustSample.biome);
+int VoxelWorld::TerrainHeight(int x, int z) const {
+    MfTerrainColumn sample{};
+    if (minefade_terrain_sample_column(seed_, x, z, 1u, flatWorld_ ? 1u : 0u, &sample) == 0u) {
+        return flatWorld_ ? 3 : kSeaLevel + 2;
     }
-#endif
-    if (flatWorld_) return Biome::Plains;
-    // Climate, erosion and continentalness are sampled at independent scales.
-    // Broad fields define biome provinces; ridged and detail fields only modify
-    // local shape so boundaries do not dissolve into noisy checkerboard patches.
-    const float fx=static_cast<float>(x),fz=static_cast<float>(z);
-    const float temperature=FractalNoise2D(fx*0.0028f+217.0f,fz*0.0028f-71.0f,3,0.52f,2.0f);
-    const float humidity=FractalNoise2D(fx*0.0042f-493.0f,fz*0.0042f+119.0f,3,0.54f,2.0f);
-    const float continental=FractalNoise2D(fx*0.0019f+901.0f,fz*0.0019f+401.0f,4,0.56f,2.0f);
-    const float mountainField=FractalNoise2D(fx*0.009f-83.0f,fz*0.009f+29.0f,3,0.50f,2.1f);
-    const float riverWarp=Noise2D(fx*0.0022f+173.0f,fz*0.0022f-311.0f)*0.75f;
-    const float riverField=Noise2D(fx*0.0105f+riverWarp*2.0f+57.0f,
-                                   fz*0.0105f-riverWarp*2.0f-93.0f);
-
-    if(continental<-0.50f)return Biome::Ocean;
-    if(continental>-0.30f&&continental<0.43f&&std::abs(riverField)<0.026f)
-        return Biome::River;
-    if(continental>-0.55f&&continental<-0.39f&&std::abs(riverField)>0.045f)
-        return Biome::Beach;
-    if(temperature<-0.52f&&mountainField>0.12f)return Biome::IceSpikes;
-    if(temperature>0.38f&&humidity<-0.14f)return Biome::Badlands;
-    if(temperature>0.27f&&humidity>0.42f&&continental<0.24f)return Biome::Jungle;
-    if(temperature>0.16f&&humidity>0.47f&&continental<0.10f)return Biome::MangroveSwamp;
-    if(humidity>0.48f&&temperature>-0.12f&&continental<0.24f)return Biome::Swamp;
-    if(temperature<-0.15f&&humidity>0.08f)return Biome::Taiga;
-    if(temperature>0.02f&&temperature<0.38f&&humidity>0.17f&&humidity<0.44f&&mountainField>0.02f)
-        return Biome::CherryGrove;
-    if(continental>0.38f&&mountainField>0.24f&&temperature>0.10f)return Biome::StonyPeaks;
-    if(continental>0.38f&&mountainField>-0.10f)return Biome::Mountains;
-    if(temperature>0.34f&&humidity<-0.04f)return Biome::Desert;
-    if(temperature<-0.36f)return Biome::Snow;
-    if(humidity>0.53f)return Biome::DarkForest;
-    if(humidity>0.22f)return Biome::BirchForest;
-    if(temperature>0.20f&&humidity<0.12f)return Biome::Savanna;
-    if(humidity>0.08f)return Biome::Forest;
-    if(temperature>-0.05f&&humidity<-0.20f&&continental>-0.18f)return Biome::MushroomFields;
-    return Biome::Plains;
-}
-
-int VoxelWorld::TerrainHeight(int x,int z) const {
-#ifndef MINEFADE_TEST_LEGACY_TERRAIN
-    MfTerrainColumn rustSample{};
-    if (minefade_terrain_sample_column(seed_, x, z, generationVersion_, flatWorld_ ? 1u : 0u, &rustSample) != 0u) {
-        return rustSample.height;
-    }
-#endif
-    if (flatWorld_) return 3;
-    const float fx=static_cast<float>(x),fz=static_cast<float>(z);
-    const float continental=FractalNoise2D(fx*0.0019f+901.0f,fz*0.0019f+401.0f,4,0.56f,2.0f);
-    const float erosion=FractalNoise2D(fx*0.0075f+31.0f,fz*0.0075f-17.0f,3,0.48f,2.1f);
-    const float peakNoise=FractalNoise2D(fx*0.017f-83.0f,fz*0.017f+29.0f,3,0.56f,2.05f);
-    const float detail=FractalNoise2D(fx*0.061f+151.0f,fz*0.061f-97.0f,2,0.36f,2.0f);
-    const float ridged=1.0f-std::abs(peakNoise);
-    const Biome biome=GetBiome(x,z);
-
-    // Continental shelves, erosion, ridge noise and small octave detail form
-    // broad coastlines, rolling hills, sharper mountain spines and local variation.
-    const float continentalMask=std::clamp((continental+0.18f)*1.65f,0.0f,1.0f);
-    const float mountainMask=std::clamp((continental-0.13f)*2.25f,0.0f,1.0f);
-    float height=44.0f+continental*16.0f+erosion*8.5f
-               +continentalMask*4.0f+mountainMask*(ridged*34.0f-5.0f)
-               +detail*2.6f;
-
-    if(biome==Biome::Desert||biome==Biome::Savanna||biome==Biome::Badlands)height+=1.5f;
-    if(biome==Biome::Snow)height+=3.0f;
-    if(biome==Biome::IceSpikes)height+=11.0f+std::max(0.0f,peakNoise)*13.0f;
-    if(biome==Biome::StonyPeaks)height+=8.0f+ridged*7.0f;
-    if(biome==Biome::Badlands)height=48.0f+continental*5.0f+std::abs(erosion)*4.0f+detail*1.3f;
-    if(biome==Biome::MushroomFields)height=42.0f+erosion*2.2f+detail*1.1f;
-    if(biome==Biome::Swamp||biome==Biome::MangroveSwamp)height=33.4f+erosion*1.9f+detail*0.7f;
-    if(biome==Biome::Beach)height=29.0f+erosion*1.0f+detail*0.45f;
-    if(biome==Biome::River)height=30.2f+erosion*1.1f+detail*0.45f;
-    if(biome==Biome::Ocean)height=22.5f+continental*4.5f+erosion*1.8f;
-    return std::clamp(static_cast<int>(std::lround(height)),5,kWorldHeight-7);
+    return sample.height;
 }
 
 
-#ifdef MINEFADE_TEST_LEGACY_TERRAIN
-VoxelWorld::LegacyTerrainSample VoxelWorld::LegacyTerrainSampleForTesting(int x, int z) const {
-    LegacyTerrainSample sample{};
-    sample.biome = static_cast<std::uint8_t>(GetBiome(x, z));
-    sample.height = TerrainHeight(x, z);
-    sample.temperature = FractalNoise2D(
-        static_cast<float>(x) * 0.0028f + 217.0f,
-        static_cast<float>(z) * 0.0028f - 71.0f, 3, 0.52f, 2.0f);
-    sample.humidity = FractalNoise2D(
-        static_cast<float>(x) * 0.0042f - 493.0f,
-        static_cast<float>(z) * 0.0042f + 119.0f, 3, 0.54f, 2.0f);
-    return sample;
-}
-#endif
+
 
 VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
     const auto generationStarted = std::chrono::steady_clock::now();
@@ -510,16 +396,15 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         return chunk;
     }
 
-    // Rust prepares all 256 terrain columns and vertical noise fields in one batch.
-    // A second Rust stage builds strata, caves, ores, surfaces and the water table;
-    // C++ retains a fallback path and owns the remaining vegetation/structure stages.
+    // The single Rust V1 pipeline prepares the columns, strata, caves, ores and water table.
+    // C++ only resolves mod registrations and adds deterministic world content.
     std::array<MfTerrainColumn, MINEFADE_TERRAIN_COLUMN_COUNT> terrainColumns{};
     // Reuse per-worker scratch storage: chunk generation is parallel, so each
     // worker owns its buffers without allocating ~450 KB for every chunk.
     thread_local std::array<MfTerrainNoiseColumn, MINEFADE_TERRAIN_COLUMN_COUNT> terrainNoiseScratch{};
     auto& terrainNoise = terrainNoiseScratch;
     const bool rustTerrainReady = minefade_terrain_generate_chunk(
-        seed_, chunkX, chunkZ, generationVersion_, 0u,
+        seed_, chunkX, chunkZ, 1u, 0u,
         terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
         terrainNoise.data(), static_cast<std::uint32_t>(terrainNoise.size())) != 0u;
 
@@ -549,7 +434,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
     thread_local std::array<std::uint16_t, kChunkVolume> rustBlocksScratch{};
     auto& rustBlocks = rustBlocksScratch;
     const bool rustBuildReady = rustTerrainReady && minefade_terrain_build_chunk(
-        seed_, chunkX, chunkZ, generationVersion_,
+        seed_, chunkX, chunkZ, 1u,
         terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
         terrainNoise.data(), static_cast<std::uint32_t>(terrainNoise.size()),
         customSurfaceBlocks.data(), customFillerBlocks.data(),
@@ -559,6 +444,21 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         seed_, chunkX, chunkZ, terrainColumns.data(),
         static_cast<std::uint32_t>(terrainColumns.size()), rustBlocks.data(),
         static_cast<std::uint32_t>(rustBlocks.size())) != 0u;
+    if (!rustTerrainReady || !rustBuildReady) {
+        const int safeSurface = std::clamp(kSeaLevel + 2, 5, kWorldHeight - 2);
+        for (int z = 0; z < kChunkSize; ++z) {
+            for (int x = 0; x < kChunkSize; ++x) {
+                chunk.blocks[Index(x, 0, z)] = BlockId::Bedrock;
+                for (int y = 1; y < safeSurface; ++y)
+                    chunk.blocks[Index(x, y, z)] = y < 17 ? BlockId::Deepslate : BlockId::Stone;
+                chunk.blocks[Index(x, safeSurface - 1, z)] = BlockId::Dirt;
+                chunk.blocks[Index(x, safeSurface, z)] = BlockId::Grass;
+            }
+        }
+        recordGenerationTime();
+        return chunk;
+    }
+
 
     // Flatten the mod registry into a stable, numeric snapshot. The Rust core
     // never receives C++ strings, vectors, or pointers into registry objects.
@@ -634,109 +534,9 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         const int wx=chunkX*kChunkSize+x,wz=chunkZ*kChunkSize+z;
         const std::size_t columnIndex = static_cast<std::size_t>(z * kChunkSize + x);
         const MfTerrainColumn& terrainColumn = terrainColumns[columnIndex];
-        const Biome biome = rustTerrainReady &&
-            terrainColumn.biome <= static_cast<std::uint8_t>(Biome::StonyPeaks)
-            ? static_cast<Biome>(terrainColumn.biome) : GetBiome(wx, wz);
-        const int height = rustTerrainReady ? terrainColumn.height : TerrainHeight(wx, wz);
-        const float climateTemperature = rustTerrainReady ? terrainColumn.temperature :
-            FractalNoise2D(static_cast<float>(wx) * 0.0028f + 217.0f,
-                           static_cast<float>(wz) * 0.0028f - 71.0f, 3, 0.52f, 2.0f);
-        const float climateHumidity = rustTerrainReady ? terrainColumn.humidity :
-            FractalNoise2D(static_cast<float>(wx) * 0.0042f - 493.0f,
-                           static_cast<float>(wz) * 0.0042f + 119.0f, 3, 0.54f, 2.0f);
-        const MfTerrainNoiseColumn& columnNoise = terrainNoise[columnIndex];
-        const ModBiomeDefinition* customBiome = rustBuildReady ? nullptr :
-            FindModBiomeForClimate(climateTemperature, climateHumidity);
-        if (!rustBuildReady) {
-        for(int y=0;y<=height;++y) {
-            BlockId block = y < 17 ? BlockId::Deepslate : BlockId::Stone;
-            if(y==height) {
-                if(biome==Biome::Desert || biome==Biome::Ocean || biome==Biome::Beach) block=BlockId::Sand;
-                else if(biome==Biome::River) block=BlockId::Gravel;
-                else if(biome==Biome::Badlands) block=BlockId::HardenedClay;
-                else if(biome==Biome::MushroomFields) block=BlockId::Mycelium;
-                else if(biome==Biome::MangroveSwamp) block=BlockId::Mud;
-                else if(biome==Biome::IceSpikes) block=BlockId::PackedIce;
-                else if(biome==Biome::Snow || (biome==Biome::Mountains && height>69)) block=BlockId::Snow;
-                else if(biome==Biome::StonyPeaks && height>63) block=BlockId::Stone;
-                else block=BlockId::Grass;
-            } else if(y>=height-3) {
-                block=(biome==Biome::Desert || biome==Biome::Savanna || biome==Biome::Beach)?BlockId::Sand:
-                      biome==Biome::Badlands?BlockId::RedSandstone:
-                      biome==Biome::MangroveSwamp?BlockId::Mud:BlockId::Dirt;
-            } else {
-                // Two differently scaled cave fields make winding chambers and
-                // connecting passages. The vertical term opens larger caverns
-                // deeper underground while preserving a solid surface roof.
-                const float fy = static_cast<float>(y);
-                const float caveA = rustTerrainReady ? columnNoise.cave_a[y] :
-                    Noise2D(static_cast<float>(wx)*0.086f+fy*0.029f,
-                            static_cast<float>(wz)*0.086f-fy*0.033f);
-                const float caveB = rustTerrainReady ? columnNoise.cave_b[y] :
-                    Noise2D(static_cast<float>(wx)*0.047f-fy*0.018f+45.0f,
-                            static_cast<float>(wz)*0.047f+fy*0.023f-12.0f);
-                const float caveGate=0.70f+fy*0.0007f;
-                const float cavern = rustTerrainReady ? columnNoise.cavern[y] :
-                    Noise2D(static_cast<float>(wx)*0.031f+fy*0.014f+81.0f,
-                            static_cast<float>(wz)*0.031f-fy*0.016f-46.0f);
-                const bool broadCavern=y>14&&y<height-10&&cavern>0.73f&&caveB>0.05f;
-                const bool windingTunnel=y>8&&y<height-6&&caveA>caveGate&&caveB>0.16f;
-                if(broadCavern||windingTunnel) {
-                    block=BlockId::Air;
-                    const float caveClimate = rustTerrainReady ? columnNoise.cave_climate :
-                        Noise2D(static_cast<float>(wx)*0.013f+49.0f,
-                                static_cast<float>(wz)*0.013f-83.0f);
-                    if(y<38 && biome==Biome::Jungle && caveClimate>0.68f && (Hash(seed_^static_cast<std::uint32_t>(wx*31+wz*17+y*7))%17u)==0u)
-                        block=BlockId::MossyCobblestone;
-                    else if(y<30 && caveClimate>0.77f && cavern>0.62f && (Hash(seed_^static_cast<std::uint32_t>(wx*13+wz*29+y*11))%29u)==0u)
-                        block=BlockId::Calcite;
-                    else if(y<14 && caveClimate<-0.70f && cavern>0.60f && (Hash(seed_^static_cast<std::uint32_t>(wx*19+wz*23+y*5))%31u)==0u)
-                        block=BlockId::Sculk;
-                } else {
-                    const float ore = rustTerrainReady ? columnNoise.ore[y] :
-                        Noise2D(static_cast<float>(wx)*0.29f+fy*0.13f,
-                                static_cast<float>(wz)*0.29f-fy*0.17f);
-                    if (y < 17) {
-                        // The deep layer is visually and mechanically distinct.
-                        if(ore>0.91f) block=BlockId::DeepslateDiamondOre;
-                        else if(ore<-0.90f) block=BlockId::DeepslateGoldOre;
-                        else if(ore>0.82f) block=BlockId::DeepslateIronOre;
-                        else if(ore<-0.78f) block=BlockId::DeepslateCoalOre;
-                        else if(y<14 && ore>0.76f && caveB<-0.4f) block=BlockId::DeepslateRedstoneOre;
-                        else if(ore<-0.83f && caveB>0.55f) block=BlockId::DeepslateLapisOre;
-                        else if(ore>0.75f && caveB>0.55f) block=BlockId::DeepslateEmeraldOre;
-                        else if(ore>-0.74f && ore<-0.70f && caveB<-0.25f) block=BlockId::DeepslateCopperOre;
-                    } else {
-                        if(y<18 && ore>0.91f)block=BlockId::DiamondOre;
-                        else if(y<27 && ore<-0.90f)block=BlockId::GoldOre;
-                        else if(y<42 && ore>0.82f)block=BlockId::IronOre;
-                        else if(y<55 && ore<-0.78f)block=BlockId::CoalOre;
-                        else if(y<31 && ore>0.76f && caveB<-0.4f)block=BlockId::RedstoneOre;
-                        else if(y<39 && ore<-0.83f && caveB>0.55f)block=BlockId::LapisOre;
-                        else if(y<58 && ore>0.69f && ore<0.73f)block=BlockId::CopperOre;
-                    }
-                }
-            }
-            if (customBiome != nullptr && (y == height || y >= height - 3)) {
-                const std::string& customKey = y == height
-                    ? customBiome->surfaceBlock : customBiome->fillerBlock;
-                if (!customKey.empty()) {
-                    const BlockId customBlock = ResolveModBlockId(customKey);
-                    const BlockDefinition* customDefinition = GetBlockDefinition(customBlock);
-                    if (customBlock != BlockId::Air && customDefinition != nullptr &&
-                        customDefinition->shape == BlockShape::Cube &&
-                        (customDefinition->flags & BlockOpaque) != 0u) {
-                        block = customBlock;
-                    }
-                }
-            }
-            chunk.blocks[Index(x,y,z)]=block;
-        }
-        // Oceans and low-lying wetlands fill to the common water table.
-        if(height<kSeaLevel && (biome==Biome::Ocean || biome==Biome::Swamp || biome==Biome::MangroveSwamp || biome==Biome::River || biome==Biome::Beach)) {
-            for(int y=height+1;y<=kSeaLevel;++y)chunk.blocks[Index(x,y,z)]=BlockId::Water;
-        }
-        }
+        const Biome biome = static_cast<Biome>(terrainColumn.biome);
+        const int height = terrainColumn.height;
+
         if (!rustVegetationReady) {
         const std::uint32_t cellHash=Hash(seed_^static_cast<std::uint32_t>((wx/7)*0x45d9f3bu)^static_cast<std::uint32_t>((wz/7)*0x119de1f3u));
         const bool treeCell=(cellHash%9u)==0u&&(x%7==3)&&(z%7==3);
@@ -919,9 +719,8 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
 
     }
 
-    // Generator v3 adds deterministic biome landmarks. The terrain sampler
-    // keeps the v2 noise formulas; old MFVOX saves retain their saved version.
-    if (generateStructures_ && generationVersion_ >= 3u && !flatWorld_) {
+    // Unified terrain V1 adds deterministic biome landmarks to every new non-flat world.
+    if (generateStructures_ && !flatWorld_) {
         const int centerX = kChunkSize / 2;
         const int centerZ = kChunkSize / 2;
         const std::size_t centerIndex = static_cast<std::size_t>(centerZ * kChunkSize + centerX);
