@@ -343,6 +343,17 @@ Java_com_minefade_nativeengine_NativeBridge_nativeSetGraphicsOptions(
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_minefade_nativeengine_NativeBridge_nativeSetTargetFps(JNIEnv*, jclass, jint fps) {
+    minefade::GetEngine().SetTargetFps(static_cast<int>(fps));
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_minefade_nativeengine_NativeBridge_nativeSetParticleOptions(
+        JNIEnv*, jclass, jboolean enabled, jint quality) {
+    minefade::GetEngine().SetParticleOptions(enabled == JNI_TRUE, static_cast<int>(quality));
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_minefade_nativeengine_NativeBridge_nativeSetHudOptions(JNIEnv*, jclass, jboolean showStats) {
     minefade::GetEngine().SetHudOptions(showStats == JNI_TRUE);
 }
