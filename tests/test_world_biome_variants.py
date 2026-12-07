@@ -27,11 +27,10 @@ def test_ocean_temperature_and_depth_variants_fill_with_water():
 
 
 def test_cave_generation_has_broad_and_sinuous_tunnel_paths():
-    assert "broad_cavern" in TERRAIN
-    assert "winding_tunnel" in TERRAIN
-    assert "spaghetti_tunnel" in TERRAIN
-    assert "y > 9 && y < height - 7 && cave_a > 0.58" in TERRAIN
-    assert "if generation_version <= 1" in TERRAIN
+    assert "let cave_gate = 0.645 + fy * 0.00050" in TERRAIN
+    assert "broad_cavern" in TERRAIN and "cavern > 0.67 && cave_b > -0.01" in TERRAIN
+    assert "winding_tunnel" in TERRAIN and "cave_b > 0.08" in TERRAIN
+    assert "spaghetti_tunnel" in TERRAIN and "cave_b > 0.28 && cavern < 0.87" in TERRAIN
     assert "if broad_cavern || winding_tunnel || spaghetti_tunnel" in TERRAIN
 
 
@@ -58,15 +57,19 @@ def test_fps_visibility_toggle_and_wordmark_are_present():
     assert 'text("EXPLORA' not in HOME
 
 
-def test_legacy_world_generator_version_one_is_preserved_for_future_chunks():
+def test_unified_world_generator_v1_remains_compatible_with_saved_versions():
     assert "fn sample_column_v1(" in TERRAIN
-    assert "fn sample_column_for_version(seed: u32, x: i32, z: i32, flat: bool, generation_version: u32)" in TERRAIN
-    assert "if generation_version <= 1" in TERRAIN
-    assert "loadedGenerationVersion=version4?kCurrentGenerationVersion:1u" in WORLD_CPP
-    assert "kCurrentGenerationVersion = 4u" in WORLD_H
-    assert "if generation_version <= 1" in TERRAIN
-    assert "else if generation_version <= 3" in TERRAIN
-    assert "else { sample_column_v3(seed, x, z, flat) }" in TERRAIN
+    assert "fn sample_column(seed: u32, x: i32, z: i32, flat: bool)" in TERRAIN
+    assert "sample_column_v1(seed, x, z, flat)" in TERRAIN
+    assert "fn sample_column_for_version" not in TERRAIN
+    assert "kCurrentGenerationVersion = 1u" in WORLD_H
+    assert "loadedGenerationVersion>4u" in WORLD_CPP
+    assert "generationVersion_=kCurrentGenerationVersion" in WORLD_CPP
+    assert "unified_generation_v1_is_deterministic_bounded_and_version_independent" in TERRAIN
+    assert "zip([1u32, 2, 3, 4])" in TERRAIN
+    smoke = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
+    assert "legacyV3Loaded.Load(v3Path" in smoke
+    assert "oldV4Loaded.Load(oldV4Path" in smoke
 
 
 def test_unified_v1_keeps_seeded_biome_landmarks_without_generator_dispatch():
@@ -81,11 +84,17 @@ def test_unified_v1_keeps_seeded_biome_landmarks_without_generator_dispatch():
     assert "generationVersion_" not in landmarks
 
 
-def test_cpp_smoke_tests_pass_saved_generator_versions_to_rust_ffi():
+def test_cpp_smoke_tests_exercise_unified_rust_terrain_and_legacy_saves():
     smoke = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
-    assert "0x4D464445u, -1, 2, 2u, 0u" in smoke
-    assert "testCase.seed, testCase.x, testCase.z, 1u, 0u, &actual" in smoke
-    assert "42u, 0, 0, 2u, terrainColumns.data()" in smoke
+    assert "minefade_terrain_generate_chunk(" in WORLD_CPP
+    assert "seed_, chunkX, chunkZ, 1u, 0u," in WORLD_CPP
+    assert "minefade_terrain_build_chunk(" in WORLD_CPP
+    assert "minefade_terrain_place_vegetation(" in WORLD_CPP
+    assert "minefade_terrain_place_structures(" in WORLD_CPP
+    assert "unified_generation_v1_is_deterministic_bounded_and_version_independent" in TERRAIN
+    assert "oldV4Loaded.Load(oldV4Path" in smoke
+    assert "legacyV3Loaded.Load(v3Path" in smoke
+    assert "legacyV3Loaded.GenerateAround(640, 640, 0)" in smoke
 
 def test_minimap_reads_each_loaded_column_once_and_caches_by_world_revision():
     assert "GetMinimapSurfaceSample" in WORLD_H
