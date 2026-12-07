@@ -1809,6 +1809,12 @@ public final class MinefadeHomeScreen extends FrameLayout {
                 settingsHeading(content, "VÍDEO Y RENDIMIENTO", "Ajustes gráficos que se aplican al entrar al mundo.");
                 settingsCards.add(settingChoice("Calidad gráfica", "Iluminación y coste de renderizado.",
                         "graphics_quality", new String[]{"Ahorro", "Equilibrado", "Alta"}, 1));
+                settingsCards.add(settingChoice("Límite de FPS", "30, 60, 120 o sin límite. 120 FPS depende de la pantalla y del dispositivo.",
+                        "fps_limit", new String[]{"30 FPS", "60 FPS", "120 FPS", "Ilimitado"}, 1));
+                settingsCards.add(settingSwitch("Partículas de superficie", "Polvo según el bloque, fragmentos de piedra, salpicaduras de agua y chispas de lava.",
+                        "surface_particles", true));
+                settingsCards.add(settingChoice("Calidad de partículas", "Ajusta la cantidad para equilibrar detalle y rendimiento.",
+                        "particle_quality", new String[]{"Ahorro", "Equilibrada", "Alta"}, 1));
                 settingsCards.add(settingChoice("Distancia de visión", "Más chunks consumen memoria y GPU.",
                         "render_distance", new String[]{"Cercana · 3×3", "Normal · 5×5", "Amplia · 7×7"}, 1));
                 settingsCards.add(settingSlider("Campo de visión", "Ángulo de cámara en primera y tercera persona.",
