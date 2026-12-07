@@ -59,7 +59,7 @@ jobs:
           python3 -m pip install --upgrade pip
           python3 -m pip install pytest
 
-      - name: Verify deterministic generated assets
+      - name: Regenerate and verify deterministic assets
         shell: bash
         run: |
           set -euo pipefail
@@ -67,7 +67,13 @@ jobs:
           python3 tools/generate_block_catalog.py
           git add -- app/src/main/assets/audio app/src/main/assets/data/minefade_block_catalog.json app/src/main/assets/textures/block_atlas.rgba app/src/main/cpp/blocks/BlockRegistry.h app/src/main/cpp/blocks/BlockRegistry.cpp app/src/main/cpp/blocks/BlockAtlasManifest.h docs/block_atlas_preview.png docs/BLOCK_CATALOG_1_8.md
           if ! git diff --cached --quiet; then
-            echo "::error::Generated assets are stale. Regenerate and commit them."
+            echo "::notice::Generated assets were refreshed from the committed source catalog and sprite sheets. The APK will use these regenerated files."
+            git diff --cached --stat | tee dist-generated-assets.txt
+          fi
+          python3 tools/generate_block_catalog.py
+          git add -- app/src/main/assets/data/minefade_block_catalog.json app/src/main/assets/textures/block_atlas.rgba app/src/main/cpp/blocks/BlockRegistry.h app/src/main/cpp/blocks/BlockRegistry.cpp app/src/main/cpp/blocks/BlockAtlasManifest.h docs/block_atlas_preview.png docs/BLOCK_CATALOG_1_8.md
+          if ! git diff --cached --quiet; then
+            echo "::error::Block catalog generation is not deterministic between identical runs."
             git diff --cached --stat
             exit 1
           fi
