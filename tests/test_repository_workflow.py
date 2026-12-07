@@ -11,7 +11,8 @@ BUILD_DOC = (ROOT / "docs/ANDROID_BUILD_AND_RELEASE.md").read_text(encoding="utf
 def test_pull_requests_build_and_generated_assets_are_verified():
     assert "pull_request:" in WORKFLOW
     assert "branches: [main]" in WORKFLOW
-    assert "Verify deterministic generated assets" in WORKFLOW
+    assert "Regenerate and verify deterministic assets" in WORKFLOW
+    assert "diff -u \"$RUNNER_TEMP/generated-assets-first.sha256\" \"$RUNNER_TEMP/generated-assets-second.sha256\"" in WORKFLOW
     assert "git diff --cached --quiet" in WORKFLOW
     assert "git push origin HEAD:main" not in WORKFLOW
     assert "contents: read" in WORKFLOW
