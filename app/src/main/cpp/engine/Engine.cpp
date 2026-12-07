@@ -1712,6 +1712,7 @@ void Engine::RebuildEntityMesh() {
             entityMesh_.push_back(vertex(p0));
         }
     };
+    const float cloudCoverage = environment_.CloudCoverage();
     const auto sunDirection = environment_.SunDirection();
     const Vec3 sunCenter{player_.position.x + sunDirection[0] * 62.0f,
                          player_.position.y + sunDirection[1] * 62.0f,
@@ -1739,7 +1740,6 @@ void Engine::RebuildEntityMesh() {
     // Animated layered cloud banks drift slowly; storm coverage increases
     // density while preserving a bounded vertex budget on mobile GPUs.
     const float cloudDrift = std::fmod(environment_.WeatherClock() * 0.20f, 46.0f);
-    const float cloudCoverage = environment_.CloudCoverage();
     const float stormDarkness = environment_.IsStorming() ? 0.22f : (environment_.IsRaining() ? 0.12f : 0.0f);
     const int cloudCount = graphicsQuality_ >= 2 ? 9 : 5;
     const float cloudHeight = player_.position.y + (environment_.IsStorming() ? 19.0f : 23.0f);
