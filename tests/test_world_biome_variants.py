@@ -63,9 +63,10 @@ def test_legacy_world_generator_version_one_is_preserved_for_future_chunks():
     assert "fn sample_column_for_version(seed: u32, x: i32, z: i32, flat: bool, generation_version: u32)" in TERRAIN
     assert "if generation_version <= 1" in TERRAIN
     assert "loadedGenerationVersion=version4?kCurrentGenerationVersion:1u" in WORLD_CPP
-    assert "kCurrentGenerationVersion = 3u" in WORLD_H
+    assert "kCurrentGenerationVersion = 4u" in WORLD_H
     assert "if generation_version <= 1" in TERRAIN
-    assert "else { sample_column_v2(seed, x, z, flat) }" in TERRAIN
+    assert "else if generation_version <= 3" in TERRAIN
+    assert "else { sample_column_v3(seed, x, z, flat) }" in TERRAIN
 
 
 def test_generator_v3_places_new_landmarks_without_changing_v1_v2_sampling():
