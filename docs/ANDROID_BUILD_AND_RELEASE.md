@@ -67,10 +67,14 @@ Las ramas `release/**` crean un borrador de prerelease firmado. Antes de declara
 
 ## Construcción manual
 
-Si alguien dispone de Android SDK/NDK, JDK, Rust y Gradle 9.6.0, puede ejecutar desde la raíz:
+Si alguien dispone de Android SDK/NDK, JDK, Rust y Gradle 9.6.0, debe regenerar primero el catálogo y atlas desde las fuentes versionadas (incluidos los sprites proporcionados para herramientas y armaduras) y después compilar desde la raíz:
 
 ```bash
+python3 tools/generate_audio.py
+python3 tools/generate_block_catalog.py
 gradle --no-daemon :app:assembleDebug
 ```
+
+El workflow de GitHub Actions ejecuta estos generadores automáticamente y compara dos pasadas del generador de bloques para comprobar que el atlas es reproducible. No se deben editar manualmente los PNG/RGBA generados; los cambios se realizan en sus fuentes y se regeneran.
 
 Salida esperada: `app/build/outputs/apk/debug/app-debug.apk`.
