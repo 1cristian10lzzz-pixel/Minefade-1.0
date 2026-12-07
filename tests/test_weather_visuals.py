@@ -31,3 +31,13 @@ def test_rain_responds_to_weather_without_removing_manual_toggle():
 def test_lightning_flash_modulates_sky_colour():
     assert "lightningFlash_" in PLAYER_CPP
     assert "LightningVisible()" in PLAYER_H
+
+def test_sun_clouds_and_rain_have_layered_mobile_safe_variants():
+    assert "horizonWarmth" in ENGINE
+    assert "appendDisc(sunCenter, 4.35f" in ENGINE
+    assert "appendDisc(sunCenter, 2.65f" in ENGINE
+    assert "stormDarkness" in ENGINE
+    assert "cloudTop" in ENGINE and "cloudShade" in ENGINE
+    assert "driftX" in ENGINE and "driftZ" in ENGINE
+    assert "environment_.IsStorming()" in ENGINE
+    assert "const float twilightBlend" in PLAYER_CPP
