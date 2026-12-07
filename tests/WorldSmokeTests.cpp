@@ -808,6 +808,26 @@ int main() {
                 sizeof(persistedGenerationVersion));
     assert(persistedGenerationVersion == VoxelWorld::kCurrentGenerationVersion);
 
+    // MFVOX004 files from the previous V4 generator remain readable. Their
+    // saved voxels are preserved, while new chunks after loading use V1.
+    std::vector<char> oldV4Bytes = savedBytes;
+    const std::uint32_t oldV4Metadata = 4u;
+    std::memcpy(oldV4Bytes.data() + 12u, &oldV4Metadata, sizeof(oldV4Metadata));
+    const std::string oldV4Path = path + ".old-v4";
+    {
+        std::ofstream oldV4File(oldV4Path, std::ios::binary | std::ios::trunc);
+        assert(oldV4File.good());
+        oldV4File.write(oldV4Bytes.data(), static_cast<std::streamsize>(oldV4Bytes.size()));
+        assert(oldV4File.good());
+    }
+    VoxelWorld oldV4Loaded(2u);
+    Vec3 oldV4Player{};
+    std::array<std::uint32_t, 36> oldV4Inventory{};
+    assert(oldV4Loaded.Load(oldV4Path, oldV4Player, oldV4Inventory));
+    assert(oldV4Loaded.GenerationVersion() == VoxelWorld::kCurrentGenerationVersion);
+    assert(oldV4Loaded.GetBlock(8, height + 1, 8) == world.GetBlock(8, height + 1, 8));
+    std::filesystem::remove(oldV4Path);
+
     // A v3 save is the v4 header with only the new generation-version field removed.
     std::vector<char> v3Bytes;
     constexpr char v3Magic[8] = {'M','F','V','O','X','0','0','3'};
