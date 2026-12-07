@@ -57,6 +57,8 @@ public:
     void SetMultiplayerMode(bool enabled, int playerSlot);
     void SetGraphicsOptions(int quality, int renderDistanceChunks, bool waterWaves, float fieldOfView, bool contactShadows, bool lodEnabled);
     void SetShaderOptions(bool lavaAnimations, bool leafWind, float leafWindStrength);
+    void SetTargetFps(int fps);
+    void SetParticleOptions(bool enabled, int quality);
     void SetInputOptions(float sensitivityX, float sensitivityY, float joystickDeadzone, bool invertLookY, bool leftHanded, int controlMode, bool autoJump);
     void SetHudOptions(bool showStats);
     void SetAnimationOptions(int quality, bool enabled);
@@ -68,6 +70,14 @@ public:
 
 private:
     struct Mat4 { std::array<float, 16> v{}; };
+    struct SurfaceParticle {
+        Vec3 position{};
+        Vec3 velocity{};
+        std::array<float, 3> color{{0.55f, 0.52f, 0.47f}};
+        float age{0.0f};
+        float lifetime{0.45f};
+        float size{0.035f};
+    };
     struct TouchState {
         float startX{0.0f};
         float startY{0.0f};
@@ -102,6 +112,8 @@ private:
     void HandleUiAction(const std::string& action);
     void CyclePerspective();
     void UpdateTouchMovement();
+    void SpawnFootstepParticles(BlockId surface, int intensity);
+    void SpawnFluidEntryParticles(bool water, float impactSpeed);
     void AddProgressionXp(std::uint32_t amount);
     bool SaveWorld();
     void LoadEnabledMods();
@@ -196,6 +208,12 @@ private:
     bool leafWind_{true};
     float leafWindStrength_{0.04f};
     bool pendingWaterWaves_{true};
+    int targetFps_{60};
+    bool surfaceParticlesEnabled_{true};
+    int particleQuality_{1};
+    bool wasInWater_{false};
+    bool wasInLava_{false};
+    std::uint32_t particleSequence_{0u};
     float fieldOfView_{68.0f};
     float pendingFieldOfView_{68.0f};
     bool contactShadows_{true};
@@ -338,6 +356,7 @@ private:
     std::uint16_t lastQuickbarSelection_{0xffffu};
     double selectedItemToastUntil_{0.0};
     std::vector<WorldVertex> entityMesh_;
+    std::vector<SurfaceParticle> surfaceParticles_;
     std::vector<WorldVertex> maesEntityMesh_;
     std::vector<WorldVertex> modEntityMesh_;
     std::vector<WorldVertex> itemMesh_;
