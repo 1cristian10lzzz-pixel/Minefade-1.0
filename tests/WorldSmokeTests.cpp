@@ -30,7 +30,7 @@
 using namespace minefade;
 
 int main() {
-    static_assert(VoxelWorld::kCurrentGenerationVersion == 4u);
+    static_assert(VoxelWorld::kCurrentGenerationVersion == 1u);
     // The C++ world generator consumes the same Rust ABI that Android links.
     static_assert(sizeof(MfTerrainColumn) == 16u);
     static_assert(sizeof(MfTerrainNoiseColumn) == 1540u);
@@ -140,30 +140,7 @@ int main() {
     assert(builtBlocks[voxelIndex(4u, 21u, 4u)] == 9u);
     assert(builtBlocks[voxelIndex(4u, 34u, 4u)] == 9u);
 
-#ifdef MINEFADE_TEST_LEGACY_TERRAIN
-    struct TerrainParityCase { std::uint32_t seed; std::int32_t x; std::int32_t z; };
-    constexpr std::array<TerrainParityCase, 16> terrainParityCases{{
-        {0x4D464445u, -257, -129}, {0x4D464445u, -17, -1},
-        {0x4D464445u, -16, 0}, {0x4D464445u, -1, 15},
-        {0x4D464445u, 0, 16}, {0x4D464445u, 15, 31},
-        {0x4D464445u, 16, 32}, {0x4D464445u, 127, -255},
-        {77u, -513, 257}, {77u, -32, -16}, {77u, -1, 0},
-        {77u, 0, 0}, {77u, 16, 16}, {77u, 255, 511},
-        {0x12345678u, -1024, 768}, {0x12345678u, 4095, -4097},
-    }};
-    for (const TerrainParityCase& testCase : terrainParityCases) {
-        const VoxelWorld legacy(testCase.seed, false, false);
-        const VoxelWorld::LegacyTerrainSample expected =
-            legacy.LegacyTerrainSampleForTesting(testCase.x, testCase.z);
-        MfTerrainColumn actual{};
-        assert(minefade_terrain_sample_column(
-            testCase.seed, testCase.x, testCase.z, 1u, 0u, &actual) == 1u);
-        assert(actual.biome == expected.biome);
-        assert(actual.height == expected.height);
-        assert(std::fabs(actual.temperature - expected.temperature) < 0.00001f);
-        assert(std::fabs(actual.humidity - expected.humidity) < 0.00001f);
-    }
-#endif
+
 
     // Strict JSON parsing rejects duplicate keys, malformed nesting and invalid values.
     JsonValue parsedModJson;
@@ -848,7 +825,7 @@ int main() {
     Vec3 legacyV3Player{};
     std::array<std::uint32_t, 36> legacyV3Inventory{};
     assert(legacyV3Loaded.Load(v3Path, legacyV3Player, legacyV3Inventory));
-    // Legacy v3 voxel data remains untouched, while newly generated chunks use the current generator.
+    // Legacy v3 voxel data remains untouched; only newly missing chunks use unified terrain V1.
     assert(legacyV3Loaded.GenerationVersion() == VoxelWorld::kCurrentGenerationVersion);
     assert(legacyV3Loaded.GetBlock(8, height + 1, 8) == world.GetBlock(8, height + 1, 8));
     const std::size_t legacyChunkCount = legacyV3Loaded.ChunkCount();
