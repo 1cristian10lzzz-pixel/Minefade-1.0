@@ -108,3 +108,16 @@ def test_optional_audio_initialization_is_deferred_until_after_home_is_shown():
     game_flow = MAIN[game_start:game_end]
     assert "SoundEffects effects = ensureSoundEffects();" in game_flow
     assert "new MinefadeSurfaceView(this, effects," in game_flow
+
+
+def test_android_artifact_versions_match_gradle_configuration():
+    gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
+    validation = (ROOT / ".github/workflows/apk-installable.yml").read_text(encoding="utf-8")
+    release = (ROOT / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
+    assert "versionCode = 40" in gradle
+    assert 'versionName = "1.0.2"' in gradle
+    for workflow in (validation, release):
+        assert "versionCode='40'" in workflow
+        assert "versionName='1.0.2'" in workflow
+        assert "Minefade-1.0.2" in workflow
+    assert "versionCode: 40" in release
