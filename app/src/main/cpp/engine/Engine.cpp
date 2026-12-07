@@ -12,6 +12,8 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <string_view>
+#include <thread>
 #include <cctype>
 #include <set>
 #include <limits>
@@ -1470,6 +1472,114 @@ void Engine::UploadTransparentWorldMesh() {
     // Opaque and transparent per-chunk buffers are synchronized together.
 }
 
+void Engine::SpawnFootstepParticles(BlockId surface, int intensity) {
+    if (!surfaceParticlesEnabled_ || intensity <= 0) return;
+    const BlockDefinition* definition = GetBlockDefinition(surface);
+    const std::string_view key = definition != nullptr
+        ? std::string_view(definition->key) : std::string_view{};
+    std::array<float, 3> color{{0.48f, 0.39f, 0.27f}};
+    float size = 0.030f;
+    float lifetime = 0.34f;
+    float lift = 0.38f;
+    if (key.find("sand") != std::string_view::npos || key.find("gravel") != std::string_view::npos) {
+        color = {{0.73f, 0.62f, 0.40f}};
+        size = 0.024f;
+        lifetime = 0.30f;
+        lift = 0.30f;
+    } else if (key.find("grass") != std::string_view::npos ||
+               key.find("dirt") != std::string_view::npos ||
+               key.find("podzol") != std::string_view::npos ||
+               key.find("mycelium") != std::string_view::npos ||
+               key.find("mud") != std::string_view::npos ||
+               key.find("clay") != std::string_view::npos) {
+        color = key.find("grass") != std::string_view::npos
+            ? std::array<float,3>{{0.35f, 0.43f, 0.25f}}
+            : std::array<float,3>{{0.43f, 0.31f, 0.21f}};
+        size = 0.030f;
+        lifetime = 0.38f;
+    } else if (key.find("deepslate") != std::string_view::npos ||
+               key.find("slate") != std::string_view::npos ||
+               key.find("basalt") != std::string_view::npos ||
+               key.find("blackstone") != std::string_view::npos) {
+        color = {{0.30f, 0.32f, 0.35f}};
+        size = 0.027f;
+        lifetime = 0.42f;
+        lift = 0.48f;
+    } else if (key.find("stone") != std::string_view::npos ||
+               key.find("cobble") != std::string_view::npos ||
+               key.find("granite") != std::string_view::npos ||
+               key.find("diorite") != std::string_view::npos ||
+               key.find("andesite") != std::string_view::npos ||
+               key.find("tuff") != std::string_view::npos) {
+        color = {{0.53f, 0.55f, 0.57f}};
+        size = 0.026f;
+        lifetime = 0.36f;
+        lift = 0.50f;
+    } else if (key.find("snow") != std::string_view::npos ||
+               key.find("ice") != std::string_view::npos) {
+        color = {{0.78f, 0.88f, 0.96f}};
+        size = 0.022f;
+        lifetime = 0.48f;
+        lift = 0.52f;
+    } else if (key.find("wood") != std::string_view::npos ||
+               key.find("plank") != std::string_view::npos ||
+               key.find("log") != std::string_view::npos) {
+        color = {{0.48f, 0.34f, 0.22f}};
+        size = 0.025f;
+        lifetime = 0.34f;
+    }
+    const int boundedCount = std::clamp(intensity, 1, 10);
+    for (int i = 0; i < boundedCount; ++i) {
+        if (surfaceParticles_.size() >= 192u) surfaceParticles_.erase(surfaceParticles_.begin(),
+            surfaceParticles_.begin() + static_cast<std::ptrdiff_t>(surfaceParticles_.size() - 191u));
+        const std::uint32_t sequence = ++particleSequence_;
+        const float seed = static_cast<float>(sequence);
+        const float side = std::sin(seed * 12.9898f) * 0.30f;
+        const float forward = std::cos(seed * 7.233f) * 0.25f;
+        SurfaceParticle particle;
+        particle.position = {player_.position.x + side,
+            player_.position.y + 0.10f + std::fmod(seed * 0.17f, 0.07f),
+            player_.position.z + forward};
+        particle.velocity = {side * 1.9f + player_.movementX * 0.22f,
+            lift + std::fmod(seed * 0.31f, 0.24f),
+            forward * 1.9f + player_.movementY * 0.22f};
+        particle.color = color;
+        particle.age = 0.0f;
+        particle.lifetime = lifetime + std::fmod(seed * 0.13f, 0.12f);
+        particle.size = size * (0.72f + std::fmod(seed * 0.11f, 0.62f));
+        surfaceParticles_.push_back(particle);
+    }
+}
+
+void Engine::SpawnFluidEntryParticles(bool water, float impactSpeed) {
+    if (!surfaceParticlesEnabled_ || graphicsQuality_ <= 0) return;
+    const int qualityCount = particleQuality_ <= 0 ? 5 : (particleQuality_ >= 2 ? 15 : 9);
+    const int count = std::clamp(qualityCount + static_cast<int>(impactSpeed * 1.5f), 5, 18);
+    const std::array<float,3> color = water
+        ? std::array<float,3>{{0.48f, 0.76f, 0.93f}}
+        : std::array<float,3>{{1.0f, 0.39f, 0.10f}};
+    for (int i = 0; i < count; ++i) {
+        if (surfaceParticles_.size() >= 192u) surfaceParticles_.erase(surfaceParticles_.begin(),
+            surfaceParticles_.begin() + static_cast<std::ptrdiff_t>(surfaceParticles_.size() - 191u));
+        const std::uint32_t sequence = ++particleSequence_;
+        const float seed = static_cast<float>(sequence);
+        const float angle = seed * 2.39996323f;
+        const float speed = water ? (0.35f + std::fmod(seed * 0.17f, 0.48f))
+                                  : (0.22f + std::fmod(seed * 0.09f, 0.32f));
+        SurfaceParticle particle;
+        particle.position = {player_.position.x + std::cos(angle) * 0.22f,
+                             player_.position.y + 0.18f,
+                             player_.position.z + std::sin(angle) * 0.22f};
+        particle.velocity = {std::cos(angle) * speed,
+                             (water ? 0.85f : 0.48f) + std::fmod(seed * 0.23f, 0.55f),
+                             std::sin(angle) * speed};
+        particle.color = color;
+        particle.lifetime = water ? 0.52f : 0.38f;
+        particle.size = water ? 0.035f : 0.028f;
+        surfaceParticles_.push_back(particle);
+    }
+}
+
 void Engine::RebuildEntityMesh() {
     entityMesh_.clear();
     maesEntityMesh_.clear();
@@ -1503,6 +1613,18 @@ void Engine::RebuildEntityMesh() {
         // enters the entity/drop meshes, their frustum, or gameplay raycasts.
         firstPersonRenderer_.Build(player_, selected, definition, leftHandedControls_);
     }
+    // Surface particles are low-poly, material-tinted cubes in the existing
+    // entity pass; they use a bounded pool and require no extra GPU draw call.
+    if (surfaceParticlesEnabled_ && graphicsQuality_ > 0) {
+        for (const SurfaceParticle& particle : surfaceParticles_) {
+            const float life = std::clamp(1.0f - particle.age / std::max(0.01f, particle.lifetime), 0.0f, 1.0f);
+            const float growth = 0.72f + (1.0f - life) * 0.45f;
+            const std::array<float,3> tint{particle.color[0] * life,
+                particle.color[1] * life, particle.color[2] * life};
+            const float extent = particle.size * growth;
+            AppendCube(entityMesh_, particle.position, {extent, extent, extent}, tint);
+        }
+    }
     // Remote players use the same articulated voxel model as the local avatar.
     for (std::size_t i = 0; i + 5u < remotePlayers_.size(); i += 6u) {
         Player remote;
@@ -1527,23 +1649,31 @@ void Engine::RebuildEntityMesh() {
         const float sideLength = std::sqrt(side.x * side.x + side.z * side.z);
         if (sideLength > 0.001f) { side.x /= sideLength; side.z /= sideLength; }
         else side = {1.0f, 0.0f, 0.0f};
-        const int count = graphicsQuality_ >= 2 ? 72 : 32;
-        const auto addRainVertex = [this](const Vec3& p) {
+        const int count = graphicsQuality_ >= 2
+            ? (environment_.IsStorming() ? 112 : 88)
+            : (environment_.IsStorming() ? 54 : 36);
+        const float wind = environment_.IsStorming() ? 0.34f : 0.18f;
+        const auto addRainVertex = [this](const Vec3& p, float brightness) {
             entityMesh_.push_back({p.x,p.y,p.z,0.0f,1.0f,0.0f,
-                                   0.58f,0.72f,0.91f,0.5f,0.5f,0.0f});
+                                   0.48f * brightness,0.66f * brightness,0.83f * brightness,
+                                   0.5f,0.5f,0.0f});
         };
         for (int i = 0; i < count; ++i) {
             const float seed = static_cast<float>(i);
-            const float phase = std::fmod(seed * 1.618f + rainClock_ * (7.0f + (i % 5)), 16.0f);
-            const float x = player_.position.x + std::fmod(seed * 3.17f, 16.0f) - 8.0f;
-            const float z = player_.position.z + std::fmod(seed * 5.31f, 16.0f) - 8.0f;
+            const float phase = std::fmod(seed * 1.618f + rainClock_ * (8.0f + (i % 7)), 18.0f);
+            const float x = player_.position.x + std::fmod(seed * 3.17f, 20.0f) - 10.0f;
+            const float z = player_.position.z + std::fmod(seed * 5.31f, 20.0f) - 10.0f;
             const float y = player_.position.y + 1.0f + phase;
-            const Vec3 a{x-side.x*0.012f,y,z-side.z*0.012f};
-            const Vec3 b{x+side.x*0.012f,y,z+side.z*0.012f};
-            const Vec3 c{a.x-side.x*0.055f,y-0.42f,a.z-side.z*0.055f};
-            const Vec3 d{b.x-side.x*0.055f,y-0.42f,b.z-side.z*0.055f};
-            addRainVertex(a); addRainVertex(c); addRainVertex(d);
-            addRainVertex(a); addRainVertex(d); addRainVertex(b);
+            const float driftX = facing.x * wind + side.x * 0.06f;
+            const float driftZ = facing.z * wind + side.z * 0.06f;
+            const float length = environment_.IsStorming() ? 0.68f : 0.48f;
+            const Vec3 a{x-side.x*0.010f,y,z-side.z*0.010f};
+            const Vec3 b{x+side.x*0.010f,y,z+side.z*0.010f};
+            const Vec3 c{a.x+driftX*length,y-length,a.z+driftZ*length};
+            const Vec3 d{b.x+driftX*length,y-length,b.z+driftZ*length};
+            const float brightness = 0.72f + std::fmod(seed * 0.13f, 0.28f);
+            addRainVertex(a, brightness); addRainVertex(c, brightness); addRainVertex(d, brightness);
+            addRainVertex(a, brightness); addRainVertex(d, brightness); addRainVertex(b, brightness);
         }
     }
     // World-space sky objects follow the player so the low-cost sky pass
@@ -1583,32 +1713,48 @@ void Engine::RebuildEntityMesh() {
                          player_.position.y + sunDirection[1] * 62.0f,
                          player_.position.z + sunDirection[2] * 62.0f};
     if (sunDirection[1] > -0.08f) {
-        appendDisc(sunCenter, 3.0f, {1.0f, 0.82f, 0.42f}, 20);
-        appendDisc({sunCenter.x, sunCenter.y, sunCenter.z}, 3.45f,
-                   {1.0f, 0.64f, 0.24f}, 20);
+        const float horizonWarmth = std::clamp(1.0f - std::abs(sunDirection[1]) * 2.0f, 0.0f, 1.0f);
+        const float cloudDim = 1.0f - cloudCoverage * 0.20f;
+        appendDisc(sunCenter, 4.35f,
+                   {0.98f * cloudDim, (0.60f + 0.16f * horizonWarmth) * cloudDim,
+                    (0.30f + 0.10f * horizonWarmth) * cloudDim}, 32);
+        appendDisc(sunCenter, 3.40f,
+                   {1.0f, 0.78f - horizonWarmth * 0.14f, 0.48f - horizonWarmth * 0.18f}, 32);
+        appendDisc(sunCenter, 2.65f,
+                   {1.0f, 0.92f - horizonWarmth * 0.10f, 0.75f - horizonWarmth * 0.17f}, 32);
     }
     const Vec3 moonCenter{player_.position.x - sunDirection[0] * 62.0f,
                           player_.position.y - sunDirection[1] * 62.0f,
                           player_.position.z - sunDirection[2] * 62.0f};
     if (sunDirection[1] < 0.12f) {
-        appendDisc(moonCenter, 2.35f, {0.72f, 0.82f, 0.96f}, 20);
+        appendDisc(moonCenter, 2.85f, {0.31f, 0.40f, 0.57f}, 32);
+        appendDisc({moonCenter.x, moonCenter.y, moonCenter.z}, 2.25f,
+                   {0.76f, 0.84f, 0.96f}, 32);
     }
 
     // Animated layered cloud banks drift slowly; storm coverage increases
     // density while preserving a bounded vertex budget on mobile GPUs.
-    const float cloudDrift = std::fmod(environment_.WeatherClock() * 0.32f, 38.0f);
+    const float cloudDrift = std::fmod(environment_.WeatherClock() * 0.20f, 46.0f);
     const float cloudCoverage = environment_.CloudCoverage();
-    const int cloudCount = graphicsQuality_ >= 2 ? 12 : 6;
+    const float stormDarkness = environment_.IsStorming() ? 0.22f : (environment_.IsRaining() ? 0.12f : 0.0f);
+    const int cloudCount = graphicsQuality_ >= 2 ? 9 : 5;
+    const float cloudHeight = player_.position.y + (environment_.IsStorming() ? 19.0f : 23.0f);
     for (int i = 0; i < cloudCount; ++i) {
         const float seed = static_cast<float>(i);
-        const float x = player_.position.x + std::fmod(seed * 11.7f + cloudDrift, 54.0f) - 27.0f;
-        const float z = player_.position.z + std::fmod(seed * 17.3f - cloudDrift * 0.38f + 54.0f, 54.0f) - 27.0f;
-        const float y = player_.position.y + 23.0f + std::fmod(seed * 1.7f, 4.0f);
-        const float brightness = 0.84f - cloudCoverage * 0.42f;
-        const std::array<float,3> cloudColor{brightness, brightness * 1.02f, brightness * 1.08f};
-        AppendCube(entityMesh_, {x,y,z}, {3.2f,0.24f,1.25f}, cloudColor);
-        AppendCube(entityMesh_, {x-1.8f,y+0.12f,z+0.25f}, {1.55f,0.20f,1.05f}, cloudColor);
-        AppendCube(entityMesh_, {x+1.7f,y+0.08f,z-0.15f}, {1.85f,0.22f,1.0f}, cloudColor);
+        const float x = player_.position.x + std::fmod(seed * 13.7f + cloudDrift, 62.0f) - 31.0f;
+        const float z = player_.position.z + std::fmod(seed * 19.3f - cloudDrift * 0.34f + 62.0f, 62.0f) - 31.0f;
+        const float y = cloudHeight + std::fmod(seed * 1.7f, 3.5f);
+        const float base = std::clamp(0.91f - cloudCoverage * 0.38f - stormDarkness, 0.28f, 0.93f);
+        const std::array<float,3> cloudTop{base, base * 1.015f, std::min(1.0f, base * 1.05f)};
+        const std::array<float,3> cloudShade{base * 0.78f, base * 0.82f, base * 0.88f};
+        AppendCube(entityMesh_, {x,y,z}, {2.1f,0.34f,1.25f}, cloudShade);
+        AppendCube(entityMesh_, {x-1.55f,y+0.22f,z+0.12f}, {1.45f,0.48f,1.10f}, cloudTop);
+        AppendCube(entityMesh_, {x-0.35f,y+0.45f,z-0.08f}, {1.65f,0.58f,1.18f}, cloudTop);
+        AppendCube(entityMesh_, {x+1.05f,y+0.26f,z+0.10f}, {1.45f,0.47f,1.08f}, cloudTop);
+        if (graphicsQuality_ >= 2) {
+            AppendCube(entityMesh_, {x-0.95f,y-0.10f,z-0.42f}, {1.55f,0.26f,0.86f}, cloudShade);
+            AppendCube(entityMesh_, {x+0.75f,y-0.08f,z+0.42f}, {1.35f,0.24f,0.82f}, cloudShade);
+        }
     }
     if (environment_.LightningVisible()) {
         const float strikeX = player_.position.x + std::fmod(environment_.WeatherClock() * 2.7f, 24.0f) - 12.0f;
@@ -1774,6 +1920,13 @@ Vec3 Engine::ViewDirection() const {
 
 void Engine::Render() {
     if (!ready_) return;
+    if (targetFps_ > 0 && frameTimeSampleCount_ > 0u) {
+        const auto interval = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+            std::chrono::duration<double>(1.0 / static_cast<double>(targetFps_)));
+        const auto nextFrame = lastFrame_ + interval;
+        if (std::chrono::steady_clock::now() < nextFrame)
+            std::this_thread::sleep_until(nextFrame);
+    }
     const auto now = std::chrono::steady_clock::now();
     const float delta = std::chrono::duration<float>(now - lastFrame_).count();
     lastFrame_ = now;
@@ -1802,6 +1955,32 @@ void Engine::Render() {
         const bool wasGrounded = player_.grounded;
         const float incomingVerticalVelocity = player_.verticalVelocity;
         player_.Update(world_, safeDelta);
+        for (SurfaceParticle& particle : surfaceParticles_) {
+            particle.age += safeDelta;
+            particle.position.x += particle.velocity.x * safeDelta;
+            particle.position.y += particle.velocity.y * safeDelta;
+            particle.position.z += particle.velocity.z * safeDelta;
+            particle.velocity.y -= 1.85f * safeDelta;
+            particle.velocity.x *= std::max(0.0f, 1.0f - safeDelta * 1.8f);
+            particle.velocity.z *= std::max(0.0f, 1.0f - safeDelta * 1.8f);
+        }
+        surfaceParticles_.erase(std::remove_if(surfaceParticles_.begin(), surfaceParticles_.end(),
+            [](const SurfaceParticle& particle) { return particle.age >= particle.lifetime; }),
+            surfaceParticles_.end());
+        const int bodyX = static_cast<int>(std::floor(player_.position.x));
+        const int bodyY = static_cast<int>(std::floor(player_.position.y + 0.60f));
+        const int bodyZ = static_cast<int>(std::floor(player_.position.z));
+        const BlockDefinition* bodyFluid = GetBlockDefinition(world_.GetBlock(bodyX, bodyY, bodyZ));
+        const std::string_view fluidKey = bodyFluid != nullptr
+            ? std::string_view(bodyFluid->key) : std::string_view{};
+        const bool inWater = fluidKey.find("water") != std::string_view::npos;
+        const bool inLava = fluidKey.find("lava") != std::string_view::npos;
+        if (inWater && !wasInWater_ && incomingVerticalVelocity < -0.45f)
+            SpawnFluidEntryParticles(true, -incomingVerticalVelocity);
+        if (inLava && !wasInLava_)
+            SpawnFluidEntryParticles(false, std::max(0.45f, -incomingVerticalVelocity));
+        wasInWater_ = inWater;
+        wasInLava_ = inLava;
         autoJumpCooldown_ = std::max(0.0f, autoJumpCooldown_ - safeDelta);
 
         if (gameMode_ != 1) {
@@ -2139,9 +2318,17 @@ void Engine::Render() {
                 static_cast<int>(std::floor(player_.position.x)),
                 static_cast<int>(std::floor(player_.position.y + 0.08f)),
                 static_cast<int>(std::floor(player_.position.z)));
-            const float interval = HasBlockFlag(underPlayer, BlockFluid) ? 0.62f : 0.43f;
+            const bool sprinting = sprintEnabled_ && player_.movementY > 0.12f;
+            const float interval = HasBlockFlag(underPlayer, BlockFluid)
+                ? 0.62f : (sprinting ? 0.30f : 0.43f);
             if (footstepElapsed_ >= interval) {
                 soundEvents_.fetch_or(32u, std::memory_order_release);
+                if (surfaceParticlesEnabled_ && graphicsQuality_ > 0 &&
+                    !HasBlockFlag(underPlayer, BlockFluid)) {
+                    const int intensity = particleQuality_ <= 0 ? 2
+                        : (particleQuality_ >= 2 ? (sprinting ? 9 : 7) : (sprinting ? 6 : 4));
+                    SpawnFootstepParticles(underPlayer, intensity);
+                }
                 footstepElapsed_ = 0.0f;
             }
         } else {
@@ -5798,6 +5985,18 @@ void Engine::SetShaderOptions(bool lavaAnimations, bool leafWind, float leafWind
     lavaAnimations_ = lavaAnimations;
     leafWind_ = leafWind;
     leafWindStrength_ = std::clamp(leafWindStrength, 0.0f, 0.12f);
+}
+
+void Engine::SetTargetFps(int fps) {
+    targetFps_ = (fps == 30 || fps == 60 || fps == 120) ? fps : 0;
+    const std::string label = targetFps_ == 0 ? "unlimited" : std::to_string(targetFps_);
+    ENGINE_LOGI("Frame-rate limit set to %s", label.c_str());
+}
+
+void Engine::SetParticleOptions(bool enabled, int quality) {
+    surfaceParticlesEnabled_ = enabled;
+    particleQuality_ = std::clamp(quality, 0, 2);
+    if (!surfaceParticlesEnabled_) surfaceParticles_.clear();
 }
 
 void Engine::SetInputOptions(float sensitivityX, float sensitivityY, float joystickDeadzone, bool invertLookY, bool leftHanded, int controlMode, bool autoJump) {
