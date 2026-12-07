@@ -51,6 +51,8 @@ public final class NativeBridge {
     public static native int nativeConsumeSoundEvents();
     public static native void nativeSetMultiplayerMode(boolean enabled, int playerSlot);
     public static native void nativeSetGraphicsOptions(int quality, int renderDistanceChunks, boolean waterWaves, float fieldOfView, boolean contactShadows, boolean lodEnabled);
+    public static native void nativeSetTargetFps(int fps);
+    public static native void nativeSetParticleOptions(boolean enabled, int quality);
     public static native void nativeSetShaderOptions(boolean lavaAnimations, boolean leafWind, float leafWindStrength);
     public static native void nativeSetInputOptions(float sensitivityX, float sensitivityY, float joystickDeadzone, boolean invertLookY, boolean leftHanded, int controlMode, boolean autoJump);
     public static native void nativeSetHudOptions(boolean showStats);
