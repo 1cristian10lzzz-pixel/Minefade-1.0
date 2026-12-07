@@ -1302,10 +1302,20 @@ std::array<float, 3> EnvironmentSystem::SkyColor() const {
     const MfEnvironmentState state{timeOfDay_, daylight_};
     std::array<float,3> colour{};
     minefade_environment_sky_color(&state, colour.data());
-    const float shade = 1.0f - CloudCoverage() * 0.27f;
-    for (float& channel : colour) {
-        channel *= shade;
-        channel = channel + (1.0f - channel) * lightningFlash_ * 0.82f;
+    const float coverage = CloudCoverage();
+    const float shade = 1.0f - coverage * (IsStorming() ? 0.40f : 0.28f);
+    const float sunAltitude = std::sin(timeOfDay_ * 2.0f * 3.14159265358979323846f);
+    const float horizon = std::clamp(1.0f - std::abs(sunAltitude) * 2.3f, 0.0f, 1.0f);
+    const std::array<float,3> twilight{{0.94f, 0.39f, 0.24f}};
+    const std::array<float,3> night{{0.012f, 0.020f, 0.052f}};
+    const float twilightBlend = horizon * daylight_ * (1.0f - coverage * 0.25f);
+    for (std::size_t channel = 0; channel < colour.size(); ++channel) {
+        colour[channel] = (colour[channel] * (1.0f - twilightBlend) +
+                           twilight[channel] * twilightBlend) * shade;
+        colour[channel] = colour[channel] * (0.82f + daylight_ * 0.18f) +
+                          night[channel] * (1.0f - daylight_) * (1.0f - channel * 0.10f);
+        colour[channel] += (1.0f - colour[channel]) * lightningFlash_ * 0.82f;
+        colour[channel] = std::clamp(colour[channel], 0.0f, 1.0f);
     }
     return colour;
 }
