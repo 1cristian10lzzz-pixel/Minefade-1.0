@@ -2322,7 +2322,7 @@ void Engine::Render() {
                 static_cast<int>(std::floor(player_.position.x)),
                 static_cast<int>(std::floor(player_.position.y + 0.08f)),
                 static_cast<int>(std::floor(player_.position.z)));
-            const bool sprinting = sprintEnabled_ && player_.movementY > 0.12f;
+            const bool sprinting = std::abs(player_.movementX) + std::abs(player_.movementY) > 0.75f;
             const float interval = HasBlockFlag(underPlayer, BlockFluid)
                 ? 0.62f : (sprinting ? 0.30f : 0.43f);
             if (footstepElapsed_ >= interval) {
