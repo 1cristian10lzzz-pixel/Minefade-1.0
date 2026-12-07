@@ -40,7 +40,7 @@ def test_water_splash_and_lava_entry_particles_are_distinguished():
     assert "inLava && !wasInLava_" in ENGINE
     assert "SpawnFluidEntryParticles(true" in ENGINE
     assert "SpawnFluidEntryParticles(false" in ENGINE
-    assert "water ? std::array<float,3>" in ENGINE
+    assert "const std::array<float,3> color = water" in ENGINE
 
 
 if __name__ == "__main__":
