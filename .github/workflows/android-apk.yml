@@ -65,18 +65,24 @@ jobs:
           set -euo pipefail
           python3 tools/generate_audio.py
           python3 tools/generate_block_catalog.py
-          git add -- app/src/main/assets/audio app/src/main/assets/data/minefade_block_catalog.json app/src/main/assets/textures/block_atlas.rgba app/src/main/cpp/blocks/BlockRegistry.h app/src/main/cpp/blocks/BlockRegistry.cpp app/src/main/cpp/blocks/BlockAtlasManifest.h docs/block_atlas_preview.png docs/BLOCK_CATALOG_1_8.md
+          generated_files=(
+            app/src/main/assets/data/minefade_block_catalog.json
+            app/src/main/assets/textures/block_atlas.rgba
+            app/src/main/cpp/blocks/BlockRegistry.h
+            app/src/main/cpp/blocks/BlockRegistry.cpp
+            app/src/main/cpp/blocks/BlockAtlasManifest.h
+            docs/block_atlas_preview.png
+            docs/BLOCK_CATALOG_1_8.md
+          )
+          sha256sum "${generated_files[@]}" > "$RUNNER_TEMP/generated-assets-first.sha256"
+          git add -- app/src/main/assets/audio "${generated_files[@]}"
           if ! git diff --cached --quiet; then
-            echo "::notice::Generated assets were refreshed from the committed source catalog and sprite sheets. The APK will use these regenerated files."
+            echo "::notice::Generated assets were refreshed from committed source catalog and user-provided icon sprites. The APK will use these regenerated files."
             git diff --cached --stat | tee dist-generated-assets.txt
           fi
           python3 tools/generate_block_catalog.py
-          git add -- app/src/main/assets/data/minefade_block_catalog.json app/src/main/assets/textures/block_atlas.rgba app/src/main/cpp/blocks/BlockRegistry.h app/src/main/cpp/blocks/BlockRegistry.cpp app/src/main/cpp/blocks/BlockAtlasManifest.h docs/block_atlas_preview.png docs/BLOCK_CATALOG_1_8.md
-          if ! git diff --cached --quiet; then
-            echo "::error::Block catalog generation is not deterministic between identical runs."
-            git diff --cached --stat
-            exit 1
-          fi
+          sha256sum "${generated_files[@]}" > "$RUNNER_TEMP/generated-assets-second.sha256"
+          diff -u "$RUNNER_TEMP/generated-assets-first.sha256" "$RUNNER_TEMP/generated-assets-second.sha256"
 
       - name: Compile MAES external sheep model and texture
         run: python3 tools/mfmodelc.py
