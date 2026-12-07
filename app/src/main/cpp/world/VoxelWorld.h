@@ -91,7 +91,7 @@ public:
     static constexpr int kChunkSize = 16;
     static constexpr int kWorldHeight = 96;
     static constexpr int kSeaLevel = 34;
-    static constexpr std::uint32_t kCurrentGenerationVersion = 4u;
+    static constexpr std::uint32_t kCurrentGenerationVersion = 1u;
     static constexpr std::size_t kChunkVolume =
         static_cast<std::size_t>(kChunkSize * kWorldHeight * kChunkSize);
 
@@ -119,15 +119,7 @@ public:
     float LastChunkBuildMs() const noexcept {
         return lastChunkBuildMs_->load(std::memory_order_relaxed);
     }
-#ifdef MINEFADE_TEST_LEGACY_TERRAIN
-    struct LegacyTerrainSample {
-        std::uint8_t biome{0};
-        std::int32_t height{0};
-        float temperature{0.0f};
-        float humidity{0.0f};
-    };
-    LegacyTerrainSample LegacyTerrainSampleForTesting(int x, int z) const;
-#endif
+
     bool GetRayTargetBlock(const Vec3& origin, const Vec3& direction, float maxDistance,
                            Vec3* targetBlock = nullptr, BlockId* targetType = nullptr) const;
     bool BreakRay(const Vec3& origin, const Vec3& direction, float maxDistance,
@@ -201,8 +193,6 @@ private:
     static int FloorDiv(int value, int divisor);
     static int PositiveMod(int value, int divisor);
     static std::size_t Index(int x, int y, int z);
-    float Noise2D(float x, float z) const;
-    float FractalNoise2D(float x, float z, int octaves, float persistence, float lacunarity) const;
     Biome GetBiome(int x, int z) const;
     int TerrainHeight(int x, int z) const;
     Chunk MakeChunk(int chunkX, int chunkZ) const;
