@@ -685,6 +685,12 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                     boolean showHudStats = preferences.getBoolean("show_hud_stats", true);
                     NativeBridge.nativeSetGraphicsOptions(quality, renderDistance, waterWaves,
                             fieldOfView, contactShadows, lodEnabled);
+                    int fpsChoice = Math.max(0, Math.min(3, preferences.getInt("fps_limit", 1)));
+                    int targetFps = fpsChoice == 0 ? 30 : (fpsChoice == 2 ? 120 : (fpsChoice == 3 ? 0 : 60));
+                    NativeBridge.nativeSetTargetFps(targetFps);
+                    boolean surfaceParticles = preferences.getBoolean("surface_particles", true);
+                    int particleQuality = Math.max(0, Math.min(2, preferences.getInt("particle_quality", 1)));
+                    NativeBridge.nativeSetParticleOptions(surfaceParticles, particleQuality);
                     NativeBridge.nativeSetShaderOptions(
                             preferences.getBoolean("lava_animations", true),
                             preferences.getBoolean("leaf_wind", true),
