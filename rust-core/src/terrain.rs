@@ -592,12 +592,21 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
                                 y > 8 && y < height - 6 && cave_a > cave_gate && cave_b > 0.16,
                                 false,
                             )
-                        } else {
+                        } else if generation_version <= 3 {
                             let cave_gate = 0.67 + fy * 0.00055;
                             (
                                 y > 10 && y < height - 10 && cavern > 0.70 && cave_b > 0.02,
                                 y > 7 && y < height - 6 && cave_a > cave_gate && cave_b > 0.12,
                                 y > 9 && y < height - 7 && cave_a > 0.58 && cave_b > 0.34 && cavern < 0.82,
+                            )
+                        } else {
+                            // Version 4 adds broader linked chambers and thinner
+                            // winding tunnels. Versions 1–3 retain their exact masks.
+                            let cave_gate = 0.645 + fy * 0.00050;
+                            (
+                                y > 9 && y < height - 9 && cavern > 0.67 && cave_b > -0.01,
+                                y > 6 && y < height - 6 && cave_a > cave_gate && cave_b > 0.08,
+                                y > 8 && y < height - 7 && cave_a > 0.54 && cave_b > 0.28 && cavern < 0.87,
                             )
                         };
                     if broad_cavern || winding_tunnel || spaghetti_tunnel {
