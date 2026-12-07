@@ -69,14 +69,19 @@ if __name__ == "__main__":
     print("Minefade Android startup recovery and phase-2 UI checks passed.")
 
 
-def test_emulator_smoke_captures_diagnostics_and_allows_slow_startup():
+def test_emulator_smoke_launches_asynchronously_and_always_captures_diagnostics():
     workflow = (ROOT / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
-    assert "sleep 60" in workflow
+    assert "timeout 20s adb shell am start -n com.minefade.nativeengine/.MainActivity" in workflow
+    assert "am start -W" not in workflow
+    assert "for attempt in $(seq 1 30)" in workflow
+    assert "trap capture_diagnostics EXIT" in workflow
+    assert "capture_diagnostics" in workflow
     assert "sleep 15" in workflow
-    assert "for attempt in $(seq 1 20)" not in workflow
-    assert "adb logcat -d -t 12000 > dist/emulator-logcat.txt" in workflow
+    assert "adb logcat -b all -d -t 12000 > dist/emulator-logcat.txt" in workflow
+    assert "adb logcat -b crash -d > dist/emulator-crash-buffer.txt" in workflow
     assert "adb shell dumpsys activity activities > dist/emulator-activities.txt" in workflow
     assert "adb shell dumpsys meminfo com.minefade.nativeengine > dist/emulator-meminfo.txt" in workflow
+    assert "adb shell dumpsys window windows > dist/emulator-windows.txt" in workflow
     assert "ResumedActivity: ActivityRecord.*com.minefade.nativeengine/.MainActivity" in workflow
     assert "topResumedActivity=ActivityRecord.*com.minefade.nativeengine/.MainActivity" in workflow
     assert "pidof -s com.minefade.nativeengine" not in workflow
