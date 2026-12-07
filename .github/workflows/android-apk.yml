@@ -189,7 +189,7 @@ jobs:
             adb shell am force-stop com.minefade.nativeengine || true
 
             # Do not wait for the emulator compositor's fully-drawn signal.
-            # ColorBuffer errors can block 'am start -W' although ActivityManager
+            # ColorBuffer errors can block the synchronous fully-drawn wait although ActivityManager
             # may already have accepted the launch. Poll lifecycle state instead.
             timeout 20s adb shell am start -n com.minefade.nativeengine/.MainActivity > dist/emulator-start.txt 2>&1
 
