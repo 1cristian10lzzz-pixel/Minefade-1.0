@@ -159,161 +159,7 @@ const DEEP_COLD_OCEAN: u8 = 29;
 const DEEP_FROZEN_OCEAN: u8 = 30;
 const DESERT_LAKES: u8 = 31;
 
-fn sample_column_v2(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
-    if flat {
-        return MfTerrainColumn { biome: PLAINS, reserved: [0; 3], height: 3, temperature: 0.0, humidity: 0.0 };
-    }
-    let fx = x as f32;
-    let fz = z as f32;
-    let temperature = fractal_noise2d(seed, fx * 0.0028 + 217.0, fz * 0.0028 - 71.0, 3, 0.52, 2.0);
-    let humidity = fractal_noise2d(seed, fx * 0.0042 - 493.0, fz * 0.0042 + 119.0, 3, 0.54, 2.0);
-    let continental = fractal_noise2d(seed, fx * 0.0019 + 901.0, fz * 0.0019 + 401.0, 4, 0.56, 2.0);
-    let mountain_field = fractal_noise2d(seed, fx * 0.009 - 83.0, fz * 0.009 + 29.0, 3, 0.50, 2.1);
-    let river_warp = noise2d(seed, fx * 0.0022 + 173.0, fz * 0.0022 - 311.0) * 0.75;
-    let river_field = noise2d(
-        seed,
-        fx * 0.0105 + river_warp * 2.0 + 57.0,
-        fz * 0.0105 - river_warp * 2.0 - 93.0,
-    );
-
-    let biome = if continental < -0.68 {
-        if temperature > 0.50 { WARM_OCEAN }
-        else if temperature > 0.15 { LUKEWARM_OCEAN }
-        else if temperature < -0.48 { DEEP_FROZEN_OCEAN }
-        else if temperature < -0.15 { DEEP_COLD_OCEAN }
-        else { DEEP_OCEAN }
-    } else if continental < -0.50 {
-        if temperature > 0.50 { WARM_OCEAN }
-        else if temperature > 0.15 { LUKEWARM_OCEAN }
-        else if temperature < -0.30 { COLD_OCEAN }
-        else { OCEAN }
-    } else if continental > -0.30 && continental < 0.43 && river_field.abs() < 0.026 { RIVER }
-    else if continental > -0.55 && continental < -0.39 && river_field.abs() > 0.045 { BEACH }
-    else if temperature < -0.52 && mountain_field > 0.12 { ICE_SPIKES }
-    else if temperature > 0.40 && humidity < -0.16 && continental > 0.20 { DESERT_LAKES }
-    else if temperature > 0.38 && humidity < -0.14 { BADLANDS }
-    else if temperature > 0.27 && humidity > 0.42 && continental < 0.24 { JUNGLE }
-    else if temperature > 0.16 && humidity > 0.47 && continental < 0.10 { MANGROVE_SWAMP }
-    else if humidity > 0.48 && temperature > -0.12 && continental < 0.24 { SWAMP }
-    else if temperature < -0.38 && humidity > 0.28 { SNOWY_TAIGA }
-    else if temperature < -0.46 { SNOWY_PLAINS }
-    else if temperature < -0.15 && humidity > 0.42 && continental > 0.12 { OLD_GROWTH_PINE_TAIGA }
-    else if temperature < -0.15 && humidity > 0.08 { TAIGA }
-    else if temperature > 0.20 && humidity < 0.12 && mountain_field > 0.48 { WINDSWEPT_SAVANNA }
-    else if temperature > 0.28 && humidity < 0.12 && mountain_field > 0.20 { SAVANNA_PLATEAU }
-    else if temperature > 0.02 && temperature < 0.38 && humidity > 0.17 && humidity < 0.44 && mountain_field > 0.02 { CHERRY_GROVE }
-    else if continental > 0.38 && mountain_field > 0.24 && temperature > 0.10 { STONY_PEAKS }
-    else if continental > 0.38 && mountain_field > -0.10 { MOUNTAINS }
-    else if temperature > 0.34 && humidity < -0.04 { DESERT }
-    else if temperature < -0.36 { SNOW }
-    else if humidity > 0.53 { DARK_FOREST }
-    else if humidity > 0.22 { BIRCH_FOREST }
-    else if temperature > 0.20 && humidity < 0.12 { SAVANNA }
-    else if humidity > 0.08 { FOREST }
-    else if temperature > -0.05 && humidity < -0.20 && continental > -0.18 { MUSHROOM_FIELDS }
-    else { PLAINS };
-
-    let erosion = fractal_noise2d(seed, fx * 0.0075 + 31.0, fz * 0.0075 - 17.0, 3, 0.48, 2.1);
-    let peak_noise = fractal_noise2d(seed, fx * 0.017 - 83.0, fz * 0.017 + 29.0, 3, 0.56, 2.05);
-    let detail = fractal_noise2d(seed, fx * 0.061 + 151.0, fz * 0.061 - 97.0, 2, 0.36, 2.0);
-    let ridged = 1.0 - peak_noise.abs();
-    let continental_mask = ((continental + 0.18) * 1.65).clamp(0.0, 1.0);
-    let mountain_mask = ((continental - 0.13) * 2.25).clamp(0.0, 1.0);
-    let mut height = 44.0 + continental * 16.0 + erosion * 8.5
-        + continental_mask * 4.0 + mountain_mask * (ridged * 34.0 - 5.0)
-        + detail * 2.6;
-
-    if biome == DESERT || biome == SAVANNA || biome == SAVANNA_PLATEAU
-        || biome == WINDSWEPT_SAVANNA || biome == BADLANDS { height += 1.5; }
-    if biome == SNOW || biome == SNOWY_PLAINS || biome == SNOWY_TAIGA { height += 3.0; }
-    if biome == ICE_SPIKES { height += 11.0 + peak_noise.max(0.0) * 13.0; }
-    if biome == STONY_PEAKS { height += 8.0 + ridged * 7.0; }
-    if biome == SAVANNA_PLATEAU { height += 7.0 + mountain_field.max(0.0) * 5.0; }
-    if biome == WINDSWEPT_SAVANNA { height += 8.0 + ridged * 10.0; }
-    if biome == OLD_GROWTH_PINE_TAIGA { height += 2.0 + ridged * 2.0; }
-    if biome == SNOWY_PLAINS { height = 42.0 + erosion * 3.0 + detail * 1.0; }
-    if biome == SNOWY_TAIGA { height += 1.5 + detail.abs() * 1.5; }
-    if biome == DESERT_LAKES { height = 31.0 + erosion * 1.2 + detail * 0.5; }
-    if biome == BADLANDS { height = 48.0 + continental * 5.0 + erosion.abs() * 4.0 + detail * 1.3; }
-    if biome == MUSHROOM_FIELDS { height = 42.0 + erosion * 2.2 + detail * 1.1; }
-    if biome == SWAMP || biome == MANGROVE_SWAMP { height = 33.4 + erosion * 1.9 + detail * 0.7; }
-    if biome == BEACH { height = 29.0 + erosion * 1.0 + detail * 0.45; }
-    if biome == RIVER { height = 30.2 + erosion * 1.1 + detail * 0.45; }
-    if biome == OCEAN || biome == WARM_OCEAN || biome == LUKEWARM_OCEAN
-        || biome == COLD_OCEAN || biome == DEEP_OCEAN
-        || biome == DEEP_COLD_OCEAN || biome == DEEP_FROZEN_OCEAN {
-        let depth_bias = if biome == DEEP_OCEAN || biome == DEEP_COLD_OCEAN
-            || biome == DEEP_FROZEN_OCEAN { -5.0 } else { 0.0 };
-        height = 22.5 + continental * 4.5 + erosion * 1.8 + depth_bias;
-    }
-
-    MfTerrainColumn {
-        biome,
-        reserved: [0; 3],
-        height: (height.round() as i32).clamp(5, WORLD_HEIGHT as i32 - 7),
-        temperature,
-        humidity,
-    }
-}
-
 fn sample_column_v1(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
-    if flat {
-        return MfTerrainColumn { biome: PLAINS, reserved: [0; 3], height: 3, temperature: 0.0, humidity: 0.0 };
-    }
-    let fx = x as f32;
-    let fz = z as f32;
-    let temperature = fractal_noise2d(seed, fx * 0.0028 + 217.0, fz * 0.0028 - 71.0, 3, 0.52, 2.0);
-    let humidity = fractal_noise2d(seed, fx * 0.0042 - 493.0, fz * 0.0042 + 119.0, 3, 0.54, 2.0);
-    let continental = fractal_noise2d(seed, fx * 0.0019 + 901.0, fz * 0.0019 + 401.0, 4, 0.56, 2.0);
-    let mountain_field = fractal_noise2d(seed, fx * 0.009 - 83.0, fz * 0.009 + 29.0, 3, 0.50, 2.1);
-    let river_warp = noise2d(seed, fx * 0.0022 + 173.0, fz * 0.0022 - 311.0) * 0.75;
-    let river_field = noise2d(seed, fx * 0.0105 + river_warp * 2.0 + 57.0,
-        fz * 0.0105 - river_warp * 2.0 - 93.0);
-    let biome = if continental < -0.50 { OCEAN }
-    else if continental > -0.30 && continental < 0.43 && river_field.abs() < 0.026 { RIVER }
-    else if continental > -0.55 && continental < -0.39 && river_field.abs() > 0.045 { BEACH }
-    else if temperature < -0.52 && mountain_field > 0.12 { ICE_SPIKES }
-    else if temperature > 0.38 && humidity < -0.14 { BADLANDS }
-    else if temperature > 0.27 && humidity > 0.42 && continental < 0.24 { JUNGLE }
-    else if temperature > 0.16 && humidity > 0.47 && continental < 0.10 { MANGROVE_SWAMP }
-    else if humidity > 0.48 && temperature > -0.12 && continental < 0.24 { SWAMP }
-    else if temperature < -0.15 && humidity > 0.08 { TAIGA }
-    else if temperature > 0.02 && temperature < 0.38 && humidity > 0.17 && humidity < 0.44 && mountain_field > 0.02 { CHERRY_GROVE }
-    else if continental > 0.38 && mountain_field > 0.24 && temperature > 0.10 { STONY_PEAKS }
-    else if continental > 0.38 && mountain_field > -0.10 { MOUNTAINS }
-    else if temperature > 0.34 && humidity < -0.04 { DESERT }
-    else if temperature < -0.36 { SNOW }
-    else if humidity > 0.53 { DARK_FOREST }
-    else if humidity > 0.22 { BIRCH_FOREST }
-    else if temperature > 0.20 && humidity < 0.12 { SAVANNA }
-    else if humidity > 0.08 { FOREST }
-    else if temperature > -0.05 && humidity < -0.20 && continental > -0.18 { MUSHROOM_FIELDS }
-    else { PLAINS };
-    let erosion = fractal_noise2d(seed, fx * 0.0075 + 31.0, fz * 0.0075 - 17.0, 3, 0.48, 2.1);
-    let peak_noise = fractal_noise2d(seed, fx * 0.017 - 83.0, fz * 0.017 + 29.0, 3, 0.56, 2.05);
-    let detail = fractal_noise2d(seed, fx * 0.061 + 151.0, fz * 0.061 - 97.0, 2, 0.36, 2.0);
-    let ridged = 1.0 - peak_noise.abs();
-    let continental_mask = ((continental + 0.18) * 1.65).clamp(0.0, 1.0);
-    let mountain_mask = ((continental - 0.13) * 2.25).clamp(0.0, 1.0);
-    let mut height = 44.0 + continental * 16.0 + erosion * 8.5
-        + continental_mask * 4.0 + mountain_mask * (ridged * 34.0 - 5.0)
-        + detail * 2.6;
-    if biome == DESERT || biome == SAVANNA || biome == BADLANDS { height += 1.5; }
-    if biome == SNOW { height += 3.0; }
-    if biome == ICE_SPIKES { height += 11.0 + peak_noise.max(0.0) * 13.0; }
-    if biome == STONY_PEAKS { height += 8.0 + ridged * 7.0; }
-    if biome == BADLANDS { height = 48.0 + continental * 5.0 + erosion.abs() * 4.0 + detail * 1.3; }
-    if biome == MUSHROOM_FIELDS { height = 42.0 + erosion * 2.2 + detail * 1.1; }
-    if biome == SWAMP || biome == MANGROVE_SWAMP { height = 33.4 + erosion * 1.9 + detail * 0.7; }
-    if biome == BEACH { height = 29.0 + erosion * 1.0 + detail * 0.45; }
-    if biome == RIVER { height = 30.2 + erosion * 1.1 + detail * 0.45; }
-    if biome == OCEAN { height = 22.5 + continental * 4.5 + erosion * 1.8; }
-    MfTerrainColumn { biome, reserved: [0; 3],
-        height: (height.round() as i32).clamp(5, WORLD_HEIGHT as i32 - 7),
-        temperature, humidity }
-}
-
-fn sample_column_v3(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
     if flat {
         return MfTerrainColumn { biome: PLAINS, reserved: [0; 3], height: 3, temperature: 0.0, humidity: 0.0 };
     }
@@ -421,23 +267,17 @@ fn sample_column_v3(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
     }
 }
 
-fn sample_column_for_version(seed: u32, x: i32, z: i32, flat: bool, generation_version: u32) -> MfTerrainColumn {
-    if generation_version <= 1 { sample_column_v1(seed, x, z, flat) }
-    else if generation_version <= 3 { sample_column_v2(seed, x, z, flat) }
-    else { sample_column_v3(seed, x, z, flat) }
-}
-
 fn sample_column(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
-    sample_column_for_version(seed, x, z, flat, 2)
+    sample_column_v1(seed, x, z, flat)
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn minefade_terrain_sample_column(
-    seed: u32, x: i32, z: i32, generation_version: u32,
+    seed: u32, x: i32, z: i32, _reserved_generation_version: u32,
     flat_world: u8, output: *mut MfTerrainColumn,
 ) -> u8 {
     let Some(output) = (unsafe { output.as_mut() }) else { return 0 };
-    *output = sample_column_for_version(seed, x, z, flat_world != 0, generation_version);
+    *output = sample_column(seed, x, z, flat_world != 0);
     1
 }
 
@@ -446,7 +286,7 @@ pub unsafe extern "C" fn minefade_terrain_generate_chunk(
     seed: u32,
     chunk_x: i32,
     chunk_z: i32,
-    generation_version: u32,
+    _reserved_generation_version: u32,
     flat_world: u8,
     columns: *mut MfTerrainColumn,
     column_capacity: u32,
@@ -468,7 +308,7 @@ pub unsafe extern "C" fn minefade_terrain_generate_chunk(
             for x in 0..CHUNK_SIZE {
                 let Some(world_x) = base_x.checked_add(x as i32) else { return 0 };
                 let Some(world_z) = base_z.checked_add(z as i32) else { return 0 };
-                output[z * CHUNK_SIZE + x] = sample_column_for_version(seed, world_x, world_z, true, generation_version);
+                output[z * CHUNK_SIZE + x] = sample_column(seed, world_x, world_z, true);
             }
         }
         return 1;
@@ -480,7 +320,7 @@ pub unsafe extern "C" fn minefade_terrain_generate_chunk(
             let index = z * CHUNK_SIZE + x;
             let Some(world_x) = base_x.checked_add(x as i32) else { return 0 };
             let Some(world_z) = base_z.checked_add(z as i32) else { return 0 };
-            let column = sample_column_for_version(seed, world_x, world_z, false, generation_version);
+            let column = sample_column(seed, world_x, world_z, false);
             output[index] = column;
             let noise = &mut noise_output[index];
             noise.cave_climate = noise2d(seed, world_x as f32 * 0.013 + 49.0, world_z as f32 * 0.013 - 83.0);
@@ -515,7 +355,7 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
     seed: u32,
     chunk_x: i32,
     chunk_z: i32,
-    generation_version: u32,
+    _reserved_generation_version: u32,
     columns: *const MfTerrainColumn,
     column_capacity: u32,
     noise_columns: *const MfTerrainNoiseColumn,
@@ -584,31 +424,14 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
                     let cave_a = noise.cave_a[y as usize];
                     let cave_b = noise.cave_b[y as usize];
                     let cavern = noise.cavern[y as usize];
-                    let (broad_cavern, winding_tunnel, spaghetti_tunnel) =
-                        if generation_version <= 1 {
-                            let cave_gate = 0.70 + fy * 0.0007;
-                            (
-                                y > 14 && y < height - 10 && cavern > 0.73 && cave_b > 0.05,
-                                y > 8 && y < height - 6 && cave_a > cave_gate && cave_b > 0.16,
-                                false,
-                            )
-                        } else if generation_version <= 3 {
-                            let cave_gate = 0.67 + fy * 0.00055;
-                            (
-                                y > 10 && y < height - 10 && cavern > 0.70 && cave_b > 0.02,
-                                y > 7 && y < height - 6 && cave_a > cave_gate && cave_b > 0.12,
-                                y > 9 && y < height - 7 && cave_a > 0.58 && cave_b > 0.34 && cavern < 0.82,
-                            )
-                        } else {
-                            // Version 4 adds broader linked chambers and thinner
-                            // winding tunnels. Versions 1–3 retain their exact masks.
-                            let cave_gate = 0.645 + fy * 0.00050;
-                            (
-                                y > 9 && y < height - 9 && cavern > 0.67 && cave_b > -0.01,
-                                y > 6 && y < height - 6 && cave_a > cave_gate && cave_b > 0.08,
-                                y > 8 && y < height - 7 && cave_a > 0.54 && cave_b > 0.28 && cavern < 0.87,
-                            )
-                        };
+                    // Unified terrain V1: connected caverns plus narrow winding tunnels.
+                    let cave_gate = 0.645 + fy * 0.00050;
+                    let broad_cavern =
+                        y > 9 && y < height - 9 && cavern > 0.67 && cave_b > -0.01;
+                    let winding_tunnel =
+                        y > 6 && y < height - 6 && cave_a > cave_gate && cave_b > 0.08;
+                    let spaghetti_tunnel =
+                        y > 8 && y < height - 7 && cave_a > 0.54 && cave_b > 0.28 && cavern < 0.87;
                     if broad_cavern || winding_tunnel || spaghetti_tunnel {
                         block = 0;
                         let cave_climate = noise.cave_climate;
@@ -956,27 +779,28 @@ mod tests {
     }
 
     #[test]
-    fn generation_v4_is_deterministic_and_preserves_v3_samples() {
-        let mut changed = 0usize;
+    fn unified_generation_v1_is_deterministic_bounded_and_version_independent() {
         for seed in [1u32, 42, 0x4d464445, 0x12345678] {
             for (x, z) in [(-512, -256), (-17, 33), (0, 0), (128, 512), (901, -733)] {
-                let old_a = sample_column_for_version(seed, x, z, false, 3);
-                let old_b = sample_column_for_version(seed, x, z, false, 3);
-                let new_a = sample_column_for_version(seed, x, z, false, 4);
-                let new_b = sample_column_for_version(seed, x, z, false, 4);
-                assert_eq!(old_a, old_b);
-                assert_eq!(new_a, new_b);
-                assert!((5..=(WORLD_HEIGHT as i32 - 7)).contains(&new_a.height));
-                assert!(new_a.temperature.is_finite() && new_a.humidity.is_finite());
-                if old_a != new_a { changed += 1; }
+                let expected = sample_column(seed, x, z, false);
+                assert_eq!(expected, sample_column(seed, x, z, false));
+                assert!((5..=(WORLD_HEIGHT as i32 - 7)).contains(&expected.height));
+                assert!(expected.temperature.is_finite() && expected.humidity.is_finite());
+                let mut samples = [MfTerrainColumn::default(); 4];
+                for (slot, metadata) in samples.iter_mut().zip([1u32, 2, 3, 4]) {
+                    assert_eq!(unsafe {
+                        minefade_terrain_sample_column(seed, x, z, metadata, 0, slot)
+                    }, 1);
+                }
+                assert!(samples.iter().all(|sample| *sample == expected),
+                    "save metadata must not select a different terrain algorithm");
             }
         }
-        assert!(changed > 0, "version 4 must not silently reuse the version-3 generator");
-        assert_eq!(
-            sample_column_for_version(42, -500, 900, true, 4),
-            sample_column_for_version(42, -500, 900, true, 3),
-            "flat worlds keep their established profile"
-        );
+        let flat = sample_column(42, -500, 900, true);
+        assert_eq!(flat.biome, PLAINS);
+        assert_eq!(flat.height, 3);
+        assert_eq!(flat.temperature, 0.0);
+        assert_eq!(flat.humidity, 0.0);
     }
 
     #[test]
