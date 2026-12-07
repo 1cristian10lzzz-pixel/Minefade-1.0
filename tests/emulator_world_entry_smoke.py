@@ -9,6 +9,8 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path("dist")
 TREE = ROOT / "emulator-ui.xml"
+GAMEPLAY_READY = "Minefade: partida lista"
+GAMEPLAY_ERROR = "Minefade: error al cargar la partida"
 
 
 def adb(*args: str, timeout: int = 30, check: bool = True) -> str:
@@ -41,8 +43,19 @@ def hierarchy():
     return ET.parse(TREE).getroot()
 
 
+def labels_from_root(root):
+    """Return both visible text and accessibility labels from the UI hierarchy."""
+    labels = []
+    for node in root.iter("node"):
+        for attribute in ("text", "content-desc"):
+            value = node.attrib.get(attribute, "").strip()
+            if value and value not in labels:
+                labels.append(value)
+    return labels
+
+
 def labels_now():
-    return [node.attrib.get("text", "").strip() for node in hierarchy().iter("node")]
+    return labels_from_root(hierarchy())
 
 
 def bounds_center(node):
@@ -52,21 +65,42 @@ def bounds_center(node):
     return ((numbers[0] + numbers[2]) // 2, (numbers[1] + numbers[3]) // 2)
 
 
+def clickable_target_center(root, target: str):
+    """Find a text/content-description node, then climb to its clickable parent."""
+    parents = {child: parent for parent in root.iter() for child in list(parent)}
+    for node in root.iter("node"):
+        text = node.attrib.get("text", "").strip()
+        description = node.attrib.get("content-desc", "").strip()
+        if text != target and description != target:
+            continue
+        candidate = node
+        while candidate is not None:
+            if candidate.attrib.get("clickable") == "true":
+                center = bounds_center(candidate)
+                if center is not None:
+                    return center
+            candidate = parents.get(candidate)
+        center = bounds_center(node)
+        if center is not None:
+            return center
+    return None
+
+
 def tap_text(target: str, timeout: int = 35):
     deadline = time.monotonic() + timeout
+    last_error = ""
     while time.monotonic() < deadline:
         try:
-            for node in hierarchy().iter("node"):
-                if node.attrib.get("text", "").strip() == target and node.attrib.get("clickable") == "true":
-                    center = bounds_center(node)
-                    if center:
-                        adb("shell", "input", "tap", str(center[0]), str(center[1]))
-                        time.sleep(1.2)
-                        return
-        except Exception:
-            pass
+            root = hierarchy()
+            center = clickable_target_center(root, target)
+            if center is not None:
+                adb("shell", "input", "tap", str(center[0]), str(center[1]))
+                time.sleep(1.2)
+                return
+        except Exception as error:
+            last_error = str(error)
         time.sleep(1.5)
-    fail(f"Could not find clickable Android UI text: {target}")
+    fail(f"Could not find a clickable view for Android UI text: {target}. {last_error}")
 
 
 def tap_first_edit_text(timeout: int = 30):
@@ -102,6 +136,8 @@ def wait_for_gameplay(stage: str, timeout: int = 120) -> str:
             last_state = " | ".join(label for label in labels if label)[:1600]
             if not adb("shell", "pidof", "com.minefade.nativeengine", check=False).strip():
                 fail(f"Minefade process exited during {stage}. Last UI state: {last_state}")
+            if GAMEPLAY_ERROR in labels:
+                fail(f"Minefade native engine rejected the world during {stage}: {last_state}")
             error = next((token for token in error_tokens if any(token in label for label in labels)), None)
             if error:
                 fail(f"Minefade reported an engine error during {stage}: {last_state}")
@@ -110,14 +146,16 @@ def wait_for_gameplay(stage: str, timeout: int = 120) -> str:
             if "MUNDOS" in labels and "JUGAR" in labels:
                 fail(f"Minefade returned to the world list instead of gameplay during {stage}: {last_state}")
             loading = any(token in label for label in labels for token in loading_tokens)
-            if not loading and "CREAR Y JUGAR" not in labels:
-                return last_state
+            if GAMEPLAY_READY in labels and not loading:
+                logcat = adb("logcat", "-d", "-t", "8000", check=False)
+                if "WORLD_ENTRY_READY" in logcat:
+                    return last_state
         except SystemExit:
             raise
         except Exception as error:
             last_state = str(error)
         time.sleep(4)
-    fail(f"Timed out during {stage}. Last UI state: {last_state}")
+    fail(f"Timed out waiting for the native world-ready signal during {stage}. Last UI state: {last_state}")
 
 
 def wait_for_menu(timeout: int = 45):

@@ -1,3 +1,12 @@
+## Minefade 1.1.0 — terreno Rust unificado y validación de entrada a mundos
+
+- Se conserva Rust como única ruta de generación de terreno V1: muestreo de biomas/altura, ruido de cuevas y minerales, construcción de bloques, vegetación y estructuras se ejecutan por etapas mediante la ABI nativa.
+- Se mantienen los formatos de guardado MFVOX001, MFVOX002, MFVOX003 y MFVOX004. Los bloques ya guardados se cargan sin regenerarlos; los mundos MFVOX004 con metadata de generación 1–4 siguen siendo aceptados y los chunks que falten se generan con el algoritmo actual V1.
+- La CI comprueba ahora la compatibilidad del generador unificado, la lectura de guardados anteriores y la continuidad de coordenadas negativas/bordes en las pruebas Rust/C++.
+- Se corrige el smoke test de mundos: los textos de controles anidados se resuelven hasta su contenedor pulsable, y la prueba no declara éxito hasta recibir la señal accesible de partida lista emitida tras inicializar el motor nativo.
+- Se añade una comprobación de ciclo completo en emulador: crear mundo, entrar, volver a través del guardado confirmado y reabrir la misma partida.
+- Android versionCode 48 / versionName 1.1.0. La compilación y las pruebas físicas siguen siendo obligatorias antes de declarar la versión estable.
+
 ## Minefade 1.0.6 — render distance and streaming controls
 
 - Added pause-menu controls to adjust render distance from 2 to 16 chunks.

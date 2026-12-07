@@ -139,10 +139,10 @@ def test_player_avatar_front_axis_matches_camera_forward_and_three_camera_modes_
 def test_surface_caves_keep_a_deep_roof_and_do_not_create_huge_exposed_voids():
     world = (CPP / "world/VoxelWorld.cpp").read_text(encoding="utf-8")
     assert "minefade_terrain_build_chunk(" in world
-    assert "let cave_gate = 0.67 + fy * 0.00055" in RUST_TERRAIN
-    assert "y > 10 && y < height - 10 && cavern > 0.70" in RUST_TERRAIN
-    assert "y > 7 && y < height - 6 && cave_a > cave_gate" in RUST_TERRAIN
-    assert "y > 9 && y < height - 7 && cave_a > 0.58" in RUST_TERRAIN
+    assert "let cave_gate = 0.645 + fy * 0.00050" in RUST_TERRAIN
+    assert "y > 9 && y < height - 9 && cavern > 0.67 && cave_b > -0.01" in RUST_TERRAIN
+    assert "y > 6 && y < height - 6 && cave_a > cave_gate && cave_b > 0.08" in RUST_TERRAIN
+    assert "y > 8 && y < height - 7 && cave_a > 0.54 && cave_b > 0.28 && cavern < 0.87" in RUST_TERRAIN
     assert "noise.ore[y as usize]" in RUST_TERRAIN
 
 

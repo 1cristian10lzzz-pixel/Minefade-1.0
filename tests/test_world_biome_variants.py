@@ -69,14 +69,16 @@ def test_legacy_world_generator_version_one_is_preserved_for_future_chunks():
     assert "else { sample_column_v3(seed, x, z, flat) }" in TERRAIN
 
 
-def test_generator_v3_places_new_landmarks_without_changing_v1_v2_sampling():
-    assert "generationVersion_ >= 3u" in WORLD_CPP
+def test_unified_v1_keeps_seeded_biome_landmarks_without_generator_dispatch():
+    assert "if (generateStructures_ && !flatWorld_)" in WORLD_CPP
     assert "landmarkHash(0x544f5745u)" in WORLD_CPP
     assert "landmarkHash(0x57454c4cu)" in WORLD_CPP
     assert "landmarkHash(0x534e4f57u)" in WORLD_CPP
     assert "validSite(5, 11, 5, 11)" in WORLD_CPP
-    assert "kCurrentGenerationVersion = 4u" in WORLD_H
-    assert "sample_column_v1" in TERRAIN and "sample_column_v2" in TERRAIN
+    assert "fn minefade_terrain_place_structures(" in TERRAIN
+    assert "structure_stage_places_seeded_ruins_and_mod_snapshot_blocks" in TERRAIN
+    landmarks = WORLD_CPP[WORLD_CPP.index("Unified terrain V1 adds deterministic biome landmarks"):]
+    assert "generationVersion_" not in landmarks
 
 
 def test_cpp_smoke_tests_pass_saved_generator_versions_to_rust_ffi():

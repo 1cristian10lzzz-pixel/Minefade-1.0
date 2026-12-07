@@ -342,19 +342,27 @@ def test_terrain_noise_biomes_height_and_cave_fields_are_generated_in_rust_batch
     assert "rust-core/src/terrain.rs" in cmake
 
 
-def test_rust_terrain_migration_preserves_seed_and_flat_world_contract():
+def test_rust_terrain_migration_preserves_seed_flat_world_and_old_save_contracts():
     rust = (ROOT / "rust-core/src/terrain.rs").read_text(encoding="utf-8")
     world = (CPP / "world/VoxelWorld.cpp").read_text(encoding="utf-8")
-    tests = (ROOT / "rust-core/src/terrain.rs").read_text(encoding="utf-8")
+    header = (CPP / "world/VoxelWorld.h").read_text(encoding="utf-8")
+    smoke = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
+    run_tests = (ROOT / "tests/run-world-tests.sh").read_text(encoding="utf-8")
     assert "0x9e37_79b9" in rust and "0x85eb_ca6b" in rust
     assert "flat_world" in rust and "height: 3" in rust
     assert "chunk_x.checked_mul(CHUNK_SIZE as i32)" in rust
     assert "chunk_z.checked_mul(CHUNK_SIZE as i32)" in rust
-    assert "terrain_sampling_is_seeded_stable_and_bounded" in tests
-    assert "chunk_batch_matches_single_column_at_negative_and_positive_edges" in tests
-    assert "LegacyTerrainSampleForTesting" in world
-    assert "terrainParityCases" in (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
-    assert "MINEFADE_TEST_LEGACY_TERRAIN=1" in (ROOT / "tests/run-world-tests.sh").read_text(encoding="utf-8")
+    assert "terrain_sampling_is_seeded_stable_and_bounded" in rust
+    assert "chunk_batch_matches_single_column_at_negative_and_positive_edges" in rust
+    assert "unified_generation_v1_is_deterministic_bounded_and_version_independent" in rust
+    assert "kCurrentGenerationVersion = 1u" in header
+    assert "minefade_terrain_generate_chunk(" in world
+    assert "minefade_terrain_build_chunk(" in world
+    assert "if (!rustTerrainReady || !rustBuildReady)" in world
+    assert "loadedGenerationVersion>4u" in world
+    assert "generationVersion_=kCurrentGenerationVersion" in world
     assert "MFVOX003" in world and "MFVOX004" in world
-    assert "loadedGenerationVersion" in world
-    assert "GenerationVersion()" in (ROOT / "app/src/main/cpp/world/VoxelWorld.h").read_text(encoding="utf-8")
+    assert "legacyV3Loaded.Load(v3Path" in smoke
+    assert "oldV4Loaded.Load(oldV4Path" in smoke
+    assert "MINEFADE_TEST_LEGACY_TERRAIN" not in run_tests
+    assert "GenerationVersion()" in header

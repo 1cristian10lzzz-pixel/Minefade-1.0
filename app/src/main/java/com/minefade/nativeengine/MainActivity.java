@@ -3,8 +3,6 @@ package com.minefade.nativeengine;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
-import android.app.ActivityManager;
-import android.app.ApplicationExitInfo;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
@@ -13,7 +11,6 @@ import android.app.AlertDialog;
 import android.text.InputType;
 import android.widget.EditText;
 import android.os.Bundle;
-import android.os.Build;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -201,7 +198,6 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        logPreviousProcessExit();
         logPreviousProcessExit();
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -416,6 +412,11 @@ public final class MainActivity extends Activity {
                     @Override public void onEngineReady() {
                         updateLoadingProgress("Mundo listo", 3, 3);
                         engineReady = true;
+                        if (gameContainer != null) {
+                            gameContainer.setContentDescription("Minefade: partida lista");
+                            gameContainer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+                        }
+                        android.util.Log.i("MinefadeWorldEntry", "WORLD_ENTRY_READY");
                         mainHandler.removeCallbacks(engineTimeout);
                         mainHandler.postDelayed(exitPoll, 200L);
                         mainHandler.removeCallbacks(progressionRefresh);
@@ -441,10 +442,17 @@ public final class MainActivity extends Activity {
 
                     @Override public void onEngineError(String message) {
                         engineReady = false;
+                        if (gameContainer != null) {
+                            gameContainer.setContentDescription("Minefade: error al cargar la partida");
+                            gameContainer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+                        }
+                        android.util.Log.e("MinefadeWorldEntry", "WORLD_ENTRY_ERROR: " + message);
                         showEngineError("No se pudo iniciar el mundo.", message);
                     }
                 });
         gameContainer = new FrameLayout(this);
+        gameContainer.setContentDescription("Minefade: cargando partida");
+        gameContainer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         gameContainer.addView(surfaceView, new FrameLayout.LayoutParams(-1, -1));
         // Compact icon-only chat entry: keep the real command dialog available
         // without the oversized text banner covering the world view.
