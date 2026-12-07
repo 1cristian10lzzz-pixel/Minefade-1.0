@@ -184,26 +184,26 @@ jobs:
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee dist/signature-verification.txt
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$APK" > dist/apk-badging.txt
           grep -q "package: name='com.minefade.nativeengine'" dist/apk-badging.txt
-          grep -q "versionCode='46'" dist/apk-badging.txt
-          grep -q "versionName='1.0.8'" dist/apk-badging.txt
+          grep -q "versionCode='47'" dist/apk-badging.txt
+          grep -q "versionName='1.0.9'" dist/apk-badging.txt
           if [[ "$BUILD_KIND" == "release" ]] && grep -q "application-debuggable" dist/apk-badging.txt; then
             echo "::error::Release APK is marked debuggable."
             exit 1
           fi
           echo "$BUILD_KIND" > dist/build-type.txt
           if [[ "$BUILD_KIND" == "release" ]]; then
-            cp "$APK" dist/Minefade-1.0.8-release.apk
-            sha256sum dist/Minefade-1.0.8-release.apk > dist/SHA256SUMS.txt
+            cp "$APK" dist/Minefade-1.0.9-release.apk
+            sha256sum dist/Minefade-1.0.9-release.apk > dist/SHA256SUMS.txt
           else
-            cp "$APK" dist/Minefade-1.0.8-validation.apk
-            sha256sum dist/Minefade-1.0.8-validation.apk > dist/SHA256SUMS.txt
+            cp "$APK" dist/Minefade-1.0.9-validation.apk
+            sha256sum dist/Minefade-1.0.9-validation.apk > dist/SHA256SUMS.txt
           fi
 
       - name: Upload signed Release APK artifact only
         if: startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.0.8-SIGNED-RELEASE
+          name: Minefade-1.0.9-SIGNED-RELEASE
           path: dist/*
           if-no-files-found: error
           retention-days: 90
@@ -247,9 +247,9 @@ jobs:
         if: success() && !startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.0.8-VALIDATED-APK
+          name: Minefade-1.0.9-VALIDATED-APK
           path: |
-            dist/Minefade-1.0.8-validation.apk
+            dist/Minefade-1.0.9-validation.apk
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
             dist/apk-badging.txt
@@ -260,7 +260,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Minefade-1.0.8-emulator-diagnostics
+          name: Minefade-1.0.9-emulator-diagnostics
           path: dist/emulator-*.txt
           if-no-files-found: warn
           retention-days: 14
@@ -276,27 +276,29 @@ jobs:
       - name: Download signed APK
         uses: actions/download-artifact@v7
         with:
-          name: Minefade-1.0.8-SIGNED-RELEASE
+          name: Minefade-1.0.9-SIGNED-RELEASE
           path: dist
 
       - name: Create draft release
         uses: softprops/action-gh-release@v3
         with:
-          name: Minefade 1.0.8
-          tag_name: v1.0.8
+          name: Minefade 1.0.9
+          tag_name: v1.0.9
           target_commitish: ${{ github.sha }}
           draft: true
           prerelease: true
           files: |
-            dist/Minefade-1.0.8-release.apk
+            dist/Minefade-1.0.9-release.apk
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
           body: |
-            Minefade 1.0.8 — recuperación de inicio de mundos, carga inicial más ligera y diagnóstico Android.
+            Minefade 1.0.9 — partículas por material, FPS ajustables, clima y terreno v4.
 
             Application ID: com.minefade.nativeengine
-            versionCode: 46
-            versionName: 1.0.8
+            versionCode: 47
+            versionName: 1.0.9
             ABI: arm64-v8a + armeabi-v7a
+            Nuevas opciones: límite FPS 30/60/120/ilimitado; partículas de superficie ajustables.
+            El generador v4 solo afecta chunks no generados; bloques guardados permanecen intactos.
 
             APK Release verificada por apksigner. Mantén la misma clave privada para las próximas actualizaciones. La publicación permanece como borrador hasta completar la validación física de instalación, arranque y guardado.
