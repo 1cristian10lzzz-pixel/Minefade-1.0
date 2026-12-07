@@ -50,6 +50,14 @@
 
 **Cierre de fase:** tests geométricos sin caras incorrectas; cero resultados obsoletos publicados; recuperación tras interrupciones; sesiones largas sin crecimiento no acotado; métricas p50/p95/p99 comparadas con baseline en Mali y Adreno.
 
+
+### Optimización adicional aplicada en Minefade 1.0.2
+
+- La creación de `SoundEffects` se difiere 350 ms después de mostrar el menú inicial. Si el jugador toca un control antes, el audio se inicializa bajo demanda; el inicio del mundo usa el mismo objeto cuando está disponible.
+- El audio es opcional: si el backend de sonido no puede crearse, el menú y la partida continúan sin audio en vez de bloquear el arranque.
+- `MinefadeSurfaceView` ya admite un `SoundEffects` nulo, por lo que no se cambia el contrato nativo, los datos de los mundos ni el formato MFVOX.
+- Esta optimización reduce trabajo inicial potencial, pero su impacto debe medirse en dispositivos Android físicos; no se declara cerrada la fase 2.
+
 ## Fase 3 — Mundo, jugabilidad, contenido y multijugador (P1/P2)
 
 ### Primer cimiento añadido en esta actualización

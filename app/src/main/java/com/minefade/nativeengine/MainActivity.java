@@ -146,13 +146,15 @@ public final class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(0xff211a16);
         setContentView(root);
-        soundEffects = new SoundEffects(this);
         worldManager = new WorldManager(this);
         lanMultiplayer = new LanMultiplayerService(this);
 
         // Deliberately do not touch NativeBridge here. The menu must still work
         // if the native library is missing on a device or an ABI is unsupported.
         showHome();
+        // Audio assets and enabled-mod overrides are optional. Let the home
+        // screen become visible first; gameplay can request audio immediately.
+        root.postDelayed(() -> ensureSoundEffects(), 350L);
     }
 
     private void applyImmersiveMode() {
@@ -242,8 +244,22 @@ public final class MainActivity extends Activity {
         applyImmersiveMode();
     }
 
+    private SoundEffects ensureSoundEffects() {
+        if (soundEffects != null || isFinishing()) return soundEffects;
+        try {
+            soundEffects = new SoundEffects(getApplicationContext());
+        } catch (RuntimeException error) {
+            // Sound is optional: a broken or unavailable audio backend must not
+            // prevent the menu or world from opening.
+            android.util.Log.w("MinefadeAudio",
+                    "Optional audio could not be initialized; continuing without sound.", error);
+        }
+        return soundEffects;
+    }
+
     private void playMenuClick() {
-        if (soundEffects != null) soundEffects.playMenuClick();
+        SoundEffects effects = ensureSoundEffects();
+        if (effects != null) effects.playMenuClick();
     }
 
     private void startGame() {
@@ -266,7 +282,8 @@ public final class MainActivity extends Activity {
     }
 
     private void startGame(boolean multiplayer, int playerSlot, WorldManager.WorldInfo world) {
-        if (soundEffects != null) soundEffects.reloadModSoundOverrides();
+        SoundEffects effects = ensureSoundEffects();
+        if (effects != null) effects.reloadModSoundOverrides();
         mainHandler.removeCallbacks(progressionRefresh);
         mainHandler.removeCallbacks(engineTimeout);
         mainHandler.removeCallbacks(exitPoll);
@@ -314,7 +331,7 @@ public final class MainActivity extends Activity {
         int difficulty = world == null ? 2 : world.difficulty;
         boolean generateStructures = world == null || world.generateStructures;
         String modsPath = new java.io.File(getFilesDir(), "mods").getAbsolutePath();
-        surfaceView = new MinefadeSurfaceView(this, soundEffects,
+        surfaceView = new MinefadeSurfaceView(this, effects,
                 getResources().getDisplayMetrics().density,
                 multiplayer, requestedPlayerSlot, worldPath, modsPath, worldSeed,
                 gameMode, allowCheats, starterChest, flatWorld, difficulty, generateStructures,

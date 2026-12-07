@@ -87,3 +87,24 @@ def test_emulator_smoke_launches_asynchronously_and_always_captures_diagnostics(
     assert "pidof -s com.minefade.nativeengine" not in workflow
     assert "Upload emulator diagnostics" in workflow
     assert "if: always()" in workflow
+
+
+def test_optional_audio_initialization_is_deferred_until_after_home_is_shown():
+    on_create = MAIN[MAIN.index("protected void onCreate"):MAIN.index("private void applyImmersiveMode")]
+    assert "new SoundEffects(this)" not in on_create
+    assert "showHome();" in on_create
+    assert "root.postDelayed(() -> ensureSoundEffects(), 350L);" in on_create
+
+    start = MAIN.index("private SoundEffects ensureSoundEffects()")
+    end = MAIN.index("private void startGame()", start)
+    helper_and_menu = MAIN[start:end]
+    assert "new SoundEffects(getApplicationContext())" in helper_and_menu
+    assert "catch (RuntimeException error)" in helper_and_menu
+    assert "SoundEffects effects = ensureSoundEffects();" in helper_and_menu
+    assert "effects.playMenuClick();" in helper_and_menu
+
+    game_start = MAIN.index("private void startGame(boolean multiplayer, int playerSlot, WorldManager.WorldInfo world)")
+    game_end = MAIN.index("private void showFallbackTouchControls()", game_start)
+    game_flow = MAIN[game_start:game_end]
+    assert "SoundEffects effects = ensureSoundEffects();" in game_flow
+    assert "new MinefadeSurfaceView(this, effects," in game_flow

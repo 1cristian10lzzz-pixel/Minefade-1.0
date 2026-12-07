@@ -82,17 +82,17 @@ jobs:
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee dist/signature-verification.txt
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$APK" > dist/apk-badging.txt
           grep -q "package: name='com.minefade.nativeengine'" dist/apk-badging.txt
-          grep -q "versionCode='39'" dist/apk-badging.txt
-          grep -q "versionName='1.0.1'" dist/apk-badging.txt
-          cp "$APK" dist/Minefade-1.0.1.apk
-          sha256sum dist/Minefade-1.0.1.apk > dist/SHA256SUMS.txt
+          grep -q "versionCode='40'" dist/apk-badging.txt
+          grep -q "versionName='1.0.2'" dist/apk-badging.txt
+          cp "$APK" dist/Minefade-1.0.2.apk
+          sha256sum dist/Minefade-1.0.2.apk > dist/SHA256SUMS.txt
 
       - name: Publish installable APK artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.0.1-APK-INSTALLABLE
+          name: Minefade-1.0.2-APK-INSTALLABLE
           path: |
-            dist/Minefade-1.0.1.apk
+            dist/Minefade-1.0.2.apk
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
             dist/apk-badging.txt
