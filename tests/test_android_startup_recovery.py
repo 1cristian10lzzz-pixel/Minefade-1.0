@@ -24,6 +24,18 @@ def test_native_crash_diagnostic_includes_copyable_os_trace():
     assert "previousExitDiagnostic = diagnostic.toString();" in MAIN
 
 
+
+def test_native_tombstone_decoder_handles_oem_fields_and_symbolication():
+    assert "void skipField(int tag)" in MAIN
+    assert "case 3:" in MAIN
+    assert "Unterminated protobuf group" in MAIN
+    assert "wrapper.skipField(tag)" in MAIN
+    assert "TID que recibió la señal:" in MAIN
+    assert "build-id=" in MAIN
+    assert "Mapeos relevantes para símbolos:" in MAIN
+    assert "Cabecera hexadecimal:" in MAIN
+    assert "bytes[0] != 0x08 && bytes[0] != 0x0a" in MAIN
+
 def test_menu_background_animation_is_opt_in_on_mobile():
     assert 'prefs.getBoolean("menu_background_animations", false)' in HOME
     assert "postInvalidateDelayed(140L)" in HOME
@@ -82,6 +94,7 @@ if __name__ == "__main__":
     test_rmlui_failure_does_not_abort_a_valid_world()
     test_android_emergency_controls_and_selected_world_retry_are_connected()
     test_joystick_hit_box_is_shared_when_rmlui_is_unavailable()
+    test_native_tombstone_decoder_handles_oem_fields_and_symbolication()
     test_phase_two_navigation_and_layout_regressions()
     print("Minefade Android startup recovery and phase-2 UI checks passed.")
 
