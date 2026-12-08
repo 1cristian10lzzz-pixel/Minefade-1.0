@@ -332,13 +332,19 @@ public final class MainActivity extends Activity {
             else if (field == 9 && wire == 2) notes.add("ELF no legible: " + reader.readString());
             else reader.skipField(tag);
         }
-        if (frames.isEmpty() && registers.isEmpty()) return "";
+        // Keep the crashing thread even when Android could not recover its registers
+        // or unwind its stack. Without this, the report showed the crashing TID in
+        // the header but silently omitted the only thread needed for symbolication.
+        if (frames.isEmpty() && registers.isEmpty() && !signalThread) return "";
         StringBuilder result = new StringBuilder();
         result.append("Hilo ").append(tid);
         if (signalThread) result.append(" [HILO QUE RECIBIÓ LA SEÑAL]");
         if (!name.isEmpty()) result.append(" (").append(name).append(')');
         result.append(":\n");
         for (String register : registers) result.append(register);
+        if (frames.isEmpty() && registers.isEmpty()) {
+            result.append("  Nota: Android identificó este hilo como receptor de la señal, pero no incluyó registros ni marcos de pila.\n");
+        }
         for (String note : notes) result.append("  Nota: ").append(note).append('\n');
         for (String frame : frames) result.append(frame).append('\n');
         return result.toString();
