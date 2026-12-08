@@ -206,6 +206,12 @@ jobs:
           if [[ "$BUILD_KIND" == "release" ]]; then
             cp "$APK" dist/Minefade-1.1.3-release.apk
             sha256sum dist/Minefade-1.1.3-release.apk > dist/SHA256SUMS.txt
+          NATIVE_SYMBOLS="app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip"
+          if [[ -s "$NATIVE_SYMBOLS" ]]; then
+            cp "$NATIVE_SYMBOLS" dist/Minefade-1.1.3-native-debug-symbols.zip
+          else
+            echo "::warning::Gradle did not produce the full native debug-symbol archive."
+          fi
           else
             cp "$APK" dist/Minefade-1.1.3-validation.apk
             sha256sum dist/Minefade-1.1.3-validation.apk > dist/SHA256SUMS.txt
