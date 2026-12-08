@@ -227,21 +227,52 @@ jobs:
       - name: Build x86_64 emulator smoke APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug -PminefadeEmulator=true
 
+      - name: Enable KVM acceleration for Android emulator
+        run: |
+          if [[ -e /dev/kvm ]]; then
+            sudo chmod 666 /dev/kvm
+            ls -l /dev/kvm
+            if [[ -r /dev/kvm && -w /dev/kvm ]]; then
+              echo "KVM is accessible to the GitHub runner."
+            else
+              echo "::warning::KVM permissions could not be changed; emulator may fall back to software acceleration."
+            fi
+          else
+            echo "::warning::/dev/kvm is unavailable on this runner."
+          fi
+
       - name: Install and launch Minefade in Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 34
+          api-level: 31
           arch: x86_64
           target: google_apis
           profile: pixel_2
           emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -memory 3072 -cores 3
+          disable-linux-hardware-acceleration: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -memory 2048 -cores 2
           disable-animations: true
           script: |
             mkdir -p dist
+            adb start-server
             adb wait-for-device
+            # Wait for both an online ADB transport and a completed Android boot.
+            for attempt in $(seq 1 120); do
+              state="$(adb get-state 2>/dev/null || true)"
+              boot="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+              if [[ "$state" == "device" && "$boot" == "1" ]]; then break; fi
+              adb reconnect offline >/dev/null 2>&1 || true
+              sleep 2
+            done
+            state="$(adb get-state 2>/dev/null || true)"
+            boot="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            if [[ "$state" != "device" || "$boot" != "1" ]]; then
+              adb devices -l || true
+              echo "::error::Android emulator did not become online and finish booting."
+              exit 1
+            fi
             # Disable the emulator package verifier; it timed out before the prior smoke test reached app launch.
             adb shell settings put global package_verifier_enable 0 || true
             adb shell settings put global verifier_verify_adb_installs 0 || true
