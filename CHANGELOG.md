@@ -1,3 +1,11 @@
+## Minefade 1.1.2 — seguridad del ciclo de vida nativo y mejora de iluminación
+
+- Corrige una condición de carrera en el ciclo de vida de `VoxelWorld`: al pausar/guardar o cambiar de mundo, se invalida la ventana de streaming, se vacía la cola y se esperan los futures de generación/mesh antes de reemplazar el estado del mundo. Al reanudar, se vuelve a solicitar la generación cercana.
+- El informe de cierre de Android ahora incorpora la traza nativa/ANR del sistema en el texto que se puede copiar, para identificar la biblioteca y la función exactas cuando Android facilite el tombstone.
+- El shader GLES 3.0 integrado añade iluminación hemisférica con rebote del cielo y del suelo, color de luz que evoluciona entre noche y día y componente direccional cálida durante el día.
+- Se mantienen el formato de mundo MFVOX, los identificadores de bloques y la ruta de shader alternativa para controladores GLES móviles.
+- Android versionCode 50 / versionName 1.1.2. La corrección del fallo reportado debe confirmarse con la traza nativa del dispositivo y pruebas reales de crear, abrir, guardar y reabrir mundos antes de declarar la versión estable.
+
 ## Minefade 1.1.1 — estabilidad de inicio y entrada a mundos
 
 - Reduce la carga inicial de audio: solo el sonido de interfaz se carga inmediatamente; el resto del banco de sonidos y los overrides de mods se procesan gradualmente en un worker de fondo.
