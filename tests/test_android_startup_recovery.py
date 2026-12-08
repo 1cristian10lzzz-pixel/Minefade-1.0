@@ -12,6 +12,13 @@ HOME = (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeHomeScreen.j
 
 
 
+def test_native_crash_diagnostic_includes_copyable_os_trace():
+    assert "getTraceInputStream()" in MAIN
+    assert "ByteArrayOutputStream" in MAIN
+    assert "TRAza NATIVA / ANR" in MAIN or "TRAZA NATIVA / ANR" in MAIN
+    assert "previousExitDiagnostic = diagnostic.toString();" in MAIN
+
+
 def test_menu_background_animation_is_opt_in_on_mobile():
     assert 'prefs.getBoolean("menu_background_animations", false)' in HOME
     assert "postInvalidateDelayed(140L)" in HOME
