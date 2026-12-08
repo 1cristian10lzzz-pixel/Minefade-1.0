@@ -479,12 +479,15 @@ public final class MainActivity extends Activity {
             // Fall through to the readable-text compatibility path.
         }
         String text = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
-        int printable = 0;
-        for (int i = 0; i < text.length(); i++) {
+        // Tombstone protobuf is binary and may decode to mostly printable Unicode.
+        // Never treat a protobuf header as UTF-8 just because replacement glyphs are printable.
+        boolean readable = bytes.length > 0 && bytes[0] != 0x08 && bytes[0] != 0x0a;
+        for (int i = 0; readable && i < text.length(); i++) {
             char ch = text.charAt(i);
-            if (ch == '\n' || ch == '\r' || ch == '\t' || ch >= 0x20) printable++;
+            if (ch == '\u0000' || ch == '\ufffd'
+                    || (ch < 0x20 && ch != '\n' && ch != '\r' && ch != '\t')) readable = false;
         }
-        if (printable >= text.length() * 0.90) return text;
+        if (readable) return text;
         StringBuilder headerHex = new StringBuilder();
         final char[] hexDigits = "0123456789ABCDEF".toCharArray();
         for (int i = 0; i < Math.min(bytes.length, 48); i++) {
