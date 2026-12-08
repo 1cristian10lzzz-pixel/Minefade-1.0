@@ -437,7 +437,7 @@ public final class MainActivity extends Activity {
                 if (field == 1 && wire == 2) {
                     StringBuilder inner = new StringBuilder();
                     if (parseTombstoneProto(wrapper.readMessage(), inner) > 0) return inner.toString();
-                } else wrapper.skipField(wire);
+                } else wrapper.skipField(tag);
             }
         } catch (RuntimeException ignored) {
             // Fall through to the readable-text compatibility path.
