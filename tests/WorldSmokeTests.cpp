@@ -1237,6 +1237,18 @@ int main() {
     assert(!cactusWorld.SetBlock(11, 4, 8, BlockId::Cactus));
     assert(!cactusWorld.SetBlock(13, 4, 8, BlockId::Cactus)); // no support
 
+    // A world transition must wait for workers that captured the previous world
+    // object, discard their pending chunks, and permit a clean new request window.
+    VoxelWorld cancellationWorld(445u, true, false);
+    cancellationWorld.RequestGenerateAround(8, 8, 4);
+    assert(cancellationWorld.PendingChunkCount() > 0u);
+    cancellationWorld.CancelBackgroundWork();
+    assert(cancellationWorld.PendingChunkCount() == 0u);
+    assert(cancellationWorld.ChunkCount() == 0u);
+    cancellationWorld.RequestGenerateAround(8, 8, 0);
+    cancellationWorld.WaitForChunkGeneration();
+    assert(cancellationWorld.ChunkCount() == 1u);
+
     std::cout << "Minefade world smoke tests passed.\n";
     return 0;
 }
