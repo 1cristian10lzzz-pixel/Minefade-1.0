@@ -1023,6 +1023,28 @@ bool VoxelWorld::PumpChunkGeneration() {
     return addedChunk;
 }
 
+void VoxelWorld::CancelBackgroundWork() {
+    // Invalidate every outstanding request before waiting. Workers only build
+    // local Chunk values; none of their results are published after this point.
+    generationRequestEpoch_ = generationRequestEpoch_ ==
+            std::numeric_limits<std::uint64_t>::max()
+        ? 1u : generationRequestEpoch_ + 1u;
+    generationWindowValid_ = false;
+    generationQueue_.clear();
+    queuedChunks_.clear();
+
+    for (ChunkJob& job : pendingChunkJobs_) {
+        if (!job.future.valid()) continue;
+        try {
+            (void)job.future.get();
+        } catch (...) {
+            // A cancelled worker result is intentionally discarded.
+        }
+    }
+    pendingChunkJobs_.clear();
+    DiscardPendingMeshBuild();
+}
+
 void VoxelWorld::WaitForChunkGeneration() {
     while (!pendingChunkJobs_.empty() || !generationQueue_.empty()) {
         StartNextChunkJob();
