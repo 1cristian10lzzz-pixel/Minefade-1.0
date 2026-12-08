@@ -248,6 +248,11 @@ public final class MinefadeHomeScreen extends FrameLayout {
         arrow.setGravity(Gravity.CENTER);
         content.addView(arrow, new LinearLayout.LayoutParams(dp(22), -1));
 
+        // Expose the full menu action as a single accessible Android target.
+        // This also lets UI automation reliably reach the native world-entry flow.
+        outer.setContentDescription(title);
+        outer.setFocusable(true);
+        outer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         installPressAnimation(outer);
         outer.setOnClickListener(v -> {
             haptic(v);
