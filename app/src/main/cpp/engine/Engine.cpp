@@ -819,6 +819,7 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
         }
         ENGINE_LOGE("World initialisation failed: %s; releasing partial GL and UI state",
                     lastInitError_.c_str());
+        world_.CancelBackgroundWork();
         ModContentRegistry::Instance().Clear();
         Shutdown();
         return false;
@@ -1369,6 +1370,9 @@ bool Engine::RestoreGlContext(float displayDensity, const std::uint8_t* atlasPix
 }
 
 void Engine::Shutdown(bool saveWorld) {
+    // Workers capture the VoxelWorld instance. Join them before a later nativeInit
+    // move-assigns a fresh world or clears registries used by terrain generation.
+    world_.CancelBackgroundWork();
     if (saveWorld && ready_) SaveWorld();
     ui_.Shutdown();
     worldRenderer_.Shutdown();
@@ -5567,6 +5571,9 @@ bool Engine::SaveWorld() {
 
 bool Engine::Pause() {
     if (!ready_) return true;
+    // Save and world transitions must not race a worker reading generation
+    // settings from this VoxelWorld instance.
+    world_.CancelBackgroundWork();
     const bool saved = SaveWorld();
     paused_ = true;
     player_.SetMovement(0.0f, 0.0f);
@@ -5576,6 +5583,13 @@ bool Engine::Pause() {
 void Engine::Resume() {
     if (!ready_) return;
     paused_ = dead_ || pauseVisible_ || inventoryVisible_ || craftingVisible_;
+    if (!paused_) {
+        world_.RequestGenerateAround(static_cast<int>(std::floor(player_.position.x)),
+                                     static_cast<int>(std::floor(player_.position.z)),
+                                     renderDistanceChunks_,
+                                     player_.Forward().x, player_.Forward().z);
+        chunkMeshAccumulator_ = 1.0f / 30.0f;
+    }
 }
 
 void Engine::SetStoragePath(std::string path) {
