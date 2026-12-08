@@ -244,7 +244,10 @@ jobs:
           script: |
             mkdir -p dist
             adb wait-for-device
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            # Disable the emulator package verifier; it timed out before the prior smoke test reached app launch.
+            adb shell settings put global package_verifier_enable 0 || true
+            adb shell settings put global verifier_verify_adb_installs 0 || true
+            adb install --no-streaming -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am force-stop com.minefade.nativeengine || true
             adb shell am start -n com.minefade.nativeengine/.MainActivity
             sleep 60
