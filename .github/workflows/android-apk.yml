@@ -251,7 +251,7 @@ jobs:
           target: google_apis
           profile: pixel_2
           emulator-boot-timeout: 900
-          disable-linux-hardware-acceleration: false
+          disable-linux-hw-accel: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -memory 2048 -cores 2
           disable-animations: true
           script: |
@@ -259,16 +259,20 @@ jobs:
             adb start-server
             adb wait-for-device
             # Wait for both an online ADB transport and a completed Android boot.
-            for attempt in $(seq 1 120); do
+            attempt=0
+            while [ "$attempt" -lt 120 ]; do
               state="$(adb get-state 2>/dev/null || true)"
-              boot="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
-              if [[ "$state" == "device" && "$boot" == "1" ]]; then break; fi
+              boot="$(adb shell getprop sys.boot_completed 2>/dev/null || true)"
+              if [ "$state" = "device" ] && printf "%s" "$boot" | grep -q "^1"; then
+                break
+              fi
               adb reconnect offline >/dev/null 2>&1 || true
               sleep 2
+              attempt=$((attempt + 1))
             done
             state="$(adb get-state 2>/dev/null || true)"
-            boot="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
-            if [[ "$state" != "device" || "$boot" != "1" ]]; then
+            boot="$(adb shell getprop sys.boot_completed 2>/dev/null || true)"
+            if [ "$state" != "device" ] || ! printf "%s" "$boot" | grep -q "^1"; then
               adb devices -l || true
               echo "::error::Android emulator did not become online and finish booting."
               exit 1
