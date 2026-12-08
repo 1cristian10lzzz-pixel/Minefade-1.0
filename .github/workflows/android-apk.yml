@@ -238,6 +238,11 @@ jobs:
           script: |
             mkdir -p dist
             adb wait-for-device
+            # Disable Play Protect/package-verifier checks only inside this disposable CI emulator.
+            # The previous run timed out in Android package verification before Minefade was installed.
+            adb shell settings put global package_verifier_enable 0 || true
+            adb shell settings put global verifier_verify_adb_installs 0 || true
+            adb shell settings put global package_verifier_user_consent -1 || true
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am force-stop com.minefade.nativeengine || true
             adb shell am start -n com.minefade.nativeengine/.MainActivity
