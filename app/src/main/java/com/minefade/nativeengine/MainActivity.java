@@ -190,7 +190,7 @@ public final class MainActivity extends Activity {
                         captured.write(buffer, 0, read);
                         total += read;
                     }
-                    nativeTrace = captured.toString(java.nio.charset.StandardCharsets.UTF_8);
+                    nativeTrace = new String(captured.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
                 }
             } catch (Exception traceError) {
                 android.util.Log.w("MinefadeCrashReport",
