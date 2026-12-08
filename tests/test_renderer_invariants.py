@@ -89,7 +89,13 @@ def test_both_shaders_sample_raw_opengl_atlas_rows_without_double_flip():
     assert "1.0 - pixel.y / atlasSize.y" not in ENGINE
     assert "if (vColor.r < -1.5) material = vec3(1.0, 0.43, 0.16);" in ENGINE
     assert "else if (vColor.r < -0.5) material = vec3(0.36, 0.72, 0.91);" in ENGINE
-    assert "float hemisphereFill = mix(0.88, 1.08, skyExposure);" in ENGINE
+    assert "vec3 nightSky = vec3(0.22, 0.29, 0.46);" in ENGINE
+    assert "vec3 daySky = vec3(0.70, 0.82, 1.00);" in ENGINE
+    assert "vec3 nightGround = vec3(0.12, 0.13, 0.20);" in ENGINE
+    assert "vec3 dayGround = vec3(0.60, 0.46, 0.32);" in ENGINE
+    assert "moonToSunTint" in ENGINE
+    assert "in mediump vec3 vLighting;" in ENGINE
+    assert "texel.rgb * material * vLighting" in ENGINE
 
 
 def test_gpu_chunk_uploads_are_bounded_and_nearest_first():
