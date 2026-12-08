@@ -22,7 +22,7 @@ Cada compilación correcta publica un artefacto APK descargable en el resumen de
 2. Entra en la pestaña **Actions**.
 3. Abre la ejecución más reciente llamada **Minefade Android APK**.
 4. Baja hasta **Artifacts**.
-5. Descarga `Minefade-1.1.1-SIGNED-RELEASE` y abre el APK desde el gestor de descargas.
+5. Descarga `Minefade-1.1.2-SIGNED-RELEASE` y abre el APK desde el gestor de descargas.
 
 Si la ejecución está fallida, el APK no se publica. Abre los logs de la ejecución para ver el primer error real.
 
@@ -39,7 +39,7 @@ Si la ejecución está fallida, el APK no se publica. Abre los logs de la ejecuc
 
 ## Versionado y firma
 
-El módulo conserva `applicationId = com.minefade.nativeengine`, `versionCode = 49` y `versionName = 1.1.1`. La versión 1.0.9 usaba `versionCode = 47`; esta actualización incrementa a `versionCode = 49` para instalarse encima sin desinstalar ni perder datos. No reducir el versionCode ni cambiar el identificador sin una migración probada.
+El módulo conserva `applicationId = com.minefade.nativeengine`, `versionCode = 50` y `versionName = 1.1.2`. La versión 1.0.9 usaba `versionCode = 47`; esta actualización incrementa a `versionCode = 50` para instalarse encima sin desinstalar ni perder datos. No reducir el versionCode ni cambiar el identificador sin una migración probada.
 
 Los APK de PR y validación normal son debug y no se deben usar como actualizaciones de producción. Las ramas `release/**` generan `app-release.apk`, firmado con la clave privada persistente del proyecto y con `debuggable=false`.
 
