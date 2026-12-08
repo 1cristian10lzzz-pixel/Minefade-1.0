@@ -86,7 +86,7 @@ def clickable_target_center(root, target: str):
     return None
 
 
-def tap_text(target: str, timeout: int = 35):
+def tap_text(target: str, timeout: int = 90):
     deadline = time.monotonic() + timeout
     last_error = ""
     while time.monotonic() < deadline:
