@@ -30,6 +30,7 @@ def test_native_crash_diagnostic_includes_copyable_os_trace():
     assert "parseTombstoneMapping" in MAIN
     assert "Mapeos relevantes para símbolos:" in MAIN
     assert "Cabecera hexadecimal:" in MAIN
+    assert "bytes[0] != 0x08 && bytes[0] != 0x0a" in MAIN
     assert "ByteArrayOutputStream" in MAIN
     assert "TRAza NATIVA / ANR" in MAIN or "TRAZA NATIVA / ANR" in MAIN
     assert "previousExitDiagnostic = diagnostic.toString();" in MAIN
