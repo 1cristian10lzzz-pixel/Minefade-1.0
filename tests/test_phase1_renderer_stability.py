@@ -158,10 +158,11 @@ if __name__ == "__main__":
 
 
 
-def test_multiplayer_world_streams_initial_render_distance_and_uses_more_than_one_generation_worker():
+def test_multiplayer_world_streams_initial_render_distance_with_bounded_workers():
     world_h = (CPP / "world/VoxelWorld.h").read_text(encoding="utf-8")
     engine = (CPP / "engine/Engine.cpp").read_text(encoding="utf-8")
-    assert "kChunkWorkerCount = 2;" in world_h
+    assert "kChunkWorkerCount = 1;" in world_h
+    assert "kMeshWorkerCount = 1;" in world_h
     initialise = engine.index("bool Engine::Initialise(")
     multiplayer_start = engine.index("if (multiplayerMode_)", initialise)
     multiplayer_end = engine.index("} else if (!storagePath_.empty())", multiplayer_start)
