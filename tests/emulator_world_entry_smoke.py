@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path("dist")
 TREE = ROOT / "emulator-ui.xml"
-DEVICE_TREE = "/data/local/tmp/minefade-window.xml"
+DEVICE_TREE = "/sdcard/minefade-window.xml"
 GAMEPLAY_READY = "Minefade: partida lista"
 GAMEPLAY_ERROR = "Minefade: error al cargar la partida"
 
@@ -40,8 +40,18 @@ def fail(message: str) -> None:
 
 def hierarchy():
     adb("shell", "rm", "-f", DEVICE_TREE, check=False)
-    adb("shell", "uiautomator", "dump", "--compressed", DEVICE_TREE, timeout=45)
-    adb("pull", DEVICE_TREE, str(TREE), timeout=30)
+    # Write to shared storage: some emulator images do not expose
+    # /data/local/tmp to the uiautomator service.
+    dump_output = adb("shell", "uiautomator", "dump", DEVICE_TREE,
+                      timeout=45, check=False)
+    pull_output = adb("pull", DEVICE_TREE, str(TREE),
+                      timeout=30, check=False)
+    if not TREE.is_file():
+        raise RuntimeError(
+            "uiautomator did not create its hierarchy XML. "
+            f"dump: {dump_output.strip() or '(no output)'}; "
+            f"pull: {pull_output.strip() or '(no output)'}"
+        )
     return ET.parse(TREE).getroot()
 
 
