@@ -1,3 +1,10 @@
+## Minefade 1.1.3 — diagnóstico nativo Android y compatibilidad del tombstone
+
+- Corrige la lectura del tombstone protobuf que Android 12 entrega mediante ApplicationExitInfo. El informe anterior podía mostrar bytes binarios sin decodificar, ocultando el TID que recibió la señal y el backtrace real.
+- El lector ahora tolera extensiones protobuf OEM con grupos, muestra el TID del hilo que recibió la señal, los Build ID de los frames y los mapeos de libminefade_native/Mali/runtime para facilitar la simbolización.
+- Si el esquema no puede decodificarse, el informe muestra una cabecera hexadecimal breve en lugar de volcar bytes binarios como texto.
+- Android versionCode 51 / versionName 1.1.3. Esta versión mejora el diagnóstico; no declara resuelto el SIGSEGV hasta identificar el hilo y la función responsables y superar pruebas de entrada, guardado y reapertura de mundos en dispositivo real.
+
 ## Minefade 1.1.2 — seguridad del ciclo de vida nativo y mejora de iluminación
 
 - Corrige una condición de carrera en el ciclo de vida de `VoxelWorld`: al pausar/guardar o cambiar de mundo, se invalida la ventana de streaming, se vacía la cola y se esperan los futures de generación/mesh antes de reemplazar el estado del mundo. Al reanudar, se vuelve a solicitar la generación cercana.
