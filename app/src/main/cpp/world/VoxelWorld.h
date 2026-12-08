@@ -108,6 +108,9 @@ public:
                                float forwardX = 0.0f, float forwardZ = 0.0f);
     bool PumpChunkGeneration();
     void WaitForChunkGeneration();
+    // Stop all workers before saving or replacing this world. Results from the
+    // cancelled streaming window are discarded after their futures are joined.
+    void CancelBackgroundWork();
     std::size_t PendingChunkCount() const;
     BlockId GetBlock(int x, int y, int z) const;
     bool SetBlock(int x, int y, int z, BlockId block);
