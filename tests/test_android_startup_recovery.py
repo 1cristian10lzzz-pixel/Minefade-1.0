@@ -156,3 +156,5 @@ def test_emulator_smoke_uses_standalone_scripts_and_enters_a_world():
     world_smoke = (ROOT / "tests/emulator_world_entry_smoke.py").read_text(encoding="utf-8")
     assert 'tap_text("CREAR Y JUGAR")' in world_smoke
     assert "pidof" in world_smoke
+    assert 'DEVICE_TREE = "/data/local/tmp/minefade-window.xml"' in world_smoke
+    assert "/sdcard/minefade-window.xml" not in world_smoke

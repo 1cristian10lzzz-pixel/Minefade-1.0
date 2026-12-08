@@ -14,7 +14,11 @@ El job de compilación usa permisos de solo lectura. El job separado que crea bo
 
 El runner configura JDK 17, Android SDK Platform 36, Build Tools 36.0.0, NDK 28.2.13676358, CMake 3.22.1, Rust stable con targets Android y Gradle 9.6.0. Ejecuta primero las pruebas Python y Rust/C++. Los PR y pushes normales producen un APK debug de validación; las ramas `release/**` producen un APK release firmado con la clave persistente, para `arm64-v8a` y `armeabi-v7a`.
 
-Cada compilación correcta publica un artefacto APK descargable en el resumen de ejecución de Actions, con un SHA-256. El artefacto se conserva 90 días.
+En las ramas `release/**`, cuando todas las pruebas —incluida la creación, guardado y reapertura de un mundo— terminan correctamente, Actions publica `Minefade-1.1.3-SIGNED-RELEASE`. El ZIP de este artefacto contiene únicamente el APK firmado y se conserva 90 días. La suma SHA-256 y la verificación de firma se calculan durante el job, pero no se mezclan con el APK distribuible.
+
+Los símbolos nativos completos se conservan en un artefacto independiente llamado `Minefade-1.1.3-NATIVE-SYMBOLS`. Ese ZIP es material de diagnóstico para simbolizar tombstones; no se necesita para instalar el juego ni se incluye en el APK. Los registros de instalación y pruebas del emulador se guardan también por separado.
+
+El APK firmado no se publica cuando falla el smoke test de mundo. Los artefactos de símbolos y diagnósticos sí pueden conservarse para investigar el fallo.
 
 ## Cómo descargarlo desde Android
 
@@ -22,9 +26,9 @@ Cada compilación correcta publica un artefacto APK descargable en el resumen de
 2. Entra en la pestaña **Actions**.
 3. Abre la ejecución más reciente llamada **Minefade Android APK**.
 4. Baja hasta **Artifacts**.
-5. Descarga `Minefade-1.1.3-SIGNED-RELEASE` y abre el APK desde el gestor de descargas.
+5. Descarga `Minefade-1.1.3-SIGNED-RELEASE`, extrae el único APK incluido y ábrelo desde el gestor de descargas. No descargues el artefacto `Minefade-1.1.3-NATIVE-SYMBOLS`: es solo para diagnóstico.
 
-Si la ejecución está fallida, el APK no se publica. Abre los logs de la ejecución para ver el primer error real.
+Si la ejecución está fallida, el APK no se publica. Abre los logs y el artefacto `Minefade-1.1.3-emulator-diagnostics`; los símbolos nativos se conservan en su ZIP independiente.
 
 ## Requisitos declarados por el proyecto
 

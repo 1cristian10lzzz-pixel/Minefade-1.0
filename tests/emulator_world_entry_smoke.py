@@ -9,6 +9,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path("dist")
 TREE = ROOT / "emulator-ui.xml"
+DEVICE_TREE = "/data/local/tmp/minefade-window.xml"
 GAMEPLAY_READY = "Minefade: partida lista"
 GAMEPLAY_ERROR = "Minefade: error al cargar la partida"
 
@@ -38,8 +39,9 @@ def fail(message: str) -> None:
 
 
 def hierarchy():
-    adb("shell", "uiautomator", "dump", "--compressed", "/sdcard/minefade-window.xml", timeout=45)
-    adb("pull", "/sdcard/minefade-window.xml", str(TREE), timeout=30)
+    adb("shell", "rm", "-f", DEVICE_TREE, check=False)
+    adb("shell", "uiautomator", "dump", "--compressed", DEVICE_TREE, timeout=45)
+    adb("pull", DEVICE_TREE, str(TREE), timeout=30)
     return ET.parse(TREE).getroot()
 
 
