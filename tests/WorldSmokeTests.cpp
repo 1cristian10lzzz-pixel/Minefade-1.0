@@ -30,7 +30,7 @@
 using namespace minefade;
 
 int main() {
-    static_assert(VoxelWorld::kCurrentGenerationVersion == 1u);
+    static_assert(VoxelWorld::kCurrentGenerationVersion == 5u);
     // The C++ world generator consumes the same Rust ABI that Android links.
     static_assert(sizeof(MfTerrainColumn) == 16u);
     static_assert(sizeof(MfTerrainNoiseColumn) == 1540u);
@@ -1248,6 +1248,54 @@ int main() {
     cancellationWorld.RequestGenerateAround(8, 8, 0);
     cancellationWorld.WaitForChunkGeneration();
     assert(cancellationWorld.ChunkCount() == 1u);
+
+    // MFVOX004 lazy residency: save, evict distant persisted chunks, reload the
+    // save without loading every voxel volume, and verify edits survive another
+    // save after the old chunks remain non-resident.
+    const std::filesystem::path lazyRoot =
+        std::filesystem::temp_directory_path() / "minefade-lazy-chunk-smoke";
+    std::error_code lazyError;
+    std::filesystem::remove_all(lazyRoot, lazyError);
+    std::filesystem::create_directories(lazyRoot);
+    const std::string lazySavePath = (lazyRoot / "world.mfworld").string();
+    VoxelWorld lazySource(0x55112233u, true, false);
+    assert(lazySource.GenerationVersion() == 5u);
+    lazySource.GenerateAround(8, 8, 1);
+    assert(lazySource.ChunkCount() == 9u);
+    assert(lazySource.SetBlock(8, 95, 8, BlockId::Stone));
+    assert(lazySource.Save(lazySavePath, Vec3{8.0f, 96.0f, 8.0f},
+                           std::array<std::uint32_t, 36>{}));
+    const std::size_t beforeEvictionBytes = lazySource.ChunkStorageBytes();
+    assert(beforeEvictionBytes >= 9u * VoxelWorld::kChunkVolume * sizeof(BlockId));
+    lazySource.PruneResidentChunks(8, 8, 0);
+    assert(lazySource.ChunkCount() == 9u);
+    assert(lazySource.ChunkStorageBytes() <
+           beforeEvictionBytes - VoxelWorld::kChunkVolume * sizeof(BlockId));
+
+    VoxelWorld lazyReload;
+    Vec3 lazyPlayer{};
+    std::array<std::uint32_t, 36> lazyInventory{};
+    assert(lazyReload.Load(lazySavePath, lazyPlayer, lazyInventory));
+    assert(lazyReload.GenerationVersion() == 5u);
+    assert(lazyReload.ChunkCount() == 9u);
+    assert(lazyReload.ChunkStorageBytes() == 0u);
+    lazyReload.SetGenerationOptions(true, false);
+    lazyReload.GenerateAround(8, 8, 0);
+    assert(lazyReload.ChunkStorageBytes() == VoxelWorld::kChunkVolume * sizeof(BlockId));
+    assert(lazyReload.GetBlock(8, 95, 8) == BlockId::Stone);
+    assert(lazyReload.SetBlock(8, 94, 8, BlockId::Dirt));
+    assert(lazyReload.Save(lazySavePath, lazyPlayer, lazyInventory));
+    lazyReload.PruneResidentChunks(8, 8, 0);
+
+    VoxelWorld lazyThirdLoad;
+    Vec3 thirdPlayer{};
+    std::array<std::uint32_t, 36> thirdInventory{};
+    assert(lazyThirdLoad.Load(lazySavePath, thirdPlayer, thirdInventory));
+    lazyThirdLoad.SetGenerationOptions(true, false);
+    lazyThirdLoad.GenerateAround(8, 8, 0);
+    assert(lazyThirdLoad.GetBlock(8, 95, 8) == BlockId::Stone);
+    assert(lazyThirdLoad.GetBlock(8, 94, 8) == BlockId::Dirt);
+    std::filesystem::remove_all(lazyRoot, lazyError);
 
     std::cout << "Minefade world smoke tests passed.\n";
     return 0;

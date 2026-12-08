@@ -152,6 +152,19 @@ bool WorldMeshRenderer::Sync(const std::vector<ChunkMeshView>& chunkViews,
             ? std::numeric_limits<std::size_t>::max() : a + b;
     };
 
+    const auto residentBytesNow = [this, &addSaturated]() {
+        std::size_t bytes = sortedTransparentCapacityBytes_;
+        for (const auto& entry : chunks_) {
+            bytes = addSaturated(bytes, entry.second.opaqueCapacityBytes);
+            bytes = addSaturated(bytes, entry.second.transparentCapacityBytes);
+        }
+        return bytes;
+    };
+    std::size_t residentBytes = residentBytesNow();
+    // A zero value means no additional cap was requested by the caller.
+    if (maxResidentGpuBytes == 0u)
+        maxResidentGpuBytes = std::numeric_limits<std::size_t>::max();
+
     for (const ChunkMeshView& view : chunkViews) {
         if (view.opaque == nullptr || view.transparent == nullptr) continue;
         const auto key = std::make_pair(view.chunkX, view.chunkZ);
@@ -202,9 +215,21 @@ bool WorldMeshRenderer::Sync(const std::vector<ChunkMeshView>& chunkViews,
             if (candidate.uploadBytes > remainingBytes) continue;
         }
 
-        ++attemptedUploads;
         const ChunkMeshView& view = *candidate.view;
         const auto key = std::make_pair(view.chunkX, view.chunkZ);
+        const auto resident = chunks_.find(key);
+        const std::size_t previousBytes = resident == chunks_.end() ? 0u :
+            addSaturated(resident->second.opaqueCapacityBytes,
+                         resident->second.transparentCapacityBytes);
+        const std::size_t residentWithoutPrevious = residentBytes >= previousBytes
+            ? residentBytes - previousBytes : 0u;
+        if (candidate.uploadBytes > maxResidentGpuBytes ||
+            residentWithoutPrevious > maxResidentGpuBytes - candidate.uploadBytes) {
+            // Keep looking for smaller/nearer chunks that fit. Chunks outside the
+            // resident budget remain CPU-side and can be uploaded after the player moves.
+            continue;
+        }
+        ++attemptedUploads;
 
         // Build both render passes into fresh GPU buffers. Never invalidate the
         // currently visible chunk if either new pass fails: the previous opaque
@@ -225,6 +250,9 @@ bool WorldMeshRenderer::Sync(const std::vector<ChunkMeshView>& chunkViews,
             // The next Sync call will retry because no resident revision remains.
             const auto stale = chunks_.find(key);
             if (stale != chunks_.end()) {
+                const std::size_t oldBytes = addSaturated(
+                    stale->second.opaqueCapacityBytes, stale->second.transparentCapacityBytes);
+                residentBytes = residentBytes >= oldBytes ? residentBytes - oldBytes : 0u;
                 GpuChunk& previous = stale->second;
                 ReleasePass(previous.opaqueVao, previous.opaqueVbo,
                             previous.opaqueCapacityBytes, previous.opaqueCount);
@@ -239,12 +267,19 @@ bool WorldMeshRenderer::Sync(const std::vector<ChunkMeshView>& chunkViews,
         staged.revision = view.revision;
         staged.minY = view.minY;
         staged.maxY = view.maxY;
+        const std::size_t stagedBytes = addSaturated(
+            staged.opaqueCapacityBytes, staged.transparentCapacityBytes);
         const auto existing = chunks_.find(key);
         if (existing == chunks_.end()) {
             chunks_.emplace(key, staged);
+            residentBytes = addSaturated(residentBytes, stagedBytes);
         } else {
             GpuChunk previous = existing->second;
+            const std::size_t oldBytes = addSaturated(
+                previous.opaqueCapacityBytes, previous.transparentCapacityBytes);
             existing->second = staged;
+            residentBytes = addSaturated(
+                residentBytes >= oldBytes ? residentBytes - oldBytes : 0u, stagedBytes);
             ReleasePass(previous.opaqueVao, previous.opaqueVbo,
                         previous.opaqueCapacityBytes, previous.opaqueCount);
             ReleasePass(previous.transparentVao, previous.transparentVbo,
@@ -258,6 +293,10 @@ bool WorldMeshRenderer::Sync(const std::vector<ChunkMeshView>& chunkViews,
     for (auto it = chunks_.begin(); it != chunks_.end();) {
         if (active.find(it->first) == active.end()) {
             GpuChunk& gpu = it->second;
+            const std::size_t releasedBytes = addSaturated(
+                gpu.opaqueCapacityBytes, gpu.transparentCapacityBytes);
+            residentBytes = residentBytes >= releasedBytes
+                ? residentBytes - releasedBytes : 0u;
             ReleasePass(gpu.opaqueVao, gpu.opaqueVbo,
                         gpu.opaqueCapacityBytes, gpu.opaqueCount);
             ReleasePass(gpu.transparentVao, gpu.transparentVbo,
@@ -266,6 +305,38 @@ bool WorldMeshRenderer::Sync(const std::vector<ChunkMeshView>& chunkViews,
         } else {
             ++it;
         }
+    }
+
+    // The hard cap applies to active GPU chunk buffers too. Keep the nearest
+    // resident chunks and release the farthest ones when the camera moves or
+    // the selected graphics profile lowers its memory allowance.
+    while (residentBytes > maxResidentGpuBytes && !chunks_.empty()) {
+        auto farthest = chunks_.end();
+        float farthestDistance = -1.0f;
+        for (auto it = chunks_.begin(); it != chunks_.end(); ++it) {
+            const float centerX = static_cast<float>(it->first.first * VoxelWorld::kChunkSize) +
+                                  static_cast<float>(VoxelWorld::kChunkSize) * 0.5f;
+            const float centerZ = static_cast<float>(it->first.second * VoxelWorld::kChunkSize) +
+                                  static_cast<float>(VoxelWorld::kChunkSize) * 0.5f;
+            const float dx = centerX - cameraPosition.x;
+            const float dy = (it->second.minY + it->second.maxY) * 0.5f - cameraPosition.y;
+            const float dz = centerZ - cameraPosition.z;
+            const float distanceSquared = dx * dx + dy * dy + dz * dz;
+            if (distanceSquared > farthestDistance) {
+                farthestDistance = distanceSquared;
+                farthest = it;
+            }
+        }
+        if (farthest == chunks_.end()) break;
+        GpuChunk& gpu = farthest->second;
+        const std::size_t releasedBytes = addSaturated(
+            gpu.opaqueCapacityBytes, gpu.transparentCapacityBytes);
+        ReleasePass(gpu.opaqueVao, gpu.opaqueVbo,
+                    gpu.opaqueCapacityBytes, gpu.opaqueCount);
+        ReleasePass(gpu.transparentVao, gpu.transparentVbo,
+                    gpu.transparentCapacityBytes, gpu.transparentCount);
+        chunks_.erase(farthest);
+        residentBytes = residentBytes >= releasedBytes ? residentBytes - releasedBytes : 0u;
     }
 
     std::size_t opaqueTotal = 0u;

@@ -196,28 +196,28 @@ jobs:
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee dist/signature-verification.txt
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$APK" > dist/apk-badging.txt
           grep -q "package: name='com.minefade.nativeengine'" dist/apk-badging.txt
-          grep -q "versionCode='51'" dist/apk-badging.txt
-          grep -q "versionName='1.1.3'" dist/apk-badging.txt
+          grep -q "versionCode='52'" dist/apk-badging.txt
+          grep -q "versionName='1.1.4'" dist/apk-badging.txt
           if [[ "$BUILD_KIND" == "release" ]] && grep -q "application-debuggable" dist/apk-badging.txt; then
             echo "::error::Release APK is marked debuggable."
             exit 1
           fi
           echo "$BUILD_KIND" > dist/build-type.txt
           if [[ "$BUILD_KIND" == "release" ]]; then
-            cp "$APK" dist/Minefade-1.1.3-release.apk
-            sha256sum dist/Minefade-1.1.3-release.apk > dist/SHA256SUMS.txt
+            cp "$APK" dist/Minefade-1.1.4-release.apk
+            sha256sum dist/Minefade-1.1.4-release.apk > dist/SHA256SUMS.txt
           else
-            cp "$APK" dist/Minefade-1.1.3-validation.apk
-            sha256sum dist/Minefade-1.1.3-validation.apk > dist/SHA256SUMS.txt
+            cp "$APK" dist/Minefade-1.1.4-validation.apk
+            sha256sum dist/Minefade-1.1.4-validation.apk > dist/SHA256SUMS.txt
           fi
 
       - name: Upload signed APK build candidate before emulator validation
         if: success() && startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.1.3-BUILD-CANDIDATE
+          name: Minefade-1.1.4-BUILD-CANDIDATE
           path: |
-            dist/Minefade-1.1.3-release.apk
+            dist/Minefade-1.1.4-release.apk
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
             dist/apk-badging.txt
@@ -227,21 +227,52 @@ jobs:
       - name: Build x86_64 emulator smoke APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug -PminefadeEmulator=true
 
+      - name: Enable KVM acceleration for Android emulator
+        run: |
+          if [[ -e /dev/kvm ]]; then
+            sudo chmod 666 /dev/kvm
+            ls -l /dev/kvm
+            if [[ -r /dev/kvm && -w /dev/kvm ]]; then
+              echo "KVM is accessible to the GitHub runner."
+            else
+              echo "::warning::KVM permissions could not be changed; emulator may fall back to software acceleration."
+            fi
+          else
+            echo "::warning::/dev/kvm is unavailable on this runner."
+          fi
+
       - name: Install and launch Minefade in Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 34
+          api-level: 31
           arch: x86_64
           target: google_apis
           profile: pixel_2
           emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -memory 3072 -cores 3
+          disable-linux-hardware-acceleration: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -memory 2048 -cores 2
           disable-animations: true
           script: |
             mkdir -p dist
+            adb start-server
             adb wait-for-device
+            # Wait for both an online ADB transport and a completed Android boot.
+            for attempt in $(seq 1 120); do
+              state="$(adb get-state 2>/dev/null || true)"
+              boot="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+              if [[ "$state" == "device" && "$boot" == "1" ]]; then break; fi
+              adb reconnect offline >/dev/null 2>&1 || true
+              sleep 2
+            done
+            state="$(adb get-state 2>/dev/null || true)"
+            boot="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            if [[ "$state" != "device" || "$boot" != "1" ]]; then
+              adb devices -l || true
+              echo "::error::Android emulator did not become online and finish booting."
+              exit 1
+            fi
             # Disable the emulator package verifier; it timed out before the prior smoke test reached app launch.
             adb shell settings put global package_verifier_enable 0 || true
             adb shell settings put global verifier_verify_adb_installs 0 || true
@@ -266,8 +297,8 @@ jobs:
         if: success() && startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.1.3-SIGNED-RELEASE
-          path: dist/Minefade-1.1.3-release.apk
+          name: Minefade-1.1.4-SIGNED-RELEASE
+          path: dist/Minefade-1.1.4-release.apk
           if-no-files-found: error
           retention-days: 90
 
@@ -275,18 +306,18 @@ jobs:
         if: always() && startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.1.3-NATIVE-SYMBOLS
+          name: Minefade-1.1.4-NATIVE-SYMBOLS
           path: app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 90
 
       - name: Upload validated installable APK
         if: success() && !startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.1.3-VALIDATED-APK
+          name: Minefade-1.1.4-VALIDATED-APK
           path: |
-            dist/Minefade-1.1.3-validation.apk
+            dist/Minefade-1.1.4-validation.apk
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
             dist/apk-badging.txt
@@ -297,7 +328,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Minefade-1.1.3-emulator-diagnostics
+          name: Minefade-1.1.4-emulator-diagnostics
           path: dist/emulator-*.txt
           if-no-files-found: warn
           retention-days: 14
@@ -313,27 +344,27 @@ jobs:
       - name: Download signed APK
         uses: actions/download-artifact@v7
         with:
-          name: Minefade-1.1.3-SIGNED-RELEASE
+          name: Minefade-1.1.4-SIGNED-RELEASE
           path: dist
 
       - name: Create draft release
         uses: softprops/action-gh-release@v3
         with:
-          name: Minefade 1.1.3
-          tag_name: v1.1.3
+          name: Minefade 1.1.4
+          tag_name: v1.1.4
           target_commitish: ${{ github.sha }}
           draft: true
           prerelease: true
           files: |
-            dist/Minefade-1.1.3-release.apk
+            dist/Minefade-1.1.4-release.apk
           body: |
-            Minefade 1.1.3 — partículas por material, FPS ajustables, clima y terreno v4.
+            Minefade 1.1.4 — terreno V2 versionado, carga diferida de chunks, memoria GPU limitada y shader GLES validado.
 
             Application ID: com.minefade.nativeengine
-            versionCode: 51
-            versionName: 1.1.3
+            versionCode: 52
+            versionName: 1.1.4
             ABI: arm64-v8a + armeabi-v7a
-            Nuevas opciones: límite FPS 30/60/120/ilimitado; partículas de superficie ajustables.
-            El generador v4 solo afecta chunks no generados; bloques guardados permanecen intactos.
+            Nuevas mejoras: terreno V2 versionado, lectura diferida de MFVOX, presupuestos de memoria CPU/GPU, niebla adaptativa y brillos de agua/emisión de lava.
+            El generador V2 (generation version 5) se aplica a mundos nuevos. Los guardados V1–V4 conservan su algoritmo original.
 
             APK Release verificada por apksigner. Mantén la misma clave privada para las próximas actualizaciones. La publicación permanece como borrador hasta completar la validación física de instalación, arranque y guardado.

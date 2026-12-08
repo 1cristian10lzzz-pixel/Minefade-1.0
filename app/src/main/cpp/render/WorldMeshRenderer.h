@@ -27,7 +27,8 @@ public:
     // The first dirty chunk is allowed through even when oversized to avoid starvation.
     bool Sync(const std::vector<ChunkMeshView>& chunkViews,
               const Vec3& cameraPosition, std::size_t maxChunkUploads,
-              std::size_t maxUploadBytes, double maxUploadMilliseconds);
+              std::size_t maxUploadBytes, double maxUploadMilliseconds,
+              std::size_t maxResidentGpuBytes);
     void Shutdown();
 
     GLsizei OpaqueVertexCount() const noexcept { return opaqueVertexCount_; }

@@ -355,7 +355,7 @@ std::size_t VoxelWorld::Index(int x,int y,int z) {
 
 VoxelWorld::Biome VoxelWorld::GetBiome(int x, int z) const {
     MfTerrainColumn sample{};
-    if (minefade_terrain_sample_column(seed_, x, z, 1u, flatWorld_ ? 1u : 0u, &sample) == 0u ||
+    if (minefade_terrain_sample_column(seed_, x, z, generationVersion_, flatWorld_ ? 1u : 0u, &sample) == 0u ||
         sample.biome > static_cast<std::uint8_t>(Biome::DesertLakes)) {
         return Biome::Plains;
     }
@@ -364,10 +364,46 @@ VoxelWorld::Biome VoxelWorld::GetBiome(int x, int z) const {
 
 int VoxelWorld::TerrainHeight(int x, int z) const {
     MfTerrainColumn sample{};
-    if (minefade_terrain_sample_column(seed_, x, z, 1u, flatWorld_ ? 1u : 0u, &sample) == 0u) {
+    if (minefade_terrain_sample_column(seed_, x, z, generationVersion_,
+            flatWorld_ ? 1u : 0u, &sample) == 0u) {
         return flatWorld_ ? 3 : kSeaLevel + 2;
     }
     return sample.height;
+}
+
+bool VoxelWorld::HasStoredChunk(int chunkX, int chunkZ) const {
+    return storedChunkOffsets_.find({chunkX, chunkZ}) != storedChunkOffsets_.end();
+}
+
+bool VoxelWorld::LoadStoredChunk(int chunkX, int chunkZ, Chunk& output) const {
+    const auto found = storedChunkOffsets_.find({chunkX, chunkZ});
+    if (found == storedChunkOffsets_.end() || storagePath_.empty()) return false;
+    try {
+        std::ifstream file(storagePath_, std::ios::binary);
+        if (!file) return false;
+        file.seekg(static_cast<std::streamoff>(found->second), std::ios::beg);
+        if (!file) return false;
+
+        Chunk restored;
+        restored.x = chunkX;
+        restored.z = chunkZ;
+        restored.revision = 1u;
+        const auto bytes = static_cast<std::streamsize>(
+            restored.blocks.size() * sizeof(BlockId));
+        if (!file.read(reinterpret_cast<char*>(restored.blocks.data()), bytes)) return false;
+
+        for (BlockId& block : restored.blocks) {
+            const auto rawId = static_cast<std::uint16_t>(block);
+            if (!IsValidBlock(block) &&
+                rawId < static_cast<std::uint16_t>(BlockId::Count)) {
+                block = BlockId::Air;
+            }
+        }
+        output = std::move(restored);
+        return true;
+    } catch (...) {
+        return false;
+    }
 }
 
 
@@ -407,7 +443,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
     }
     auto& terrainNoise = *terrainNoiseScratch;
     const bool rustTerrainReady = minefade_terrain_generate_chunk(
-        seed_, chunkX, chunkZ, 1u, 0u,
+        seed_, chunkX, chunkZ, generationVersion_, 0u,
         terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
         terrainNoise.data(), static_cast<std::uint32_t>(terrainNoise.size())) != 0u;
 
@@ -440,7 +476,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
     }
     auto& rustBlocks = *rustBlocksScratch;
     const bool rustBuildReady = rustTerrainReady && minefade_terrain_build_chunk(
-        seed_, chunkX, chunkZ, 1u,
+        seed_, chunkX, chunkZ, generationVersion_,
         terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
         terrainNoise.data(), static_cast<std::uint32_t>(terrainNoise.size()),
         customSurfaceBlocks.data(), customFillerBlocks.data(),
@@ -886,7 +922,11 @@ void VoxelWorld::StartNextChunkJob() {
         job.requestEpoch = generationRequestEpoch_;
         try {
             job.future = std::async(std::launch::async, [this, chunkX, chunkZ]() {
-                return MakeChunk(chunkX, chunkZ);
+                if (!HasStoredChunk(chunkX, chunkZ)) return MakeChunk(chunkX, chunkZ);
+                Chunk restored;
+                if (!LoadStoredChunk(chunkX, chunkZ, restored))
+                    throw std::runtime_error("Could not restore persisted Minefade chunk");
+                return restored;
             });
             pendingChunkJobs_.push_back(std::move(job));
         } catch (const std::system_error&) {
@@ -1001,7 +1041,8 @@ bool VoxelWorld::PumpChunkGeneration() {
                 if (requestEpoch == generationRequestEpoch_) {
                     asyncGenerationDisabled_ = true;
                     queuedChunks_.erase(key);
-                    if (chunks_.find(key) == chunks_.end()) {
+                    if (chunks_.find(key) == chunks_.end() &&
+                        !HasStoredChunk(key.first, key.second)) {
                         Chunk chunk = MakeChunk(key.first, key.second);
                         chunks_.emplace(key, std::move(chunk));
                         InvalidateChunkAndNeighbors(key.first, key.second);
@@ -1020,7 +1061,12 @@ bool VoxelWorld::PumpChunkGeneration() {
         generationQueue_.pop_front();
         queuedChunks_.erase(key);
         if (chunks_.find(key) == chunks_.end()) {
-            Chunk chunk = MakeChunk(key.first, key.second);
+            Chunk chunk;
+            if (HasStoredChunk(key.first, key.second)) {
+                if (!LoadStoredChunk(key.first, key.second, chunk)) continue;
+            } else {
+                chunk = MakeChunk(key.first, key.second);
+            }
             chunks_.emplace(key, std::move(chunk));
             InvalidateChunkAndNeighbors(key.first, key.second);
             addedChunk = true;
@@ -1059,7 +1105,12 @@ void VoxelWorld::WaitForChunkGeneration() {
             generationQueue_.pop_front();
             queuedChunks_.erase(key);
             if (chunks_.find(key) == chunks_.end()) {
-                Chunk chunk = MakeChunk(key.first, key.second);
+                Chunk chunk;
+                if (HasStoredChunk(key.first, key.second)) {
+                    if (!LoadStoredChunk(key.first, key.second, chunk)) continue;
+                } else {
+                    chunk = MakeChunk(key.first, key.second);
+                }
                 chunks_.emplace(key, std::move(chunk));
                 InvalidateChunkAndNeighbors(key.first, key.second);
             }
@@ -1084,7 +1135,8 @@ void VoxelWorld::WaitForChunkGeneration() {
                 if (requestEpoch == generationRequestEpoch_) {
                     asyncGenerationDisabled_ = true;
                     queuedChunks_.erase(job.key);
-                    if (chunks_.find(job.key) == chunks_.end()) {
+                    if (chunks_.find(job.key) == chunks_.end() &&
+                        !HasStoredChunk(job.key.first, job.key.second)) {
                         Chunk chunk = MakeChunk(job.key.first, job.key.second);
                         chunks_.emplace(job.key, std::move(chunk));
                         InvalidateChunkAndNeighbors(job.key.first, job.key.second);
@@ -1121,8 +1173,14 @@ void VoxelWorld::GenerateAround(int worldX,int worldZ,int radiusInChunks) {
     radiusInChunks=std::clamp(radiusInChunks,0,16);
     for(int z=centerZ-radiusInChunks;z<=centerZ+radiusInChunks;++z)
         for(int x=centerX-radiusInChunks;x<=centerX+radiusInChunks;++x)
-            if(chunks_.find({x,z})==chunks_.end()) {
-                chunks_.emplace(std::make_pair(x,z),MakeChunk(x,z));
+            if (chunks_.find({x,z}) == chunks_.end()) {
+                Chunk chunk;
+                if (HasStoredChunk(x, z)) {
+                    if (!LoadStoredChunk(x, z, chunk)) continue;
+                } else {
+                    chunk = MakeChunk(x, z);
+                }
+                chunks_.emplace(std::make_pair(x,z), std::move(chunk));
                 InvalidateChunkAndNeighbors(x,z);
             }
 }
@@ -1942,6 +2000,47 @@ std::size_t VoxelWorld::CountNonAirBlocks() const {
     std::size_t total=0;for(const auto& pair:chunks_)for(BlockId id:pair.second.blocks)if(id!=BlockId::Air)++total;return total;
 }
 
+std::size_t VoxelWorld::ChunkCount() const {
+    std::size_t total = chunks_.size();
+    for (const auto& entry : storedChunkOffsets_) {
+        if (chunks_.find(entry.first) == chunks_.end()) ++total;
+    }
+    return total;
+}
+
+void VoxelWorld::PruneResidentChunks(int centerWorldX, int centerWorldZ, int radiusInChunks) {
+    radiusInChunks = std::clamp(radiusInChunks, 0, 18);
+    const int centerChunkX = FloorDiv(centerWorldX, kChunkSize);
+    const int centerChunkZ = FloorDiv(centerWorldZ, kChunkSize);
+    for (auto it = chunks_.begin(); it != chunks_.end();) {
+        const auto key = it->first;
+        const bool outside = std::abs(key.first - centerChunkX) > radiusInChunks ||
+                             std::abs(key.second - centerChunkZ) > radiusInChunks;
+        if (outside && storedChunkOffsets_.find(key) != storedChunkOffsets_.end()) {
+            it = chunks_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    for (auto it = chunkMeshCache_.begin(); it != chunkMeshCache_.end();) {
+        const auto key = it->first;
+        if (std::abs(key.first - centerChunkX) > radiusInChunks ||
+            std::abs(key.second - centerChunkZ) > radiusInChunks) {
+            it = chunkMeshCache_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    for (auto it = dirtyChunkMeshes_.begin(); it != dirtyChunkMeshes_.end();) {
+        if (std::abs(it->first - centerChunkX) > radiusInChunks ||
+            std::abs(it->second - centerChunkZ) > radiusInChunks) {
+            it = dirtyChunkMeshes_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
 std::size_t VoxelWorld::ChunkStorageBytes() const noexcept {
     if (chunks_.size() > std::numeric_limits<std::size_t>::max() /
             (kChunkVolume * sizeof(BlockId))) {
@@ -1968,13 +2067,29 @@ std::size_t VoxelWorld::MeshCacheMemoryBytes() const noexcept {
 
 std::vector<UsedModBlockId> VoxelWorld::UsedModBlocks() const {
     std::map<std::uint16_t, std::string> used;
-    for (const auto& entry : chunks_) {
-        for (BlockId block : entry.second.blocks) {
+    const auto collect = [&used](const auto& blocks) {
+        for (BlockId block : blocks) {
             const BlockDefinition* definition = GetBlockDefinition(block);
             if (definition == nullptr || definition->key == nullptr) continue;
             const std::string_view key(definition->key);
             if (key.find(':') == std::string_view::npos) continue;
             used.emplace(static_cast<std::uint16_t>(definition->id), std::string(key));
+        }
+    };
+    for (const auto& entry : chunks_) collect(entry.second.blocks);
+
+    if (!storedChunkOffsets_.empty() && !storagePath_.empty()) {
+        std::ifstream file(storagePath_, std::ios::binary);
+        std::vector<BlockId> blocks(kChunkVolume);
+        if (file) {
+            for (const auto& entry : storedChunkOffsets_) {
+                if (chunks_.find(entry.first) != chunks_.end()) continue;
+                file.clear();
+                file.seekg(static_cast<std::streamoff>(entry.second), std::ios::beg);
+                if (!file.read(reinterpret_cast<char*>(blocks.data()),
+                        static_cast<std::streamsize>(blocks.size() * sizeof(BlockId)))) continue;
+                collect(blocks);
+            }
         }
     }
     std::vector<UsedModBlockId> result;
@@ -1983,36 +2098,88 @@ std::vector<UsedModBlockId> VoxelWorld::UsedModBlocks() const {
     return result;
 }
 
-bool VoxelWorld::Save(const std::string& filePath,const Vec3& playerPosition,
-                      const std::array<std::uint32_t,36>& inventory) const {
-    if(chunks_.size()>kMaxSavedChunks||!std::isfinite(playerPosition.x)||!std::isfinite(playerPosition.y)||!std::isfinite(playerPosition.z)||
-       std::abs(playerPosition.x)>kMaxSavedPlayerXZ||std::abs(playerPosition.z)>kMaxSavedPlayerXZ||
-       playerPosition.y < -kMaxSavedPlayerY||playerPosition.y > kMaxSavedPlayerY)return false;
-    for (const auto& entry : chunks_) {
-        if (entry.first.first < -kMaxSavedChunkCoordinate ||
-            entry.first.first > kMaxSavedChunkCoordinate ||
-            entry.first.second < -kMaxSavedChunkCoordinate ||
-            entry.first.second > kMaxSavedChunkCoordinate) return false;
+bool VoxelWorld::Save(const std::string& filePath, const Vec3& playerPosition,
+                       const std::array<std::uint32_t,36>& inventory) {
+    if (!std::isfinite(playerPosition.x) || !std::isfinite(playerPosition.y) ||
+        !std::isfinite(playerPosition.z) ||
+        std::abs(playerPosition.x) > kMaxSavedPlayerXZ ||
+        std::abs(playerPosition.z) > kMaxSavedPlayerXZ ||
+        playerPosition.y < -kMaxSavedPlayerY || playerPosition.y > kMaxSavedPlayerY)
+        return false;
+
+    std::set<std::pair<int, int>> allKeys;
+    for (const auto& entry : chunks_) allKeys.insert(entry.first);
+    for (const auto& entry : storedChunkOffsets_) allKeys.insert(entry.first);
+    if (allKeys.size() > kMaxSavedChunks) return false;
+    for (const auto& key : allKeys) {
+        if (key.first < -kMaxSavedChunkCoordinate || key.first > kMaxSavedChunkCoordinate ||
+            key.second < -kMaxSavedChunkCoordinate || key.second > kMaxSavedChunkCoordinate)
+            return false;
     }
+
     try {
-        const std::filesystem::path path(filePath);if(path.has_parent_path())std::filesystem::create_directories(path.parent_path());
-        const std::filesystem::path temp=path.string()+".tmp";
-        std::ofstream file(temp,std::ios::binary|std::ios::trunc);if(!file)return false;
-        constexpr char magic[8]={'M','F','V','O','X','0','0','4'};
-        const std::uint32_t count=static_cast<std::uint32_t>(chunks_.size());
-        file.write(magic,sizeof(magic));file.write(reinterpret_cast<const char*>(&seed_),sizeof(seed_));
-        file.write(reinterpret_cast<const char*>(&generationVersion_),sizeof(generationVersion_));
-        file.write(reinterpret_cast<const char*>(&playerPosition),sizeof(playerPosition));
-        file.write(reinterpret_cast<const char*>(inventory.data()),static_cast<std::streamsize>(inventory.size()*sizeof(inventory[0])));
-        file.write(reinterpret_cast<const char*>(&count),sizeof(count));
-        for(const auto& pair:chunks_) {
-            const Chunk& chunk=pair.second;
-            file.write(reinterpret_cast<const char*>(&chunk.x),sizeof(chunk.x));file.write(reinterpret_cast<const char*>(&chunk.z),sizeof(chunk.z));
-            file.write(reinterpret_cast<const char*>(chunk.blocks.data()),static_cast<std::streamsize>(chunk.blocks.size()*sizeof(BlockId)));
+        std::ifstream storedFile;
+        bool needsStoredFile = false;
+        for (const auto& key : allKeys) {
+            if (chunks_.find(key) == chunks_.end()) { needsStoredFile = true; break; }
         }
-        file.flush();if(!file){file.close();std::filesystem::remove(temp);return false;}file.close();
+        if (needsStoredFile) {
+            if (storagePath_.empty()) return false;
+            storedFile.open(storagePath_, std::ios::binary);
+            if (!storedFile) return false;
+        }
+
+        const std::filesystem::path path(filePath);
+        if (path.has_parent_path()) std::filesystem::create_directories(path.parent_path());
+        const std::filesystem::path temp = path.string() + ".tmp";
+        std::ofstream file(temp, std::ios::binary | std::ios::trunc);
+        if (!file) return false;
+
+        constexpr char magic[8] = {'M','F','V','O','X','0','0','4'};
+        const std::uint32_t count = static_cast<std::uint32_t>(allKeys.size());
+        file.write(magic, sizeof(magic));
+        file.write(reinterpret_cast<const char*>(&seed_), sizeof(seed_));
+        file.write(reinterpret_cast<const char*>(&generationVersion_), sizeof(generationVersion_));
+        file.write(reinterpret_cast<const char*>(&playerPosition), sizeof(playerPosition));
+        file.write(reinterpret_cast<const char*>(inventory.data()),
+                   static_cast<std::streamsize>(inventory.size() * sizeof(inventory[0])));
+        file.write(reinterpret_cast<const char*>(&count), sizeof(count));
+
+        std::vector<BlockId> storedBlocks(kChunkVolume);
+        std::map<std::pair<int, int>, std::uint64_t> newOffsets;
+        const auto blockBytes = static_cast<std::streamsize>(kChunkVolume * sizeof(BlockId));
+        for (const auto& key : allKeys) {
+            file.write(reinterpret_cast<const char*>(&key.first), sizeof(key.first));
+            file.write(reinterpret_cast<const char*>(&key.second), sizeof(key.second));
+            const std::streampos dataPosition = file.tellp();
+            if (dataPosition < 0) { file.close(); std::filesystem::remove(temp); return false; }
+            const std::uint64_t offset = static_cast<std::uint64_t>(static_cast<std::streamoff>(dataPosition));
+            const auto resident = chunks_.find(key);
+            if (resident != chunks_.end()) {
+                file.write(reinterpret_cast<const char*>(resident->second.blocks.data()), blockBytes);
+            } else {
+                const auto oldOffset = storedChunkOffsets_.find(key);
+                if (oldOffset == storedChunkOffsets_.end() || !storedFile) {
+                    file.close(); std::filesystem::remove(temp); return false;
+                }
+                storedFile.clear();
+                storedFile.seekg(static_cast<std::streamoff>(oldOffset->second), std::ios::beg);
+                if (!storedFile.read(reinterpret_cast<char*>(storedBlocks.data()), blockBytes)) {
+                    file.close(); std::filesystem::remove(temp); return false;
+                }
+                file.write(reinterpret_cast<const char*>(storedBlocks.data()), blockBytes);
+            }
+            if (!file) { file.close(); std::filesystem::remove(temp); return false; }
+            newOffsets.emplace(key, offset);
+        }
+
+        file.flush();
+        if (!file) { file.close(); std::filesystem::remove(temp); return false; }
+        file.close();
+        if (storedFile.is_open()) storedFile.close();
+
         std::error_code ec;
-        std::filesystem::rename(temp,path,ec);
+        std::filesystem::rename(temp, path, ec);
         if (ec) {
             ec.clear();
             const std::filesystem::path backup = path.string() + ".bak";
@@ -2039,12 +2206,18 @@ bool VoxelWorld::Save(const std::string& filePath,const Vec3& playerPosition,
                 std::filesystem::remove(backup, cleanupError);
             }
         }
+
+        // Commit the new offsets only after the replacement file is in place.
+        storagePath_ = filePath;
+        storedChunkOffsets_ = std::move(newOffsets);
         return true;
-    } catch(...) { return false; }
+    } catch (...) {
+        return false;
+    }
 }
 
-bool VoxelWorld::Load(const std::string& filePath,Vec3& playerPosition,
-                      std::array<std::uint32_t,36>& inventory) {
+bool VoxelWorld::Load(const std::string& filePath, Vec3& playerPosition,
+                       std::array<std::uint32_t,36>& inventory) {
     DiscardPendingMeshBuild();
     WaitForChunkGeneration();
     generationQueue_.clear();
@@ -2057,66 +2230,121 @@ bool VoxelWorld::Load(const std::string& filePath,Vec3& playerPosition,
         sizeof(std::uint32_t) * 36u + sizeof(std::uint32_t) +
         static_cast<std::uintmax_t>(kMaxSavedChunks) *
             (sizeof(int) * 2u + kChunkVolume * sizeof(BlockId));
-    if (sizeError || savedBytes < 8u + sizeof(std::uint32_t) ||
-        savedBytes > maxSaveBytes) return false;
-    std::ifstream file(filePath,std::ios::binary);if(!file)return false;
-    char magic[8]{};file.read(magic,sizeof(magic));if(!file)return false;
-    const bool legacy=std::memcmp(magic,"MFVOX001",8)==0;
-    const bool version2=std::memcmp(magic,"MFVOX002",8)==0;
-    const bool version3=std::memcmp(magic,"MFVOX003",8)==0;
-    const bool version4=std::memcmp(magic,"MFVOX004",8)==0;
-    if(!legacy&&!version2&&!version3&&!version4)return false;
-    std::uint32_t loadedSeed=0,loadedGenerationVersion=version4?kCurrentGenerationVersion:1u,count=0;Vec3 loadedPlayer{};std::array<std::uint32_t,36> loadedInventory{};
-    file.read(reinterpret_cast<char*>(&loadedSeed),sizeof(loadedSeed));
-    if(version4)file.read(reinterpret_cast<char*>(&loadedGenerationVersion),sizeof(loadedGenerationVersion));
-    file.read(reinterpret_cast<char*>(&loadedPlayer),sizeof(loadedPlayer));
-    if(legacy) {
-        std::array<std::uint16_t,9> old{};file.read(reinterpret_cast<char*>(old.data()),static_cast<std::streamsize>(sizeof(old)));
-        for(std::size_t i=0;i<old.size();++i){const std::uint16_t oldId=old[i]/1000u,amount=old[i]%1000u;loadedInventory[i]=static_cast<std::uint32_t>(RemapLegacyInventoryId(oldId))*1000u+amount;}
-    } else if(version2) {
-        std::array<std::uint32_t,9> old{};file.read(reinterpret_cast<char*>(old.data()),static_cast<std::streamsize>(sizeof(old)));
-        std::copy(old.begin(),old.end(),loadedInventory.begin());
-    } else {
-        file.read(reinterpret_cast<char*>(loadedInventory.data()),static_cast<std::streamsize>(sizeof(loadedInventory)));
-    }
-    file.read(reinterpret_cast<char*>(&count),sizeof(count));
-    if(!file||count>kMaxSavedChunks||loadedGenerationVersion==0u||loadedGenerationVersion>4u||
-       !std::isfinite(loadedPlayer.x)||!std::isfinite(loadedPlayer.y)||!std::isfinite(loadedPlayer.z)||
-       std::abs(loadedPlayer.x)>kMaxSavedPlayerXZ||std::abs(loadedPlayer.z)>kMaxSavedPlayerXZ||
-       loadedPlayer.y < -kMaxSavedPlayerY||loadedPlayer.y > kMaxSavedPlayerY)return false;
-    std::map<std::pair<int,int>,Chunk> loadedChunks;
-    for(std::uint32_t i=0;i<count;++i) {
-        Chunk chunk;file.read(reinterpret_cast<char*>(&chunk.x),sizeof(chunk.x));file.read(reinterpret_cast<char*>(&chunk.z),sizeof(chunk.z));if(!file)return false;
-        if (chunk.x < -kMaxSavedChunkCoordinate || chunk.x > kMaxSavedChunkCoordinate ||
-            chunk.z < -kMaxSavedChunkCoordinate || chunk.z > kMaxSavedChunkCoordinate) return false;
-        if(legacy) {
-            std::array<std::uint8_t,kChunkVolume> oldBlocks{};file.read(reinterpret_cast<char*>(oldBlocks.data()),static_cast<std::streamsize>(oldBlocks.size()));if(!file)return false;
-            for(std::size_t n=0;n<oldBlocks.size();++n)chunk.blocks[n]=static_cast<BlockId>(RemapLegacyBlock(oldBlocks[n]));
-        } else {
-            file.read(reinterpret_cast<char*>(chunk.blocks.data()),static_cast<std::streamsize>(chunk.blocks.size()*sizeof(BlockId)));if(!file)return false;
-            for (BlockId& block : chunk.blocks) {
-                const auto rawId = static_cast<std::uint16_t>(block);
-                if (!IsValidBlock(block) && rawId < static_cast<std::uint16_t>(BlockId::Count))
-                    block = BlockId::Air;
-            }
+    if (sizeError || savedBytes < 8u + sizeof(std::uint32_t) || savedBytes > maxSaveBytes)
+        return false;
+
+    std::ifstream file(filePath, std::ios::binary);
+    if (!file) return false;
+    char magic[8]{};
+    file.read(magic, sizeof(magic));
+    if (!file) return false;
+    const bool legacy = std::memcmp(magic, "MFVOX001", 8) == 0;
+    const bool version2 = std::memcmp(magic, "MFVOX002", 8) == 0;
+    const bool version3 = std::memcmp(magic, "MFVOX003", 8) == 0;
+    const bool version4 = std::memcmp(magic, "MFVOX004", 8) == 0;
+    if (!legacy && !version2 && !version3 && !version4) return false;
+
+    std::uint32_t loadedSeed = 0;
+    std::uint32_t loadedGenerationVersion = 1u;
+    std::uint32_t count = 0;
+    Vec3 loadedPlayer{};
+    std::array<std::uint32_t,36> loadedInventory{};
+    file.read(reinterpret_cast<char*>(&loadedSeed), sizeof(loadedSeed));
+    if (version4)
+        file.read(reinterpret_cast<char*>(&loadedGenerationVersion), sizeof(loadedGenerationVersion));
+    file.read(reinterpret_cast<char*>(&loadedPlayer), sizeof(loadedPlayer));
+
+    if (legacy) {
+        std::array<std::uint16_t,9> old{};
+        file.read(reinterpret_cast<char*>(old.data()), static_cast<std::streamsize>(sizeof(old)));
+        for (std::size_t i = 0; i < old.size(); ++i) {
+            const std::uint16_t oldId = old[i] / 1000u;
+            const std::uint16_t amount = old[i] % 1000u;
+            loadedInventory[i] =
+                static_cast<std::uint32_t>(RemapLegacyInventoryId(oldId)) * 1000u + amount;
         }
-        if(!loadedChunks.emplace(std::make_pair(chunk.x,chunk.z),std::move(chunk)).second)return false;
+    } else if (version2) {
+        std::array<std::uint32_t,9> old{};
+        file.read(reinterpret_cast<char*>(old.data()), static_cast<std::streamsize>(sizeof(old)));
+        std::copy(old.begin(), old.end(), loadedInventory.begin());
+    } else {
+        file.read(reinterpret_cast<char*>(loadedInventory.data()),
+                  static_cast<std::streamsize>(sizeof(loadedInventory)));
     }
-    if(file.peek()!=std::char_traits<char>::eof())return false;
+    file.read(reinterpret_cast<char*>(&count), sizeof(count));
+    if (!file || count > kMaxSavedChunks || loadedGenerationVersion == 0u ||
+        loadedGenerationVersion > kCurrentGenerationVersion ||
+        !std::isfinite(loadedPlayer.x) || !std::isfinite(loadedPlayer.y) ||
+        !std::isfinite(loadedPlayer.z) ||
+        std::abs(loadedPlayer.x) > kMaxSavedPlayerXZ ||
+        std::abs(loadedPlayer.z) > kMaxSavedPlayerXZ ||
+        loadedPlayer.y < -kMaxSavedPlayerY || loadedPlayer.y > kMaxSavedPlayerY)
+        return false;
+
+    std::map<std::pair<int,int>,Chunk> loadedChunks;
+    std::map<std::pair<int,int>,std::uint64_t> loadedOffsets;
+    constexpr std::streamoff chunkDataBytes =
+        static_cast<std::streamoff>(kChunkVolume * sizeof(BlockId));
+    for (std::uint32_t i = 0; i < count; ++i) {
+        int chunkX = 0;
+        int chunkZ = 0;
+        file.read(reinterpret_cast<char*>(&chunkX), sizeof(chunkX));
+        file.read(reinterpret_cast<char*>(&chunkZ), sizeof(chunkZ));
+        if (!file || chunkX < -kMaxSavedChunkCoordinate ||
+            chunkX > kMaxSavedChunkCoordinate ||
+            chunkZ < -kMaxSavedChunkCoordinate || chunkZ > kMaxSavedChunkCoordinate)
+            return false;
+        const auto key = std::make_pair(chunkX, chunkZ);
+
+        if (legacy) {
+            // MFVOX001 used one-byte block IDs and a legacy ID remap. Convert
+            // those worlds eagerly; all modern formats can be loaded lazily.
+            Chunk chunk;
+            chunk.x = chunkX;
+            chunk.z = chunkZ;
+            std::array<std::uint8_t,kChunkVolume> oldBlocks{};
+            file.read(reinterpret_cast<char*>(oldBlocks.data()),
+                      static_cast<std::streamsize>(oldBlocks.size()));
+            if (!file) return false;
+            for (std::size_t n = 0; n < oldBlocks.size(); ++n)
+                chunk.blocks[n] = static_cast<BlockId>(RemapLegacyBlock(oldBlocks[n]));
+            if (!loadedChunks.emplace(key, std::move(chunk)).second) return false;
+        } else {
+            const std::streampos dataPosition = file.tellg();
+            if (dataPosition < 0) return false;
+            const std::uint64_t offset = static_cast<std::uint64_t>(static_cast<std::streamoff>(dataPosition));
+            if (!loadedOffsets.emplace(key, offset).second) return false;
+            file.seekg(chunkDataBytes, std::ios::cur);
+            if (!file) return false;
+        }
+    }
+    if (file.peek() != std::char_traits<char>::eof()) return false;
+
     for (std::uint32_t& encoded : loadedInventory) {
         if (encoded == 0u) continue;
         const std::uint32_t itemId = encoded / 1000u;
         const std::uint32_t quantity = encoded % 1000u;
-        const BlockDefinition* definition =
-            GetBlockDefinition(static_cast<BlockId>(itemId));
+        const BlockDefinition* definition = GetBlockDefinition(static_cast<BlockId>(itemId));
         if (itemId == 0u || quantity == 0u || quantity > 99u ||
             (definition == nullptr && itemId < static_cast<std::uint32_t>(BlockId::Count)) ||
-            (definition != nullptr && definition->stackLimit > 0u && quantity > definition->stackLimit)) {
+            (definition != nullptr && definition->stackLimit > 0u &&
+             quantity > definition->stackLimit)) {
             encoded = 0u;
         }
     }
-    // Saved chunks already contain their voxel data and must never be regenerated. Accept V1–V4 metadata from old MFVOX004 files, but all future chunks use unified V1.
-    seed_=loadedSeed;generationVersion_=kCurrentGenerationVersion;chunks_=std::move(loadedChunks);chunkMeshCache_.clear();dirtyChunkMeshes_.clear();playerPosition=loadedPlayer;inventory=loadedInventory;return true;
+
+    seed_ = loadedSeed;
+    // Keep the generator recorded by old worlds. Their saved voxels remain intact,
+    // and any not-yet-generated chunks use the same terrain algorithm to avoid seams.
+    generationVersion_ = loadedGenerationVersion;
+    storagePath_ = filePath;
+    chunks_ = std::move(loadedChunks);
+    storedChunkOffsets_ = std::move(loadedOffsets);
+    chunkMeshCache_.clear();
+    dirtyChunkMeshes_.clear();
+    playerPosition = loadedPlayer;
+    inventory = loadedInventory;
+    return true;
 }
 
 bool VoxelWorld::HasPendingMeshBuild(int centerWorldX, int centerWorldZ,

@@ -161,6 +161,10 @@ def wait_for_gameplay(stage: str, timeout: int = 120) -> str:
             if GAMEPLAY_READY in labels and not loading:
                 logcat = adb("logcat", "-d", "-t", "8000", check=False)
                 if "WORLD_ENTRY_READY" in logcat:
+                    if "GLES startup vendor=" not in logcat:
+                        fail("OpenGL ES startup diagnostics are missing; the renderer was not verified.")
+                    if "Full world shader compiled and linked" not in logcat:
+                        fail("The primary world shader did not compile and link; the test will not accept the fallback shader as a successful shader validation.")
                     return last_state
         except SystemExit:
             raise
@@ -224,6 +228,7 @@ def main():
     (ROOT / "emulator-world-entry.txt").write_text(
         "PASS: created a world, returned through the save-confirmed menu path, "
         "and re-entered the persisted world.\n"
+        "PASS: GLES startup diagnostics present and primary world shader compiled/linked.\n"
         "First entry UI: " + first_entry + "\n"
         "Saved-world re-entry UI: " + second_entry + "\n",
         encoding="utf-8",

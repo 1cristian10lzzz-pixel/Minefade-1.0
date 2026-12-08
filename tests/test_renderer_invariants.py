@@ -32,7 +32,7 @@ def test_terrain_gpu_resources_are_incremental_per_chunk():
     assert "render/WorldMeshRenderer.cpp" in CMAKE
     assert '#include "../render/WorldMeshRenderer.h"' in ENGINE_H
     assert "WorldMeshRenderer worldRenderer_;" in ENGINE_H
-    assert "worldRenderer_.Sync(worldChunkViews_, player_.CameraPosition(),\n                             uploadBudget, byteBudget, timeBudgetMs)" in ENGINE
+    assert "worldRenderer_.Sync(worldChunkViews_, player_.CameraPosition(),\n                             uploadBudget, byteBudget, timeBudgetMs, residentGpuBudget)" in ENGINE
     assert "world_.GetChunkMeshViews(centerX, centerZ, renderDistanceChunks_, worldChunkViews_)" in ENGINE
     assert "world_.BuildMesh(meshBuildScratch_" in ENGINE
     assert "meshBudget, false, lodEnabled_);" in ENGINE
@@ -126,3 +126,27 @@ if __name__ == "__main__":
     test_both_shaders_sample_raw_opengl_atlas_rows_without_double_flip()
     test_gpu_chunk_uploads_are_bounded_and_nearest_first()
     print("Minefade renderer invariants passed.")
+
+def test_world_camera_and_fog_scale_with_render_distance():
+    assert "WorldFarPlane(renderDistanceChunks_)" in ENGINE
+    assert "WorldFogRange(renderDistanceChunks_, graphicsQuality_, worldFarPlane)" in ENGINE
+    assert "0.08f, worldFarPlane" in ENGINE
+    assert "std::min(120.0f, fogStart" not in ENGINE
+
+
+def test_gpu_residency_has_a_profile_budget_and_far_chunk_eviction():
+    assert "maxResidentGpuBytes" in RENDERER_H
+    assert "maxResidentGpuBytes" in RENDERER
+    assert "residentGpuBudget" in ENGINE
+    assert "while (residentBytes > maxResidentGpuBytes" in RENDERER
+    assert "farthestDistance" in RENDERER
+
+
+def test_shader_paths_declare_matching_varyings_and_report_fallback():
+    assert "Full world shader compiled and linked" in ENGINE
+    assert "Fallback GLES world shader compiled and linked" in ENGINE
+    fallback = ENGINE.split("constexpr char fallbackFragment[]", 1)[1]
+    assert "in mediump vec3 vLighting;" in fallback
+    assert "vWaterGlint" in ENGINE and "vLavaEmission" in ENGINE
+    assert "uLavaAnimations == 1" in ENGINE
+

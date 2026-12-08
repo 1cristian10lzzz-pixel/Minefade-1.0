@@ -91,7 +91,8 @@ public:
     static constexpr int kChunkSize = 16;
     static constexpr int kWorldHeight = 96;
     static constexpr int kSeaLevel = 34;
-    static constexpr std::uint32_t kCurrentGenerationVersion = 1u;
+    // V1 is retained for existing saves; V2 is selected for newly created worlds.
+    static constexpr std::uint32_t kCurrentGenerationVersion = 5u;
     static constexpr std::size_t kChunkVolume =
         static_cast<std::size_t>(kChunkSize * kWorldHeight * kChunkSize);
 
@@ -144,14 +145,16 @@ public:
     bool HasPendingMeshBuild(int centerWorldX, int centerWorldZ,
                              int radiusInChunks, bool lodEnabled = false) const;
     bool Save(const std::string& filePath, const Vec3& playerPosition,
-              const std::array<std::uint32_t, 36>& inventory) const;
+              const std::array<std::uint32_t, 36>& inventory);
+    // Only persisted chunks may be evicted from RAM.
+    void PruneResidentChunks(int centerWorldX, int centerWorldZ, int radiusInChunks);
     bool Load(const std::string& filePath, Vec3& playerPosition,
               std::array<std::uint32_t, 36>& inventory);
 
     std::uint32_t Seed() const { return seed_; }
     std::uint32_t GenerationVersion() const { return generationVersion_; }
     bool IsFlatWorld() const { return flatWorld_; }
-    std::size_t ChunkCount() const { return chunks_.size(); }
+    std::size_t ChunkCount() const;
     std::size_t CountNonAirBlocks() const;
     std::vector<UsedModBlockId> UsedModBlocks() const;
     // Approximate CPU residency; save files and block IDs are unchanged.
@@ -199,6 +202,8 @@ private:
     Biome GetBiome(int x, int z) const;
     int TerrainHeight(int x, int z) const;
     Chunk MakeChunk(int chunkX, int chunkZ) const;
+    bool HasStoredChunk(int chunkX, int chunkZ) const;
+    bool LoadStoredChunk(int chunkX, int chunkZ, Chunk& output) const;
     void StartNextChunkJob();
     void DiscardPendingMeshBuild();
     const Chunk* FindChunk(int chunkX, int chunkZ) const;
@@ -208,6 +213,10 @@ private:
 
     std::uint32_t seed_;
     std::uint32_t generationVersion_{kCurrentGenerationVersion};
+    std::string storagePath_;
+    // Offsets point at the voxel payload in the last atomically committed MFVOX file.
+    // A resident chunk always takes precedence over this older on-disk snapshot.
+    std::map<std::pair<int, int>, std::uint64_t> storedChunkOffsets_;
     std::uint64_t worldRevision_{1u};
     std::shared_ptr<std::atomic<float>> lastChunkBuildMs_{
         std::make_shared<std::atomic<float>>(0.0f)

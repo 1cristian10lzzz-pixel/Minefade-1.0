@@ -29,3 +29,6 @@ def test_accessibility_hierarchy_exposes_world_ready_and_error_states():
     assert smoke.GAMEPLAY_READY == "Minefade: partida lista"
     assert "if GAMEPLAY_READY in labels and not loading:" in SMOKE
     assert "WORLD_ENTRY_READY" in SMOKE
+    assert "GLES startup vendor=" in SMOKE
+    assert "Full world shader compiled and linked" in SMOKE
+    assert "Fallback GLES world shader" not in SMOKE

@@ -57,19 +57,22 @@ def test_fps_visibility_toggle_and_wordmark_are_present():
     assert 'text("EXPLORA' not in HOME
 
 
-def test_unified_world_generator_v1_remains_compatible_with_saved_versions():
+def test_versioned_world_generators_preserve_v1_and_enable_v2_for_new_worlds():
     assert "fn sample_column_v1(" in TERRAIN
-    assert "fn sample_column(seed: u32, x: i32, z: i32, flat: bool)" in TERRAIN
+    assert "fn sample_column_v2(" in TERRAIN
+    assert "fn sample_column_for_version" in TERRAIN
+    assert "if generation_version >= 5" in TERRAIN
     assert "sample_column_v1(seed, x, z, flat)" in TERRAIN
-    assert "fn sample_column_for_version" not in TERRAIN
-    assert "kCurrentGenerationVersion = 1u" in WORLD_H
-    assert "loadedGenerationVersion>4u" in WORLD_CPP
-    assert "generationVersion_=kCurrentGenerationVersion" in WORLD_CPP
+    assert "kCurrentGenerationVersion = 5u" in WORLD_H
+    assert "loadedGenerationVersion > kCurrentGenerationVersion" in WORLD_CPP
+    assert "generationVersion_ = loadedGenerationVersion" in WORLD_CPP
     assert "unified_generation_v1_is_deterministic_bounded_and_version_independent" in TERRAIN
+    assert "terrain_generation_v2_is_seed_stable_bounded_and_distinct_from_legacy" in TERRAIN
     assert "zip([1u32, 2, 3, 4])" in TERRAIN
     smoke = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
     assert "legacyV3Loaded.Load(v3Path" in smoke
     assert "oldV4Loaded.Load(oldV4Path" in smoke
+    assert "static_assert(VoxelWorld::kCurrentGenerationVersion == 5u)" in smoke
 
 
 def test_unified_v1_keeps_seeded_biome_landmarks_without_generator_dispatch():
@@ -89,7 +92,7 @@ def test_unified_v1_keeps_seeded_biome_landmarks_without_generator_dispatch():
 def test_cpp_smoke_tests_exercise_unified_rust_terrain_and_legacy_saves():
     smoke = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
     assert "minefade_terrain_generate_chunk(" in WORLD_CPP
-    assert "seed_, chunkX, chunkZ, 1u, 0u," in WORLD_CPP
+    assert "seed_, chunkX, chunkZ, generationVersion_, 0u," in WORLD_CPP
     assert "minefade_terrain_build_chunk(" in WORLD_CPP
     assert "minefade_terrain_place_vegetation(" in WORLD_CPP
     assert "minefade_terrain_place_structures(" in WORLD_CPP

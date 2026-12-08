@@ -212,3 +212,22 @@ def test_main_menu_style_refresh_preserves_navigation_handlers():
     assert '() -> showSection("multiplayer")' in home
     assert '() -> showSection("avatar")' in home
     assert '() -> showSection("settings")' in home
+
+def test_versioned_terrain_keeps_legacy_world_algorithms_stable():
+    assert "kCurrentGenerationVersion = 5u" in HEADER
+    assert "sample_column_for_version" in RUST_TERRAIN
+    assert "generationVersion_" in WORLD
+    assert "generationVersion_ = loadedGenerationVersion" in WORLD
+    assert "loadedGenerationVersion > kCurrentGenerationVersion" in WORLD
+    assert "terrain_generation_v2_is_seed_stable_bounded_and_distinct_from_legacy" in RUST_TERRAIN
+    assert "terrain_v2_chunk_edges_match_single_column_sampling" in RUST_TERRAIN
+
+
+def test_saved_chunks_are_lazy_loaded_and_evicted_only_after_durable_save():
+    assert "storedChunkOffsets_" in HEADER
+    assert "bool VoxelWorld::LoadStoredChunk" in WORLD
+    assert "storedChunkOffsets_ = std::move(newOffsets)" in WORLD
+    assert "void VoxelWorld::PruneResidentChunks" in WORLD
+    pause = ENGINE.split("bool Engine::Pause()", 1)[1].split("void Engine::Resume()", 1)[0]
+    assert pause.index("SaveWorld()") < pause.index("PruneResidentChunks")
+    assert "VoxelWorld::ChunkStorageBytes() const noexcept" in WORLD

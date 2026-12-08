@@ -1,3 +1,14 @@
+## Minefade 1.1.4 — terreno versionado, memoria de mundo y renderizador móvil
+
+- Añade un generador de terreno Rust V2 versionado, con campos continentales deformados, erosión y detalle de relieve separados, cuevas multi-octava y pruebas de estabilidad/determinismo en coordenadas negativas y límites de chunks.
+- Los mundos nuevos usan generación V2; los guardados existentes conservan su versión V1/V2/V3/V4 para no cambiar terreno al generar regiones que todavía no habían sido exploradas.
+- Los formatos MFVOX002/003/004 cargan sus volúmenes de chunks de forma diferida. Los chunks se leen desde el archivo cuando entran en la ventana de streaming y solo se expulsan de RAM después de un guardado atómico confirmado.
+- El guardado combina chunks residentes y persistidos, y el smoke test verifica que los bloques editados sobreviven a guardar, expulsar, volver a cargar y guardar otra vez.
+- La cámara y la niebla calculan su alcance a partir de la distancia de visión; se elimina el límite fijo de 120 unidades que cortaba distancias largas.
+- El renderer GLES incorpora un presupuesto de memoria GPU residente por perfil gráfico y elimina primero los buffers de chunks más lejanos cuando se alcanza el límite.
+- Ajusta la iluminación hemisférica y fortalece la comprobación del shader principal. El test de emulador exige que el shader completo compile y enlace; el shader alternativo se reporta por separado y no cuenta como validación completa.
+- Android versionCode 52 / versionName 1.1.4.
+
 ## Minefade 1.1.3 — endurecimiento de SIGSEGV y diagnóstico nativo
 
 - Mueve los grandes búferes de terreno por trabajador desde TLS estático a memoria dinámica reutilizable, evitando reservar aproximadamente 450 KiB de TLS por hilo de generación.

@@ -25,6 +25,22 @@ namespace minefade {
 namespace {
 constexpr const char* kTag = "MinefadeNative";
 constexpr float kPi = 3.14159265358979323846f;
+
+float WorldFarPlane(int renderDistanceChunks) noexcept {
+    const float radius = static_cast<float>(std::clamp(renderDistanceChunks, 2, 16)) * 16.0f;
+    return std::clamp(radius * 1.41421356f + 48.0f, 120.0f, 420.0f);
+}
+
+std::array<float, 2> WorldFogRange(int renderDistanceChunks, int quality,
+                                  float farPlane) noexcept {
+    const float radius = static_cast<float>(std::clamp(renderDistanceChunks, 2, 16)) * 16.0f;
+    const float start = std::min(radius * 0.70f, farPlane * 0.42f);
+    const float desiredEnd = radius * 1.28f + 24.0f +
+                             static_cast<float>(std::clamp(quality, 0, 2)) * 8.0f;
+    const float end = std::min(farPlane - 8.0f, std::max(start + 24.0f, desiredEnd));
+    return {std::max(4.0f, start), std::max(start + 16.0f, end)};
+}
+
 // Captures driver compiler/linker diagnostics for the startup error screen.
 std::string gWorldShaderDiagnostic;
 #define ENGINE_LOGI(...) __android_log_print(ANDROID_LOG_INFO, kTag, __VA_ARGS__)
@@ -52,6 +68,8 @@ out mediump vec3 vColor;
 out mediump vec2 vTexCoord;
 flat out highp int vAtlasTile;
 out mediump float vFogDistanceSquared;
+out mediump float vWaterGlint;
+out mediump float vLavaEmission;
 void main() {
     vec3 position = aPosition;
     float fluidCode = aColor.r;
@@ -83,7 +101,15 @@ void main() {
     vec3 fogDelta = position - uCameraPosition;
     vFogDistanceSquared = dot(fogDelta, fogDelta);
     vec3 normal = normalize(aNormal);
-    float diffuse = max(dot(normal, normalize(-uLightDirection)), 0.0);
+    vec3 lightDirection = normalize(-uLightDirection);
+    vec3 viewDirection = normalize(uCameraPosition - position);
+    float diffuse = max(dot(normal, lightDirection), 0.0);
+    vec3 halfVector = normalize(lightDirection + viewDirection);
+    float waterSpecular = pow(max(dot(normal, halfVector), 0.0), 48.0);
+    vWaterGlint = waterSurface ? waterSpecular * (0.25 + 0.75 * uDaylight) : 0.0;
+    vLavaEmission = (lavaSurface && uLavaAnimations == 1)
+        ? 0.10 + 0.12 * (0.5 + 0.5 * sin(uTime * 1.35 + position.x * 0.2 + position.z * 0.17))
+        : 0.0;
     float qualityFactor = clamp(uQuality * 0.5, 0.0, 1.0);
     float daylight = clamp(uDaylight, 0.0, 1.0);
     float skyExposure = clamp(normal.y * 0.5 + 0.5, 0.0, 1.0);
@@ -101,13 +127,13 @@ void main() {
     float horizonFill = (1.0 - abs(normal.y)) * 0.08;
     hemisphere *= 1.0 + horizonFill;
 
-    float ambientStrength = mix(0.30, 0.37, qualityFactor);
-    float directLight = diffuse * (0.08 + 0.62 * daylight);
+    float ambientStrength = mix(0.32, 0.40, qualityFactor);
+    float directLight = diffuse * (0.10 + 0.68 * daylight);
     vec3 moonToSunTint = mix(vec3(0.48, 0.58, 0.82),
                              vec3(1.00, 0.93, 0.80),
                              smoothstep(0.05, 0.80, daylight));
     vec3 illumination = hemisphere * ambientStrength + moonToSunTint * directLight;
-    illumination = clamp(illumination, vec3(0.20), vec3(1.14));
+    illumination = clamp(illumination, vec3(0.19), vec3(1.18));
 
     vec3 material = aColor;
     if (fluidCode < -1.5) material = vec3(1.0, 0.43, 0.16);
@@ -121,10 +147,11 @@ void main() {
 constexpr char kWorldFragmentShader[] = R"(#version 300 es
 precision mediump float;
 in mediump vec3 vColor;
-in mediump vec3 vLighting;
 in mediump vec2 vTexCoord;
 flat in highp int vAtlasTile;
 in mediump float vFogDistanceSquared;
+in mediump float vWaterGlint;
+in mediump float vLavaEmission;
 uniform sampler2D uBlockAtlas;
 uniform int uUseAtlas;
 uniform sampler2D uEntityTexture;
@@ -148,6 +175,10 @@ void main() {
         ? texture(uEntityTexture, vTexCoord)
         : ((uUseAtlas == 1) ? texture(uBlockAtlas, AtlasUv(vTexCoord, vAtlasTile)) : vec4(1.0));
     vec3 litColor = texel.rgb * vColor;
+    // A restrained specular glint gives water depth and highlights the sun;
+    // lava keeps a small animated emissive contribution even in dark caves.
+    litColor += vec3(0.48, 0.73, 1.0) * vWaterGlint * 0.32;
+    litColor += vec3(1.0, 0.24, 0.045) * vLavaEmission;
     float fogNearSquared = uFogNear * uFogNear;
     float fogFarSquared = uFogFar * uFogFar;
     float fog = smoothstep(fogNearSquared, fogFarSquared, max(vFogDistanceSquared, 0.0));
@@ -480,6 +511,7 @@ void main() {
     constexpr char fallbackFragment[] = R"(#version 300 es
 precision mediump float;
 in mediump vec3 vColor;
+in mediump vec3 vLighting;
 in mediump vec2 vTexCoord;
 flat in highp int vAtlasTile;
 uniform sampler2D uBlockAtlas;
@@ -534,7 +566,7 @@ void main() {
     glUniform1i(entityTextureLocation_, 1);
     glUniform1i(useEntityTextureLocation_, 0);
     glUseProgram(0);
-    ENGINE_LOGW("Using conservative ES 3.0 fallback world shader");
+    ENGINE_LOGW("Fallback GLES world shader compiled and linked; full shader was rejected");
     return true;
 }
 
@@ -1501,8 +1533,10 @@ void Engine::UploadWorldMesh() {
         : (graphicsQuality_ >= 2 ? 2u * 1024u * 1024u : 768u * 1024u);
     const double timeBudgetMs = graphicsQuality_ <= 0 ? 1.5
         : (graphicsQuality_ >= 2 ? 4.0 : 2.5);
+    const std::size_t residentGpuBudget = graphicsQuality_ <= 0 ? 24u * 1024u * 1024u
+        : (graphicsQuality_ >= 2 ? 80u * 1024u * 1024u : 48u * 1024u * 1024u);
     if (!worldRenderer_.Sync(worldChunkViews_, player_.CameraPosition(),
-                             uploadBudget, byteBudget, timeBudgetMs)) {
+                             uploadBudget, byteBudget, timeBudgetMs, residentGpuBudget)) {
         ENGINE_LOGE("One or more chunk GPU buffers could not be synchronized; affected chunks will retry on the next upload pass");
     }
     lastGpuUploadMs_ = std::chrono::duration<float, std::milli>(
@@ -2480,9 +2514,10 @@ void Engine::Render() {
     if (worldProgram_ != 0 && hasAnyWorldPass) {
         const Vec3 eye = ViewPosition();
         const Vec3 target = ViewTarget();
+        const float worldFarPlane = WorldFarPlane(renderDistanceChunks_);
         const Mat4 projection = Perspective(fieldOfView_ * (kPi / 180.0f),
                                             static_cast<float>(width_) / static_cast<float>(height_),
-                                            0.08f, 120.0f);
+                                            0.08f, worldFarPlane);
         const Mat4 view = LookAt(eye, target, {0.0f, 1.0f, 0.0f});
         const Mat4 mvp = Multiply(projection, view);
         const CameraFrustum frustum = ExtractFrustum(mvp);
@@ -2503,10 +2538,9 @@ void Engine::Render() {
         if (leafWindStrengthLocation_ >= 0) glUniform1f(leafWindStrengthLocation_, leafWindStrength_);
         glUniform3f(cameraLocation_, eye.x, eye.y, eye.z);
         glUniform3f(fogColorLocation_, sky[0], sky[1], sky[2]);
-        const float fogStart = 12.0f + static_cast<float>(renderDistanceChunks_) * 14.0f;
-        const float fogEnd = std::min(120.0f, fogStart + 34.0f + static_cast<float>(graphicsQuality_) * 10.0f);
-        glUniform1f(fogNearLocation_, fogStart);
-        glUniform1f(fogFarLocation_, fogEnd);
+        const auto fogRange = WorldFogRange(renderDistanceChunks_, graphicsQuality_, worldFarPlane);
+        glUniform1f(fogNearLocation_, fogRange[0]);
+        glUniform1f(fogFarLocation_, fogRange[1]);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, blockAtlasTexture_);
         // Uploads are incremental per-chunk; frustum culling and transparent
@@ -5608,6 +5642,19 @@ bool Engine::Pause() {
     // settings from this VoxelWorld instance.
     world_.CancelBackgroundWork();
     const bool saved = SaveWorld();
+    if (saved) {
+        const int keepRadius = std::clamp(renderDistanceChunks_ + 2, 2, 18);
+        world_.PruneResidentChunks(static_cast<int>(std::floor(player_.position.x)),
+                                   static_cast<int>(std::floor(player_.position.z)),
+                                   keepRadius);
+        // ChunkMeshView stores pointers into the CPU mesh cache. Drop the view
+        // list before PruneResidentChunks frees those vectors.
+        worldChunkViews_.clear();
+        meshBuildScratch_.clear();
+        ENGINE_LOGI("World cache checkpoint: chunks=%zu residentBytes=%zu meshBytes=%zu",
+                    world_.ChunkCount(), world_.ChunkStorageBytes(),
+                    world_.MeshCacheMemoryBytes());
+    }
     paused_ = true;
     player_.SetMovement(0.0f, 0.0f);
     return saved;
