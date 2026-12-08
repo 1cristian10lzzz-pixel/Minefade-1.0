@@ -1,3 +1,12 @@
+## Minefade 1.1.3 — endurecimiento de SIGSEGV y diagnóstico nativo
+
+- Mueve los grandes búferes de terreno por trabajador desde TLS estático a memoria dinámica reutilizable, evitando reservar aproximadamente 450 KiB de TLS por hilo de generación.
+- Limita a un trabajador simultáneo de generación de chunks y uno de construcción de mallas para reducir concurrencia y presión de memoria en Android de gama baja.
+- Activa protección de pila, conservación de frame pointers y Build IDs nativos; el APK Release incluye símbolos nativos completos para simbolicar tombstones.
+- El lector de cierres ya no corta las trazas a 64 KiB: ahora admite hasta 4 MiB y decodifica registros ARM64, PC/SP, build IDs y el hilo que recibió la señal.
+- Se conserva la iluminación GLES 3.0 y el formato de mundos de 1.1.2. Estos cambios son medidas de contención y diagnóstico; el SIGSEGV debe verificarse en el dispositivo real antes de declarar estabilidad.
+- Android versionCode 51 / versionName 1.1.3.
+
 ## Minefade 1.1.2 — seguridad del ciclo de vida nativo y mejora de iluminación
 
 - Corrige una condición de carrera en el ciclo de vida de `VoxelWorld`: al pausar/guardar o cambiar de mundo, se invalida la ventana de streaming, se vacía la cola y se esperan los futures de generación/mesh antes de reemplazar el estado del mundo. Al reanudar, se vuelve a solicitar la generación cercana.
