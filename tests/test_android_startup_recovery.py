@@ -25,6 +25,11 @@ def test_native_crash_diagnostic_includes_copyable_os_trace():
     assert "4 * 1024 * 1024" in MAIN
     assert "parseTombstoneRegister" in MAIN
     assert "HILO QUE RECIBIÓ LA SEÑAL" in MAIN
+    assert "void skipField(int tag)" in MAIN
+    assert "Unterminated protobuf group" in MAIN
+    assert "parseTombstoneMapping" in MAIN
+    assert "Mapeos relevantes para símbolos:" in MAIN
+    assert "Cabecera hexadecimal:" in MAIN
     assert "ByteArrayOutputStream" in MAIN
     assert "TRAza NATIVA / ANR" in MAIN or "TRAZA NATIVA / ANR" in MAIN
     assert "previousExitDiagnostic = diagnostic.toString();" in MAIN
@@ -120,6 +125,8 @@ def test_emulator_smoke_captures_diagnostics_and_allows_slow_startup():
     assert "com.minefade.nativeengine/.MainActivity" in smoke
     assert "pidof -s com.minefade.nativeengine" not in smoke
     assert "Upload emulator diagnostics" in workflow
+    assert "package_verifier_enable 0" in workflow
+    assert "verifier_verify_adb_installs 0" in workflow
     assert "ENGINE_TIMEOUT_MS = 45000L" in MAIN
     assert "Not enough Java heap to prepare the Minefade world" in SURFACE
     assert "Initial mesh upload complete" in ENGINE
