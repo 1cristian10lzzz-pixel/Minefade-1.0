@@ -448,8 +448,8 @@ public final class MainActivity extends Activity {
         for (String cause : causes) output.append("Causa: ").append(cause).append('\n');
         for (String thread : threads) output.append(thread);
         if (!mappings.isEmpty()) {
-            output.append("Mapeos relevantes para símbolos:\\n");
-            for (String mapping : mappings) output.append(mapping).append('\\n');
+            output.append("Mapeos relevantes para símbolos:\n");
+            for (String mapping : mappings) output.append(mapping).append('\n');
         }
         return recognized;
     }
@@ -497,7 +497,7 @@ public final class MainActivity extends Activity {
         }
         return "Android entregó un tombstone protobuf de " + bytes.length
                 + " bytes, pero su esquema no pudo decodificarse en este dispositivo."
-                + "\\nCabecera hexadecimal: " + headerHex;
+                + "\nCabecera hexadecimal: " + headerHex;
     }
 
     private void logPreviousProcessExit() {
