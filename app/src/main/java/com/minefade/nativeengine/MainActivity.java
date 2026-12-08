@@ -485,8 +485,16 @@ public final class MainActivity extends Activity {
             if (ch == '\n' || ch == '\r' || ch == '\t' || ch >= 0x20) printable++;
         }
         if (printable >= text.length() * 0.90) return text;
+        StringBuilder headerHex = new StringBuilder();
+        final char[] hexDigits = "0123456789ABCDEF".toCharArray();
+        for (int i = 0; i < Math.min(bytes.length, 48); i++) {
+            int value = bytes[i] & 0xff;
+            if (i > 0) headerHex.append(' ');
+            headerHex.append(hexDigits[value >>> 4]).append(hexDigits[value & 0x0f]);
+        }
         return "Android entregó un tombstone protobuf de " + bytes.length
-                + " bytes, pero su esquema no pudo decodificarse en este dispositivo.";
+                + " bytes, pero su esquema no pudo decodificarse en este dispositivo."
+                + "\\nCabecera hexadecimal: " + headerHex;
     }
 
     private void logPreviousProcessExit() {
