@@ -12,6 +12,11 @@ HOME = (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeHomeScreen.j
 
 
 
+def test_home_menu_actions_have_accessible_android_targets():
+    assert "outer.setContentDescription(title);" in HOME
+    assert "IMPORTANT_FOR_ACCESSIBILITY_YES" in HOME
+
+
 def test_native_crash_diagnostic_includes_copyable_os_trace():
     assert "getTraceInputStream()" in MAIN
     assert "ByteArrayOutputStream" in MAIN
