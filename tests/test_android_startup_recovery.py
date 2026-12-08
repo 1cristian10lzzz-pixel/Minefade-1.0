@@ -28,6 +28,8 @@ def test_native_crash_diagnostic_includes_copyable_os_trace():
     assert "void skipField(int tag)" in MAIN
     assert "Unterminated protobuf group" in MAIN
     assert "parseTombstoneMapping" in MAIN
+    assert "frames.isEmpty() && registers.isEmpty() && !signalThread" in MAIN
+    assert "no incluyó registros ni marcos de pila" in MAIN
     assert "Mapeos relevantes para símbolos:" in MAIN
     assert "Cabecera hexadecimal:" in MAIN
     assert "bytes[0] != 0x08 && bytes[0] != 0x0a" in MAIN
@@ -41,6 +43,8 @@ def test_native_worker_memory_and_stack_are_hardened_for_android():
     assert "thread_local std::unique_ptr<std::array<std::uint16_t, kChunkVolume>>" in VOXEL
     assert "kChunkWorkerCount = 1" in VOXEL_HEADER
     assert "kMeshWorkerCount = 1" in VOXEL_HEADER
+    assert "thread_local std::vector<std::uint16_t> rustHaloScratch" in VOXEL
+    assert "std::array<std::uint16_t, 18u * kWorldHeight * 18u> rustHalo" not in VOXEL
     assert "-fstack-protector-strong" in CMAKE
     assert "-fno-omit-frame-pointer" in CMAKE
     assert "-Wl,--build-id=sha1" in CMAKE
