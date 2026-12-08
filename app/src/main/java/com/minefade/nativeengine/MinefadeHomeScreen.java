@@ -2574,7 +2574,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
             super.onDraw(canvas);
             final float w = getWidth(), h = getHeight();
             SharedPreferences prefs = getContext().getSharedPreferences("minefade_ui", Context.MODE_PRIVATE);
-            boolean animate = prefs.getBoolean("menu_background_animations", true)
+            boolean animate = prefs.getBoolean("menu_background_animations", false)
                     && !prefs.getBoolean("reduce_motion", false);
             float time = (SystemClock.uptimeMillis() - createdAt) / 1000.0f;
             float density = getResources().getDisplayMetrics().density;
@@ -2652,7 +2652,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
                     new int[]{0x00071421, 0x22071421, 0x99071421}, null, Shader.TileMode.CLAMP));
             canvas.drawRect(0, 0, w, h, paint);
             paint.setShader(null);
-            if (animate && isAttachedToWindow()) postInvalidateDelayed(50L);
+            if (animate && isAttachedToWindow()) postInvalidateDelayed(140L);
         }
     }
 
