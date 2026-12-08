@@ -204,7 +204,9 @@ public final class MainActivity extends Activity {
             return new TombstoneProtoReader(data, start, start + length);
         }
 
-        void skipField(int wireType) {
+        void skipField(int tag) {
+            final int wireType = tag & 7;
+            final int fieldNumber = tag >>> 3;
             switch (wireType) {
                 case 0: readVarint(); return;
                 case 1:
@@ -213,6 +215,20 @@ public final class MainActivity extends Activity {
                 case 2:
                     int length = readLength();
                     position += length; return;
+                case 3:
+                    // Tolerate deprecated protobuf groups used by OEM extensions.
+                    while (hasRemaining()) {
+                        int nestedTag = readTag();
+                        if ((nestedTag & 7) == 4) {
+                            if ((nestedTag >>> 3) != fieldNumber) {
+                                throw new IllegalArgumentException("Mismatched protobuf end-group");
+                            }
+                            return;
+                        }
+                        skipField(nestedTag);
+                    }
+                    throw new IllegalArgumentException("Unterminated protobuf group");
+                case 4: return;
                 case 5:
                     if (limit - position < 4) throw new IllegalArgumentException("Truncated fixed32");
                     position += 4; return;
@@ -238,7 +254,7 @@ public final class MainActivity extends Activity {
             else if (field == 4 && wire == 2) codeName = reader.readString();
             else if (field == 8 && wire == 0) hasFaultAddress = reader.readVarint() != 0L;
             else if (field == 9 && wire == 0) faultAddress = reader.readVarint();
-            else reader.skipField(wire);
+            else reader.skipField(tag);
         }
         if (name.isEmpty()) name = "señal " + number;
         return name + " (" + number + "), código " + code
@@ -265,7 +281,7 @@ public final class MainActivity extends Activity {
             else if (field == 5 && wire == 0) offset = reader.readVarint();
             else if (field == 6 && wire == 2) file = reader.readString();
             else if (field == 8 && wire == 2) buildId = reader.readString();
-            else reader.skipField(wire);
+            else reader.skipField(tag);
         }
         if (function.isEmpty() && file.isEmpty()) return "";
         StringBuilder frame = new StringBuilder();
@@ -289,7 +305,7 @@ public final class MainActivity extends Activity {
             int wire = tag & 7;
             if (field == 1 && wire == 2) name = reader.readString();
             else if (field == 2 && wire == 0) value = reader.readVarint();
-            else reader.skipField(wire);
+            else reader.skipField(tag);
         }
         return name.isEmpty() ? "" : "  " + name + "=0x" + Long.toHexString(value) + "\n";
     }
@@ -314,7 +330,7 @@ public final class MainActivity extends Activity {
                 if (!frame.isEmpty()) frames.add(frame);
             } else if (field == 7 && wire == 2) notes.add(reader.readString());
             else if (field == 9 && wire == 2) notes.add("ELF no legible: " + reader.readString());
-            else reader.skipField(wire);
+            else reader.skipField(tag);
         }
         if (frames.isEmpty() && registers.isEmpty()) return "";
         StringBuilder result = new StringBuilder();
@@ -328,6 +344,32 @@ public final class MainActivity extends Activity {
         return result.toString();
     }
 
+    private static String parseTombstoneMapping(TombstoneProtoReader reader) {
+        long begin = 0L;
+        long end = 0L;
+        long offset = 0L;
+        String name = "";
+        String buildId = "";
+        while (reader.hasRemaining()) {
+            int tag = reader.readTag();
+            int field = tag >>> 3;
+            int wire = tag & 7;
+            if (field == 1 && wire == 0) begin = reader.readVarint();
+            else if (field == 2 && wire == 0) end = reader.readVarint();
+            else if (field == 3 && wire == 0) offset = reader.readVarint();
+            else if (field == 7 && wire == 2) name = reader.readString();
+            else if (field == 8 && wire == 2) buildId = reader.readString();
+            else reader.skipField(tag);
+        }
+        if (name.isEmpty()) return "";
+        if (!(name.contains("libminefade_native") || name.contains("libGLES_mali")
+                || name.endsWith("/libc.so") || name.contains("libandroid_runtime")
+                || name.contains("/libart.so"))) return "";
+        return "  " + name + " [0x" + Long.toHexString(begin) + "-0x"
+                + Long.toHexString(end) + ", offset=0x" + Long.toHexString(offset)
+                + (buildId.isEmpty() ? "" : ", build-id=" + buildId) + "]";
+    }
+
     private static String parseTombstoneCause(TombstoneProtoReader reader) {
         String message = "";
         while (reader.hasRemaining()) {
@@ -335,7 +377,7 @@ public final class MainActivity extends Activity {
             int field = tag >>> 3;
             int wire = tag & 7;
             if (field == 1 && wire == 2) message = reader.readString();
-            else reader.skipField(wire);
+            else reader.skipField(tag);
         }
         return message;
     }
@@ -352,6 +394,7 @@ public final class MainActivity extends Activity {
         java.util.ArrayList<String> commands = new java.util.ArrayList<>();
         java.util.ArrayList<String> causes = new java.util.ArrayList<>();
         java.util.ArrayList<String> threads = new java.util.ArrayList<>();
+        java.util.ArrayList<String> mappings = new java.util.ArrayList<>();
         while (reader.hasRemaining()) {
             int tag = reader.readTag();
             int field = tag >>> 3;
@@ -380,10 +423,14 @@ public final class MainActivity extends Activity {
                     else if (entryField == 2 && entryWire == 2) {
                         String thread = parseTombstoneThread(entry.readMessage(), threadMapId == tid);
                         if (!thread.isEmpty()) threads.add(thread);
-                    } else entry.skipField(entryWire);
+                    } else entry.skipField(entryTag);
                 }
                 recognized++;
-            } else reader.skipField(wire);
+            } else if (field == 17 && wire == 2) {
+                String mapping = parseTombstoneMapping(reader.readMessage());
+                if (!mapping.isEmpty() && mappings.size() < 16) mappings.add(mapping);
+                recognized++;
+            } else reader.skipField(tag);
         }
         if (recognized == 0) return 0;
         output.append("Tombstone Android nativo\n");
@@ -400,6 +447,10 @@ public final class MainActivity extends Activity {
         for (String command : commands) output.append("Proceso: ").append(command).append('\n');
         for (String cause : causes) output.append("Causa: ").append(cause).append('\n');
         for (String thread : threads) output.append(thread);
+        if (!mappings.isEmpty()) {
+            output.append("Mapeos relevantes para símbolos:\\n");
+            for (String mapping : mappings) output.append(mapping).append('\\n');
+        }
         return recognized;
     }
 
@@ -422,7 +473,7 @@ public final class MainActivity extends Activity {
                 if (field == 1 && wire == 2) {
                     StringBuilder inner = new StringBuilder();
                     if (parseTombstoneProto(wrapper.readMessage(), inner) > 0) return inner.toString();
-                } else wrapper.skipField(wire);
+                } else wrapper.skipField(tag);
             }
         } catch (RuntimeException ignored) {
             // Fall through to the readable-text compatibility path.
