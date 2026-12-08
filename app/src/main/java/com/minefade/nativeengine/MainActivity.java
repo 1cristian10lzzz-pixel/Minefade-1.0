@@ -316,7 +316,7 @@ public final class MainActivity extends Activity {
             else if (field == 9 && wire == 2) notes.add("ELF no legible: " + reader.readString());
             else reader.skipField(wire);
         }
-        if (frames.isEmpty()) return "";
+        if (frames.isEmpty() && registers.isEmpty()) return "";
         StringBuilder result = new StringBuilder();
         result.append("Hilo ").append(tid);
         if (signalThread) result.append(" [HILO QUE RECIBIÓ LA SEÑAL]");
