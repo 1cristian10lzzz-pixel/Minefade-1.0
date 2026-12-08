@@ -144,6 +144,260 @@ public final class MainActivity extends Activity {
         }
     };
 
+    private static final class TombstoneProtoReader {
+        private final byte[] data;
+        private final int limit;
+        private int position;
+
+        TombstoneProtoReader(byte[] data) {
+            this(data, 0, data.length);
+        }
+
+        private TombstoneProtoReader(byte[] data, int start, int end) {
+            this.data = data;
+            this.position = start;
+            this.limit = end;
+        }
+
+        boolean hasRemaining() { return position < limit; }
+
+        int readTag() {
+            if (!hasRemaining()) return 0;
+            long tag = readVarint();
+            if (tag == 0L || tag > Integer.MAX_VALUE) {
+                throw new IllegalArgumentException("Invalid tombstone protobuf tag");
+            }
+            return (int) tag;
+        }
+
+        long readVarint() {
+            long value = 0L;
+            for (int shift = 0; shift < 64; shift += 7) {
+                if (position >= limit) throw new IllegalArgumentException("Truncated protobuf varint");
+                int next = data[position++] & 0xff;
+                value |= ((long) (next & 0x7f)) << shift;
+                if ((next & 0x80) == 0) return value;
+            }
+            throw new IllegalArgumentException("Oversized protobuf varint");
+        }
+
+        private int readLength() {
+            long length = readVarint();
+            if (length < 0L || length > (long) (limit - position)) {
+                throw new IllegalArgumentException("Invalid protobuf field length");
+            }
+            return (int) length;
+        }
+
+        String readString() {
+            int length = readLength();
+            String value = new String(data, position, length,
+                    java.nio.charset.StandardCharsets.UTF_8);
+            position += length;
+            return value;
+        }
+
+        TombstoneProtoReader readMessage() {
+            int length = readLength();
+            int start = position;
+            position += length;
+            return new TombstoneProtoReader(data, start, start + length);
+        }
+
+        void skipField(int wireType) {
+            switch (wireType) {
+                case 0: readVarint(); return;
+                case 1:
+                    if (limit - position < 8) throw new IllegalArgumentException("Truncated fixed64");
+                    position += 8; return;
+                case 2:
+                    int length = readLength();
+                    position += length; return;
+                case 5:
+                    if (limit - position < 4) throw new IllegalArgumentException("Truncated fixed32");
+                    position += 4; return;
+                default: throw new IllegalArgumentException("Unsupported protobuf wire type");
+            }
+        }
+    }
+
+    private static String parseTombstoneSignal(TombstoneProtoReader reader) {
+        int number = 0;
+        int code = 0;
+        String name = "";
+        String codeName = "";
+        while (reader.hasRemaining()) {
+            int tag = reader.readTag();
+            int field = tag >>> 3;
+            int wire = tag & 7;
+            if (field == 1 && wire == 0) number = (int) reader.readVarint();
+            else if (field == 2 && wire == 2) name = reader.readString();
+            else if (field == 3 && wire == 0) code = (int) reader.readVarint();
+            else if (field == 4 && wire == 2) codeName = reader.readString();
+            else reader.skipField(wire);
+        }
+        if (name.isEmpty()) name = "señal " + number;
+        return name + " (" + number + "), código " + code
+                + (codeName.isEmpty() ? "" : " / " + codeName);
+    }
+
+    private static String parseTombstoneFrame(TombstoneProtoReader reader, int index) {
+        String function = "";
+        String file = "";
+        long pc = 0L;
+        long offset = 0L;
+        while (reader.hasRemaining()) {
+            int tag = reader.readTag();
+            int field = tag >>> 3;
+            int wire = tag & 7;
+            if (field == 2 && wire == 0) pc = reader.readVarint();
+            else if (field == 4 && wire == 2) function = reader.readString();
+            else if (field == 5 && wire == 0) offset = reader.readVarint();
+            else if (field == 6 && wire == 2) file = reader.readString();
+            else reader.skipField(wire);
+        }
+        if (function.isEmpty() && file.isEmpty()) return "";
+        StringBuilder frame = new StringBuilder();
+        frame.append("  #").append(index).append(' ');
+        frame.append(function.isEmpty() ? file : function);
+        if (offset != 0L) frame.append("+0x").append(Long.toHexString(offset));
+        if (!file.isEmpty() && !file.equals(function)) frame.append(" (").append(file).append(')');
+        if (pc != 0L) frame.append(" [pc=0x").append(Long.toHexString(pc)).append(']');
+        return frame.toString();
+    }
+
+    private static String parseTombstoneThread(TombstoneProtoReader reader) {
+        int tid = 0;
+        String name = "";
+        java.util.ArrayList<String> frames = new java.util.ArrayList<>();
+        while (reader.hasRemaining()) {
+            int tag = reader.readTag();
+            int field = tag >>> 3;
+            int wire = tag & 7;
+            if (field == 1 && wire == 0) tid = (int) reader.readVarint();
+            else if (field == 2 && wire == 2) name = reader.readString();
+            else if (field == 4 && wire == 2) {
+                String frame = parseTombstoneFrame(reader.readMessage(), frames.size());
+                if (!frame.isEmpty()) frames.add(frame);
+            } else reader.skipField(wire);
+        }
+        if (frames.isEmpty()) return "";
+        StringBuilder result = new StringBuilder();
+        result.append("Hilo ").append(tid);
+        if (!name.isEmpty()) result.append(" (").append(name).append(')');
+        result.append(":\n");
+        for (String frame : frames) result.append(frame).append('\n');
+        return result.toString();
+    }
+
+    private static String parseTombstoneCause(TombstoneProtoReader reader) {
+        String message = "";
+        while (reader.hasRemaining()) {
+            int tag = reader.readTag();
+            int field = tag >>> 3;
+            int wire = tag & 7;
+            if (field == 1 && wire == 2) message = reader.readString();
+            else reader.skipField(wire);
+        }
+        return message;
+    }
+
+    private static int parseTombstoneProto(TombstoneProtoReader reader, StringBuilder output) {
+        int recognized = 0;
+        int architecture = -1;
+        long pid = 0L;
+        long tid = 0L;
+        String fingerprint = "";
+        String timestamp = "";
+        String abortMessage = "";
+        String signal = "";
+        java.util.ArrayList<String> commands = new java.util.ArrayList<>();
+        java.util.ArrayList<String> causes = new java.util.ArrayList<>();
+        java.util.ArrayList<String> threads = new java.util.ArrayList<>();
+        while (reader.hasRemaining()) {
+            int tag = reader.readTag();
+            int field = tag >>> 3;
+            int wire = tag & 7;
+            if (field == 1 && wire == 0) { architecture = (int) reader.readVarint(); recognized++; }
+            else if (field == 2 && wire == 2) { fingerprint = reader.readString(); recognized++; }
+            else if (field == 3 && wire == 2) { reader.readString(); recognized++; }
+            else if (field == 4 && wire == 2) { timestamp = reader.readString(); recognized++; }
+            else if (field == 5 && wire == 0) { pid = reader.readVarint(); recognized++; }
+            else if (field == 6 && wire == 0) { tid = reader.readVarint(); recognized++; }
+            else if (field == 9 && wire == 2) { commands.add(reader.readString()); recognized++; }
+            else if (field == 10 && wire == 2) { signal = parseTombstoneSignal(reader.readMessage()); recognized++; }
+            else if (field == 14 && wire == 2) { abortMessage = reader.readString(); recognized++; }
+            else if (field == 15 && wire == 2) {
+                String cause = parseTombstoneCause(reader.readMessage());
+                if (!cause.isEmpty()) causes.add(cause);
+                recognized++;
+            } else if (field == 16 && wire == 2) {
+                TombstoneProtoReader entry = reader.readMessage();
+                while (entry.hasRemaining()) {
+                    int entryTag = entry.readTag();
+                    int entryField = entryTag >>> 3;
+                    int entryWire = entryTag & 7;
+                    if (entryField == 2 && entryWire == 2) {
+                        String thread = parseTombstoneThread(entry.readMessage());
+                        if (!thread.isEmpty()) threads.add(thread);
+                    } else entry.skipField(entryWire);
+                }
+                recognized++;
+            } else reader.skipField(wire);
+        }
+        if (recognized == 0) return 0;
+        output.append("Tombstone Android nativo\n");
+        if (architecture >= 0) {
+            String[] names = {"ARM32", "ARM64", "x86", "x86_64", "RISC-V 64"};
+            output.append("ABI: ").append(architecture < names.length ? names[architecture] : "desconocida").append('\n');
+        }
+        if (!timestamp.isEmpty()) output.append("Hora del tombstone: ").append(timestamp).append('\n');
+        if (pid != 0L) output.append("PID: ").append(pid).append('\n');
+        if (tid != 0L) output.append("TID que recibió la señal: ").append(tid).append('\n');
+        if (!fingerprint.isEmpty()) output.append("Android build: ").append(fingerprint).append('\n');
+        if (!signal.isEmpty()) output.append("Señal: ").append(signal).append('\n');
+        if (!abortMessage.isEmpty()) output.append("Abort message: ").append(abortMessage).append('\n');
+        for (String command : commands) output.append("Proceso: ").append(command).append('\n');
+        for (String cause : causes) output.append("Causa: ").append(cause).append('\n');
+        for (String thread : threads) output.append(thread);
+        return recognized;
+    }
+
+    private static String decodeNativeTrace(byte[] bytes) {
+        if (bytes == null || bytes.length == 0) return "";
+        StringBuilder decoded = new StringBuilder();
+        try {
+            if (parseTombstoneProto(new TombstoneProtoReader(bytes), decoded) > 0) {
+                return decoded.toString();
+            }
+        } catch (RuntimeException ignored) {
+            // Some Android releases wrap the tombstone bytes in a header message.
+        }
+        try {
+            TombstoneProtoReader wrapper = new TombstoneProtoReader(bytes);
+            while (wrapper.hasRemaining()) {
+                int tag = wrapper.readTag();
+                int field = tag >>> 3;
+                int wire = tag & 7;
+                if (field == 1 && wire == 2) {
+                    StringBuilder inner = new StringBuilder();
+                    if (parseTombstoneProto(wrapper.readMessage(), inner) > 0) return inner.toString();
+                } else wrapper.skipField(wire);
+            }
+        } catch (RuntimeException ignored) {
+            // Fall through to the readable-text compatibility path.
+        }
+        String text = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+        int printable = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (ch == '\n' || ch == '\r' || ch == '\t' || ch >= 0x20) printable++;
+        }
+        if (printable >= text.length() * 0.90) return text;
+        return "Android entregó un tombstone protobuf de " + bytes.length
+                + " bytes, pero su esquema no pudo decodificarse en este dispositivo.";
+    }
+
     private void logPreviousProcessExit() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
         ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
@@ -190,7 +444,7 @@ public final class MainActivity extends Activity {
                         captured.write(buffer, 0, read);
                         total += read;
                     }
-                    nativeTrace = new String(captured.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+                    nativeTrace = decodeNativeTrace(captured.toByteArray());
                 }
             } catch (Exception traceError) {
                 android.util.Log.w("MinefadeCrashReport",
