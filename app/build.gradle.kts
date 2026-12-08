@@ -14,8 +14,8 @@ android {
         applicationId = "com.minefade.nativeengine"
         minSdk = 24
         targetSdk = 36
-        versionCode = 50
-        versionName = "1.1.2"
+        versionCode = 51
+        versionName = "1.1.3"
 
         ndk {
             abiFilters += minefadeAbis
