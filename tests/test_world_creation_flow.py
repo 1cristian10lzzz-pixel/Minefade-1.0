@@ -49,10 +49,10 @@ def test_new_and_existing_worlds_have_a_safe_native_load_path():
     assert "world_ = VoxelWorld(requestedWorldSeed_, flatWorld_, generateStructures_);" in engine
     assert "world_.GenerateAround(8, 8, 0);" in engine
     assert "world_.Save(storagePath_, player_.position, inventory_.counts)" in engine
-    assert 'std::memcmp(magic,"MFVOX001",8)==0' in world
-    assert 'std::memcmp(magic,"MFVOX002",8)==0' in world
-    assert 'std::memcmp(magic,"MFVOX003",8)==0' in world
-    assert "constexpr char magic[8]={'M','F','V','O','X','0','0','4'};" in world
+    assert 'std::memcmp(magic, "MFVOX001", 8) == 0' in world
+    assert 'std::memcmp(magic, "MFVOX002", 8) == 0' in world
+    assert 'std::memcmp(magic, "MFVOX003", 8) == 0' in world
+    assert "constexpr char magic[8] = {'M','F','V','O','X','0','0','4'};" in world
     assert "loadedGenerationVersion" in world
 
 
@@ -355,12 +355,12 @@ def test_rust_terrain_migration_preserves_seed_flat_world_and_old_save_contracts
     assert "terrain_sampling_is_seeded_stable_and_bounded" in rust
     assert "chunk_batch_matches_single_column_at_negative_and_positive_edges" in rust
     assert "unified_generation_v1_is_deterministic_bounded_and_version_independent" in rust
-    assert "kCurrentGenerationVersion = 1u" in header
+    assert "kCurrentGenerationVersion = 5u" in header
     assert "minefade_terrain_generate_chunk(" in world
     assert "minefade_terrain_build_chunk(" in world
     assert "if (!rustTerrainReady || !rustBuildReady)" in world
-    assert "loadedGenerationVersion>4u" in world
-    assert "generationVersion_=kCurrentGenerationVersion" in world
+    assert "loadedGenerationVersion > kCurrentGenerationVersion" in world
+    assert "generationVersion_ = kCurrentGenerationVersion" in world
     assert "MFVOX003" in world and "MFVOX004" in world
     assert "legacyV3Loaded.Load(v3Path" in smoke
     assert "oldV4Loaded.Load(oldV4Path" in smoke

@@ -57,7 +57,7 @@ def test_world_and_mesh_memory_metrics_are_saturating_and_runtime_only():
     assert "'4'}" in save
     assert "generationVersion_" in save
     assert "chunk.revision" not in save
-    assert "chunk.blocks.data()" in save
+    assert "resident->second.blocks.data()" in save
 
 
 def test_gpu_upload_budget_and_dynamic_vbo_reuse_are_wired():
@@ -199,8 +199,8 @@ def test_world_save_loader_bounds_file_size_and_chunk_coordinates():
     world = (ROOT / "app/src/main/cpp/world/VoxelWorld.cpp").read_text(encoding="utf-8")
     assert "kMaxSavedChunkCoordinate = 1000000" in world
     assert "savedBytes > maxSaveBytes" in world
-    assert "chunk.x < -kMaxSavedChunkCoordinate" in world
-    assert "chunk.z > kMaxSavedChunkCoordinate" in world
+    assert "chunkX < -kMaxSavedChunkCoordinate" in world
+    assert "chunkZ > kMaxSavedChunkCoordinate" in world
     assert "kMaxSavedPlayerXZ" in world
     assert "loadedPlayer.y < -kMaxSavedPlayerY" in world
     assert "for (const auto& entry : chunks_)" in world
