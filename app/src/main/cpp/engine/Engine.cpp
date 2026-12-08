@@ -85,11 +85,30 @@ void main() {
     vec3 normal = normalize(aNormal);
     float diffuse = max(dot(normal, normalize(-uLightDirection)), 0.0);
     float qualityFactor = clamp(uQuality * 0.5, 0.0, 1.0);
+    float daylight = clamp(uDaylight, 0.0, 1.0);
     float skyExposure = clamp(normal.y * 0.5 + 0.5, 0.0, 1.0);
-    float ambientBase = mix(0.23, 0.32, qualityFactor);
-    float hemisphereFill = mix(0.88, 1.08, skyExposure);
-    float directLight = diffuse * (0.12 + 0.58 * uDaylight);
-    float illumination = clamp(ambientBase * hemisphereFill + directLight, 0.20, 1.12);
+
+    // Hemisphere lighting gives upward faces a cool sky fill and downward
+    // faces a warmer ground bounce. The palette follows the actual day/night
+    // value, so caves, shaded walls and night scenes retain useful contrast.
+    vec3 nightSky = vec3(0.22, 0.29, 0.46);
+    vec3 daySky = vec3(0.70, 0.82, 1.00);
+    vec3 nightGround = vec3(0.12, 0.13, 0.20);
+    vec3 dayGround = vec3(0.60, 0.46, 0.32);
+    vec3 skyAmbient = mix(nightSky, daySky, daylight);
+    vec3 groundAmbient = mix(nightGround, dayGround, daylight);
+    vec3 hemisphere = mix(groundAmbient, skyAmbient, skyExposure);
+    float horizonFill = (1.0 - abs(normal.y)) * 0.08;
+    hemisphere *= 1.0 + horizonFill;
+
+    float ambientStrength = mix(0.30, 0.37, qualityFactor);
+    float directLight = diffuse * (0.08 + 0.62 * daylight);
+    vec3 moonToSunTint = mix(vec3(0.48, 0.58, 0.82),
+                             vec3(1.00, 0.93, 0.80),
+                             smoothstep(0.05, 0.80, daylight));
+    vec3 illumination = hemisphere * ambientStrength + moonToSunTint * directLight;
+    illumination = clamp(illumination, vec3(0.20), vec3(1.14));
+
     vec3 material = aColor;
     if (fluidCode < -1.5) material = vec3(1.0, 0.43, 0.16);
     else if (fluidCode < -0.5) material = vec3(0.36, 0.72, 0.91);
