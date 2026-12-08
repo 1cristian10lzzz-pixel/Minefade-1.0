@@ -1,3 +1,12 @@
+## Minefade 1.1.1 — estabilidad de inicio y entrada a mundos
+
+- Reduce la carga inicial de audio: solo el sonido de interfaz se carga inmediatamente; el resto del banco de sonidos y los overrides de mods se procesan gradualmente en un worker de fondo.
+- La recarga de sonidos de mods ya no bloquea el hilo principal al iniciar una partida.
+- El fondo animado del menú queda desactivado por defecto para reducir el trabajo continuo de CPU/GPU en teléfonos modestos; puede volver a activarse desde los ajustes.
+- Se conserva el formato de mundos y el identificador de aplicación. No se modifica ni elimina el contenido guardado.
+- Android versionCode 49 / versionName 1.1.1.
+- La corrección queda sujeta a las pruebas de creación, entrada, guardado y reapertura de mundos en CI y a la validación en dispositivo físico antes de declararla estable.
+
 ## Minefade 1.1.0 — terreno Rust unificado y validación de entrada a mundos
 
 - Se conserva Rust como única ruta de generación de terreno V1: muestreo de biomas/altura, ruido de cuevas y minerales, construcción de bloques, vegetación y estructuras se ejecutan por etapas mediante la ABI nativa.
