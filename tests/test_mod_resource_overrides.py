@@ -30,6 +30,16 @@ def test_mods_can_override_supported_game_sounds():
     assert 'playEvent("thunder", 0' in SOUND
 
 
+
+def test_startup_audio_loading_is_deferred_and_staggered():
+    assert 'uiClick = load(context, "audio/ui_click.wav")' in SOUND
+    assert "preloadRemainingAudio();" in SOUND
+    assert "backgroundAudioLoader.execute" in SOUND
+    assert "Thread.sleep(1200L)" in SOUND
+    assert "Thread.sleep(450L)" in SOUND
+    assert "public void reloadModSoundOverrides()" in SOUND
+    assert "backgroundAudioLoader.execute(() ->" in SOUND
+
 def test_mod_can_replace_full_hud_with_required_controls_and_vanilla_fallback():
     assert 'root / "assets" / "ui" / "hud_override.rml"' in RML
     assert 'GetElementById("quickbar")' in RML
