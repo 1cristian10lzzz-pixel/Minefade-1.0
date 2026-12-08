@@ -121,6 +121,7 @@ void main() {
 constexpr char kWorldFragmentShader[] = R"(#version 300 es
 precision mediump float;
 in mediump vec3 vColor;
+in mediump vec3 vLighting;
 in mediump vec2 vTexCoord;
 flat in highp int vAtlasTile;
 in mediump float vFogDistanceSquared;
@@ -449,15 +450,28 @@ bool Engine::CreateWorldProgram() {
     constexpr char fallbackVertex[] = R"(#version 300 es
 precision highp float;
 layout(location=0) in vec3 aPosition;
+layout(location=1) in vec3 aNormal;
 layout(location=2) in vec3 aColor;
 layout(location=3) in vec2 aTexCoord;
 layout(location=4) in float aAtlasTile;
 uniform mat4 uMvp;
+uniform vec3 uLightDirection;
+uniform float uDaylight;
 out mediump vec3 vColor;
+out mediump vec3 vLighting;
 out mediump vec2 vTexCoord;
 flat out highp int vAtlasTile;
 void main() {
     gl_Position = uMvp * vec4(aPosition, 1.0);
+    float skyExposure = clamp(normalize(aNormal).y * 0.5 + 0.5, 0.0, 1.0);
+    float daylight = clamp(uDaylight, 0.0, 1.0);
+    vec3 skyAmbient = mix(vec3(0.22, 0.29, 0.46), vec3(0.70, 0.82, 1.00), daylight);
+    vec3 groundAmbient = mix(vec3(0.12, 0.13, 0.20), vec3(0.60, 0.46, 0.32), daylight);
+    vec3 hemisphere = mix(groundAmbient, skyAmbient, skyExposure) * 0.34;
+    float diffuse = max(dot(normalize(aNormal), normalize(-uLightDirection)), 0.0);
+    vec3 sunTint = mix(vec3(0.48, 0.58, 0.82), vec3(1.00, 0.93, 0.80), daylight);
+    vLighting = clamp(hemisphere + sunTint * diffuse * (0.08 + 0.62 * daylight),
+                      vec3(0.20), vec3(1.14));
     vColor = aColor;
     vTexCoord = aTexCoord;
     vAtlasTile = int(aAtlasTile + 0.5);
@@ -493,7 +507,7 @@ void main() {
     // directly by the atlas turns water/lava black on fallback-only drivers.
     if (vColor.r < -1.5) material = vec3(1.0, 0.43, 0.16);
     else if (vColor.r < -0.5) material = vec3(0.36, 0.72, 0.91);
-    outColor = vec4(texel.rgb * material, texel.a);
+    outColor = vec4(texel.rgb * material * vLighting, texel.a);
 }
 )";
     std::string fallbackDiagnostic;
