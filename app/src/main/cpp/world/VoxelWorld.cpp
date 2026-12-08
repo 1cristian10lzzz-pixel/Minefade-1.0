@@ -399,8 +399,8 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
     // The single Rust V1 pipeline prepares the columns, strata, caves, ores and water table.
     // C++ only resolves mod registrations and adds deterministic world content.
     std::array<MfTerrainColumn, MINEFADE_TERRAIN_COLUMN_COUNT> terrainColumns{};
-    // Reuse per-worker scratch storage: chunk generation is parallel, so each
-    // worker owns its buffers without allocating ~450 KB for every chunk.
+    // Reuse per-worker scratch storage on the heap. Keeping these large arrays out
+    // of static TLS avoids reserving roughly 450 KiB in every Android worker thread.
     thread_local std::unique_ptr<std::array<MfTerrainNoiseColumn, MINEFADE_TERRAIN_COLUMN_COUNT>> terrainNoiseScratch;
     if (!terrainNoiseScratch) {
         terrainNoiseScratch = std::make_unique<std::array<MfTerrainNoiseColumn, MINEFADE_TERRAIN_COLUMN_COUNT>>();
