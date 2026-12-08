@@ -22,6 +22,10 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Low-latency local game audio with load-state tracking and live master volume. */
 public final class SoundEffects {
@@ -30,28 +34,34 @@ public final class SoundEffects {
     private final Context contextForReload;
     private final SharedPreferences preferences;
     private final Set<Integer> loadedSamples = Collections.synchronizedSet(new HashSet<>());
-    private final Map<String, ModSound> modSoundOverrides = new HashMap<>();
+    private final Map<String, ModSound> modSoundOverrides = new ConcurrentHashMap<>();
     private final AtomicInteger variationSequence = new AtomicInteger();
-    private final int blockBreak;
-    private final int blockPlace;
-    private final int uiClick;
-    private final int itemPickup;
-    private final int jump;
-    private final int footstep;
-    private final int blockWood;
-    private final int blockStone;
-    private final int blockDirt;
-    private final int blockLeaves;
-    private final int sheepCall;
-    private final int cowCall;
-    private final int birdCall;
-    private final int pigCall;
-    private final int zombieCall;
-    private final int skeletonCall;
-    private final int rabbitCall;
-    private final int chestOpen;
-    private final int commandSuccess;
-    private final int waterSplash;
+    private final Object poolLock = new Object();
+    private final ExecutorService backgroundAudioLoader = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "Minefade-Audio-Loader");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private volatile int blockBreak;
+    private volatile int blockPlace;
+    private volatile int uiClick;
+    private volatile int itemPickup;
+    private volatile int jump;
+    private volatile int footstep;
+    private volatile int blockWood;
+    private volatile int blockStone;
+    private volatile int blockDirt;
+    private volatile int blockLeaves;
+    private volatile int sheepCall;
+    private volatile int cowCall;
+    private volatile int birdCall;
+    private volatile int pigCall;
+    private volatile int zombieCall;
+    private volatile int skeletonCall;
+    private volatile int rabbitCall;
+    private volatile int chestOpen;
+    private volatile int commandSuccess;
+    private volatile int waterSplash;
     private volatile float masterVolume;
     private volatile boolean released;
 
@@ -85,37 +95,86 @@ public final class SoundEffects {
             if (status == 0) loadedSamples.add(sampleId);
             else Log.w(TAG, "A sound sample failed to load: " + sampleId + " status=" + status);
         });
-        blockBreak = load(context, "audio/block_break.wav");
-        blockPlace = load(context, "audio/block_place.wav");
+        // Keep the menu responsive: decode only its click sound synchronously.
+        // Gameplay effects and optional mod sounds are loaded gradually off the UI thread.
+        blockBreak = 0;
+        blockPlace = 0;
         uiClick = load(context, "audio/ui_click.wav");
-        itemPickup = load(context, "audio/item_pickup.wav");
-        jump = load(context, "audio/jump.wav");
-        footstep = load(context, "audio/footstep.wav");
-        blockWood = load(context, "audio/block_wood.wav");
-        blockStone = load(context, "audio/block_stone.wav");
-        blockDirt = load(context, "audio/block_dirt.wav");
-        blockLeaves = load(context, "audio/block_leaves.wav");
-        sheepCall = load(context, "audio/sheep.wav");
-        cowCall = load(context, "audio/cow.wav");
-        birdCall = load(context, "audio/bird.wav");
-        pigCall = load(context, "audio/pig.wav");
-        zombieCall = load(context, "audio/zombie.wav");
-        skeletonCall = load(context, "audio/skeleton.wav");
-        rabbitCall = load(context, "audio/rabbit.wav");
-        chestOpen = load(context, "audio/chest_open.wav");
-        commandSuccess = load(context, "audio/command_success.wav");
-        waterSplash = load(context, "audio/water.wav");
-        loadModSoundOverrides(context);
+        itemPickup = 0;
+        jump = 0;
+        footstep = 0;
+        blockWood = 0;
+        blockStone = 0;
+        blockDirt = 0;
+        blockLeaves = 0;
+        sheepCall = 0;
+        cowCall = 0;
+        birdCall = 0;
+        pigCall = 0;
+        zombieCall = 0;
+        skeletonCall = 0;
+        rabbitCall = 0;
+        chestOpen = 0;
+        commandSuccess = 0;
+        waterSplash = 0;
         preferences.registerOnSharedPreferenceChangeListener(volumeListener);
+        preloadRemainingAudio();
     }
 
     private int load(Context context, String asset) {
-        try (android.content.res.AssetFileDescriptor descriptor = context.getAssets().openFd(asset)) {
-            return pool.load(descriptor, 1);
-        } catch (Exception error) {
-            Log.w(TAG, "Optional sound is unavailable: " + asset, error);
-            return 0;
+        synchronized (poolLock) {
+            if (released) return 0;
+            try (android.content.res.AssetFileDescriptor descriptor = context.getAssets().openFd(asset)) {
+                return pool.load(descriptor, 1);
+            } catch (Exception error) {
+                Log.w(TAG, "Optional sound is unavailable: " + asset, error);
+                return 0;
+            }
         }
+    }
+
+    /**
+     * SoundPool decodes samples asynchronously. Loading the whole sound bank at
+     * Activity creation starts many decoder jobs at once and can stall low-end
+     * phones while the player is trying to open a world. Spread that work out
+     * on one background worker; the first UI click remains available immediately.
+     */
+    private void preloadRemainingAudio() {
+        final Runnable[] tasks = new Runnable[] {
+                () -> blockBreak = load(contextForReload, "audio/block_break.wav"),
+                () -> blockPlace = load(contextForReload, "audio/block_place.wav"),
+                () -> itemPickup = load(contextForReload, "audio/item_pickup.wav"),
+                () -> jump = load(contextForReload, "audio/jump.wav"),
+                () -> footstep = load(contextForReload, "audio/footstep.wav"),
+                () -> blockWood = load(contextForReload, "audio/block_wood.wav"),
+                () -> blockStone = load(contextForReload, "audio/block_stone.wav"),
+                () -> blockDirt = load(contextForReload, "audio/block_dirt.wav"),
+                () -> blockLeaves = load(contextForReload, "audio/block_leaves.wav"),
+                () -> sheepCall = load(contextForReload, "audio/sheep.wav"),
+                () -> cowCall = load(contextForReload, "audio/cow.wav"),
+                () -> birdCall = load(contextForReload, "audio/bird.wav"),
+                () -> pigCall = load(contextForReload, "audio/pig.wav"),
+                () -> zombieCall = load(contextForReload, "audio/zombie.wav"),
+                () -> skeletonCall = load(contextForReload, "audio/skeleton.wav"),
+                () -> rabbitCall = load(contextForReload, "audio/rabbit.wav"),
+                () -> chestOpen = load(contextForReload, "audio/chest_open.wav"),
+                () -> commandSuccess = load(contextForReload, "audio/command_success.wav"),
+                () -> waterSplash = load(contextForReload, "audio/water.wav")
+        };
+        backgroundAudioLoader.execute(() -> {
+            try {
+                Thread.sleep(1200L); // Let the first screen finish its initial layout/draw.
+                for (Runnable task : tasks) {
+                    if (released) return;
+                    task.run();
+                    Thread.sleep(450L); // Bound simultaneous audio decoder pressure.
+                }
+                if (!released) loadModSoundOverrides(contextForReload);
+                Log.i(TAG, "Background audio preload completed; samples=" + loadedSamples.size());
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        });
     }
 
     /**
@@ -170,7 +229,11 @@ public final class SoundEffects {
                     String canonicalFile = audioFile.getCanonicalPath();
                     if (!canonicalFile.startsWith(canonicalRoot) || !audioFile.isFile() ||
                             audioFile.length() <= 0L || audioFile.length() > 4L * 1024L * 1024L) continue;
-                    int sample = pool.load(canonicalFile, 1);
+                    int sample;
+                    synchronized (poolLock) {
+                        if (released) return;
+                        sample = pool.load(canonicalFile, 1);
+                    }
                     if (sample != 0) modSoundOverrides.put(event, new ModSound(sample, volume));
                 }
             } catch (Exception error) {
@@ -180,14 +243,23 @@ public final class SoundEffects {
     }
 
     /** Reload package overrides after the player imports, enables or disables mods. */
-    public synchronized void reloadModSoundOverrides() {
+    public void reloadModSoundOverrides() {
         if (released) return;
-        for (ModSound sound : modSoundOverrides.values()) {
-            loadedSamples.remove(sound.sampleId);
-            pool.unload(sound.sampleId);
+        try {
+            backgroundAudioLoader.execute(() -> {
+                if (released) return;
+                for (ModSound sound : modSoundOverrides.values()) {
+                    loadedSamples.remove(sound.sampleId);
+                    synchronized (poolLock) {
+                        if (!released) pool.unload(sound.sampleId);
+                    }
+                }
+                modSoundOverrides.clear();
+                if (!released) loadModSoundOverrides(contextForReload);
+            });
+        } catch (RejectedExecutionException ignored) {
+            // Activity teardown won the race; no further audio work is required.
         }
-        modSoundOverrides.clear();
-        loadModSoundOverrides(contextForReload);
     }
 
     private static boolean isPackageEnabled(File packageRoot) {
@@ -240,7 +312,9 @@ public final class SoundEffects {
         final int variation = Math.floorMod(variationSequence.getAndIncrement() * 37 + sampleId * 11, 9) - 4;
         final float variedRate = Math.max(0.88f, Math.min(1.14f, rate + variation * 0.0125f));
         final float variedVolume = clamp(volume * (0.97f + Math.floorMod(variation + 4, 5) * 0.015f));
-        pool.play(sampleId, variedVolume, variedVolume, 1, 0, variedRate);
+        synchronized (poolLock) {
+            if (!released) pool.play(sampleId, variedVolume, variedVolume, 1, 0, variedRate);
+        }
     }
 
     /** Menu feedback works before the GL world is launched. */
@@ -296,9 +370,13 @@ public final class SoundEffects {
 
     public void release() {
         if (released) return;
-        released = true;
-        preferences.unregisterOnSharedPreferenceChangeListener(volumeListener);
-        loadedSamples.clear();
-        pool.release();
+        synchronized (poolLock) {
+            if (released) return;
+            released = true;
+            backgroundAudioLoader.shutdownNow();
+            preferences.unregisterOnSharedPreferenceChangeListener(volumeListener);
+            loadedSamples.clear();
+            pool.release();
+        }
     }
 }
