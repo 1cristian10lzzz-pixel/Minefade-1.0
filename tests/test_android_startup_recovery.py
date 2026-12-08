@@ -11,6 +11,11 @@ RML = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.cpp").read_text(encoding="utf-8"
 HOME = (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeHomeScreen.java").read_text(encoding="utf-8")
 
 
+
+def test_menu_background_animation_is_opt_in_on_mobile():
+    assert 'prefs.getBoolean("menu_background_animations", false)' in HOME
+    assert "postInvalidateDelayed(140L)" in HOME
+
 def test_rmlui_failure_does_not_abort_a_valid_world():
     start = ENGINE.index("if (!ui_.Initialise(")
     ready = ENGINE.index("ready_ = true;", start)
