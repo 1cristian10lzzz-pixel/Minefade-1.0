@@ -443,7 +443,7 @@ public final class MainActivity extends Activity {
         }
         return "Android entregó un tombstone protobuf de " + bytes.length
                 + " bytes, pero su esquema no pudo decodificarse en este dispositivo."
-                + "\\nCabecera hexadecimal: " + headerHex;
+                + "\nCabecera hexadecimal: " + headerHex;
     }
 
     private void logPreviousProcessExit() {
