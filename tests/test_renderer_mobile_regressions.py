@@ -12,6 +12,22 @@ NATIVE_TESTS = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
 RUST_TERRAIN = (ROOT / "rust-core/src/terrain.rs").read_text(encoding="utf-8")
 
 
+def test_world_generation_workers_are_joined_before_pause_or_shutdown():
+    assert "void CancelBackgroundWork();" in HEADER
+    assert "void VoxelWorld::CancelBackgroundWork()" in WORLD
+    assert "for (ChunkJob& job : pendingChunkJobs_)" in WORLD
+    pause = ENGINE.split("bool Engine::Pause()", 1)[1].split("void Engine::Resume()", 1)[0]
+    shutdown = ENGINE.split("void Engine::Shutdown(bool saveWorld)", 1)[1].split("void Engine::Resize", 1)[0]
+    assert pause.index("world_.CancelBackgroundWork()") < pause.index("SaveWorld()")
+    assert shutdown.index("world_.CancelBackgroundWork()") < shutdown.index("SaveWorld()")
+
+
+def test_world_shader_uses_day_night_hemisphere_lighting():
+    assert "nightSky" in ENGINE and "daySky" in ENGINE
+    assert "nightGround" in ENGINE and "dayGround" in ENGINE
+    assert "moonToSunTint" in ENGINE and "uDaylight" in ENGINE
+
+
 def test_partial_opaque_voxels_do_not_cull_whole_cube_faces():
     assert "neighborDef->shape == BlockShape::Cube" in WORLD
     assert "(BlockTransparent | BlockFluid)" in WORLD
