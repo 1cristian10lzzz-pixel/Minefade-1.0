@@ -1601,7 +1601,11 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
         // Rust now owns the production greedy mesher for full opaque cubes.
         // C++ remains the fallback and still builds partial/cutout/transparent geometry.
         bool rustMesherSucceeded = false;
-        std::array<std::uint16_t, 18u * kWorldHeight * 18u> rustHalo{};
+        // Reuse the 18 x world-height x 18 neighbour halo on the heap.
+        // This buffer is about 61 KiB and should not live in the GL/worker stack.
+        thread_local std::vector<std::uint16_t> rustHaloScratch;
+        rustHaloScratch.resize(18u * kWorldHeight * 18u);
+        auto& rustHalo = rustHaloScratch;
         std::set<std::uint16_t> usedBlockIds;
         for (int haloY = 0; haloY < kWorldHeight; ++haloY) {
             for (int haloZ = -1; haloZ <= kChunkSize; ++haloZ) {
