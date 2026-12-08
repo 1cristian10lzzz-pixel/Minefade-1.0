@@ -150,48 +150,62 @@ public final class MainActivity extends Activity {
         if (manager == null) return;
         try {
             java.util.List<ApplicationExitInfo> exits =
-                    manager.getHistoricalProcessExitReasons(getPackageName(), 0, 3);
+                    manager.getHistoricalProcessExitReasons(getPackageName(), 0, 8);
+            ApplicationExitInfo latestFailure = null;
             for (ApplicationExitInfo exit : exits) {
                 final int reason = exit.getReason();
-                if (reason == ApplicationExitInfo.REASON_CRASH
+                final boolean reportable = reason == ApplicationExitInfo.REASON_CRASH
                         || reason == ApplicationExitInfo.REASON_CRASH_NATIVE
                         || reason == ApplicationExitInfo.REASON_ANR
                         || reason == ApplicationExitInfo.REASON_LOW_MEMORY
                         || reason == ApplicationExitInfo.REASON_SIGNALED
-                        || reason == ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE) {
-                    previousExitDiagnostic = "La ejecución anterior terminó de forma inesperada.\n"
-                            + "Motivo Android: " + reason + "\n"
-                            + "Código de salida: " + exit.getStatus() + "\n"
-                            + "Descripción: " + exit.getDescription() + "\n"
-                            + "Fecha (ms): " + exit.getTimestamp()
-                            + "\nEtiqueta: MinefadeCrashReport";
-                }
-                android.util.Log.e("MinefadeCrashReport",
-                        "Previous process exit: reason=" + exit.getReason()
-                                + " status=" + exit.getStatus()
-                                + " importance=" + exit.getImportance()
-                                + " timestamp=" + exit.getTimestamp()
-                                + " description=" + exit.getDescription());
-                // Native crash traces are supplied by Android for some exit reasons.
-                // Keep the log bounded so a damaged device cannot flood logcat.
-                try (java.io.InputStream trace = exit.getTraceInputStream()) {
-                    if (trace != null) {
-                        byte[] buffer = new byte[8192];
-                        int total = 0;
-                        int read;
-                        while (total < 65536 && (read = trace.read(buffer, 0,
-                                Math.min(buffer.length, 65536 - total))) > 0) {
-                            android.util.Log.e("MinefadeCrashReport", new String(buffer, 0, read,
-                                    java.nio.charset.StandardCharsets.UTF_8));
-                            total += read;
-                        }
-                    }
-                } catch (Exception traceError) {
-                    android.util.Log.w("MinefadeCrashReport", "Previous exit trace unavailable", traceError);
+                        || reason == ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE;
+                if (reportable && (latestFailure == null
+                        || exit.getTimestamp() > latestFailure.getTimestamp())) {
+                    latestFailure = exit;
                 }
             }
+            if (latestFailure == null) return;
+
+            StringBuilder diagnostic = new StringBuilder(1024);
+            diagnostic.append("La ejecución anterior terminó de forma inesperada.\n")
+                    .append("Motivo Android: ").append(latestFailure.getReason()).append("\n")
+                    .append("Código de salida: ").append(latestFailure.getStatus()).append("\n")
+                    .append("Descripción: ").append(latestFailure.getDescription()).append("\n")
+                    .append("Fecha (ms): ").append(latestFailure.getTimestamp())
+                    .append("\nEtiqueta: MinefadeCrashReport");
+
+            // Include the OS tombstone/ANR trace in the same text the user copies.
+            // The previous report showed only signal 11 and hid the native stack
+            // that identifies the exact library and instruction that failed.
+            String nativeTrace = "";
+            try (java.io.InputStream trace = latestFailure.getTraceInputStream()) {
+                if (trace != null) {
+                    java.io.ByteArrayOutputStream captured = new java.io.ByteArrayOutputStream();
+                    byte[] buffer = new byte[8192];
+                    int total = 0;
+                    int read;
+                    while (total < 65536 && (read = trace.read(buffer, 0,
+                            Math.min(buffer.length, 65536 - total))) > 0) {
+                        captured.write(buffer, 0, read);
+                        total += read;
+                    }
+                    nativeTrace = captured.toString(java.nio.charset.StandardCharsets.UTF_8);
+                }
+            } catch (Exception traceError) {
+                android.util.Log.w("MinefadeCrashReport",
+                        "Previous exit trace unavailable", traceError);
+            }
+            if (!nativeTrace.trim().isEmpty()) {
+                diagnostic.append("\n\n----- TRAZA NATIVA / ANR -----\n").append(nativeTrace);
+            } else {
+                diagnostic.append("\n\nAndroid no proporcionó una traza para este cierre.");
+            }
+            previousExitDiagnostic = diagnostic.toString();
+            android.util.Log.e("MinefadeCrashReport", previousExitDiagnostic);
         } catch (RuntimeException error) {
-            android.util.Log.w("MinefadeCrashReport", "Could not read Android process exit history", error);
+            android.util.Log.w("MinefadeCrashReport",
+                    "Could not read Android process exit history", error);
         }
     }
 
