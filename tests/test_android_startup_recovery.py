@@ -7,6 +7,9 @@ MAIN = (ROOT / "app/src/main/java/com/minefade/nativeengine/MainActivity.java").
 SURFACE = (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeSurfaceView.java").read_text(encoding="utf-8")
 BRIDGE = (ROOT / "app/src/main/java/com/minefade/nativeengine/NativeBridge.java").read_text(encoding="utf-8")
 ENGINE = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
+VOXEL = (ROOT / "app/src/main/cpp/world/VoxelWorld.cpp").read_text(encoding="utf-8")
+VOXEL_HEADER = (ROOT / "app/src/main/cpp/world/VoxelWorld.h").read_text(encoding="utf-8")
+CMAKE = (ROOT / "app/src/main/cpp/CMakeLists.txt").read_text(encoding="utf-8")
 RML = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
 HOME = (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeHomeScreen.java").read_text(encoding="utf-8")
 
@@ -19,9 +22,22 @@ def test_home_menu_actions_have_accessible_android_targets():
 
 def test_native_crash_diagnostic_includes_copyable_os_trace():
     assert "getTraceInputStream()" in MAIN
+    assert "4 * 1024 * 1024" in MAIN
+    assert "parseTombstoneRegister" in MAIN
+    assert "HILO QUE RECIBIÓ LA SEÑAL" in MAIN
     assert "ByteArrayOutputStream" in MAIN
     assert "TRAza NATIVA / ANR" in MAIN or "TRAZA NATIVA / ANR" in MAIN
     assert "previousExitDiagnostic = diagnostic.toString();" in MAIN
+
+
+def test_native_worker_memory_and_stack_are_hardened_for_android():
+    assert "thread_local std::unique_ptr<std::array<MfTerrainNoiseColumn" in VOXEL
+    assert "thread_local std::unique_ptr<std::array<std::uint16_t, kChunkVolume>>" in VOXEL
+    assert "kChunkWorkerCount = 1" in VOXEL_HEADER
+    assert "kMeshWorkerCount = 1" in VOXEL_HEADER
+    assert "-fstack-protector-strong" in CMAKE
+    assert "-fno-omit-frame-pointer" in CMAKE
+    assert "-Wl,--build-id=sha1" in CMAKE
 
 
 def test_menu_background_animation_is_opt_in_on_mobile():
@@ -80,6 +96,7 @@ def test_phase_two_navigation_and_layout_regressions():
 
 if __name__ == "__main__":
     test_rmlui_failure_does_not_abort_a_valid_world()
+    test_native_worker_memory_and_stack_are_hardened_for_android()
     test_android_emergency_controls_and_selected_world_retry_are_connected()
     test_joystick_hit_box_is_shared_when_rmlui_is_unavailable()
     test_phase_two_navigation_and_layout_regressions()
