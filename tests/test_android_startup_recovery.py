@@ -120,9 +120,10 @@ def test_emulator_smoke_captures_diagnostics_and_allows_slow_startup():
     assert "api-level: 31" in workflow
     assert "Enable KVM acceleration for Android emulator" in workflow
     assert "sudo chmod 666 /dev/kvm" in workflow
-    assert "disable-linux-hardware-acceleration: false" in workflow
+    assert "disable-linux-hw-accel: false" in workflow
     assert "sys.boot_completed" in workflow
     assert "adb reconnect offline" in workflow
+    assert `while [ "$attempt" -lt 120 ]` in workflow
     assert "-gpu swiftshader_indirect" in workflow
     assert "sleep 15" in workflow
     assert "for attempt in $(seq 1 20)" not in workflow
