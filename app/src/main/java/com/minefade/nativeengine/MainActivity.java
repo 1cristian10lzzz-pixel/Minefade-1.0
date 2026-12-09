@@ -835,6 +835,7 @@ public final class MainActivity extends Activity {
                             gameContainer.setContentDescription("Minefade: error al cargar la partida");
                             gameContainer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
                         }
+                        CrashDiagnostics.mark(MainActivity.this, "WORLD_ENTRY_ERROR", message);
                         android.util.Log.e("MinefadeWorldEntry", "WORLD_ENTRY_ERROR: " + message);
                         showEngineError("No se pudo iniciar el mundo.", message);
                     }
