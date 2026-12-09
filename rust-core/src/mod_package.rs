@@ -461,6 +461,12 @@ mod tests {
         assert!(!manifest.contains(r#""format_version":3"#));
     }
     #[test]
+    fn rejects_localization_until_the_runtime_supports_it() {
+        let bytes = package("locales/es.json", br#"{}"#);
+        assert!(validate_package(&bytes).unwrap_err().contains("Ruta de recurso no permitida"));
+    }
+
+    #[test]
     fn rejects_content_resource_without_declared_capability() {
         let bytes = package("data/blocks.json", b"[]");
         assert!(validate_package(&bytes).unwrap_err().contains("capability blocks"));
