@@ -559,8 +559,9 @@ public final class ModManager {
         if (lower.endsWith(".wav") || lower.endsWith(".ogg")) return 4 * 1024 * 1024;
         if (lower.endsWith(".rgba") || lower.endsWith(".png") || lower.endsWith(".webp"))
             return 2 * 1024 * 1024;
-        if (lower.endsWith(".json") || lower.endsWith(".rml") || lower.endsWith(".rcss") ||
-                lower.endsWith(".mfmod")) return 1024 * 1024;
+        if (lower.endsWith(".rml") || lower.endsWith(".rcss")) return 512 * 1024;
+        if (lower.endsWith(".mfmod")) return 32 * 1024;
+        if (lower.endsWith(".json")) return 1024 * 1024;
         return 0;
     }
 
