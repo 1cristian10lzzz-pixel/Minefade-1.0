@@ -67,7 +67,7 @@ uniform vec3 uCameraPosition;
 out mediump vec3 vColor;
 out mediump vec2 vTexCoord;
 flat out highp int vAtlasTile;
-out mediump float vFogDistanceSquared;
+out highp float vFogDistanceSquared;
 out mediump float vWaterGlint;
 out mediump float vLavaEmission;
 void main() {
@@ -149,7 +149,7 @@ precision mediump float;
 in mediump vec3 vColor;
 in mediump vec2 vTexCoord;
 flat in highp int vAtlasTile;
-in mediump float vFogDistanceSquared;
+in highp float vFogDistanceSquared;
 in mediump float vWaterGlint;
 in mediump float vLavaEmission;
 uniform sampler2D uBlockAtlas;
@@ -157,8 +157,8 @@ uniform int uUseAtlas;
 uniform sampler2D uEntityTexture;
 uniform int uUseEntityTexture;
 uniform vec3 uFogColor;
-uniform float uFogNear;
-uniform float uFogFar;
+uniform highp float uFogNear;
+uniform highp float uFogFar;
 out vec4 outColor;
 vec2 AtlasUv(vec2 localUv, int tile) {
     vec2 atlasSize = vec2(textureSize(uBlockAtlas, 0));
@@ -179,9 +179,9 @@ void main() {
     // lava keeps a small animated emissive contribution even in dark caves.
     litColor += vec3(0.48, 0.73, 1.0) * vWaterGlint * 0.32;
     litColor += vec3(1.0, 0.24, 0.045) * vLavaEmission;
-    float fogNearSquared = uFogNear * uFogNear;
-    float fogFarSquared = uFogFar * uFogFar;
-    float fog = smoothstep(fogNearSquared, fogFarSquared, max(vFogDistanceSquared, 0.0));
+    highp float fogNearSquared = uFogNear * uFogNear;
+    highp float fogFarSquared = uFogFar * uFogFar;
+    highp float fog = smoothstep(fogNearSquared, fogFarSquared, max(vFogDistanceSquared, 0.0));
     outColor = vec4(mix(litColor, uFogColor, fog), texel.a);
 }
 )";

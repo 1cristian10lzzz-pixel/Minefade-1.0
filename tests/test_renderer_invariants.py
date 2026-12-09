@@ -130,6 +130,10 @@ if __name__ == "__main__":
 def test_world_camera_and_fog_scale_with_render_distance():
     assert "WorldFarPlane(renderDistanceChunks_)" in ENGINE
     assert "WorldFogRange(renderDistanceChunks_, graphicsQuality_, worldFarPlane)" in ENGINE
+    assert "out highp float vFogDistanceSquared;" in ENGINE
+    assert "in highp float vFogDistanceSquared;" in ENGINE
+    assert "uniform highp float uFogNear;" in ENGINE
+    assert "uniform highp float uFogFar;" in ENGINE
     assert "0.08f, worldFarPlane" in ENGINE
     assert "std::min(120.0f, fogStart" not in ENGINE
 
