@@ -78,6 +78,15 @@ def test_legacy_formats_are_import_only_converters():
     assert "IsV3Manifest" not in runtime
 
 
+def test_rust_and_android_enforce_the_same_asset_size_caps():
+    rust = (ROOT / "rust-core/src/mod_package.rs").read_text(encoding="utf-8")
+    java = (ROOT / "app/src/main/java/com/minefade/nativeengine/ModManager.java").read_text(encoding="utf-8")
+    assert 'lower.ends_with(".rml") || lower.ends_with(".rcss") { return 512 * 1024; }' in rust
+    assert 'lower.endsWith(".rml") || lower.endsWith(".rcss")) return 512 * 1024;' in java
+    assert 'lower.ends_with(".mfmodel")' in rust
+    assert 'lower.endsWith(".mfmodel")' in java
+
+
 def test_localization_paths_are_rejected_until_java_and_runtime_support_them():
     rust = (ROOT / "rust-core/src/mod_package.rs").read_text(encoding="utf-8")
     creator = (ROOT / "tools/mfmod.py").read_text(encoding="utf-8")
