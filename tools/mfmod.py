@@ -517,7 +517,10 @@ def validate_package(path: Path, engine_version: str = ENGINE_VERSION) -> dict[s
         with __import__("tempfile").TemporaryDirectory(prefix="mfmod-v1-") as temp:
             gameplay_path = Path(temp) / "gameplay.mfmod"
             gameplay_path.write_bytes(gameplay)
-            from tools.validate_mfmod import parse_mod
+            try:
+                from tools.validate_mfmod import parse_mod
+            except ModuleNotFoundError:  # Direct execution: python tools/mfmod.py
+                from validate_mfmod import parse_mod
             gameplay_values = parse_mod(gameplay_path)
         if gameplay_values["id"] != mod_id or gameplay_values["name"] != manifest["name"]:
             raise ValueError("id/name de gameplay no coincide con manifest.json")
