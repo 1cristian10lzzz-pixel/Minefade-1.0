@@ -1,3 +1,12 @@
+## Minefade 1.1.5 — protección de pila al abrir mundos
+
+- Mueve el volumen de bloques de cada chunk (24.576 bloques) desde el interior del objeto C++ a almacenamiento dinámico en el heap; los objetos Chunk y las copias de snapshots dejan de reservar ese volumen dentro de cada frame de pila.
+- Mueve también a heap el búfer de conversión de mundos antiguos MFVOX001.
+- Añade una advertencia de compilación para funciones C++ con frames de pila superiores a 32 KiB, para detectar regresiones de este tipo.
+- Conserva los formatos MFVOX, los IDs de bloques y la compatibilidad de partidas.
+- Esta versión candidata aborda una fuente concreta de presión de pila, pero no se declara estable hasta completar la prueba de creación, entrada, guardado y reapertura de mundos y comprobar el resultado en el ZTE con Android 12.
+- Android versionCode 53 / versionName 1.1.5.
+
 ## Minefade 1.1.4 — terreno versionado, memoria de mundo y renderizador móvil
 
 - Añade un generador de terreno Rust V2 versionado, con campos continentales deformados, erosión y detalle de relieve separados, cuevas multi-octava y pruebas de estabilidad/determinismo en coordenadas negativas y límites de chunks.
