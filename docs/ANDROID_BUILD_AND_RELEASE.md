@@ -18,11 +18,11 @@ Cada compilación correcta publica un artefacto APK descargable en el resumen de
 
 ## Cómo descargarlo desde Android
 
-1. Abre el repositorio Minefade 2.0 en GitHub.
+1. Abre el repositorio Minefade 1.0 en GitHub.
 2. Entra en la pestaña **Actions**.
 3. Abre la ejecución más reciente llamada **Minefade Android APK**.
 4. Baja hasta **Artifacts**.
-5. Descarga `Minefade-2.0-APK-...` y abre el APK desde el gestor de descargas.
+5. Descarga `Minefade-1.0-APK-...` y abre el APK desde el gestor de descargas.
 
 Si la ejecución está fallida, el APK no se publica. Abre los logs de la ejecución para ver el primer error real.
 
