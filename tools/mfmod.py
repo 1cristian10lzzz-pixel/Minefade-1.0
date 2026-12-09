@@ -556,6 +556,8 @@ def validate_package(path: Path, engine_version: str = ENGINE_VERSION) -> dict[s
 def create_package(root: Path, output: Path, engine_min: str = "1.0.0",
                    engine_max: str = "1.0.99", version: str = "1.0.0",
                    description: str = "") -> dict[str, Any]:
+    if output.suffix.lower() != ".mfmod":
+        raise ValueError("los paquetes nuevos deben usar la extensión .mfmod")
     version_tuple(version)
     minimum, maximum = version_tuple(engine_min), version_tuple(engine_max)
     if minimum > maximum:
