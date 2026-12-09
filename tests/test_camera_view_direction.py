@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -6,7 +7,13 @@ ENGINE = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8
 PLAYER = (ROOT / "app/src/main/cpp/game/Player.cpp").read_text(encoding="utf-8")
 
 
+def strip_cpp_comments(source: str) -> str:
+    source = re.sub(r'/\\*.*?\\*/', '', source, flags=re.S)
+    return re.sub(r'//[^\\n]*', '', source)
+
+
 def function_body(source: str, signature: str) -> str:
+    source = strip_cpp_comments(source)
     start = source.index(signature)
     opening = source.index("{", start)
     depth = 0
