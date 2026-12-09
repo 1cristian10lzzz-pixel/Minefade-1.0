@@ -189,7 +189,8 @@ class ModPackV1Tests(unittest.TestCase):
                 target.writestr(name, payload)
         with self.assertRaisesRegex(ValueError, "formato canónico MFMod v1"):
             validate_package(self.package)
-\n    def test_rejects_new_pack_outside_engine_version_range(self):
+
+    def test_rejects_new_pack_outside_engine_version_range(self):
         self.create_valid()
         with self.assertRaisesRegex(ValueError, "fuera del rango"):
             validate_package(self.package, "3.0.0")
