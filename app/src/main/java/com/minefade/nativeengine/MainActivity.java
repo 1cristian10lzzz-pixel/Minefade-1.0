@@ -368,7 +368,10 @@ public final class MainActivity extends Activity {
             else reader.skipField(tag);
         }
         if (name.isEmpty()) return "";
-        if (!(name.contains("libminefade_native") || name.contains("libGLES_mali")
+        if (!(name.contains("libminefade_native") || name.contains("libGLES")
+                || name.contains("libEGL") || name.contains("libvulkan")
+                || name.contains("libhwui") || name.contains("libutils")
+                || name.contains("libbinder") || name.contains("liblog")
                 || name.endsWith("/libc.so") || name.contains("libandroid_runtime")
                 || name.contains("/libart.so"))) return "";
         return "  " + name + " [0x" + Long.toHexString(begin) + "-0x"
