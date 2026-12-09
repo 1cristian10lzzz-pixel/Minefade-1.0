@@ -36,6 +36,7 @@ def test_native_runtime_loads_v1_data_and_uses_shared_enabled_marker():
     engine = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
     assert "minefade_mod_verify_installed_v1" in engine
     assert "Canonical MFMod v1 gameplay settings payload" in engine
+    assert "Legacy flat MFMod v1 file" not in engine
 
 
 def test_world_fingerprint_verifies_every_v1_resource():
