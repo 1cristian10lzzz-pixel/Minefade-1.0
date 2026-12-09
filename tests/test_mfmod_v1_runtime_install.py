@@ -53,3 +53,22 @@ def test_native_runtime_revalidates_installed_v1_hashes_before_loading():
     assert "minefade_mod_verify_installed_v1" in header
     assert "integrityStatus != 0u" in registry
     assert "MFMod v1 instalado rechazado por integridad" in registry
+
+
+def test_native_runtime_has_one_canonical_package_path():
+    registry = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
+    assert "IsV1Manifest" in registry
+    assert "IsV3Manifest" not in registry
+    assert "ReadPackageEnabled(root)" in registry
+    assert 'ReadEnabled(root / "data" / "gameplay.mfmod")' not in registry
+    assert "format_version" in registry
+    assert "minefade_mod_verify_installed_v1" in registry
+
+
+def test_legacy_formats_are_import_only_converters():
+    manager = (ROOT / "app/src/main/java/com/minefade/nativeengine/ModManager.java").read_text(encoding="utf-8")
+    runtime = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
+    assert "convertLegacyPackageToV1(checkRoot, 2)" in manager
+    assert "convertLegacyPackageToV1(checkRoot, 3)" in manager
+    assert "importModV1(uri)" in manager
+    assert "IsV3Manifest" not in runtime
