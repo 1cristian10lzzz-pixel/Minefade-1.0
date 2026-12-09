@@ -130,7 +130,8 @@ bool WorldMeshRenderer::Sync(const std::vector<ChunkMeshView>& chunkViews,
                              const Vec3& cameraPosition,
                              std::size_t maxChunkUploads,
                              std::size_t maxUploadBytes,
-                             double maxUploadMilliseconds) {
+                             double maxUploadMilliseconds,
+                             std::size_t maxResidentGpuBytes) {
     struct DirtyChunk {
         const ChunkMeshView* view{nullptr};
         float distanceSquared{0.0f};
