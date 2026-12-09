@@ -1979,10 +1979,12 @@ Vec3 Engine::ViewPosition() const {
 }
 
 Vec3 Engine::ViewTarget() const {
+    const Vec3 eye = player_.CameraPosition();
     if (!thirdPerson_) {
-        const Vec3 eye = player_.CameraPosition();
-        const Vec3 forward = ViewDirection();
-        return Add(eye, forward);
+        // First-person target must be derived from the player's basis directly.
+        // Calling ViewDirection() here recurses back into ViewTarget() and
+        // overflows the GL thread stack when the first world mesh is built.
+        return Add(eye, player_.Forward());
     }
     const Vec3 flatForward{std::cos(player_.yaw), 0.0f, std::sin(player_.yaw)};
     return {
