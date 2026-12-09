@@ -222,6 +222,12 @@ def wait_for_saved_world(timeout: int = 45):
 
 def main():
     ROOT.mkdir(parents=True, exist_ok=True)
+    # Fresh Android emulator images show a one-time immersive-mode confirmation
+    # above the app. Dismiss it before trying to interact with Minefade's menu.
+    try:
+        tap_text("Got it", timeout=8)
+    except SystemExit:
+        pass
     tap_text("JUGAR")
     tap_text("CREAR MI PRIMER MUNDO")
     tap_first_edit_text()
