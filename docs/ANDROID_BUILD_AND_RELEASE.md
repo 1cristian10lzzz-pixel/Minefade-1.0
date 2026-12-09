@@ -4,6 +4,8 @@
 
 `versionCode = 53` · `versionName = 1.1.5`
 
+La candidata de endurecimiento de pila se valida en `release/1.1.5-stack-hardening`; no se considera estable hasta completar el smoke test de entrada al mundo y la comprobación en el dispositivo ARM64 afectado.
+
 ## Compilación remota automática
 
 No necesitas computadora ni Android Studio para generar el APK. El repositorio usa GitHub Actions para ejecutar la compilación en servidores de GitHub.
