@@ -97,7 +97,10 @@ def clickable_target_center(root, target: str):
     for node in root.iter("node"):
         text = node.attrib.get("text", "").strip()
         description = node.attrib.get("content-desc", "").strip()
-        if text != target and description != target:
+        # Menu labels may append a decorative chevron (›) to their visible text.
+        # Match the requested action as a substring while still preferring its
+        # clickable parent, so automation survives harmless visual label changes.
+        if target.casefold() not in text.casefold() and target.casefold() not in description.casefold():
             continue
         candidate = node
         while candidate is not None:
