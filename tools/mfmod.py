@@ -364,7 +364,7 @@ def validate_definitions(files: dict[str, bytes], mod_id: str) -> set[str]:
 
 def _read_archive(path: Path) -> tuple[dict[str, bytes], dict[str, Any]]:
     if path.stat().st_size > MAX_ARCHIVE:
-        raise ValueError("el ZIP supera 20 MiB")
+        raise ValueError("el ZIP supera 128 MiB")
     try:
         with zipfile.ZipFile(path, "r") as archive:
             infos = archive.infolist()
@@ -389,7 +389,7 @@ def _read_archive(path: Path) -> tuple[dict[str, bytes], dict[str, Any]]:
                     raise ValueError(f"{info.filename}: ratio de compresión sospechoso")
                 total += info.file_size
                 if total > MAX_EXPANDED:
-                    raise ValueError("el contenido expandido supera 32 MiB")
+                    raise ValueError("el contenido expandido supera 256 MiB")
                 data = archive.read(info)
                 if len(data) != info.file_size:
                     raise ValueError("tamaño de entrada inconsistente")
@@ -567,7 +567,10 @@ def create_package(root: Path, output: Path, engine_min: str = "1.0.0",
         with __import__("tempfile").TemporaryDirectory(prefix="mfmod-v1-src-") as temp:
             copied = Path(temp) / "gameplay.mfmod"
             copied.write_bytes(gameplay_file.read_bytes())
-            from tools.validate_mfmod import parse_mod
+            try:
+                from tools.validate_mfmod import parse_mod
+            except ModuleNotFoundError:  # Direct execution: python tools/mfmod.py
+                from validate_mfmod import parse_mod
             gameplay_values = parse_mod(copied)
         mod_id, name = gameplay_values["id"], gameplay_values["name"]
         if gameplay_values["enabled"] != "false":
