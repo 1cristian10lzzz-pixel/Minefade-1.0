@@ -2662,8 +2662,8 @@ void Engine::Render() {
             firstPersonRenderer_.DrawArm();
             glUniform1i(useAtlasLocation_, 1);
             glUniform3f(cameraLocation_, eye.x, eye.y, eye.z);
-            glUniform1f(fogNearLocation_, fogStart);
-            glUniform1f(fogFarLocation_, fogEnd);
+            glUniform1f(fogNearLocation_, fogRange[0]);
+            glUniform1f(fogFarLocation_, fogRange[1]);
         }
         glDepthMask(GL_TRUE);
         glEnable(GL_CULL_FACE);
