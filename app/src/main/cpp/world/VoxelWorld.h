@@ -165,7 +165,8 @@ private:
     struct Chunk {
         int x{0};
         int z{0};
-        std::array<BlockId, kChunkVolume> blocks{};
+        // Keep the 24,576-voxel payload on the heap, not in every worker's stack frame.
+        std::vector<BlockId> blocks = std::vector<BlockId>(kChunkVolume, BlockId::Air);
         // Runtime-only revision. It is deliberately not serialized to MFVOX.
         std::uint64_t revision{1};
     };
