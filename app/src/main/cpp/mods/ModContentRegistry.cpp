@@ -158,54 +158,23 @@ std::uint16_t ResolveTile(BlockId id) {
     return definition != nullptr ? definition->tileTop : 0u;
 }
 
-bool ReadEnabled(const std::filesystem::path& gameplayPath) {
-    std::ifstream input(gameplayPath);
-    if (!input) return false;
-    std::string line;
-    while (std::getline(input, line)) {
-        const std::size_t first = line.find_first_not_of(" \t\r");
-        if (first == std::string::npos || line[first] == '#') continue;
-        const std::size_t split = line.find('=', first);
-        if (split == std::string::npos) continue;
-        std::string key = line.substr(first, split - first);
-        std::string value = line.substr(split + 1u);
-        const auto trim = [](std::string& text) {
-            const std::size_t a = text.find_first_not_of(" \t\r");
-            if (a == std::string::npos) { text.clear(); return; }
-            const std::size_t b = text.find_last_not_of(" \t\r");
-            text = text.substr(a, b - a + 1u);
-        };
-        trim(key); trim(value);
-        if (key == "enabled") return value == "true";
-    }
-    return false;
-}
-
-
 bool IsV1Manifest(const JsonValue& manifest) {
     double version = 0.0;
     const JsonValue* value = manifest.Find("format_version");
     return GetString(manifest, "format") == "MFMod" && value != nullptr &&
            value->Number(version) && version == 1.0;
 }
-bool IsV3Manifest(const JsonValue& manifest) {
-    double format = 0.0;
-    const JsonValue* value = manifest.Find("format");
-    return value != nullptr && value->Number(format) && format == 3.0;
-}
-bool ReadPackageEnabled(const std::filesystem::path& root, const JsonValue& manifest) {
-    if (IsV1Manifest(manifest)) {
-        const auto marker = root / ".enabled";
-        std::error_code ec;
-        if (std::filesystem::is_symlink(marker, ec) || ec ||
-            !std::filesystem::is_regular_file(marker, ec) || ec) return false;
-        std::ifstream input(marker);
-        std::string value;
-        std::getline(input, value);
-        return value == "true";
-    }
-    return std::filesystem::is_regular_file(root / "data" / "gameplay.mfmod") &&
-           ReadEnabled(root / "data" / "gameplay.mfmod");
+
+bool ReadPackageEnabled(const std::filesystem::path& root) {
+    const auto marker = root / ".enabled";
+    std::error_code ec;
+    if (std::filesystem::is_symlink(marker, ec) || ec ||
+        !std::filesystem::is_regular_file(marker, ec) || ec ||
+        std::filesystem::file_size(marker, ec) > 16u || ec) return false;
+    std::ifstream input(marker);
+    std::string value;
+    std::getline(input, value);
+    return input.good() || input.eof() ? value == "true" : false;
 }
 
 void AppendJsonString(std::string& output, std::string_view value) {
@@ -238,33 +207,6 @@ std::uint32_t HashText(std::string_view text) {
     }
     return hash;
 }
-bool VersionAtLeast(std::string_view actual, std::string_view minimum) {
-    const auto parse = [](std::string_view value, std::array<unsigned long long, 3>& parts) {
-        parts = {{0u, 0u, 0u}};
-        std::size_t start = 0u;
-        for (std::size_t index = 0u; index < 3u; ++index) {
-            const std::size_t end = value.find('.', start);
-            const std::size_t stop = end == std::string_view::npos ? value.size() : end;
-            if (stop == start) return false;
-            unsigned long long number = 0u;
-            for (std::size_t i = start; i < stop; ++i) {
-                const char c = value[i];
-                if (c < '0' || c > '9') return false;
-                if (number > 1000000u) return false;
-                number = number * 10u + static_cast<unsigned long long>(c - '0');
-            }
-            parts[index] = number;
-            if (index < 2u && end == std::string_view::npos) return false;
-            start = stop + 1u;
-        }
-        return start >= value.size() || value.find('-', start) == std::string_view::npos;
-    };
-    std::array<unsigned long long, 3> a{}, b{};
-    if (!parse(actual, a) || !parse(minimum, b)) return actual == minimum;
-    return a >= b;
-}
-
-
 } // namespace
 
 ModContentRegistry& ModContentRegistry::Instance() {
@@ -323,27 +265,23 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
         if (!ReadFile(root / "manifest.json", 256u * 1024u, manifestBytes) ||
             !ParseJson(std::string_view(reinterpret_cast<const char*>(manifestBytes.data()),
                                         manifestBytes.size()), manifest, parseError)) continue;
-        if (!ReadPackageEnabled(root, manifest)) continue;
-        if (IsV1Manifest(manifest)) {
-            const std::string rootPath = root.string();
-            std::array<std::uint8_t, 512u> integrityError{};
-            const std::uint32_t integrityStatus = minefade_mod_verify_installed_v1(
-                reinterpret_cast<const std::uint8_t*>(rootPath.data()), rootPath.size(),
-                integrityError.data(), integrityError.size());
-            if (integrityStatus != 0u) {
-                error = "MFMod v1 instalado rechazado por integridad: " +
-                    std::string(reinterpret_cast<const char*>(integrityError.data()));
-                return false;
-            }
-            packages.push_back(root);
-        } else if (IsV3Manifest(manifest)) {
-            packages.push_back(root);
+        if (!IsV1Manifest(manifest) || !ReadPackageEnabled(root)) continue;
+        const std::string rootPath = root.string();
+        std::array<std::uint8_t, 512u> integrityError{};
+        const std::uint32_t integrityStatus = minefade_mod_verify_installed_v1(
+            reinterpret_cast<const std::uint8_t*>(rootPath.data()), rootPath.size(),
+            integrityError.data(), integrityError.size());
+        if (integrityStatus != 0u) {
+            error = "MFMod v1 instalado rechazado por integridad: " +
+                std::string(reinterpret_cast<const char*>(integrityError.data()));
+            return false;
         }
+        packages.push_back(root);
     }
     if (fsError) { error = "no se pudo recorrer la carpeta de mods"; return false; }
     std::sort(packages.begin(), packages.end());
 
-    // Resolve all enabled MFMod v3 packages before registering content. A pack
+    // Resolve all enabled MFMod v1 packages before registering content. A pack
     // with a missing or too-old dependency is rejected before it can partially
     // mutate block/entity registries.
     std::map<std::string, std::string> enabledPackageVersions;
@@ -357,8 +295,7 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
         if (!ReadFile(package / "manifest.json", 256u * 1024u, bytes) ||
             !ParseJson(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()),
                        manifest, parseError)) continue;
-        const bool isV1 = IsV1Manifest(manifest);
-        if (!isV1 && !IsV3Manifest(manifest)) continue;
+        if (!IsV1Manifest(manifest)) continue;
         const std::string id = GetString(manifest, "id");
         const std::string version = GetString(manifest, "version", "0.0.0");
         if (id.empty() || !enabledPackageVersions.emplace(id, version).second ||
@@ -375,54 +312,28 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
         resolverInput += ",\"dependencies\":[";
         bool firstDependency = true;
         if (const JsonValue* dependencies = manifest.Find("dependencies")) {
-            if (isV1) {
-                const auto* required = dependencies->Items();
-                if (required == nullptr || required->size() > 64u) {
-                    error = "tabla de dependencias MFMod v1 inválida: " + id;
+            const auto* required = dependencies->Items();
+            if (required == nullptr || required->size() > 64u) {
+                error = "tabla de dependencias MFMod v1 inválida: " + id;
+                return false;
+            }
+            for (const JsonValue& dependency : *required) {
+                const std::string dependencyId = GetString(dependency, "id");
+                const std::string requirement = GetString(dependency, "version");
+                bool optional = false;
+                if (const JsonValue* optionalValue = dependency.Find("optional"))
+                    optionalValue->Boolean(optional);
+                if (dependencyId.empty() || requirement.empty()) {
+                    error = "dependencia MFMod v1 incompleta en " + id;
                     return false;
                 }
-                for (const JsonValue& dependency : *required) {
-                    const std::string dependencyId = GetString(dependency, "id");
-                    const std::string requirement = GetString(dependency, "version");
-                    bool optional = false;
-                    if (const JsonValue* optionalValue = dependency.Find("optional"))
-                        optionalValue->Boolean(optional);
-                    if (dependencyId.empty() || requirement.empty()) {
-                        error = "dependencia MFMod v1 incompleta en " + id;
-                        return false;
-                    }
-                    if (!firstDependency) resolverInput.push_back(',');
-                    firstDependency = false;
-                    resolverInput += "{\"id\":";
-                    AppendJsonString(resolverInput, dependencyId);
-                    resolverInput += ",\"version\":";
-                    AppendJsonString(resolverInput, requirement);
-                    resolverInput += optional ? ",\"optional\":true}" : ",\"optional\":false}";
-                }
-            } else {
-                const auto* required = dependencies->Members();
-                if (required == nullptr || required->size() > 64u) {
-                    error = "tabla de dependencias de mod inválida: " + id;
-                    return false;
-                }
-                for (const auto& dependency : *required) {
-                    const std::string* requirement = dependency.second.String();
-                    if (requirement == nullptr) {
-                        error = "versión de dependencia inválida en " + id;
-                        return false;
-                    }
-                    if (!firstDependency) resolverInput.push_back(',');
-                    firstDependency = false;
-                    resolverInput += "{\"id\":";
-                    AppendJsonString(resolverInput, dependency.first);
-                    resolverInput += ",\"version\":";
-                    std::string versionRequirement = requirement->empty() ? "*" : *requirement;
-                    if (versionRequirement != "*" &&
-                        versionRequirement.find_first_of("<>=^~*") == std::string::npos)
-                        versionRequirement = ">=" + versionRequirement;
-                    AppendJsonString(resolverInput, versionRequirement);
-                    resolverInput += ",\"optional\":false}";
-                }
+                if (!firstDependency) resolverInput.push_back(',');
+                firstDependency = false;
+                resolverInput += "{\"id\":";
+                AppendJsonString(resolverInput, dependencyId);
+                resolverInput += ",\"version\":";
+                AppendJsonString(resolverInput, requirement);
+                resolverInput += optional ? ",\"optional\":true}" : ",\"optional\":false}";
             }
         }
         resolverInput += "],\"conflicts\":[";
@@ -504,9 +415,8 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
             error = "manifiesto nativo inválido en " + package.filename().string();
             return false;
         }
-        const bool isV1 = IsV1Manifest(manifest);
-        if (!isV1 && !IsV3Manifest(manifest)) {
-            error = "formato de paquete MFMod no compatible";
+        if (!IsV1Manifest(manifest)) {
+            error = "formato de paquete MFMod no compatible; se requiere MFMod v1";
             return false;
         }
         const std::string modId = GetString(manifest, "id");
@@ -514,35 +424,11 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
             error = "id de mod repetido o inválido";
             return false;
         }
-        if (!isV1)         if (const JsonValue* dependencies = manifest.Find("dependencies")) {
-            const auto* required = dependencies->Members();
-            if (required == nullptr || required->size() > 64u) {
-                error = "tabla de dependencias de mod inválida: " + modId;
-                return false;
-            }
-            for (const auto& dependency : *required) {
-                const std::string* minimum = dependency.second.String();
-                const auto installed = enabledPackageVersions.find(dependency.first);
-                if (installed == enabledPackageVersions.end()) {
-                    error = "el mod " + modId + " necesita " + dependency.first + " activo";
-                    return false;
-                }
-                // The Rust resolver has already validated full SemVer requirements.
-                // Keep this exact-version guard as a second check for legacy v3 manifests.
-                if (minimum != nullptr && !minimum->empty() &&
-                    minimum->find_first_of("<>=^~*+-") == std::string::npos &&
-                    !VersionAtLeast(installed->second, *minimum)) {
-                    error = "versión insuficiente de " + dependency.first +
-                            " para el mod " + modId + " (requiere " + *minimum + ")";
-                    return false;
-                }
-            }
-        }
         if (!LoadPackage(package, expandedAtlas, baseAtlasWidth,
                          expandedAtlasHeight, nextTile, modId,
                          error)) { Clear(); return false; }
 
-        // Optional mod interfaces live only inside an enabled, validated MFMod v3
+        // Optional mod interfaces live only inside an enabled, validated MFMod v1
         // package. Discover bounded RML entry points without following symlinks.
         std::error_code rootError;
         const std::filesystem::path canonicalRoot =
@@ -1109,8 +995,8 @@ bool ModContentRegistry::LoadPackage(const std::filesystem::path& packageRoot,
             entity.spawnCount = spawnCount;
             entity.modelPath = GetString(value, "model");
             entity.texturePath = GetString(value, "texture");
-            // Older v3 packages may omit a custom entity texture and rely on
-            // baked face colours. Register a texture only when the pack declares one.
+            // Entity textures are optional in the canonical v1 content schema; models may
+            // provide baked face colours when no texture atlas tile is declared.
             if (!entity.texturePath.empty() &&
                 !RegisterTexture(packageRoot, entity.texturePath, atlas, atlasWidth,
                                  atlasHeight, nextTile, entity.textureTile, error))
