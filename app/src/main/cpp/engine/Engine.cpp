@@ -354,6 +354,7 @@ GLuint Engine::CompileShader(GLenum type, const char* source) {
         ENGINE_LOGE("%s", gWorldShaderDiagnostic.c_str());
         return 0;
     }
+    ENGINE_LOGI("Shader compile begin stage=%s shader=%u", stage, shader);
     glShaderSource(shader, 1, &source, nullptr);
     glCompileShader(shader);
     GLint compiled = GL_FALSE;
@@ -372,6 +373,7 @@ GLuint Engine::CompileShader(GLenum type, const char* source) {
         glDeleteShader(shader);
         return 0;
     }
+    ENGINE_LOGI("Shader compile success stage=%s shader=%u", stage, shader);
     return shader;
 }
 
@@ -407,6 +409,7 @@ bool Engine::CreateWorldProgram() {
             ENGINE_LOGE("%s", diagnostic.c_str());
             return false;
         }
+        ENGINE_LOGI("World shader program link begin program=%u", worldProgram_);
         glAttachShader(worldProgram_, vertex);
         glAttachShader(worldProgram_, fragment);
         glLinkProgram(worldProgram_);
@@ -428,6 +431,7 @@ bool Engine::CreateWorldProgram() {
             destroyCurrentProgram();
             return false;
         }
+        ENGINE_LOGI("World shader program link success program=%u", worldProgram_);
         return true;
     };
     const auto fetchLocations = [this]() {
@@ -451,6 +455,7 @@ bool Engine::CreateWorldProgram() {
     };
 
     std::string fullDiagnostic;
+    ENGINE_LOGI("World shader variant=primary begin");
     if (buildProgram(kWorldVertexShader, kWorldFragmentShader, fullDiagnostic)) {
         fetchLocations();
         if (mvpLocation_ >= 0 && lightLocation_ >= 0 && daylightLocation_ >= 0 &&
@@ -475,6 +480,7 @@ bool Engine::CreateWorldProgram() {
         ENGINE_LOGW("Primary world shader rejected: %s", fullDiagnostic.c_str());
     }
 
+    ENGINE_LOGW("World shader variant=primary rejected: %s", fullDiagnostic.c_str());
     // Some mobile driver versions are fragile with larger shader variants. Keep a
     // deliberately small ES 3.0 path so the world remains playable without fog,
     // animated water or per-fragment lighting if the full program is rejected.
@@ -543,6 +549,7 @@ void main() {
 }
 )";
     std::string fallbackDiagnostic;
+    ENGINE_LOGI("World shader variant=fallback begin");
     if (!buildProgram(fallbackVertex, fallbackFragment, fallbackDiagnostic)) {
         destroyCurrentProgram();
         gWorldShaderDiagnostic = "Shader principal: " + fullDiagnostic +
