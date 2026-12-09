@@ -33,6 +33,20 @@ def fail(message: str) -> None:
             text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30,
         ).stdout
         (ROOT / "emulator-world-entry-logcat.txt").write_text(output, encoding="utf-8")
+        # Preserve the exact UI and screen when automation cannot locate a control.
+        subprocess.run(
+            ["adb", "shell", "uiautomator", "dump", DEVICE_TREE],
+            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=45,
+        )
+        subprocess.run(
+            ["adb", "pull", DEVICE_TREE, str(ROOT / "emulator-world-entry-ui.xml")],
+            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30,
+        )
+        subprocess.run(
+            ["adb", "exec-out", "screencap", "-p"],
+            stdout=(ROOT / "emulator-world-entry-screen.png").open("wb"),
+            stderr=subprocess.PIPE, timeout=30,
+        )
     except Exception:
         pass
     raise SystemExit(1)
@@ -109,6 +123,8 @@ def tap_text(target: str, timeout: int = 90):
                 adb("shell", "input", "tap", str(center[0]), str(center[1]))
                 time.sleep(1.2)
                 return
+            visible = labels_from_root(root)
+            last_error = "Android accessibility tree did not expose target. Visible labels: " + " | ".join(visible[:80])
         except Exception as error:
             last_error = str(error)
         time.sleep(1.5)
