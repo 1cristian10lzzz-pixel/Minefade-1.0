@@ -14,6 +14,8 @@ ENGINE_VERSION = "1.0.2"  # Current Minefade 1.0 engine in app/build.gradle.kts
 MAX_ENTRIES = 4096
 MAX_MANIFEST = 256 * 1024
 MAX_JSON = 1024 * 1024
+MAX_RML = 512 * 1024
+MAX_GAMEPLAY = 32 * 1024
 MAX_MODEL = 8 * 1024 * 1024
 MAX_IMAGE = 2 * 1024 * 1024
 MAX_SOUND = 4 * 1024 * 1024
@@ -408,13 +410,17 @@ def _read_archive(path: Path) -> tuple[dict[str, bytes], dict[str, Any]]:
 
 def max_file_size(path: str) -> int:
     suffix = Path(path).suffix.lower()
+    if suffix == ".mfmod":
+        return MAX_GAMEPLAY
+    if suffix in {".rml", ".rcss"}:
+        return MAX_RML
     if suffix in {".mfmodel", ".ttf", ".otf"}:
         return MAX_MODEL
     if suffix in {".png", ".webp", ".rgba"}:
         return MAX_IMAGE
     if suffix in {".wav", ".ogg"}:
         return MAX_SOUND
-    if suffix == ".json" or suffix in {".rml", ".rcss"} or path.endswith(".mfmod"):
+    if suffix == ".json":
         return MAX_JSON
     return MAX_FILE
 
