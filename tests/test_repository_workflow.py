@@ -42,12 +42,12 @@ def test_release_uses_persistent_signing_key_and_production_apk():
 
 
 def test_android_version_and_release_documentation_match():
-    assert "versionCode = 52" in GRADLE
-    assert 'versionName = "1.1.4"' in GRADLE
-    assert "versionCode = 52" in BUILD_DOC
-    assert "versionName = 1.1.4" in BUILD_DOC
-    assert "versionCode='52'" in WORKFLOW
-    assert "versionName='1.1.4'" in WORKFLOW
+    assert "versionCode = 53" in GRADLE
+    assert 'versionName = "1.1.5"' in GRADLE
+    assert "versionCode = 53" in BUILD_DOC
+    assert "versionName = 1.1.5" in BUILD_DOC
+    assert "versionCode='53'" in WORKFLOW
+    assert "versionName='1.1.5'" in WORKFLOW
 
 
 if __name__ == "__main__":
@@ -73,11 +73,11 @@ def test_release_artifact_contains_only_apk_and_symbols_are_separate():
 
     assert apk_step > emulator_step
     assert "if: success() && startsWith(github.ref, 'refs/heads/release/')" in apk_upload
-    assert "path: dist/Minefade-1.1.4-release.apk" in apk_upload
+    assert "path: dist/Minefade-1.1.5-release.apk" in apk_upload
     assert "path: dist/*" not in apk_upload
-    assert "Minefade-1.1.4-NATIVE-SYMBOLS" in symbols_upload
+    assert "Minefade-1.1.5-NATIVE-SYMBOLS" in symbols_upload
     assert "path: app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip" in symbols_upload
-    assert "files: |\n            dist/Minefade-1.1.4-release.apk" in draft
+    assert "files: |\n            dist/Minefade-1.1.5-release.apk" in draft
     assert "SHA256SUMS.txt" not in draft
     assert "signature-verification.txt" not in draft
 
