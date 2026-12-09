@@ -294,7 +294,7 @@ fn validate_manifest(m: &Manifest) -> Result<(), String> {
         if !valid_id(id) || id == &m.id { return Err("ID de conflicto/orden inválido.".into()); }
     }
 
-    const MODULES: &[&str] = &["data", "assets", "localization"];
+    const MODULES: &[&str] = &["data", "assets"];
     let mut module_paths = BTreeSet::new();
     for module in &m.modules {
         if !MODULES.contains(&module.kind.as_str()) || !safe_module_path(&module.path)
@@ -316,7 +316,7 @@ fn validate_manifest(m: &Manifest) -> Result<(), String> {
         return Err("MFMod v1 no permite código ejecutable ni permisos de sistema.".into());
     }
     for path in m.files.keys() {
-        let supported_root = ["data/", "assets/", "locales/"].iter().any(|root| path.starts_with(root));
+        let supported_root = ["data/", "assets/"].iter().any(|root| path.starts_with(root));
         if !safe_path(path) || !supported_root || forbidden_executable(path) {
             return Err(format!("Ruta de recurso no permitida: {path}"));
         }
@@ -360,7 +360,7 @@ fn safe_path(value: &str) -> bool {
 }
 fn safe_module_path(value: &str) -> bool {
     value.ends_with('/') && safe_path(value.trim_end_matches('/'))
-        && ["data/", "assets/", "locales/"].iter().any(|root| value.starts_with(root))
+        && ["data/", "assets/"].iter().any(|root| value == *root)
 }
 fn forbidden_executable(path: &str) -> bool {
     let lower = path.to_ascii_lowercase();
