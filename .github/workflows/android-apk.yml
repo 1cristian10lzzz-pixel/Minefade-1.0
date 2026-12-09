@@ -315,7 +315,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Minefade-1.1.5-emulator-diagnostics
-          path: dist/emulator-*.txt
+          path: dist/emulator-*
           if-no-files-found: warn
           retention-days: 14
 
