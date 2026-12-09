@@ -221,7 +221,7 @@ bool WorldMeshRenderer::Sync(const std::vector<ChunkMeshView>& chunkViews,
         const std::size_t previousBytes = resident == chunks_.end() ? 0u :
             addSaturated(resident->second.opaqueCapacityBytes,
                          resident->second.transparentCapacityBytes);
-        const std::size_t residentWithoutPrevious = residentBytes >= previousBytes
+        std::size_t residentWithoutPrevious = residentBytes >= previousBytes
             ? residentBytes - previousBytes : 0u;
         if (candidate.uploadBytes > maxResidentGpuBytes) continue;
 
