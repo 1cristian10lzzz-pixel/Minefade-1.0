@@ -196,28 +196,28 @@ jobs:
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee dist/signature-verification.txt
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$APK" > dist/apk-badging.txt
           grep -q "package: name='com.minefade.nativeengine'" dist/apk-badging.txt
-          grep -q "versionCode='52'" dist/apk-badging.txt
-          grep -q "versionName='1.1.4'" dist/apk-badging.txt
+          grep -q "versionCode='53'" dist/apk-badging.txt
+          grep -q "versionName='1.1.5'" dist/apk-badging.txt
           if [[ "$BUILD_KIND" == "release" ]] && grep -q "application-debuggable" dist/apk-badging.txt; then
             echo "::error::Release APK is marked debuggable."
             exit 1
           fi
           echo "$BUILD_KIND" > dist/build-type.txt
           if [[ "$BUILD_KIND" == "release" ]]; then
-            cp "$APK" dist/Minefade-1.1.4-release.apk
-            sha256sum dist/Minefade-1.1.4-release.apk > dist/SHA256SUMS.txt
+            cp "$APK" dist/Minefade-1.1.5-release.apk
+            sha256sum dist/Minefade-1.1.5-release.apk > dist/SHA256SUMS.txt
           else
-            cp "$APK" dist/Minefade-1.1.4-validation.apk
-            sha256sum dist/Minefade-1.1.4-validation.apk > dist/SHA256SUMS.txt
+            cp "$APK" dist/Minefade-1.1.5-validation.apk
+            sha256sum dist/Minefade-1.1.5-validation.apk > dist/SHA256SUMS.txt
           fi
 
       - name: Upload signed APK build candidate before emulator validation
         if: success() && startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.1.4-BUILD-CANDIDATE
+          name: Minefade-1.1.5-BUILD-CANDIDATE
           path: |
-            dist/Minefade-1.1.4-release.apk
+            dist/Minefade-1.1.5-release.apk
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
             dist/apk-badging.txt
@@ -283,8 +283,8 @@ jobs:
         if: success() && startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.1.4-SIGNED-RELEASE
-          path: dist/Minefade-1.1.4-release.apk
+          name: Minefade-1.1.5-SIGNED-RELEASE
+          path: dist/Minefade-1.1.5-release.apk
           if-no-files-found: error
           retention-days: 90
 
@@ -292,7 +292,7 @@ jobs:
         if: always() && startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.1.4-NATIVE-SYMBOLS
+          name: Minefade-1.1.5-NATIVE-SYMBOLS
           path: app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip
           if-no-files-found: warn
           retention-days: 90
@@ -301,9 +301,9 @@ jobs:
         if: success() && !startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.1.4-VALIDATED-APK
+          name: Minefade-1.1.5-VALIDATED-APK
           path: |
-            dist/Minefade-1.1.4-validation.apk
+            dist/Minefade-1.1.5-validation.apk
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
             dist/apk-badging.txt
@@ -314,7 +314,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Minefade-1.1.4-emulator-diagnostics
+          name: Minefade-1.1.5-emulator-diagnostics
           path: dist/emulator-*.txt
           if-no-files-found: warn
           retention-days: 14
@@ -330,25 +330,25 @@ jobs:
       - name: Download signed APK
         uses: actions/download-artifact@v7
         with:
-          name: Minefade-1.1.4-SIGNED-RELEASE
+          name: Minefade-1.1.5-SIGNED-RELEASE
           path: dist
 
       - name: Create draft release
         uses: softprops/action-gh-release@v3
         with:
-          name: Minefade 1.1.4
-          tag_name: v1.1.4
+          name: Minefade 1.1.5
+          tag_name: v1.1.5
           target_commitish: ${{ github.sha }}
           draft: true
           prerelease: true
           files: |
-            dist/Minefade-1.1.4-release.apk
+            dist/Minefade-1.1.5-release.apk
           body: |
-            Minefade 1.1.4 — terreno V2 versionado, carga diferida de chunks, memoria GPU limitada y shader GLES validado.
+            Minefade 1.1.5 — terreno V2 versionado, carga diferida de chunks, memoria GPU limitada y shader GLES validado.
 
             Application ID: com.minefade.nativeengine
-            versionCode: 52
-            versionName: 1.1.4
+            versionCode: 53
+            versionName: 1.1.5
             ABI: arm64-v8a + armeabi-v7a
             Nuevas mejoras: terreno V2 versionado, lectura diferida de MFVOX, presupuestos de memoria CPU/GPU, niebla adaptativa y brillos de agua/emisión de lava.
             El generador V2 (generation version 5) se aplica a mundos nuevos. Los guardados V1–V4 conservan su algoritmo original.
