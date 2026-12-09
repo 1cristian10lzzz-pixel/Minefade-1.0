@@ -416,7 +416,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
             std::chrono::steady_clock::now() - generationStarted).count();
         lastChunkBuildMs_->store(elapsed, std::memory_order_relaxed);
     };
-    Chunk chunk; chunk.x=chunkX;chunk.z=chunkZ;chunk.blocks.fill(BlockId::Air);
+    Chunk chunk; chunk.x=chunkX;chunk.z=chunkZ;
     if (flatWorld_) {
         // Classic Flat preset: one grass layer, two dirt layers and bedrock.
         // No caves, oceans, trees or structures are generated in this preset.
@@ -2308,7 +2308,8 @@ bool VoxelWorld::Load(const std::string& filePath, Vec3& playerPosition,
             Chunk chunk;
             chunk.x = chunkX;
             chunk.z = chunkZ;
-            std::array<std::uint8_t,kChunkVolume> oldBlocks{};
+            // Legacy conversion also uses heap storage; avoid a 24 KiB stack array on world entry.
+            std::vector<std::uint8_t> oldBlocks(kChunkVolume, std::uint8_t{0});
             file.read(reinterpret_cast<char*>(oldBlocks.data()),
                       static_cast<std::streamsize>(oldBlocks.size()));
             if (!file) return false;
