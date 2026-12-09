@@ -121,7 +121,14 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
             Bitmap bitmap = null;
             try {
                 if (!nativeReady) return;
+                if (!firstFrameLogged) {
+                    CrashDiagnostics.mark(getContext(), "FIRST_NATIVE_FRAME_BEGIN", "calling nativeRender on GL thread");
+                }
                 NativeBridge.nativeRender();
+                if (!firstFrameLogged) {
+                    firstFrameLogged = true;
+                    CrashDiagnostics.mark(getContext(), "FIRST_NATIVE_FRAME_SUCCESS", "nativeRender returned without Java-side error");
+                }
                 GLES20.glFinish();
                 ByteBuffer rgba = ByteBuffer.allocateDirect(sourceWidth * sourceHeight * 4);
                 GLES20.glReadPixels(0, 0, sourceWidth, sourceHeight,
@@ -618,6 +625,7 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
         private final LanMultiplayerService multiplayer;
         // Retains the session flag across GLSurfaceView surface recreation.
         private boolean nativeSessionInitialised;
+        private boolean firstFrameLogged;
 
         EngineRenderer(Context context, SoundEffects soundEffects, float displayDensity,
                        boolean multiplayerMode, int playerSlot, String storagePath,
@@ -646,10 +654,13 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
         public void onSurfaceCreated(javax.microedition.khronos.opengles.GL10 gl,
                                      javax.microedition.khronos.egl.EGLConfig config) {
             final boolean restoringSession = nativeSessionInitialised;
+            firstFrameLogged = false;
+            CrashDiagnostics.mark(getContext(), "GL_SURFACE_CREATED", "restoringSession=" + restoringSession);
             nativeReady = false;
             GLES20.glClearColor(0.035f, 0.055f, 0.08f, 1.0f);
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
             try {
+                CrashDiagnostics.mark(getContext(), "ASSET_LOADING_BEGIN", "block atlas and optional entity assets");
                 byte[] atlas = readBlockAtlas(assetManager);
                 MinefadeSurfaceView.this.cacheBlockAtlas(atlas);
                 byte[] sheepModel = readOptionalSheepModel(assetManager);
@@ -712,6 +723,9 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                     };
                     NativeBridge.nativeSetAvatarAppearance(avatarChoices);
                 }
+                CrashDiagnostics.mark(getContext(), restoringSession ? "NATIVE_GL_RESTORE_BEGIN" : "NATIVE_INIT_BEGIN",
+                        "atlasBytes=" + atlas.length + ", sheepModelBytes=" + (sheepModel == null ? 0 : sheepModel.length)
+                                + ", sheepTextureBytes=" + (sheepTexture == null ? 0 : sheepTexture.length));
                 nativeReady = restoringSession
                         ? NativeBridge.nativeRestoreGlContext(displayDensity * hudScale, atlas,
                                 ATLAS_WIDTH, ATLAS_HEIGHT, sheepTexture)
@@ -753,6 +767,7 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                 if (nativeReady) {
                     nativeSessionInitialised = true;
                     preferences.edit().putBoolean("achievement_world_entered", true).apply();
+                    CrashDiagnostics.mark(getContext(), "NATIVE_INIT_SUCCESS", "native engine returned ready");
                     Log.i(TAG, "Native renderer initialised successfully");
                     notifyProgress("Motor nativo y renderizador iniciados", 3, 3);
                     notifyReady();
@@ -760,11 +775,13 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
             } catch (OutOfMemoryError error) {
                 nativeReady = false;
                 nativeSessionInitialised = false;
+                CrashDiagnostics.mark(getContext(), "JAVA_OUT_OF_MEMORY", error.toString());
                 Log.e(TAG, "Not enough Java heap to prepare the Minefade world", error);
                 notifyError("Memoria insuficiente al preparar el mundo. Cierra otras aplicaciones y vuelve a intentarlo; el mundo guardado no se elimina.");
             } catch (LinkageError | RuntimeException error) {
                 nativeReady = false;
                 nativeSessionInitialised = false;
+                CrashDiagnostics.mark(getContext(), "NATIVE_INIT_EXCEPTION", error.toString());
                 Log.e(TAG, "Native engine is unavailable", error);
                 notifyError("No se pudo cargar el motor nativo: " + error.getClass().getSimpleName());
             }
@@ -774,6 +791,7 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
         public void onSurfaceChanged(javax.microedition.khronos.opengles.GL10 gl, int width, int height) {
             if (!nativeReady) return;
             try {
+                CrashDiagnostics.mark(getContext(), "GL_SURFACE_RESIZED", width + "x" + height);
                 NativeBridge.nativeResize(width, height);
             } catch (LinkageError | RuntimeException error) {
                 nativeReady = false;
@@ -824,6 +842,7 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                 if (soundEffects != null) soundEffects.playEvents(soundEvents);
             } catch (LinkageError | RuntimeException error) {
                 nativeReady = false;
+                CrashDiagnostics.mark(getContext(), "NATIVE_RENDER_EXCEPTION", error.toString());
                 Log.e(TAG, "Native render failed", error);
                 notifyError("El renderizador dejó de responder. Vuelve al menú y reintenta.");
             }
