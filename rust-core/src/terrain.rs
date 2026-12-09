@@ -980,7 +980,7 @@ mod tests {
                     noise.as_mut_ptr(), COLUMN_COUNT as u32,
                 )
             }, 1);
-            let index = local_z * CHUNK_SIZE + local_x;
+            let index = (local_z as usize) * CHUNK_SIZE + (local_x as usize);
             assert_eq!(columns[index], sample_column_for_version(seed, world_x, world_z, false, 5));
             assert!(noise[index].cave_a.iter().all(|value| value.is_finite()));
         }
