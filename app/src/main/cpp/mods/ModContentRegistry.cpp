@@ -409,7 +409,7 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
     for (const auto& package : packages) {
         std::vector<std::uint8_t> manifestBytes;
         JsonValue manifest;
-        if (!ReadFile(package / "manifest.json", 65536u, manifestBytes) ||
+        if (!ReadFile(package / "manifest.json", 256u * 1024u, manifestBytes) ||
             !ParseJson(std::string_view(reinterpret_cast<const char*>(manifestBytes.data()),
                                         manifestBytes.size()), manifest, error)) {
             error = "manifiesto nativo inválido en " + package.filename().string();
