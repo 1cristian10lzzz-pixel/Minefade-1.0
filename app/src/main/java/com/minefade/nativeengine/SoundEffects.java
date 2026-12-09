@@ -9,8 +9,6 @@ import android.util.Log;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
@@ -191,19 +189,45 @@ public final class SoundEffects {
     }
 
     private static boolean isPackageEnabled(File packageRoot) {
-        File gameplay = new File(new File(packageRoot, "data"), "gameplay.mfmod");
-        if (!gameplay.isFile() || gameplay.length() > 32768L) return false;
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                new FileInputStream(gameplay), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                int split = line.indexOf('=');
-                if (split <= 0) continue;
-                if ("enabled".equals(line.substring(0, split).trim()))
-                    return "true".equalsIgnoreCase(line.substring(split + 1).trim());
+        File manifest = new File(packageRoot, "manifest.json");
+        File enabledMarker = new File(packageRoot, ".enabled");
+        if (!packageRoot.isDirectory() || !manifest.isFile() ||
+                manifest.length() <= 0L || manifest.length() > 256L * 1024L ||
+                !enabledMarker.isFile() || enabledMarker.length() > 16L) return false;
+        try {
+            String canonicalRoot = packageRoot.getCanonicalPath() + File.separator;
+            if (!manifest.getCanonicalPath().startsWith(canonicalRoot) ||
+                    !enabledMarker.getCanonicalPath().startsWith(canonicalRoot)) return false;
+            byte[] manifestBytes;
+            try (InputStream input = new FileInputStream(manifest);
+                 ByteArrayOutputStream output = new ByteArrayOutputStream((int) manifest.length())) {
+                byte[] buffer = new byte[2048];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    if (output.size() + count > 256 * 1024) return false;
+                    output.write(buffer, 0, count);
+                }
+                manifestBytes = output.toByteArray();
             }
-        } catch (Exception ignored) { }
-        return false;
+            JSONObject descriptor = new JSONObject(new String(manifestBytes, StandardCharsets.UTF_8));
+            if (!"MFMod".equals(descriptor.optString("format", "")) ||
+                    descriptor.optInt("format_version", -1) != 1 ||
+                    !packageRoot.getName().equals(descriptor.optString("id", ""))) return false;
+            byte[] markerBytes;
+            try (InputStream input = new FileInputStream(enabledMarker);
+                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[32];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    if (output.size() + count > 16) return false;
+                    output.write(buffer, 0, count);
+                }
+                markerBytes = output.toByteArray();
+            }
+            return "true".equals(new String(markerBytes, StandardCharsets.UTF_8).trim());
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     private static boolean isSupportedSoundEvent(String event) {
