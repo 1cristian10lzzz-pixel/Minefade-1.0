@@ -1271,7 +1271,7 @@ public final class ModManager {
             files.put("data/gameplay.mfmod", record);
             JSONObject engine = new JSONObject();
             engine.put("min", "1.0.0");
-            engine.put("max", "1.9.99");
+            engine.put("max", "1.0.99");
             JSONObject api = new JSONObject();
             api.put("min", 1);
             api.put("max", 1);
