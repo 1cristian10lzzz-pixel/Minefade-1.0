@@ -121,14 +121,7 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
             Bitmap bitmap = null;
             try {
                 if (!nativeReady) return;
-                if (!firstFrameLogged) {
-                    CrashDiagnostics.mark(getContext(), "FIRST_NATIVE_FRAME_BEGIN", "calling nativeRender on GL thread");
-                }
                 NativeBridge.nativeRender();
-                if (!firstFrameLogged) {
-                    firstFrameLogged = true;
-                    CrashDiagnostics.mark(getContext(), "FIRST_NATIVE_FRAME_SUCCESS", "nativeRender returned without Java-side error");
-                }
                 GLES20.glFinish();
                 ByteBuffer rgba = ByteBuffer.allocateDirect(sourceWidth * sourceHeight * 4);
                 GLES20.glReadPixels(0, 0, sourceWidth, sourceHeight,
@@ -818,7 +811,14 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                     // Discard edits while the peer is disconnected, preventing an unbounded queue.
                     NativeBridge.nativeConsumeBlockEdits();
                 }
+                if (!firstFrameLogged) {
+                    CrashDiagnostics.mark(getContext(), "FIRST_NATIVE_FRAME_BEGIN", "calling nativeRender on GL thread");
+                }
                 NativeBridge.nativeRender();
+                if (!firstFrameLogged) {
+                    firstFrameLogged = true;
+                    CrashDiagnostics.mark(getContext(), "FIRST_NATIVE_FRAME_SUCCESS", "nativeRender returned without Java-side error");
+                }
                 if (NativeBridge.nativeConsumeChatRequest()) {
                     MinefadeSurfaceView.this.post(() -> {
                         if (MinefadeSurfaceView.this.getContext() instanceof MainActivity) {
