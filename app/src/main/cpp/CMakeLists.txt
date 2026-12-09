@@ -135,7 +135,7 @@ target_include_directories(minefade_native PRIVATE
 target_compile_features(minefade_native PRIVATE cxx_std_20)
 target_compile_options(minefade_native PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow
-    -fstack-protector-strong -fno-omit-frame-pointer -g
+    -fstack-protector-strong -fno-omit-frame-pointer -Wframe-larger-than=32768 -g
     -ffunction-sections -fdata-sections
 )
 target_link_options(minefade_native PRIVATE -Wl,--gc-sections -Wl,--build-id=sha1)
