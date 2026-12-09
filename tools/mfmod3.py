@@ -19,6 +19,7 @@ MAX_IMAGE = 2 * 1024 * 1024
 MAX_SOUND = 4 * 1024 * 1024
 MAX_EXPANDED = 256 * 1024 * 1024
 MAX_ARCHIVE = 128 * 1024 * 1024
+MAX_FILE = 32 * 1024 * 1024
 ID_RE = re.compile(r"[a-z0-9][a-z0-9_.-]{1,63}")
 VERSION_RE = re.compile(r"[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}")
 ALLOWED_DATA = {
@@ -38,7 +39,7 @@ STATIONS = {"inventory", "crafting_table", "furnace", "anvil", "stonecutter"}
 CAPABILITIES = {"blocks", "items", "recipes", "entities", "biomes", "structures",
                 "textures", "models", "animations", "sounds", "ui", "events"}
 ALLOWED_ASSET_SUFFIXES = {
-    ".rgba", ".png", ".webp", ".mfmodel", ".json", ".wav", ".ogg", ".rml", ".rcss",
+    ".rgba", ".png", ".webp", ".mfmodel", ".json", ".wav", ".ogg", ".rml", ".rcss", ".ttf", ".otf",
 }
 
 
@@ -82,6 +83,8 @@ def _safe_path(name: str) -> bool:
     if name.startswith("assets/"):
         suffix = Path(name).suffix.lower()
         return suffix in ALLOWED_ASSET_SUFFIXES and len(parts) >= 3
+    if name.startswith("locales/"):
+        return Path(name).suffix.lower() == ".json" and len(parts) >= 2
     return False
 
 
@@ -407,7 +410,7 @@ def _read_archive(path: Path) -> tuple[dict[str, bytes], dict[str, Any]]:
 
 def max_file_size(path: str) -> int:
     suffix = Path(path).suffix.lower()
-    if suffix == ".mfmodel":
+    if suffix in {".mfmodel", ".ttf", ".otf"}:
         return MAX_MODEL
     if suffix in {".png", ".webp", ".rgba"}:
         return MAX_IMAGE
@@ -415,7 +418,7 @@ def max_file_size(path: str) -> int:
         return MAX_SOUND
     if suffix == ".json" or suffix in {".rml", ".rcss"} or path.endswith(".mfmod"):
         return MAX_JSON
-    return MAX_EXPANDED
+    return MAX_FILE
 
 
 def validate_package(path: Path, engine_version: str = ENGINE_VERSION) -> dict[str, Any]:
@@ -525,8 +528,9 @@ def validate_package(path: Path, engine_version: str = ENGINE_VERSION) -> dict[s
 
     actual_capabilities = validate_definitions(files, mod_id)
     declared = manifest.get("capabilities", [])
-    if (not isinstance(declared, list) or len(declared) != len(set(declared)) or
-            any(not isinstance(item, str) or item not in CAPABILITIES for item in declared)):
+    if (not isinstance(declared, list) or
+            any(not isinstance(item, str) or item not in CAPABILITIES for item in declared) or
+            len(declared) != len(set(declared))):
         raise ValueError("capabilities inválidas")
     if not actual_capabilities.issubset(set(declared)):
         raise ValueError("manifest.capabilities no declara todo el contenido del paquete")
