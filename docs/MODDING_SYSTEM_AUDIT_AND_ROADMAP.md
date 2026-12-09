@@ -192,6 +192,8 @@ Todas las nuevas exportaciones producen:
 - API declarada mediante api.min/api.max.
 - Tabla exacta de archivos, tamaños y SHA-256.
 
+Los presupuestos específicos coinciden con lo que consumen los subsistemas: JSON 1 MiB; RML/RCSS 512 KiB; MFModel/TTF/OTF 8 MiB; WAV/OGG 4 MiB; RGBA/PNG/WebP 2 MiB; gameplay.mfmod 32 KiB.
+
 Los nombres antiguos .mfmod2 y .mfmod3 quedan como señales para reconocer importaciones históricas, no como objetivos de exportación.
 
 ### 5.3 Un validador y un instalador
@@ -210,7 +212,7 @@ El runtime C++ debe aceptar únicamente carpetas instaladas MFMod v1:
 - Registrar contenido.
 - Rechazar versiones/formats distintos sin intentar ejecutarlos como un segundo formato.
 
-Los paquetes históricos pasan por el adaptador Android y se convierten antes. La ruta de carga normal no debe conocer detalles internos de MFMod2 o MFMod3.
+Los paquetes históricos pasan por el adaptador Android y se convierten antes solo cuando sus datos y el rango engine declarado son compatibles con Minefade 1.0.2. Si un paquete exige 2.2.x o 2.4.x, se rechaza; no se fuerza un cambio de versión para aparentar compatibilidad. La ruta de carga normal no debe conocer detalles internos de MFMod2 o MFMod3.
 
 ### 5.5 Un solo estado de activación
 
