@@ -569,6 +569,8 @@ public final class MainActivity extends Activity {
             } else {
                 diagnostic.append("\n\nAndroid no proporcionó una traza para este cierre.");
             }
+            diagnostic.append("\\n\\n----- ETAPAS INTERNAS DE MINEFADE -----\\n")
+                    .append(CrashDiagnostics.report(this));
             previousExitDiagnostic = diagnostic.toString();
             android.util.Log.e("MinefadeCrashReport", previousExitDiagnostic);
         } catch (RuntimeException error) {
@@ -733,6 +735,9 @@ public final class MainActivity extends Activity {
     }
 
     private void startGame(boolean multiplayer, int playerSlot, WorldManager.WorldInfo world) {
+        CrashDiagnostics.mark(this, "WORLD_START_REQUESTED",
+                world == null ? "new/default world session" : "world=" + world.name
+                        + ", multiplayer=" + multiplayer);
         if (soundEffects != null) soundEffects.reloadModSoundOverrides();
         mainHandler.removeCallbacks(progressionRefresh);
         mainHandler.removeCallbacks(engineTimeout);
@@ -798,6 +803,8 @@ public final class MainActivity extends Activity {
                             gameContainer.setContentDescription("Minefade: partida lista");
                             gameContainer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
                         }
+                        CrashDiagnostics.mark(MainActivity.this, "WORLD_ENTRY_READY",
+                                "native renderer and gameplay reported ready");
                         android.util.Log.i("MinefadeWorldEntry", "WORLD_ENTRY_READY");
                         mainHandler.removeCallbacks(engineTimeout);
                         mainHandler.postDelayed(exitPoll, 200L);
