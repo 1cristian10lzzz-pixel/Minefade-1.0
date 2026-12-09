@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from tools.mfmod3 import create_package, main, validate_package
+from tools.mfmod import create_package, main, validate_package
 
 
 class ModPackV1Tests(unittest.TestCase):
@@ -164,7 +164,7 @@ class ModPackV1Tests(unittest.TestCase):
 
     def test_cli_defaults_target_minefade_1_0(self):
         output = io.StringIO()
-        with patch("sys.argv", ["mfmod3.py", "create", str(self.mod), str(self.package)]):
+        with patch("sys.argv", ["mfmod.py", "create", str(self.mod), str(self.package)]):
             with contextlib.redirect_stdout(output):
                 self.assertEqual(main(), 0)
         result = json.loads(output.getvalue())
@@ -176,7 +176,7 @@ class ModPackV1Tests(unittest.TestCase):
             create_package(self.mod, self.package, "1.0.0", "1.0.1",
                            version="1.0.0", description="Paquete antiguo")
 
-    def test_rejects_noncanonical_v3_manifest(self):
+    def test_rejects_noncanonical_legacy_v3_manifest(self):
         self.create_valid()
         with zipfile.ZipFile(self.package, "r") as source:
             entries = {item.filename: source.read(item.filename)
