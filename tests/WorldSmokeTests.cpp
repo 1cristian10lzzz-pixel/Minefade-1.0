@@ -235,6 +235,7 @@ int main() {
     Vec3 modBlockLoadedPlayer{};
     std::array<std::uint32_t, 36> modLoadedInventory{};
     assert(modBlockLoaded.Load(modBlockSave, modBlockLoadedPlayer, modLoadedInventory));
+    modBlockLoaded.GenerateAround(8, 8, 0);
     assert(modBlockLoaded.GetBlock(8, 80, 8) == modBlockId);
 
     // Corrupt a saved chunk coordinate: the loader must reject it before
@@ -824,7 +825,8 @@ int main() {
     Vec3 oldV4Player{};
     std::array<std::uint32_t, 36> oldV4Inventory{};
     assert(oldV4Loaded.Load(oldV4Path, oldV4Player, oldV4Inventory));
-    assert(oldV4Loaded.GenerationVersion() == VoxelWorld::kCurrentGenerationVersion);
+    assert(oldV4Loaded.GenerationVersion() == 4u);
+    oldV4Loaded.GenerateAround(8, 8, 0);
     assert(oldV4Loaded.GetBlock(8, height + 1, 8) == world.GetBlock(8, height + 1, 8));
     std::filesystem::remove(oldV4Path);
 
@@ -845,8 +847,9 @@ int main() {
     Vec3 legacyV3Player{};
     std::array<std::uint32_t, 36> legacyV3Inventory{};
     assert(legacyV3Loaded.Load(v3Path, legacyV3Player, legacyV3Inventory));
-    // Legacy v3 voxel data remains untouched; only newly missing chunks use unified terrain V1.
-    assert(legacyV3Loaded.GenerationVersion() == VoxelWorld::kCurrentGenerationVersion);
+    // MFVOX003 has no generator metadata, so it retains the historical V1 algorithm.
+    assert(legacyV3Loaded.GenerationVersion() == 1u);
+    legacyV3Loaded.GenerateAround(8, 8, 0);
     assert(legacyV3Loaded.GetBlock(8, height + 1, 8) == world.GetBlock(8, height + 1, 8));
     const std::size_t legacyChunkCount = legacyV3Loaded.ChunkCount();
     legacyV3Loaded.GenerateAround(640, 640, 0);
@@ -859,6 +862,7 @@ int main() {
     std::array<std::uint32_t, 36> loadedInventory{};
     assert(loaded.Load(path, loadedPlayer, loadedInventory));
     assert(loaded.ChunkCount() == 9u);
+    loaded.GenerateAround(8, 8, 0);
     assert(loaded.GetBlock(8, height + 1, 8) == BlockId::Dirt);
     assert(std::abs(loadedPlayer.x - savedPlayer.x) < 0.001f);
     assert(loadedInventory == inventory);
@@ -1116,6 +1120,7 @@ int main() {
     std::array<std::uint32_t, 36> streamedInventory{};
     assert(streamedLoaded.Load(path, streamedPlayer, streamedInventory));
     assert(streamedLoaded.ChunkCount() == 17u);
+    streamedLoaded.GenerateAround(8, 8, 0);
     assert(streamedLoaded.GetBlock(8, height + 1, 8) == BlockId::Dirt);
     std::filesystem::remove(path);
 
