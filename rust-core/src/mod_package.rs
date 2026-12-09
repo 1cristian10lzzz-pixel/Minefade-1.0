@@ -180,8 +180,8 @@ pub fn validate_package(bytes: &[u8]) -> Result<(), String> {
         }
         if entry.is_dir() { continue; }
         let announced = entry.size();
-        if announced > MAX_FILE {
-            return Err(format!("Archivo demasiado grande: {name}"));
+        if announced > MAX_FILE || announced > resource_size_limit(&name) {
+            return Err(format!("Archivo demasiado grande para su tipo: {name}"));
         }
         expanded = expanded.checked_add(announced)
             .ok_or_else(|| "Desbordamiento de tamaño expandido.".to_string())?;
@@ -233,7 +233,8 @@ pub fn validate_package(bytes: &[u8]) -> Result<(), String> {
     }
 
     for (path, record) in &manifest.files {
-        if record.size > MAX_FILE || !valid_hash(&record.sha256) {
+        if record.size > MAX_FILE || record.size > resource_size_limit(path)
+            || !valid_hash(&record.sha256) {
             return Err(format!("Registro size/SHA-256 inválido: {path}"));
         }
         let mut entry = zip.by_name(path).map_err(|_| format!("Falta {path}"))?;
@@ -371,6 +372,21 @@ fn valid_hash(value: &str) -> bool {
     value.len() == 64 && value.bytes().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
 }
 
+fn resource_size_limit(path: &str) -> u64 {
+    let lower = path.to_ascii_lowercase();
+    if lower.ends_with(".mfmod") { return 32 * 1024; }
+    if lower.ends_with(".rml") || lower.ends_with(".rcss") { return 512 * 1024; }
+    if lower.ends_with(".json") { return 1024 * 1024; }
+    if lower.ends_with(".mfmodel") || lower.ends_with(".ttf") || lower.ends_with(".otf") {
+        return 8 * 1024 * 1024;
+    }
+    if lower.ends_with(".wav") || lower.ends_with(".ogg") { return 4 * 1024 * 1024; }
+    if lower.ends_with(".rgba") || lower.ends_with(".png") || lower.ends_with(".webp") {
+        return 2 * 1024 * 1024;
+    }
+    MAX_FILE
+}
+
 /// C ABI: 0 = valid; 1 = invalid package; 2 = invalid arguments.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_mod_validate_v1(
@@ -460,6 +476,21 @@ mod tests {
         assert!(manifest.contains(r#""format_version":1"#));
         assert!(!manifest.contains(r#""format_version":3"#));
     }
+    #[test]
+    fn resource_limits_match_the_consumers() {
+        assert_eq!(resource_size_limit("assets/ui/menu.rml"), 512 * 1024);
+        assert_eq!(resource_size_limit("assets/fonts/game.ttf"), 8 * 1024 * 1024);
+        assert_eq!(resource_size_limit("assets/sounds/click.ogg"), 4 * 1024 * 1024);
+        assert_eq!(resource_size_limit("data/gameplay.mfmod"), 32 * 1024);
+        assert_eq!(resource_size_limit("data/blocks.json"), 1024 * 1024);
+    }
+
+    #[test]
+    fn rejects_oversized_rml_payloads() {
+        let bytes = package("assets/ui/menu.rml", &vec![b'x'; 512 * 1024 + 1]);
+        assert!(validate_package(&bytes).unwrap_err().contains("Archivo demasiado grande para su tipo"));
+    }
+
     #[test]
     fn rejects_localization_until_the_runtime_supports_it() {
         let bytes = package("locales/es.json", br#"{}"#);
