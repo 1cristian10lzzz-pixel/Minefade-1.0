@@ -33,6 +33,8 @@ El importador mantiene las entradas históricas para no dejar atrás los mods ex
 
 Los formatos antiguos son formatos de entrada, no formatos que el motor mantenga cargados. Después de la conversión, el runtime nativo solo debe consumir MFMod v1. Una extensión antigua no debe convertirse en un segundo cargador.
 
+La conversión está condicionada por la compatibilidad real: el importador comprueba el rango de Minefade que declara el paquete antiguo. Si un paquete exige 2.2.x, 2.4.x u otra versión que excluya Minefade 1.0.2, se rechaza; no se debe cambiar el rango a la fuerza ni asumir que sus datos son compatibles.
+
 ## 2. Estructura de un paquete
 
 Ejemplo de organización:
@@ -203,6 +205,17 @@ La ruta esperada es:
 5. Cuando el usuario lo activa, Android escribe .enabled = true.
 6. Antes de que C++ consuma el paquete, se vuelve a verificar la integridad instalada y el formato MFMod v1.
 7. El juego registra contenido en el orden de dependencias, antes de utilizarlo en el mundo.
+
+Límites por recurso dentro de los topes globales:
+
+| Tipo | Límite |
+|---|---:|
+| JSON | 1 MiB |
+| RML / RCSS | 512 KiB |
+| Modelos MFModel y fuentes TTF/OTF | 8 MiB |
+| WAV / OGG | 4 MiB |
+| RGBA / PNG / WebP | 2 MiB |
+| gameplay.mfmod plano empaquetado | 32 KiB |
 
 Límites del paquete canónico:
 
