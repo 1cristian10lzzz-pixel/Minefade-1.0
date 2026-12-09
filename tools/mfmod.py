@@ -83,8 +83,6 @@ def _safe_path(name: str) -> bool:
     if name.startswith("assets/"):
         suffix = Path(name).suffix.lower()
         return suffix in ALLOWED_ASSET_SUFFIXES and len(parts) >= 3
-    if name.startswith("locales/"):
-        return Path(name).suffix.lower() == ".json" and len(parts) >= 2
     return False
 
 
@@ -462,14 +460,14 @@ def validate_package(path: Path, engine_version: str = ENGINE_VERSION) -> dict[s
     modules = manifest.get("modules", [])
     if not isinstance(modules, list):
         raise ValueError("modules debe ser una lista")
-    allowed_module_types = {"data", "assets", "localization"}
+    allowed_module_types = {"data", "assets"}
     seen_module_paths: set[str] = set()
     for module in modules:
         if (not isinstance(module, dict) or set(module) != {"type", "path"} or
                 module["type"] not in allowed_module_types or
                 not isinstance(module["path"], str) or
                 not module["path"].endswith("/") or module["path"] in seen_module_paths or
-                module["path"] not in {"data/", "assets/", "locales/"}):
+                module["path"] not in {"data/", "assets/"}):
             raise ValueError("módulo MFMod no permitido")
         seen_module_paths.add(module["path"])
 
@@ -537,7 +535,7 @@ def validate_package(path: Path, engine_version: str = ENGINE_VERSION) -> dict[s
 
     for path_name in files:
         root = path_name.split("/", 1)[0] + "/"
-        if root not in {"data/", "assets/", "locales/"}:
+        if root not in {"data/", "assets/"}:
             raise ValueError(f"ruta fuera de los módulos MFMod: {path_name}")
         suffix = Path(path_name).suffix.lower()
         if suffix in {".so", ".dll", ".dylib", ".exe", ".dex", ".jar", ".class", ".apk", ".wasm"}:
@@ -612,8 +610,6 @@ def create_package(root: Path, output: Path, engine_min: str = "1.0.0",
     modules = [{"type": "data", "path": "data/"}]
     if any(name.startswith("assets/") for name in files):
         modules.append({"type": "assets", "path": "assets/"})
-    if any(name.startswith("locales/") for name in files):
-        modules.append({"type": "localization", "path": "locales/"})
     manifest = {
         "format": "MFMod",
         "format_version": 1,
