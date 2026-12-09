@@ -1063,7 +1063,13 @@ bool VoxelWorld::PumpChunkGeneration() {
         if (chunks_.find(key) == chunks_.end()) {
             Chunk chunk;
             if (HasStoredChunk(key.first, key.second)) {
-                if (!LoadStoredChunk(key.first, key.second, chunk)) continue;
+                if (!LoadStoredChunk(key.first, key.second, chunk)) {
+                    // Retry next pump. Never replace a saved chunk with new terrain
+                    // just because its persisted payload cannot be read right now.
+                    generationQueue_.push_front(key);
+                    queuedChunks_.insert(key);
+                    return addedChunk;
+                }
             } else {
                 chunk = MakeChunk(key.first, key.second);
             }
