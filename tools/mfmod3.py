@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create and validate Minefade MFMod v3 content packages (data + allowlisted assets)."""
+"""Create and validate canonical Minefade MFMod v1 packages (data + allowlisted assets)."""
 from __future__ import annotations
 
 import argparse
@@ -10,21 +10,21 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-ENGINE_VERSION = "2.4.0"  # Target the current Minefade Android engine
-MAX_ENTRIES = 256
-MAX_MANIFEST = 64 * 1024
+ENGINE_VERSION = "1.0.2"  # Current Minefade 1.0 engine in app/build.gradle.kts
+MAX_ENTRIES = 4096
+MAX_MANIFEST = 256 * 1024
 MAX_JSON = 1024 * 1024
 MAX_MODEL = 8 * 1024 * 1024
 MAX_IMAGE = 2 * 1024 * 1024
 MAX_SOUND = 4 * 1024 * 1024
-MAX_EXPANDED = 32 * 1024 * 1024
-MAX_ARCHIVE = 20 * 1024 * 1024
+MAX_EXPANDED = 256 * 1024 * 1024
+MAX_ARCHIVE = 128 * 1024 * 1024
 ID_RE = re.compile(r"[a-z0-9][a-z0-9_.-]{1,63}")
 VERSION_RE = re.compile(r"[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}")
 ALLOWED_DATA = {
     "data/gameplay.mfmod", "data/blocks.json", "data/items.json",
     "data/recipes.json", "data/entities.json", "data/biomes.json",
-    "data/structures.json", "data/ui.json", "data/sounds.json",
+    "data/structures.json", "data/events.json", "data/ui.json", "data/sounds.json",
 }
 SAFE_UI_ACTIONS = {
     "open_inventory", "open_crafting", "close_screen", "pause",
@@ -36,7 +36,7 @@ ITEM_TYPES = {"item", "weapon", "tool", "armor"}
 ARMOR_SLOTS = {"helmet", "chestplate", "leggings", "boots"}
 STATIONS = {"inventory", "crafting_table", "furnace", "anvil", "stonecutter"}
 CAPABILITIES = {"blocks", "items", "recipes", "entities", "biomes", "structures",
-                "textures", "models", "animations", "sounds", "ui"}
+                "textures", "models", "animations", "sounds", "ui", "events"}
 ALLOWED_ASSET_SUFFIXES = {
     ".rgba", ".png", ".webp", ".mfmodel", ".json", ".wav", ".ogg", ".rml", ".rcss",
 }
@@ -320,6 +320,28 @@ def validate_definitions(files: dict[str, bytes], mod_id: str) -> set[str]:
             _resource(path, files, f"sounds.{event}.file", {".wav", ".ogg"})
         used_capabilities.add("sounds")
 
+    events = _read_json(files, "data/events.json")
+    if events:
+        events = _array(events, "events", 128)
+        for i, event in enumerate(events):
+            identifier = namespaced_id(event.get("id"), mod_id, f"events[{i}].id")
+            if identifier in seen_ids:
+                raise ValueError(f"definición duplicada: {identifier}")
+            seen_ids.add(identifier)
+            if event.get("event") != "block.break":
+                raise ValueError(f"{identifier}: evento no compatible")
+            namespaced_reference(event.get("block"), mod_id, f"{identifier}.block")
+            actions = event.get("actions")
+            if not isinstance(actions, list) or not 1 <= len(actions) <= 8:
+                raise ValueError(f"{identifier}: actions debe contener entre 1 y 8 acciones")
+            for j, action in enumerate(actions):
+                if not isinstance(action, dict) or action.get("type") != "drop_item":
+                    raise ValueError(f"{identifier}.actions[{j}]: acción no compatible")
+                namespaced_reference(action.get("item"), mod_id, f"{identifier}.actions[{j}].item")
+                _int(action.get("count", 1), f"{identifier}.actions[{j}].count", 1, 16)
+                _number(action.get("chance", 1.0), f"{identifier}.actions[{j}].chance", 0.0, 1.0)
+        used_capabilities.add("events")
+
     for name in files:
         if name.startswith("assets/"):
             suffix = Path(name).suffix.lower()
@@ -399,90 +421,163 @@ def max_file_size(path: str) -> int:
 def validate_package(path: Path, engine_version: str = ENGINE_VERSION) -> dict[str, Any]:
     engine = version_tuple(engine_version)
     files, manifest = _read_archive(path)
-    required = {"format", "id", "name", "version", "engine_min", "engine_max",
-                "entry", "description", "capabilities", "dependencies", "files"}
-    if not isinstance(manifest, dict) or set(manifest) != required:
-        raise ValueError("manifest.json contiene campos ausentes o no permitidos")
-    if manifest["format"] != 3 or manifest["entry"] != "data/gameplay.mfmod":
-        raise ValueError("formato o punto de entrada MFMod3 no compatible")
+    required = {"format", "format_version", "id", "name", "version",
+                "engine", "api", "scope", "files"}
+    allowed = required | {"author", "description", "license", "modules",
+                          "dependencies", "conflicts", "load_after",
+                          "capabilities", "permissions"}
+    if not isinstance(manifest, dict) or not required.issubset(manifest) or set(manifest) - allowed:
+        raise ValueError("manifest.json no cumple el esquema único MFMod v1")
+    if manifest["format"] != "MFMod" or manifest["format_version"] != 1:
+        raise ValueError("se requiere el formato canónico MFMod v1")
     mod_id = manifest["id"]
     if not isinstance(mod_id, str) or not ID_RE.fullmatch(mod_id):
         raise ValueError("id del mod inválido")
-    if not isinstance(manifest["name"], str) or not manifest["name"].strip() or len(manifest["name"]) > 96:
+    if not isinstance(manifest["name"], str) or not manifest["name"].strip() or len(manifest["name"]) > 128:
         raise ValueError("name inválido")
-    if not isinstance(manifest["description"], str) or len(manifest["description"]) > 512:
-        raise ValueError("description inválida")
     version = version_tuple(manifest["version"])
-    minimum = version_tuple(manifest["engine_min"])
-    maximum = version_tuple(manifest["engine_max"])
+    engine_range = manifest["engine"]
+    if not isinstance(engine_range, dict) or set(engine_range) != {"min", "max"}:
+        raise ValueError("engine debe declarar min y max")
+    minimum = version_tuple(engine_range["min"])
+    maximum = version_tuple(engine_range["max"])
     if minimum > maximum or not minimum <= engine <= maximum:
         raise ValueError("versión de Minefade fuera del rango admitido")
+    api = manifest["api"]
+    if not isinstance(api, dict) or set(api) != {"min", "max"}:
+        raise ValueError("api debe declarar min y max")
+    if (type(api["min"]) is not int or type(api["max"]) is not int or
+            api["min"] < 1 or api["min"] > api["max"] or
+            not api["min"] <= 1 <= api["max"]):
+        raise ValueError("rango de API MFMod no compatible")
+    if manifest["scope"] not in {"world", "global"}:
+        raise ValueError("scope debe ser world o global")
+    for key in ("author", "description", "license"):
+        if key in manifest and (not isinstance(manifest[key], str) or len(manifest[key]) > 512):
+            raise ValueError(f"{key} inválido")
 
-    gameplay = files.get("data/gameplay.mfmod")
-    if not gameplay:
-        raise ValueError("falta data/gameplay.mfmod")
-    if len(gameplay) > 32768:
-        raise ValueError("data/gameplay.mfmod supera 32 KiB")
-    with __import__("tempfile").TemporaryDirectory(prefix="mfmod3-") as temp:
-        gameplay_path = Path(temp) / "gameplay.mfmod"
-        gameplay_path.write_bytes(gameplay)
-        from tools.validate_mfmod import parse_mod
-        gameplay_values = parse_mod(gameplay_path)
-    if gameplay_values["id"] != mod_id or gameplay_values["name"] != manifest["name"]:
-        raise ValueError("id/name de gameplay no coincide con manifest.json")
-    if gameplay_values["enabled"] != "false":
-        raise ValueError("los paquetes nuevos deben instalarse desactivados")
+    modules = manifest.get("modules", [])
+    if not isinstance(modules, list):
+        raise ValueError("modules debe ser una lista")
+    allowed_module_types = {"data", "assets", "localization"}
+    seen_module_paths: set[str] = set()
+    for module in modules:
+        if (not isinstance(module, dict) or set(module) != {"type", "path"} or
+                module["type"] not in allowed_module_types or
+                not isinstance(module["path"], str) or
+                not module["path"].endswith("/") or module["path"] in seen_module_paths or
+                module["path"] not in {"data/", "assets/", "locales/"}):
+            raise ValueError("módulo MFMod no permitido")
+        seen_module_paths.add(module["path"])
+
+    dependencies = manifest.get("dependencies", [])
+    if not isinstance(dependencies, list) or len(dependencies) > 64:
+        raise ValueError("dependencies inválidas")
+    seen_dependencies: set[str] = set()
+    for dependency in dependencies:
+        if (not isinstance(dependency, dict) or
+                not {"id", "version"}.issubset(dependency) or
+                set(dependency) - {"id", "version", "optional"}):
+            raise ValueError("dependencia inválida")
+        dep_id, requirement = dependency["id"], dependency["version"]
+        if (not isinstance(dep_id, str) or not ID_RE.fullmatch(dep_id) or
+                dep_id == mod_id or dep_id in seen_dependencies or
+                not isinstance(requirement, str) or not requirement or len(requirement) > 64):
+            raise ValueError("dependencia duplicada o inválida")
+        if "optional" in dependency and type(dependency["optional"]) is not bool:
+            raise ValueError("optional debe ser booleano")
+        seen_dependencies.add(dep_id)
+
+    for field in ("conflicts", "load_after"):
+        values = manifest.get(field, [])
+        if (not isinstance(values, list) or len(values) > 128 or
+                any(not isinstance(value, str) or not ID_RE.fullmatch(value) or value == mod_id
+                    for value in values) or len(set(values)) != len(values)):
+            raise ValueError(f"{field} inválido")
+    permissions = manifest.get("permissions", [])
+    if permissions != []:
+        raise ValueError("MFMod v1 no permite permisos de sistema ni código ejecutable")
 
     file_index = manifest["files"]
     if not isinstance(file_index, dict) or set(file_index) != set(files):
-        raise ValueError("manifest.files no coincide con el contenido real")
+        raise ValueError("manifest.files no coincide exactamente con el contenido real")
     for name, data in files.items():
         record = file_index[name]
-        if not isinstance(record, dict) or set(record) != {"size", "sha256"}:
-            raise ValueError(f"manifest.files[{name}] inválido")
-        if record["size"] != len(data) or record["sha256"] != hashlib.sha256(data).hexdigest():
+        if (not isinstance(record, dict) or set(record) != {"size", "sha256"} or
+                type(record["size"]) is not int or record["size"] != len(data) or
+                not isinstance(record["sha256"], str) or
+                record["sha256"] != hashlib.sha256(data).hexdigest()):
             raise ValueError(f"hash o tamaño no coincide: {name}")
 
-    dependencies = manifest["dependencies"]
-    if not isinstance(dependencies, dict) or len(dependencies) > 64:
-        raise ValueError("dependencies inválidas")
-    for dependency, required_version in dependencies.items():
-        if not ID_RE.fullmatch(dependency) or not isinstance(required_version, str) or len(required_version) > 64:
-            raise ValueError("dependencia inválida")
+    gameplay = files.get("data/gameplay.mfmod")
+    if gameplay is not None:
+        if len(gameplay) > 32768:
+            raise ValueError("data/gameplay.mfmod supera 32 KiB")
+        with __import__("tempfile").TemporaryDirectory(prefix="mfmod-v1-") as temp:
+            gameplay_path = Path(temp) / "gameplay.mfmod"
+            gameplay_path.write_bytes(gameplay)
+            from tools.validate_mfmod import parse_mod
+            gameplay_values = parse_mod(gameplay_path)
+        if gameplay_values["id"] != mod_id or gameplay_values["name"] != manifest["name"]:
+            raise ValueError("id/name de gameplay no coincide con manifest.json")
+        if gameplay_values["enabled"] != "false":
+            raise ValueError("los paquetes nuevos deben instalarse desactivados")
 
     actual_capabilities = validate_definitions(files, mod_id)
-    declared = manifest["capabilities"]
-    if not isinstance(declared, list) or len(set(declared)) != len(declared) or any(x not in CAPABILITIES for x in declared):
+    declared = manifest.get("capabilities", [])
+    if (not isinstance(declared, list) or len(declared) != len(set(declared)) or
+            any(not isinstance(item, str) or item not in CAPABILITIES for item in declared)):
         raise ValueError("capabilities inválidas")
     if not actual_capabilities.issubset(set(declared)):
         raise ValueError("manifest.capabilities no declara todo el contenido del paquete")
+
+    for path_name in files:
+        root = path_name.split("/", 1)[0] + "/"
+        if root not in {"data/", "assets/", "locales/"}:
+            raise ValueError(f"ruta fuera de los módulos MFMod: {path_name}")
+        suffix = Path(path_name).suffix.lower()
+        if suffix in {".so", ".dll", ".dylib", ".exe", ".dex", ".jar", ".class", ".apk", ".wasm"}:
+            raise ValueError(f"no se permite código ejecutable: {path_name}")
+
     return {
+        "format": "MFMod", "format_version": 1,
         "id": mod_id, "name": manifest["name"], "version": manifest["version"],
-        "engine_min": manifest["engine_min"], "engine_max": manifest["engine_max"],
+        "engine_min": engine_range["min"], "engine_max": engine_range["max"],
+        "api_min": api["min"], "api_max": api["max"],
         "capabilities": sorted(declared), "files": len(files),
         "expanded_bytes": sum(len(data) for data in files.values()),
     }
 
 
-def create_package(root: Path, output: Path, engine_min: str, engine_max: str,
-                   version: str = "1.0.0", description: str = "") -> dict[str, Any]:
+def create_package(root: Path, output: Path, engine_min: str = "1.0.0",
+                   engine_max: str = "1.0.99", version: str = "1.0.0",
+                   description: str = "") -> dict[str, Any]:
     version_tuple(version)
     minimum, maximum = version_tuple(engine_min), version_tuple(engine_max)
     if minimum > maximum:
         raise ValueError("engine_min supera engine_max")
+
     gameplay_file = root / "data" / "gameplay.mfmod"
-    if not gameplay_file.is_file():
-        raise ValueError("falta data/gameplay.mfmod")
-    mod_id = ""
-    name = ""
-    with __import__("tempfile").TemporaryDirectory(prefix="mfmod3-src-") as temp:
-        copied = Path(temp) / "gameplay.mfmod"
-        copied.write_bytes(gameplay_file.read_bytes())
-        from tools.validate_mfmod import parse_mod
-        values = parse_mod(copied)
-    mod_id, name = values["id"], values["name"]
-    if values["enabled"] != "false":
-        raise ValueError("los mods heredados deben permanecer desactivados antes de crear el paquete")
+    gameplay_values: dict[str, str] = {}
+    if gameplay_file.is_file():
+        with __import__("tempfile").TemporaryDirectory(prefix="mfmod-v1-src-") as temp:
+            copied = Path(temp) / "gameplay.mfmod"
+            copied.write_bytes(gameplay_file.read_bytes())
+            from tools.validate_mfmod import parse_mod
+            gameplay_values = parse_mod(copied)
+        mod_id, name = gameplay_values["id"], gameplay_values["name"]
+        if gameplay_values["enabled"] != "false":
+            raise ValueError("los mods nuevos deben permanecer desactivados antes de crear el paquete")
+    else:
+        manifest_source = root / "manifest.json"
+        if not manifest_source.is_file():
+            raise ValueError("falta data/gameplay.mfmod o manifest.json con id/name")
+        source = json.loads(manifest_source.read_text(encoding="utf-8"))
+        mod_id, name = source.get("id", ""), source.get("name", "")
+        if not isinstance(mod_id, str) or not ID_RE.fullmatch(mod_id):
+            raise ValueError("id del mod inválido")
+        if not isinstance(name, str) or not name.strip() or len(name) > 128:
+            raise ValueError("name inválido")
 
     files: dict[str, bytes] = {}
     for path in sorted(root.rglob("*")):
@@ -491,7 +586,7 @@ def create_package(root: Path, output: Path, engine_min: str, engine_max: str,
         if not path.is_file():
             continue
         name_in_package = path.relative_to(root).as_posix()
-        if name_in_package == "manifest.json":
+        if name_in_package in {"manifest.json", ".enabled"}:
             continue
         if not _safe_path(name_in_package):
             raise ValueError(f"ruta o tipo de archivo no permitido: {name_in_package}")
@@ -501,24 +596,47 @@ def create_package(root: Path, output: Path, engine_min: str, engine_max: str,
         files[name_in_package] = data
         if len(files) > MAX_ENTRIES - 1:
             raise ValueError("demasiadas entradas en el paquete")
-    if "data/gameplay.mfmod" not in files:
-        raise ValueError("falta data/gameplay.mfmod")
+    if not files:
+        raise ValueError("el paquete no contiene datos ni recursos")
+    if "data/gameplay.mfmod" in files and gameplay_values:
+        if gameplay_values["enabled"] != "false":
+            raise ValueError("el paquete debe instalarse desactivado")
     used = validate_definitions(files, mod_id)
-    # Gameplay settings are always the entry point, even when all content modules are absent.
+
+    modules = [{"type": "data", "path": "data/"}]
+    if any(name.startswith("assets/") for name in files):
+        modules.append({"type": "assets", "path": "assets/"})
+    if any(name.startswith("locales/") for name in files):
+        modules.append({"type": "localization", "path": "locales/"})
     manifest = {
-        "format": 3, "id": mod_id, "name": name, "version": version,
-        "engine_min": engine_min, "engine_max": engine_max,
-        "entry": "data/gameplay.mfmod", "description": description[:512],
-        "capabilities": sorted(used), "dependencies": {},
-        "files": {key: {"size": len(value), "sha256": hashlib.sha256(value).hexdigest()}
-                  for key, value in sorted(files.items())},
+        "format": "MFMod",
+        "format_version": 1,
+        "id": mod_id,
+        "name": name,
+        "version": version,
+        "engine": {"min": engine_min, "max": engine_max},
+        "api": {"min": 1, "max": 1},
+        "scope": "world",
+        "description": description[:512],
+        "modules": modules,
+        "dependencies": [],
+        "conflicts": [],
+        "load_after": [],
+        "capabilities": sorted(used),
+        "permissions": [],
+        "files": {
+            key: {"size": len(value), "sha256": hashlib.sha256(value).hexdigest()}
+            for key, value in sorted(files.items())
+        },
     }
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
-        archive.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
+        archive.writestr("manifest.json", json.dumps(
+            manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
         for key, value in sorted(files.items()):
             archive.writestr(key, value)
     return validate_package(output)
+
 
 
 def main() -> int:
@@ -527,8 +645,8 @@ def main() -> int:
     create = sub.add_parser("create")
     create.add_argument("root", type=Path)
     create.add_argument("output", type=Path)
-    create.add_argument("--engine-min", default=ENGINE_VERSION)
-    create.add_argument("--engine-max", default="2.4.99")
+    create.add_argument("--engine-min", default="1.0.0")
+    create.add_argument("--engine-max", default="1.0.99")
     create.add_argument("--version", default="1.0.0")
     create.add_argument("--description", default="")
     validate = sub.add_parser("validate")
@@ -544,7 +662,7 @@ def main() -> int:
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
         return 0
     except (OSError, ValueError, KeyError, TypeError) as error:
-        print(f"mfmod3: error: {error}")
+        print(f"mfmod: error: {error}")
         return 2
 
 
