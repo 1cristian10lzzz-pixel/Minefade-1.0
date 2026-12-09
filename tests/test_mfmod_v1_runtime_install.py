@@ -76,3 +76,11 @@ def test_legacy_formats_are_import_only_converters():
     assert "convertLegacyPackageToV1(checkRoot, 3)" in manager
     assert "importModV1(uri)" in manager
     assert "IsV3Manifest" not in runtime
+
+
+def test_localization_paths_are_rejected_until_java_and_runtime_support_them():
+    rust = (ROOT / "rust-core/src/mod_package.rs").read_text(encoding="utf-8")
+    creator = (ROOT / "tools/mfmod.py").read_text(encoding="utf-8")
+    assert '"locales/"' not in rust
+    assert 'locales/' not in creator
+    assert 'let supported_root = ["data/", "assets/"]' in rust
