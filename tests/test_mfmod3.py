@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from tools.mfmod import create_package, main, validate_package
+from tools.mfmod import create_package, main, max_file_size, validate_package
 
 
 class ModPackV1Tests(unittest.TestCase):
@@ -161,6 +161,13 @@ class ModPackV1Tests(unittest.TestCase):
                 target.writestr(name, payload)
         with self.assertRaisesRegex(ValueError, "hash o tamaño no coincide"):
             validate_package(self.package)
+
+    def test_resource_limits_match_runtime(self):
+        self.assertEqual(max_file_size("assets/ui/menu.rml"), 512 * 1024)
+        self.assertEqual(max_file_size("assets/ui/menu.rcss"), 512 * 1024)
+        self.assertEqual(max_file_size("assets/sounds/click.ogg"), 4 * 1024 * 1024)
+        self.assertEqual(max_file_size("assets/models/creature.mfmodel"), 8 * 1024 * 1024)
+        self.assertEqual(max_file_size("data/gameplay.mfmod"), 32 * 1024)
 
     def test_cli_defaults_target_minefade_1_0(self):
         output = io.StringIO()
