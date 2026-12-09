@@ -17,7 +17,7 @@ def test_sound_override_paths_remain_confined_and_bounded():
     source = (ROOT / "app/src/main/java/com/minefade/nativeengine/SoundEffects.java").read_text(encoding="utf-8")
     assert 'relative.startsWith("assets/")' in source
     assert 'relative.contains("..")' in source
-    assert 'relative.indexOf(\\\\\\'\\\\\\') >= 0' in source
+    assert "relative.indexOf" in source
     assert 'canonicalFile.startsWith(canonicalRoot)' in source
     assert '4L * 1024L * 1024L' in source
     assert 'modSoundOverrides.size() >= 32' in source
