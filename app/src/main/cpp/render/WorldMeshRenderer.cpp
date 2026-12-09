@@ -223,12 +223,46 @@ bool WorldMeshRenderer::Sync(const std::vector<ChunkMeshView>& chunkViews,
                          resident->second.transparentCapacityBytes);
         const std::size_t residentWithoutPrevious = residentBytes >= previousBytes
             ? residentBytes - previousBytes : 0u;
-        if (candidate.uploadBytes > maxResidentGpuBytes ||
-            residentWithoutPrevious > maxResidentGpuBytes - candidate.uploadBytes) {
-            // Keep looking for smaller/nearer chunks that fit. Chunks outside the
-            // resident budget remain CPU-side and can be uploaded after the player moves.
-            continue;
+        if (candidate.uploadBytes > maxResidentGpuBytes) continue;
+
+        // Make room before rejecting a near chunk. Without this loop, the cache
+        // could remain just below its cap forever and refuse every larger incoming
+        // chunk even though distant GPU buffers are safe to discard.
+        while (residentWithoutPrevious > maxResidentGpuBytes - candidate.uploadBytes) {
+            auto farthest = chunks_.end();
+            float farthestDistanceSquared = -1.0f;
+            for (auto it = chunks_.begin(); it != chunks_.end(); ++it) {
+                if (it->first == key) continue;
+                const float centerX = static_cast<float>(it->first.first * VoxelWorld::kChunkSize) +
+                                      static_cast<float>(VoxelWorld::kChunkSize) * 0.5f;
+                const float centerZ = static_cast<float>(it->first.second * VoxelWorld::kChunkSize) +
+                                      static_cast<float>(VoxelWorld::kChunkSize) * 0.5f;
+                const float dx = centerX - cameraPosition.x;
+                const float dy = (it->second.minY + it->second.maxY) * 0.5f -
+                                 cameraPosition.y;
+                const float dz = centerZ - cameraPosition.z;
+                const float distanceSquared = dx * dx + dy * dy + dz * dz;
+                if (distanceSquared > farthestDistanceSquared) {
+                    farthestDistanceSquared = distanceSquared;
+                    farthest = it;
+                }
+            }
+            if (farthest == chunks_.end()) break;
+            GpuChunk& gpu = farthest->second;
+            const std::size_t releasedBytes = addSaturated(
+                gpu.opaqueCapacityBytes, gpu.transparentCapacityBytes);
+            ReleasePass(gpu.opaqueVao, gpu.opaqueVbo,
+                        gpu.opaqueCapacityBytes, gpu.opaqueCount);
+            ReleasePass(gpu.transparentVao, gpu.transparentVbo,
+                        gpu.transparentCapacityBytes, gpu.transparentCount);
+            chunks_.erase(farthest);
+            residentBytes = residentBytes >= releasedBytes
+                ? residentBytes - releasedBytes : 0u;
+            residentWithoutPrevious = residentBytes >= previousBytes
+                ? residentBytes - previousBytes : 0u;
         }
+        if (residentWithoutPrevious > maxResidentGpuBytes - candidate.uploadBytes) continue;
+
         ++attemptedUploads;
 
         // Build both render passes into fresh GPU buffers. Never invalidate the

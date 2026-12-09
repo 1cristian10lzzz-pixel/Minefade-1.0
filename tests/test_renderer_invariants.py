@@ -140,6 +140,9 @@ def test_gpu_residency_has_a_profile_budget_and_far_chunk_eviction():
     assert "residentGpuBudget" in ENGINE
     assert "while (residentBytes > maxResidentGpuBytes" in RENDERER
     assert "farthestDistance" in RENDERER
+    assert "Make room before rejecting a near chunk" in RENDERER
+    assert "residentWithoutPrevious > maxResidentGpuBytes - candidate.uploadBytes" in RENDERER
+
 
 
 def test_shader_paths_declare_matching_varyings_and_report_fallback():
