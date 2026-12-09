@@ -5,6 +5,7 @@
 #include <android/log.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -4958,7 +4959,14 @@ void Engine::LoadEnabledMods() {
             std::error_code manifestError;
             if (std::filesystem::is_regular_file(packageRoot / "manifest.json", manifestError) &&
                 !manifestError) {
-                packs.push_back(entry.path()); // Validated MFMod v2 settings payload.
+                const std::string rootPath = packageRoot.string();
+                std::array<std::uint8_t, 512u> integrityError{};
+                const std::uint32_t integrityStatus = minefade_mod_verify_installed_v1(
+                    reinterpret_cast<const std::uint8_t*>(rootPath.data()), rootPath.size(),
+                    integrityError.data(), integrityError.size());
+                if (integrityStatus == 0u) {
+                    packs.push_back(entry.path()); // Canonical MFMod v1 gameplay settings payload.
+                }
             }
         }
     }
