@@ -2,7 +2,7 @@
 
 ## Versión Android
 
-`versionCode = 52` · `versionName = 1.1.4`
+`versionCode = 53` · `versionName = 1.1.5`
 
 ## Compilación remota automática
 
@@ -18,9 +18,9 @@ El job de compilación usa permisos de solo lectura. El job separado que crea bo
 
 El runner configura JDK 17, Android SDK Platform 36, Build Tools 36.0.0, NDK 28.2.13676358, CMake 3.22.1, Rust stable con targets Android y Gradle 9.6.0. Ejecuta primero las pruebas Python y Rust/C++. Los PR y pushes normales producen un APK debug de validación; las ramas `release/**` producen un APK release firmado con la clave persistente, para `arm64-v8a` y `armeabi-v7a`.
 
-En las ramas `release/**`, cuando todas las pruebas —incluida la creación, guardado y reapertura de un mundo— terminan correctamente, Actions publica `Minefade-1.1.4-SIGNED-RELEASE`. El ZIP de este artefacto contiene únicamente el APK firmado y se conserva 90 días. La suma SHA-256 y la verificación de firma se calculan durante el job, pero no se mezclan con el APK distribuible.
+En las ramas `release/**`, cuando todas las pruebas —incluida la creación, guardado y reapertura de un mundo— terminan correctamente, Actions publica `Minefade-1.1.5-SIGNED-RELEASE`. El ZIP de este artefacto contiene únicamente el APK firmado y se conserva 90 días. La suma SHA-256 y la verificación de firma se calculan durante el job, pero no se mezclan con el APK distribuible.
 
-Los símbolos nativos completos se conservan en un artefacto independiente llamado `Minefade-1.1.4-NATIVE-SYMBOLS`. Ese ZIP es material de diagnóstico para simbolizar tombstones; no se necesita para instalar el juego ni se incluye en el APK. Los registros de instalación y pruebas del emulador se guardan también por separado.
+Los símbolos nativos completos se conservan en un artefacto independiente llamado `Minefade-1.1.5-NATIVE-SYMBOLS`. Ese ZIP es material de diagnóstico para simbolizar tombstones; no se necesita para instalar el juego ni se incluye en el APK. Los registros de instalación y pruebas del emulador se guardan también por separado.
 
 El APK firmado no se publica cuando falla el smoke test de mundo. Los artefactos de símbolos y diagnósticos sí pueden conservarse para investigar el fallo.
 
@@ -30,9 +30,9 @@ El APK firmado no se publica cuando falla el smoke test de mundo. Los artefactos
 2. Entra en la pestaña **Actions**.
 3. Abre la ejecución más reciente llamada **Minefade Android APK**.
 4. Baja hasta **Artifacts**.
-5. Descarga `Minefade-1.1.4-SIGNED-RELEASE`, extrae el único APK incluido y ábrelo desde el gestor de descargas. No descargues el artefacto `Minefade-1.1.4-NATIVE-SYMBOLS`: es solo para diagnóstico.
+5. Descarga `Minefade-1.1.5-SIGNED-RELEASE`, extrae el único APK incluido y ábrelo desde el gestor de descargas. No descargues el artefacto `Minefade-1.1.5-NATIVE-SYMBOLS`: es solo para diagnóstico.
 
-Si la ejecución está fallida, el APK no se publica. Abre los logs y el artefacto `Minefade-1.1.4-emulator-diagnostics`; los símbolos nativos se conservan en su ZIP independiente.
+Si la ejecución está fallida, el APK no se publica. Abre los logs y el artefacto `Minefade-1.1.5-emulator-diagnostics`; los símbolos nativos se conservan en su ZIP independiente.
 
 ## Requisitos declarados por el proyecto
 
@@ -47,7 +47,7 @@ Si la ejecución está fallida, el APK no se publica. Abre los logs y el artefac
 
 ## Versionado y firma
 
-El módulo conserva `applicationId = com.minefade.nativeengine`, `versionCode = 52` y `versionName = 1.1.4`. La versión 1.0.9 usaba `versionCode = 47`; esta actualización incrementa a `versionCode = 52` para instalarse encima sin desinstalar ni perder datos. No reducir el versionCode ni cambiar el identificador sin una migración probada.
+El módulo conserva `applicationId = com.minefade.nativeengine`, `versionCode = 53` y `versionName = 1.1.5`. La versión 1.0.9 usaba `versionCode = 47`; esta actualización incrementa a `versionCode = 53` para instalarse encima sin desinstalar ni perder datos. No reducir el versionCode ni cambiar el identificador sin una migración probada.
 
 Los APK de PR y validación normal son debug y no se deben usar como actualizaciones de producción. Las ramas `release/**` generan `app-release.apk`, firmado con la clave privada persistente del proyecto y con `debuggable=false`.
 
