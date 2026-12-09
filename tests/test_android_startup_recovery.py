@@ -122,8 +122,8 @@ def test_emulator_smoke_captures_diagnostics_and_allows_slow_startup():
     assert "sudo chmod 666 /dev/kvm" in workflow
     assert "disable-linux-hw-accel: false" in workflow
     assert "sys.boot_completed" in workflow
-    assert "adb reconnect offline" in workflow
-    assert 'while [ "$attempt" -lt 120 ]' in workflow
+    assert "adb start-server" in workflow
+    assert "adb wait-for-device" in workflow
     assert "-gpu swiftshader_indirect" in workflow
     assert "sleep 15" in workflow
     assert "for attempt in $(seq 1 20)" not in workflow
