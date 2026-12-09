@@ -854,7 +854,8 @@ int main() {
     const std::size_t legacyChunkCount = legacyV3Loaded.ChunkCount();
     legacyV3Loaded.GenerateAround(640, 640, 0);
     assert(legacyV3Loaded.ChunkCount() == legacyChunkCount + 1u);
-    assert(legacyV3Loaded.GenerationVersion() == VoxelWorld::kCurrentGenerationVersion);
+    // Legacy v3 worlds keep the historical V1 generator for all future chunks.
+    assert(legacyV3Loaded.GenerationVersion() == 1u);
     std::filesystem::remove(v3Path);
 
     VoxelWorld loaded(1u);
