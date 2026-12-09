@@ -55,7 +55,6 @@ Ejemplo de organización:
     │   ├── models/
     │   ├── sounds/
     │   └── ui/
-    └── locales/                 (reservado; no implica localización global activa)
 
 Cada archivo incluido debe estar registrado exactamente una vez en manifest.files, con su tamaño real y su SHA-256. manifest.json no se incluye a sí mismo en esa tabla.
 
