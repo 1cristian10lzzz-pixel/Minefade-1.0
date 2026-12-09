@@ -166,7 +166,7 @@ No se deben presentar como plenamente funcionales hasta completar la integració
 - Progresión, experiencia y efectos de estado.
 - Un sistema dinámico de fluidos.
 - Partículas personalizadas completas.
-- Localización global cargada desde locales/.
+- Localización global: por ahora el validador rechaza archivos locales/; no existe un loader de traducciones conectado a todo el juego.
 - Acciones universales para botones RML.
 - Un bus de eventos general para item.use, entity.tick, world.tick, block.place o crafting.
 - Scripts Lua/JavaScript o plugins ejecutables.
@@ -222,7 +222,7 @@ No se debe mezclar:
 - otra preferencia de Java,
 - un estado separado de C++.
 
-El campo antiguo enabled solo se usa al convertir los ajustes heredados; la instalación canónica usa .enabled.
+El campo antiguo enabled solo se usa al convertir los ajustes heredados; la instalación canónica usa .enabled. Las rutas locales/ se rechazan de forma coherente en Rust y en el creador hasta que Android y el runtime tengan soporte real de localización.
 
 ### 5.6 Herramientas de creación únicas
 
