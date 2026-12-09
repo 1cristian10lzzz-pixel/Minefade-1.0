@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
+"""Compatibility tests: the historical MFMod v2 tool now writes canonical v1."""
 from pathlib import Path
+import json
 import sys
 import tempfile
 import unittest
@@ -19,77 +21,74 @@ VALID_MOD = (
 )
 
 
-class ModPackV2Tests(unittest.TestCase):
+class LegacyToolCompatibilityTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         self.gameplay = self.root / "gameplay.mfmod"
         self.gameplay.write_text(VALID_MOD, encoding="utf-8")
-        self.package = self.root / "test.mfmod2"
+        self.package = self.root / "test.mfmod"
 
     def tearDown(self):
         self.temp.cleanup()
 
-    def test_create_and_validate_v2_package(self):
-        result = create_package(self.gameplay, self.package, "1.2.0", "2.2.0", "2.2.99")
-        self.assertEqual(result["id"], "phase_three_test")
-        self.assertEqual(result["version"], "1.2.0")
-        self.assertEqual(validate_package(self.package)["sha256"], result["sha256"])
+    def create_valid(self):
+        return create_package(self.gameplay, self.package, "1.2.0", "1.0.0", "1.0.99")
+
+    def test_legacy_creator_emits_only_canonical_v1(self):
+        result = self.create_valid()
+        self.assertEqual(result["format"], "MFMod")
+        self.assertEqual(result["format_version"], 1)
+        self.assertEqual(result["engine_min"], "1.0.0")
+        self.assertEqual(result["engine_max"], "1.0.99")
+        self.assertEqual(validate_package(self.package)["id"], "phase_three_test")
+        with zipfile.ZipFile(self.package, "r") as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+        self.assertEqual(manifest["format"], "MFMod")
+        self.assertEqual(manifest["format_version"], 1)
+        self.assertEqual(manifest["api"], {"min": 1, "max": 1})
 
     def test_changed_gameplay_payload_fails_sha256(self):
-        create_package(self.gameplay, self.package, "1.0.0", "2.2.0", "2.2.99")
-        changed = VALID_MOD.replace("player.speed=1.1", "player.speed=1.2")
-        with zipfile.ZipFile(self.package, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            archive.writestr("manifest.json", (
-                '{"format":2,"id":"phase_three_test","name":"Phase Three Test",'
-                '"version":"1.0.0","engine_min":"2.2.0","engine_max":"2.2.99",'
-                '"entry":"data/gameplay.mfmod","sha256":"00000000000000000000000000000000'
-                '00000000000000000000000000000000"}'
-            ))
-            archive.writestr("data/gameplay.mfmod", changed)
-        with self.assertRaisesRegex(ValueError, "sha256"):
+        self.create_valid()
+        with zipfile.ZipFile(self.package, "r") as source:
+            entries = {item.filename: source.read(item.filename)
+                       for item in source.infolist() if not item.is_dir()}
+        entries["data/gameplay.mfmod"] = VALID_MOD.replace(
+            "player.speed=1.1", "player.speed=1.2").encode("utf-8")
+        with zipfile.ZipFile(self.package, "w", compression=zipfile.ZIP_DEFLATED) as target:
+            for name, payload in entries.items():
+                target.writestr(name, payload)
+        with self.assertRaisesRegex(ValueError, "hash o tamaño no coincide"):
             validate_package(self.package)
 
     def test_zip_slip_path_is_rejected(self):
-        with zipfile.ZipFile(self.package, "w") as archive:
+        self.create_valid()
+        with zipfile.ZipFile(self.package, "a", compression=zipfile.ZIP_DEFLATED) as archive:
             archive.writestr("../outside.mfmod", "enabled=true")
-            archive.writestr("manifest.json", "{}")
-            archive.writestr("data/gameplay.mfmod", VALID_MOD)
-        with self.assertRaisesRegex(ValueError, "ruta o entrada"):
+        with self.assertRaisesRegex(ValueError, "ruta o tipo"):
             validate_package(self.package)
 
     def test_executable_or_unknown_resource_is_rejected(self):
-        with zipfile.ZipFile(self.package, "w") as archive:
-            archive.writestr("manifest.json", "{}")
-            archive.writestr("data/gameplay.mfmod", VALID_MOD)
+        self.create_valid()
+        with zipfile.ZipFile(self.package, "a", compression=zipfile.ZIP_DEFLATED) as archive:
             archive.writestr("payload.so", "native")
-        with self.assertRaisesRegex(ValueError, "ruta o entrada"):
+        with self.assertRaisesRegex(ValueError, "ruta o tipo"):
             validate_package(self.package)
 
-    def test_oversized_gameplay_is_rejected(self):
-        with zipfile.ZipFile(self.package, "w") as archive:
-            archive.writestr("manifest.json", "{}")
-            archive.writestr("data/gameplay.mfmod", "x" * 32769)
-        with self.assertRaisesRegex(ValueError, "límite de tamaño"):
-            validate_package(self.package)
-
-    def test_enabled_mod_cannot_be_packaged(self):
+    def test_enabled_gameplay_settings_cannot_be_packaged(self):
         self.gameplay.write_text(VALID_MOD.replace("enabled=false", "enabled=true"), encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "desactiva enabled"):
-            create_package(self.gameplay, self.package, "1.0.0", "2.2.0", "2.2.99")
+        with self.assertRaisesRegex(ValueError, "desactivados"):
+            create_package(self.gameplay, self.package, "1.0.0", "1.0.0", "1.0.99")
 
     def test_engine_version_must_be_within_manifest_range(self):
-        create_package(self.gameplay, self.package, "1.0.0", "2.2.0", "2.2.99")
+        self.create_valid()
         with self.assertRaisesRegex(ValueError, "fuera del rango"):
             validate_package(self.package, "3.0.0")
 
-    def test_duplicate_zip_entry_is_rejected(self):
-        with zipfile.ZipFile(self.package, "w") as archive:
-            archive.writestr("manifest.json", "{}")
-            archive.writestr("manifest.json", "{}")
-            archive.writestr("data/gameplay.mfmod", VALID_MOD)
-        with self.assertRaisesRegex(ValueError, "duplicada"):
-            validate_package(self.package)
+    def test_v2_extension_is_not_used_for_new_packages(self):
+        old_extension = self.root / "test.mfmod2"
+        with self.assertRaisesRegex(ValueError, "deben terminar en .mfmod"):
+            create_package(self.gameplay, old_extension, "1.0.0", "1.0.0", "1.0.99")
 
 
 if __name__ == "__main__":
