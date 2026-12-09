@@ -41,6 +41,11 @@ def test_native_crash_diagnostic_includes_copyable_os_trace():
 def test_native_worker_memory_and_stack_are_hardened_for_android():
     assert "thread_local std::unique_ptr<std::array<MfTerrainNoiseColumn" in VOXEL
     assert "thread_local std::unique_ptr<std::array<std::uint16_t, kChunkVolume>>" in VOXEL
+    assert "std::vector<BlockId> blocks = std::vector<BlockId>(kChunkVolume, BlockId::Air);" in VOXEL_HEADER
+    assert "std::vector<std::uint8_t> oldBlocks(kChunkVolume" in VOXEL
+    assert "std::array<BlockId, kChunkVolume> blocks" not in VOXEL_HEADER
+    assert "std::array<std::uint8_t,kChunkVolume> oldBlocks" not in VOXEL
+    assert "-Wframe-larger-than=32768" in CMAKE
     assert "kChunkWorkerCount = 1" in VOXEL_HEADER
     assert "kMeshWorkerCount = 1" in VOXEL_HEADER
     assert "thread_local std::vector<std::uint16_t> rustHaloScratch" in VOXEL
