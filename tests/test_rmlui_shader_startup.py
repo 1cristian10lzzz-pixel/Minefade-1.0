@@ -11,10 +11,10 @@ def test_rmlui_glsl_version_is_first_character_of_both_shader_sources():
     fragment_start = RML_RENDERER.index('constexpr char kFragmentShader[] = R"(')
     vertex = RML_RENDERER[vertex_start:].split(')";', 1)[0]
     fragment = RML_RENDERER[fragment_start:].split(')";', 1)[0]
-    assert 'R"(#version 300 es\\n' in vertex
-    assert 'R"(#version 300 es\\n' in fragment
-    assert 'R"(\\n#version 300 es' not in vertex
-    assert 'R"(\\n#version 300 es' not in fragment
+    assert 'R"(#version 300 es\n' in vertex
+    assert 'R"(#version 300 es\n' in fragment
+    assert 'R"(\n#version 300 es' not in vertex
+    assert 'R"(\n#version 300 es' not in fragment
 
 
 def test_emulator_world_entry_smoke_uses_fresh_native_ready_events():
