@@ -208,7 +208,7 @@ def pause_button_screen_point():
     ).stdout
     if len(screenshot) < 24 or screenshot[:8] != b"\x89PNG\r\n\x1a\n":
         raise RuntimeError("Could not read emulator screenshot dimensions.")
-    width_px, height_px = struct.unpack(">II", screenshot[16:24])
+    screenshot_width, screenshot_height = struct.unpack(">II", screenshot[16:24])
     density_output = adb("shell", "wm", "density")
     match = re.search(r"Override density:\s*(\d+)", density_output)
     if match is None:
@@ -216,10 +216,31 @@ def pause_button_screen_point():
     if match is None:
         raise RuntimeError("Android did not report display density.")
     density = int(match.group(1)) / 160.0
-    if width_px <= 0 or height_px <= 0 or density <= 0:
-        raise RuntimeError("Invalid emulator dimensions.")
-    # Last top-right HUD button: topbar 6dp + 40dp high, 8dp right margin.
-    return width_px - round(26.0 * density), round(26.0 * density)
+
+    # ADB input taps use the Android window coordinate space. On some emulator
+    # images, screencap returns the physical buffer size (for example 1920x1080)
+    # while UIAutomator reports a smaller app window (for example 1794x1080).
+    # Using PNG dimensions sends the tap outside the GLSurfaceView. Use the
+    # actual app-window bounds from the same accessibility hierarchy as the
+    # other UI automation helpers instead.
+    root = hierarchy()
+    values = [int(part) for part in re.findall(r"-?\\d+", root.attrib.get("bounds", ""))]
+    if len(values) != 4:
+        raise RuntimeError("Android accessibility root did not expose valid app-window bounds.")
+    left, top, right, bottom = values
+    view_width = right - left
+    view_height = bottom - top
+    if (screenshot_width <= 0 or screenshot_height <= 0 or
+            view_width <= 0 or view_height <= 0 or density <= 0):
+        raise RuntimeError("Invalid emulator screenshot or app-window dimensions.")
+
+    # The pause button is the rightmost topbar button: centred 26dp from
+    # the app-window's right edge and 26dp below its top edge.
+    x = right - round(26.0 * density)
+    y = top + round(26.0 * density)
+    if not (left <= x < right and top <= y < bottom):
+        raise RuntimeError("Calculated pause-button coordinate is outside the app window.")
+    return x, y
 
 
 def wait_for_log_count(marker: str, previous_count: int, stage: str, timeout: int = 15):
