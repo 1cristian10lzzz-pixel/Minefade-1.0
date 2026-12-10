@@ -81,6 +81,15 @@ def test_chunk_mesh_work_is_budgeted_and_nearby_first():
     assert "worldMesh_" not in ENGINE and "transparentWorldMesh_" not in ENGINE
 
 
+def test_world_save_flushes_file_and_parent_directory_before_success():
+    assert "#include <fcntl.h>" in WORLD
+    assert "#include <unistd.h>" in WORLD
+    assert "bool SyncPathToDisk" in WORLD
+    assert "if (!SyncPathToDisk(temp))" in WORLD
+    assert "if (!SyncPathToDisk(parent, true)) return false;" in WORLD
+    assert "file.flush();" in WORLD
+
+
 def test_cpu_mesh_cache_has_a_hard_mobile_memory_budget_and_nearest_eviction():
     assert WORLD.count("kMaxCpuMeshCacheBytes = 64u * 1024u * 1024u") == 2
     assert WORLD.count("while (residentBytes > kMaxCpuMeshCacheBytes") == 2
