@@ -118,6 +118,7 @@ jobs:
         run: gradle --no-daemon --stacktrace :app:assembleDebug
 
       - name: Verify package, version and signing certificate
+        id: verify-apk
         shell: bash
         run: |
           set -euo pipefail
@@ -148,6 +149,23 @@ jobs:
             sha256sum dist/Minefade-1.0.2-validation.apk > dist/SHA256SUMS.txt
           fi
 
+      # Publish the APK as a GitHub ZIP artifact once compilation, tests,
+      # package metadata and APK signature verification pass. Emulator smoke
+      # validation remains a separate gate and cannot hide a successfully
+      # built APK from the developer.
+      - name: Upload build-verified APK artifact
+        if: success() && !startsWith(github.ref, 'refs/heads/release/')
+        uses: actions/upload-artifact@v7
+        with:
+          name: Minefade-1.0.2-APK-BUILD-VERIFIED
+          path: |
+            dist/Minefade-1.0.2-validation.apk
+            dist/SHA256SUMS.txt
+            dist/signature-verification.txt
+            dist/apk-badging.txt
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Upload signed Release APK artifact only
         if: startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
@@ -169,7 +187,8 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
-          disable-animations: true
+          disable-animations: false
+          emulator-boot-timeout: 900
           script: |
             set -Eeuo pipefail
             mkdir -p dist
