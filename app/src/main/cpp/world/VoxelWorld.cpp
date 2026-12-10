@@ -1981,7 +1981,21 @@ bool VoxelWorld::Save(const std::string& filePath,const Vec3& playerPosition,
     } catch(...) { return false; }
 }
 
-bool VoxelWorld::Load(const std::string& filePath,Vec3& playerPosition,
+bool VoxelWorld::Load(const std::string& filePath, Vec3& playerPosition,
+                      std::array<std::uint32_t, 36>& inventory) {
+    if (LoadFromPath(filePath, playerPosition, inventory)) return true;
+
+    // Save() keeps the previous world as .bak when replacing the primary file
+    // requires a two-step rename. Recover that committed generation if the
+    // process was interrupted between the two renames or the primary is corrupt.
+    const std::string backupPath = filePath + ".bak";
+    std::error_code backupError;
+    if (!std::filesystem::is_regular_file(backupPath, backupError) || backupError)
+        return false;
+    return LoadFromPath(backupPath, playerPosition, inventory);
+}
+
+bool VoxelWorld::LoadFromPath(const std::string& filePath,Vec3& playerPosition,
                       std::array<std::uint32_t,36>& inventory) {
     DiscardPendingMeshBuild();
     WaitForChunkGeneration();
