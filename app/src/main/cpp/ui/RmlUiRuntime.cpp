@@ -734,8 +734,61 @@ button:active { background: #a77b48; }
   background: #ead9b9; border: 2dp #9a7952; border-radius: 0dp;
   color: #392918; text-shadow: none;
 }
-#minimap { background: #e0c9a2; border: 2dp #8a6842; border-radius: 0dp; }
-#minimap-title, #minimap-coords { color: #4b341e; }
+/* Compact, transparent gameplay HUD: no parchment cards behind the map or hotbar. */
+#topbar { top: 8dp; left: auto; right: 8dp; height: 34dp; }
+#topbar .actions { gap: 4dp; }
+#topbar button {
+  width: 34dp; min-width: 34dp; height: 34dp; min-height: 34dp;
+  margin-left: 0dp; padding: 0dp 2dp; font-size: 8dp; border-radius: 7dp;
+}
+#topbar #map-open { width: 40dp; min-width: 40dp; font-size: 8dp; }
+#topbar #stats { padding: 4dp 7dp; font-size: 8dp; }
+#minimap {
+  top: 58dp; left: 10dp; width: 92dp; padding: 5dp;
+  background: #211d1add; border: 1dp #c1a77fbb; border-radius: 8dp;
+  box-shadow: none;
+}
+#minimap-grid {
+  width: 80dp; height: 80dp; gap: 1dp;
+  background: #342b22; border: 1dp #c1a77f88;
+}
+.map-tile { width: 9dp; height: 9dp; }
+#minimap-north { background: #392c20dd; color: #fff1d8; }
+#minimap-title, #minimap-coords { color: #f0dfc2; }
+#quickbar {
+  left: auto; right: 10dp; width: auto; margin-left: 0dp;
+  gap: 3dp; padding: 0dp; background-color: transparent;
+  border: 0dp transparent; border-radius: 0dp; box-shadow: none;
+}
+#quickbar .slot {
+  flex: 0 0 34dp; width: 34dp; min-width: 34dp; height: 38dp;
+  background: #222b30e8; border: 1dp #b69a75bb; border-radius: 4dp;
+  color: #fff3df;
+}
+#quickbar .slot img { width: 26dp; height: 26dp; }
+#quickbar .slot.inventory-cursor, #quickbar .slot:focus {
+  border: 2dp #ffc66e; background: #493522;
+}
+#vitals {
+  left: 10dp; right: auto; bottom: 12dp; width: 78dp; margin-left: 0dp;
+  display: flex; flex-direction: column; align-items: stretch;
+  justify-content: flex-end; gap: 4dp; padding: 0dp;
+  background: transparent; border: 0dp transparent; box-shadow: none;
+}
+#vitals .vital-bar { width: 76dp; gap: 3dp; }
+#vitals .vital-symbol { width: 12dp; font-size: 12dp; }
+#vitals .heart-on { color: #ef3948; }
+#vitals .food-on { color: #e0b45d; }
+#vitals .vital-track {
+  width: 60dp; height: 8dp; background: #171412dd;
+  border: 1dp #b69a75aa; border-radius: 3dp;
+}
+#vitals-health-fill { background: #e53946; }
+#vitals-hunger-fill { background: #d9a64e; }
+#vitals-level { width: 76dp; min-width: 76dp; color: #f3d18b; text-align: left; }
+#vitals-xp { width: 76dp; height: 6dp; background: #211b16; border: 1dp #b69a75aa; }
+#vitals-xp-fill { height: 6dp; background: #79c943; }
+
 
 </style>
 </head>
@@ -1192,11 +1245,23 @@ button { background-color: rgba(52, 83, 105, 0.88); border: 1dp solid rgba(220, 
 body { color: #493523; }
 button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff4e3; }
 #stats { background: #5a4633e8; border-color: #e4c28b; color: #fff4df; }
-#quickbar .slot { background: #e4d2b4cc; border-color: #a9875b; color: #493523; }
-#minimap { background: #e5d4b8f2; border-color: #a9875b; }
-#minimap-grid { background: #c4b08e; border-color: #92744f; }
-#minimap-title, #minimap-coords { color: #4b3827; }
-#minimap-north { background: #6d5236; color: #fff3df; }
+/* Safe HUD uses the same compact transparent layout as the full HUD. */
+#topbar { top: 8dp; left: auto; right: 8dp; height: 34dp; }
+#topbar button { width: 32dp; min-width: 32dp; height: 32dp; margin-left: 3dp; padding: 0dp 2dp; font-size: 8dp; }
+#topbar #map-open { width: 38dp; min-width: 38dp; }
+#quickbar { left: auto; right: 10dp; margin-left: 0dp; gap: 3dp; padding: 0dp; background-color: transparent; border: 0dp transparent; }
+#quickbar .slot { width: 34dp; min-width: 34dp; height: 38dp; background: #222b30e8; border-color: #b69a75bb; color: #fff3df; border-radius: 4dp; }
+#minimap { top: 58dp; left: 10dp; width: 92dp; padding: 5dp; background: #211d1add; border: 1dp #c1a77fbb; border-radius: 8dp; }
+#minimap-grid { width: 80dp; height: 80dp; background: #342b22; border: 1dp #c1a77f88; }
+.map-tile { width: 9dp; height: 9dp; }
+#minimap-title, #minimap-coords { color: #f0dfc2; }
+#minimap-north { background: #392c20dd; color: #fff1d8; }
+.vital-track, #vitals-xp { background: #171412dd; border-color: #b69a75aa; }
+#vitals-health-fill { background: #e53946; }
+#vitals-hunger-fill { background: #d9a64e; }
+#vitals-xp-fill { background: #79c943; }
+.heart-on { color: #ef3948; }
+.food-on { color: #e0b45d; }
 .panel { background: #e8d8bd; border-color: #a9875b; color: #382b20; }
 #death-panel { background: #ead0c2; border-color: #b76b55; }
 #selected-item, #pickup { background: #6a5036ef; border-color: #d6b27e; color: #fff4df; }
