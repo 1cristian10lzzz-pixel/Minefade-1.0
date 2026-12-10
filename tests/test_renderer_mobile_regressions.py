@@ -200,7 +200,9 @@ def test_reference_hud_inventory_and_crafting_visuals_keep_real_actions():
     assert 'id="crafting-open"' not in rml
     assert 'HandleUiAction("crafting-open")' in engine
     assert "CraftRecipe(" in engine
-    assert 'SetProperty("height", "42dp")' in rml
+    assert 'SetProperty("height", "36dp")' in rml
+    assert 'SetProperty("flex", "0 0 " + slotValue)' in rml
+    assert 'quickbar->SetProperty("right", "auto")' in rml
     assert 'wideLandscape ? "row" : "column"' in rml
 
 
