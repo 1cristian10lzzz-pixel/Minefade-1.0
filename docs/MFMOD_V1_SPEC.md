@@ -91,6 +91,14 @@ Ejemplo:
     "actions": [
       { "type": "drop_item", "item": "cristales:crystal", "count": 2, "chance": 0.35 }
     ]
+  },
+  {
+    "id": "cristales:placed_bonus",
+    "event": "block.place",
+    "block": "cristales:crystal_block",
+    "actions": [
+      { "type": "drop_item", "item": "cristales:crystal", "count": 1, "chance": 0.05 }
+    ]
   }
 ]
 ```
