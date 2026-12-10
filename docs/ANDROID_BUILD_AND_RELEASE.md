@@ -9,7 +9,7 @@ El flujo está en `.github/workflows/android-apk.yml` y se ejecuta:
 - Al recibir cambios en `main` o en ramas `release/**`.
 - Cuando se inicia manualmente desde la pestaña Actions.
 
-El job de compilación usa permisos de solo lectura. El job separado que crea borradores de prerelease recibe permiso de escritura únicamente en tags `v*`. Los generadores se ejecutan en modo de verificación: si producen diferencias, CI falla y pide actualizar los recursos en el mismo commit; no modifica `main` con commits bot fuera de la revisión probada.
+El job de compilación usa permisos de solo lectura. El job separado que crea borradores de prerelease recibe permiso de escritura únicamente en ramas `release/**`. Los generadores se ejecutan en modo de verificación: si producen diferencias, CI falla y pide actualizar los recursos en el mismo commit; no modifica `main` con commits bot fuera de la revisión probada.
 
 El runner configura JDK 17, Android SDK Platform 36, Build Tools 36.0.0, NDK 28.2.13676358, CMake 3.22.1, Rust stable con targets Android y Gradle 9.6.0. Ejecuta primero las pruebas Python y Rust/C++. Los PR producen un APK debug de validación para emulador. Las ramas `release/**` producen un APK release firmado con la clave persistente, para `arm64-v8a` y `armeabi-v7a`.
 
