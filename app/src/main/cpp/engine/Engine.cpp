@@ -2709,16 +2709,9 @@ void Engine::Render() {
             inventory_.equippedArmor.begin(), inventory_.equippedArmor.end(),
             [](std::uint16_t item) { return item != 0u; }));
         char status[220]{};
-        if (gameMode_ == 1) {
-            std::snprintf(status, sizeof(status),
-                          "Creativo · FPS %.0f · F %.1f/%.1fms · C %zu · GPU %.1fMiB",
-                          fps_, frameP50, frameP95, world_.ChunkCount(),
-                          static_cast<double>(worldRenderer_.ResidentGpuBytes()) / (1024.0 * 1024.0));
-        } else {
-            std::snprintf(status, sizeof(status),
-                          "VIDA %.0f/20 · COMIDA %.0f/20 · NV %u · XP %u/%u · FPS %.0f",
-                          std::ceil(playerHealth_), std::floor(playerHunger_), level, intoLevel, needed, fps_);
-        }
+        // The top HUD chip is intentionally reserved for FPS only. Gameplay
+        // vitals, level and XP have their own dedicated, colour-coded controls.
+        std::snprintf(status, sizeof(status), "FPS %.0f", fps_);
         ui_.SetStatus(status);
         ui_.SetVitals(playerHealth_, playerHunger_, armorPieces, level,
                       static_cast<float>(intoLevel) / static_cast<float>(std::max(needed, 1u)));
@@ -3009,6 +3002,7 @@ bool Engine::TryEatSelectedFood() {
 }
 
 void Engine::HandleUiAction(const std::string& action) {
+    ENGINE_LOGI("HUD action received: %s", action.c_str());
     soundEvents_.fetch_or(4u, std::memory_order_release);
     if (action == "mod-ui-open") {
         ui_.SetPanelVisible("pause-panel", false);
