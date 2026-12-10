@@ -6,23 +6,22 @@ No necesitas computadora ni Android Studio para generar el APK. El repositorio u
 
 El flujo está en `.github/workflows/android-apk.yml` y se ejecuta:
 - En cada pull request dirigido a `main` (pruebas y APK de validación antes de integrar).
-- Al recibir cambios en `main`.
-- Al crear un tag que empiece por `v`.
+- Al recibir cambios en `main` o en ramas `release/**`.
 - Cuando se inicia manualmente desde la pestaña Actions.
 
 El job de compilación usa permisos de solo lectura. El job separado que crea borradores de prerelease recibe permiso de escritura únicamente en tags `v*`. Los generadores se ejecutan en modo de verificación: si producen diferencias, CI falla y pide actualizar los recursos en el mismo commit; no modifica `main` con commits bot fuera de la revisión probada.
 
-El runner configura JDK 17, Android SDK Platform 36, Build Tools 36.0.0, NDK 28.2.13676358, CMake 3.22.1, Rust stable con targets Android y Gradle 9.6.0. Ejecuta primero las pruebas Python y Rust/C++. Los PR y pushes normales producen un APK debug de validación; los tags `v*` producen un APK release firmado con la clave persistente, para `arm64-v8a` y `armeabi-v7a`.
+El runner configura JDK 17, Android SDK Platform 36, Build Tools 36.0.0, NDK 28.2.13676358, CMake 3.22.1, Rust stable con targets Android y Gradle 9.6.0. Ejecuta primero las pruebas Python y Rust/C++. Los PR producen un APK debug de validación para emulador. Las ramas `release/**` producen un APK release firmado con la clave persistente, para `arm64-v8a` y `armeabi-v7a`.
 
 Cada compilación correcta publica un artefacto APK descargable en el resumen de ejecución de Actions, con un SHA-256. El artefacto se conserva 90 días.
 
 ## Cómo descargarlo desde Android
 
-1. Abre el repositorio Minefade 2.0 en GitHub.
+1. Abre el repositorio Minefade 1.0 en GitHub.
 2. Entra en la pestaña **Actions**.
-3. Abre la ejecución más reciente llamada **Minefade Android APK**.
+3. Abre la ejecución más reciente de **Minefade 1.x Android validation and signed release**.
 4. Baja hasta **Artifacts**.
-5. Descarga `Minefade-2.0-APK-...` y abre el APK desde el gestor de descargas.
+5. Descarga el APK de validación publicado por esa ejecución y ábrelo desde el gestor de descargas.
 
 Si la ejecución está fallida, el APK no se publica. Abre los logs de la ejecución para ver el primer error real.
 
@@ -51,7 +50,7 @@ Para activar la firma, añade estos cuatro secretos en GitHub: **Settings > Secr
 
 El almacén PKCS#12 y los valores correspondientes se entregan al propietario del proyecto por separado. Nunca los subas a Git ni los muestres en logs. No regeneres la clave para próximas versiones: todas deben conservar el mismo certificado y `applicationId = com.minefade.nativeengine`. Si pierdes el almacén privado, no podrás firmar una actualización compatible sobre las instalaciones existentes.
 
-Los tags `v*` crean un borrador de prerelease firmado. Antes de declarar estable, prueba instalarlo encima de la versión anterior, abrir/guardar mundos y validar el juego en Android físico.
+Las ramas `release/**` activan la compilación firmada. Antes de declarar estable, prueba instalar el APK encima de la versión anterior, abrir/guardar mundos y validar el juego en Android físico.
 
 ## Criterios antes de una Release estable
 
