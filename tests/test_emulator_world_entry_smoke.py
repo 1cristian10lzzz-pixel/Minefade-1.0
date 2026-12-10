@@ -42,3 +42,18 @@ def test_accessibility_hierarchy_exposes_world_ready_and_error_states():
     assert "GLES startup vendor=" in SMOKE
     assert "Full world shader compiled and linked" in SMOKE
     assert "Fallback GLES world shader" not in SMOKE
+
+def test_pause_button_screen_point_uses_android_app_window_bounds(monkeypatch):
+    # The framebuffer can be 1920px wide while Android exposes a 1794-unit
+    # app window. ADB taps must use the latter coordinate space.
+    png = b"\\x89PNG\\r\\n\\x1a\\n" + b"\\x00" * 8 + __import__("struct").pack(">II", 1920, 1080)
+
+    class Screenshot:
+        stdout = png
+
+    monkeypatch.setattr(smoke.subprocess, "run", lambda *args, **kwargs: Screenshot())
+    monkeypatch.setattr(smoke, "adb", lambda *args, **kwargs: "Physical density: 160")
+    root = ET.fromstring('<node bounds="[0,0][1794,1080]"/>')
+    monkeypatch.setattr(smoke, "hierarchy", lambda: root)
+
+    assert smoke.pause_button_screen_point() == (1768, 26)
