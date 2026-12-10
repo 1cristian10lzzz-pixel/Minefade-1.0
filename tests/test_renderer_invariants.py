@@ -82,8 +82,9 @@ def test_chunk_mesh_work_is_budgeted_and_nearby_first():
 
 
 def test_cpu_mesh_cache_has_a_hard_mobile_memory_budget_and_nearest_eviction():
-    assert "kMaxCpuMeshCacheBytes = 64u * 1024u * 1024u" in WORLD
-    assert "while (residentBytes > kMaxCpuMeshCacheBytes" in WORLD
+    assert WORLD.count("kMaxCpuMeshCacheBytes = 64u * 1024u * 1024u") == 2
+    assert WORLD.count("while (residentBytes > kMaxCpuMeshCacheBytes") == 2
+    assert "Apply the same hard CPU geometry budget in the low-memory path." in WORLD
     assert "distance(*it) > distance(*farthest)" in WORLD
     assert "chunkMeshCache_.erase(farthest)" in WORLD
     assert "Missing cache entries are rebuilt by the existing bounded mesh queue." in WORLD
