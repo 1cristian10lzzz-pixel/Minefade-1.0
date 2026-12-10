@@ -149,13 +149,14 @@ def tap_first_edit_text(timeout: int = 30):
     fail("World creation screen did not expose its world-name input.")
 
 
-def wait_for_gameplay(stage: str, timeout: int = 120) -> str:
+def world_entry_ready_count() -> int:
+    logcat = adb("logcat", "-d", "-t", "8000", check=False)
+    return logcat.count("WORLD_ENTRY_READY")
+
+
+def wait_for_gameplay(stage: str, previous_ready_count: int, timeout: int = 120) -> str:
     deadline = time.monotonic() + timeout
     last_state = ""
-    loading_tokens = (
-        "PREPARANDO", "CARGANDO", "GENERANDO", "MOTOR NATIVO",
-        "RECURSOS Y ATLAS", "OPCIONES DEL MUNDO",
-    )
     error_tokens = (
         "No se pudo iniciar", "No se pudo cargar el motor",
         "El motor encontró un error", "El renderizador dejó de responder",
@@ -176,15 +177,20 @@ def wait_for_gameplay(stage: str, timeout: int = 120) -> str:
                 fail(f"Minefade returned to the home menu during {stage}: {last_state}")
             if "MUNDOS" in labels and "JUGAR" in labels:
                 fail(f"Minefade returned to the world list instead of gameplay during {stage}: {last_state}")
-            loading = any(token in label for label in labels for token in loading_tokens)
-            if GAMEPLAY_READY in labels and not loading:
-                logcat = adb("logcat", "-d", "-t", "8000", check=False)
-                if "WORLD_ENTRY_READY" in logcat:
-                    if "GLES startup vendor=" not in logcat:
-                        fail("OpenGL ES startup diagnostics are missing; the renderer was not verified.")
-                    if "Full world shader compiled and linked" not in logcat:
-                        fail("The primary world shader did not compile and link; the test will not accept the fallback shader as a successful shader validation.")
-                    return last_state
+
+            # The gameplay itself is rendered on a custom GL surface, so Android's
+            # accessibility tree often exposes no "Minefade: partida lista" label.
+            # The native event is the authoritative readiness signal; pair it with
+            # a live process, world-ready log and successful primary shader link.
+            logcat = adb("logcat", "-d", "-t", "8000", check=False)
+            ready_count = logcat.count("WORLD_ENTRY_READY")
+            native_world_ready = "World ready:" in logcat and "Initial mesh upload complete:" in logcat
+            if ready_count > previous_ready_count and native_world_ready:
+                if "GLES startup vendor=" not in logcat:
+                    fail("OpenGL ES startup diagnostics are missing; the renderer was not verified.")
+                if "Full world shader compiled and linked" not in logcat:
+                    fail("The primary world shader did not compile and link.")
+                return last_state or "Native world-ready event confirmed; GL gameplay surface active."
         except SystemExit:
             raise
         except Exception as error:
@@ -238,8 +244,9 @@ def main():
     adb("shell", "input", "keyevent", "123", "67", "67", "67", "67", "67", "67", "67", "67")
     adb("shell", "input", "text", "MinefadeSmoke")
     adb("shell", "input", "keyevent", "4")  # close the soft keyboard
+    first_ready_count = world_entry_ready_count()
     tap_text("CREAR Y JUGAR")
-    first_entry = wait_for_gameplay("first entry into the newly-created world")
+    first_entry = wait_for_gameplay("first entry into the newly-created world", first_ready_count)
 
     # MainActivity.onBackPressed returns to the menu only after nativePause
     # confirms that the world has been saved successfully.
@@ -247,8 +254,9 @@ def main():
     wait_for_menu()
     tap_text("JUGAR")
     wait_for_saved_world()
+    second_ready_count = world_entry_ready_count()
     tap_text("JUGAR")
-    second_entry = wait_for_gameplay("re-entry into the saved world")
+    second_entry = wait_for_gameplay("re-entry into the saved world", second_ready_count)
 
     (ROOT / "emulator-world-entry.txt").write_text(
         "PASS: created a world, returned through the save-confirmed menu path, "
