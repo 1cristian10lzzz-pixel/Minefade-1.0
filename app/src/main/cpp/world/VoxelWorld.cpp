@@ -2042,6 +2042,10 @@ bool VoxelWorld::Save(const std::string& filePath,const Vec3& playerPosition,
         if (!SyncPathToDisk(temp)) { std::filesystem::remove(temp); return false; }
 #endif
         std::error_code ec;
+#if defined(__unix__) || defined(__APPLE__)
+        const std::filesystem::path parentDirectory = path.has_parent_path()
+            ? path.parent_path() : std::filesystem::path(".");
+#endif
         std::filesystem::rename(temp,path,ec);
         if (ec) {
             ec.clear();
@@ -2054,25 +2058,41 @@ bool VoxelWorld::Save(const std::string& filePath,const Vec3& playerPosition,
             if (hadOriginal) {
                 std::filesystem::rename(path, backup, ec);
                 if (ec) { std::filesystem::remove(temp); return false; }
+#if defined(__unix__) || defined(__APPLE__)
+                // Persist the previous generation's backup entry before the
+                // new generation is allowed to replace the primary path.
+                if (!SyncPathToDisk(parentDirectory, true)) {
+                    std::filesystem::remove(temp);
+                    return false;
+                }
+#endif
             }
             std::filesystem::rename(temp, path, ec);
             if (ec) {
                 if (hadOriginal) {
                     std::error_code restoreError;
                     std::filesystem::rename(backup, path, restoreError);
+#if defined(__unix__) || defined(__APPLE__)
+                    if (!restoreError) (void)SyncPathToDisk(parentDirectory, true);
+#endif
                 }
                 std::filesystem::remove(temp);
                 return false;
             }
+#if defined(__unix__) || defined(__APPLE__)
+            // Commit the new primary directory entry before retiring backup.
+            if (!SyncPathToDisk(parentDirectory, true)) return false;
+#endif
             if (hadOriginal) {
                 std::error_code cleanupError;
                 std::filesystem::remove(backup, cleanupError);
+#if defined(__unix__) || defined(__APPLE__)
+                if (!cleanupError && !SyncPathToDisk(parentDirectory, true)) return false;
+#endif
             }
         }
 #if defined(__unix__) || defined(__APPLE__)
-        const std::filesystem::path parent = path.has_parent_path()
-            ? path.parent_path() : std::filesystem::path(".");
-        if (!SyncPathToDisk(parent, true)) return false;
+        if (!SyncPathToDisk(parentDirectory, true)) return false;
 #endif
         return true;
     } catch(...) { return false; }
