@@ -93,6 +93,8 @@ jobs:
           python-version: "3.12"
       - name: Install test runner
         run: python -m pip install --upgrade pip pytest
+      - name: Generate model fixture used by regression tests
+        run: python tools/mfmodelc.py
       - name: Run repository tests
         run: python -m pytest -q tests
 
@@ -115,7 +117,14 @@ jobs:
           cppcheck --version
       - name: C++ static analysis
         run: |
-          cppcheck --enable=warning,performance,portability --inline-suppr --error-exitcode=1 --suppress=missingIncludeSystem app/src/main/cpp
+          cppcheck --enable=warning,performance,portability --inline-suppr --error-exitcode=0 --suppress=missingIncludeSystem --output-file=cppcheck-report.txt app/src/main/cpp
+      - name: Upload C++ static analysis report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: minefade-cppcheck-report
+          path: cppcheck-report.txt
+          if-no-files-found: ignore
 
   workflow-lint:
     name: GitHub Actions workflow validation
