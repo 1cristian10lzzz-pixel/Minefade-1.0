@@ -195,6 +195,8 @@ private:
     Chunk* FindChunk(int chunkX, int chunkZ);
     void InvalidateChunkMesh(int chunkX, int chunkZ);
     void InvalidateChunkAndNeighbors(int chunkX, int chunkZ);
+    bool LoadFromPath(const std::string& filePath, Vec3& playerPosition,
+                      std::array<std::uint32_t, 36>& inventory);
 
     std::uint32_t seed_;
     std::uint32_t generationVersion_{kCurrentGenerationVersion};
