@@ -1,0 +1,134 @@
+name: Minefade 1.0 developer tooling
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "chore/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: minefade-dev-tooling-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust-quality:
+    name: Rust lint, tests and dependency policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-core -> target
+      - name: Install Rust quality tools
+        run: |
+          cargo install --locked cargo-nextest cargo-deny cargo-audit
+      - name: Generate dependency lock for audit
+        working-directory: rust-core
+        run: cargo generate-lockfile
+      - name: Format
+        working-directory: rust-core
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        working-directory: rust-core
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Rust tests
+        working-directory: rust-core
+        run: cargo nextest run --all-targets
+      - name: Documentation tests
+        working-directory: rust-core
+        run: cargo test --doc
+      - name: Dependency policy
+        working-directory: rust-core
+        run: cargo deny check
+      - name: RustSec advisory audit
+        working-directory: rust-core
+        run: cargo audit
+
+  python-quality:
+    name: Python regression suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install test dependencies
+        run: python -m pip install --upgrade pip pytest
+      - name: Run repository tests
+        run: python -m pytest -q tests
+
+  native-tooling:
+    name: Native diagnostics tool availability
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install native analysis tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-format clang-tidy cppcheck
+      - name: Record tool versions
+        run: |
+          clang-format --version
+          clang-tidy --version
+          cppcheck --version
+      - name: C++ static analysis
+        run: |
+          cppcheck --enable=warning,performance,portability --inline-suppr --error-exitcode=1 --suppress=missingIncludeSystem app/src/main/cpp
+
+  android-lint:
+    name: Android lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.6.0"
+      - name: Install Android SDK components
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+      - name: Android lint
+        run: gradle --no-daemon :app:lintDebug
+
+  security:
+    name: CodeQL and dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: cpp, java-kotlin, python
+      - uses: github/codeql-action/autobuild@v4
+      - uses: github/codeql-action/analyze@v4
+      - uses: actions/dependency-review-action@v4
