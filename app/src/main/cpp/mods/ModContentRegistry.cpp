@@ -279,6 +279,7 @@ void ModContentRegistry::Clear() noexcept {
     structures_.clear();
     entities_.clear();
     blockBreakEvents_.clear();
+    blockPlaceEvents_.clear();
     packageRoots_.clear();
     uiDocuments_.clear();
     pendingBlockDrops_.clear();
@@ -924,7 +925,8 @@ bool ModContentRegistry::LoadPackage(const std::filesystem::path& packageRoot,
             const std::string eventName = GetString(value, "event");
             const std::string blockName = GetString(value, "block");
             if (!NamespacedId(id, expectedModId) || !eventIds.insert(id).second ||
-                eventName != "block.break" || !NamespacedReference(blockName, expectedModId)) {
+                (eventName != "block.break" && eventName != "block.place") ||
+                !NamespacedReference(blockName, expectedModId)) {
                 error = "id, evento o bloque de activación inválido en data/events.json";
                 return false;
             }
@@ -954,10 +956,17 @@ bool ModContentRegistry::LoadPackage(const std::filesystem::path& packageRoot,
                     error = "acción drop_item inválida en " + id;
                     return false;
                 }
-                blockBreakEvents_[static_cast<std::uint16_t>(blockId)].push_back(
-                    ModBlockBreakEvent{static_cast<std::uint16_t>(itemId),
-                                       static_cast<std::uint16_t>(count),
-                                       static_cast<float>(chance)});
+                if (eventName == "block.break") {
+                    blockBreakEvents_[static_cast<std::uint16_t>(blockId)].push_back(
+                        ModBlockBreakEvent{static_cast<std::uint16_t>(itemId),
+                                           static_cast<std::uint16_t>(count),
+                                           static_cast<float>(chance)});
+                } else {
+                    blockPlaceEvents_[static_cast<std::uint16_t>(blockId)].push_back(
+                        ModBlockPlaceEvent{static_cast<std::uint16_t>(itemId),
+                                           static_cast<std::uint16_t>(count),
+                                           static_cast<float>(chance)});
+                }
             }
         }
     }
@@ -1145,6 +1154,11 @@ const std::vector<ModBlockDropRule>* ModContentRegistry::DropsForBlock(BlockId b
 const std::vector<ModBlockBreakEvent>* ModContentRegistry::BlockBreakEvents(BlockId block) const noexcept {
     const auto found = blockBreakEvents_.find(static_cast<std::uint16_t>(block));
     return found == blockBreakEvents_.end() ? nullptr : &found->second;
+}
+
+const std::vector<ModBlockPlaceEvent>* ModContentRegistry::BlockPlaceEvents(BlockId block) const noexcept {
+    const auto found = blockPlaceEvents_.find(static_cast<std::uint16_t>(block));
+    return found == blockPlaceEvents_.end() ? nullptr : &found->second;
 }
 
 const ModRecipeDefinition* ModContentRegistry::FindRecipe(std::string_view id) const noexcept {
