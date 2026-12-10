@@ -2,6 +2,7 @@
 """Creates a disposable world, exits safely, and re-enters its saved world."""
 from pathlib import Path
 import re
+import struct
 import subprocess
 import sys
 import time
@@ -199,6 +200,62 @@ def wait_for_gameplay(stage: str, previous_ready_count: int, timeout: int = 120)
     fail(f"Timed out waiting for the native world-ready signal during {stage}. Last UI state: {last_state}")
 
 
+
+def pause_button_screen_point():
+    screenshot = subprocess.run(
+        ["adb", "exec-out", "screencap", "-p"],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=True,
+    ).stdout
+    if len(screenshot) < 24 or screenshot[:8] != b"\\x89PNG\\r\\n\\x1a\\n":
+        raise RuntimeError("Could not read emulator screenshot dimensions.")
+    width_px, height_px = struct.unpack(">II", screenshot[16:24])
+    density_output = adb("shell", "wm", "density")
+    match = re.search(r"Override density:\\s*(\\d+)", density_output)
+    if match is None:
+        match = re.search(r"Physical density:\\s*(\\d+)", density_output)
+    if match is None:
+        raise RuntimeError("Android did not report display density.")
+    density = int(match.group(1)) / 160.0
+    if width_px <= 0 or height_px <= 0 or density <= 0:
+        raise RuntimeError("Invalid emulator dimensions.")
+    # Last top-right HUD button: topbar 6dp + 40dp high, 8dp right margin.
+    return width_px - round(26.0 * density), round(26.0 * density)
+
+
+def wait_for_log_count(marker: str, previous_count: int, stage: str, timeout: int = 15):
+    deadline = time.monotonic() + timeout
+    last_log = ""
+    while time.monotonic() < deadline:
+        last_log = adb("logcat", "-d", "-t", "12000", check=False)
+        if last_log.count(marker) > previous_count:
+            return last_log
+        time.sleep(0.5)
+    fail(f"HUD touch verification failed during {stage}: missing {marker!r}.")
+
+
+def verify_pause_button_round_trip():
+    x, y = pause_button_screen_point()
+    logcat = adb("logcat", "-d", "-t", "12000", check=False)
+    action_before = logcat.count("HUD action received: pause")
+    click_before = logcat.count("HUD click action: pause")
+    adb("shell", "input", "tap", str(x), str(y))
+    paused_log = wait_for_log_count("HUD action received: pause", action_before, "opening pause")
+    if paused_log.count("HUD click action: pause") <= click_before:
+        fail("Pause action reached the engine without a RmlUi click event.")
+    if "HUD pause state: visible=1 paused=1" not in paused_log:
+        fail("Pause button was tapped, but the engine did not enter the paused state.")
+
+    action_before = paused_log.count("HUD action received: pause")
+    click_before = paused_log.count("HUD click action: pause")
+    adb("shell", "input", "tap", str(x), str(y))
+    resumed_log = wait_for_log_count("HUD action received: pause", action_before, "resuming")
+    if resumed_log.count("HUD click action: pause") <= click_before:
+        fail("Second pause-button tap did not reach the RmlUi click listener.")
+    if "HUD pause state: visible=0 paused=0" not in resumed_log:
+        fail("Second pause-button tap did not resume gameplay.")
+    return "PASS: pause button opened and closed the pause panel; gameplay resumed."
+
+
 def wait_for_menu(timeout: int = 45):
     deadline = time.monotonic() + timeout
     last_state = ""
@@ -247,6 +304,7 @@ def main():
     first_ready_count = world_entry_ready_count()
     tap_text("CREAR Y JUGAR")
     first_entry = wait_for_gameplay("first entry into the newly-created world", first_ready_count)
+    pause_result = verify_pause_button_round_trip()
 
     # MainActivity.onBackPressed returns to the menu only after nativePause
     # confirms that the world has been saved successfully.
@@ -263,6 +321,7 @@ def main():
         "and re-entered the persisted world.\n"
         "PASS: GLES startup diagnostics present and primary world shader compiled/linked.\n"
         "First entry UI: " + first_entry + "\n"
+        pause_result + "\n"
         "Saved-world re-entry UI: " + second_entry + "\n",
         encoding="utf-8",
     )
