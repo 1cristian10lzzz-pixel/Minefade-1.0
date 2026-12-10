@@ -1809,6 +1809,41 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                 ++it;
             }
         }
+
+        // Mobile GPUs and CPUs share a tight memory budget. Keep the closest
+        // cached chunk meshes resident and evict the farthest geometry first.
+        // Missing cache entries are rebuilt by the existing bounded mesh queue.
+        constexpr std::size_t kMaxCpuMeshCacheBytes = 64u * 1024u * 1024u;
+        const auto cacheBytes = [this]() {
+            std::size_t total = 0u;
+            const auto add = [&total](std::size_t count) {
+                if (count > (std::numeric_limits<std::size_t>::max() - total) /
+                        sizeof(WorldVertex)) {
+                    total = std::numeric_limits<std::size_t>::max();
+                } else {
+                    total += count * sizeof(WorldVertex);
+                }
+            };
+            for (const auto& entry : chunkMeshCache_) {
+                add(entry.second.opaque.capacity());
+                add(entry.second.transparent.capacity());
+            }
+            return total;
+        };
+        std::size_t residentBytes = cacheBytes();
+        while (residentBytes > kMaxCpuMeshCacheBytes && !chunkMeshCache_.empty()) {
+            auto farthest = chunkMeshCache_.begin();
+            const auto distance = [centerChunkX, centerChunkZ](const auto& entry) {
+                return std::max(std::abs(entry.first.first - centerChunkX),
+                                std::abs(entry.first.second - centerChunkZ));
+            };
+            for (auto it = std::next(chunkMeshCache_.begin());
+                 it != chunkMeshCache_.end(); ++it) {
+                if (distance(*it) > distance(*farthest)) farthest = it;
+            }
+            chunkMeshCache_.erase(farthest);
+            residentBytes = cacheBytes();
+        }
     };
     pruneCachedMeshes();
     if (!collectMergedMesh) return;
