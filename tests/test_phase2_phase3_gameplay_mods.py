@@ -49,7 +49,11 @@ def test_food_consumption_and_survival_hud_are_wired_to_real_inventory():
     assert "inventory_.ConsumeSelected(1u)" in ENGINE
     assert 'AttachAction("eat", "eat")' in RML
     assert 'id="eat"' in RML
-    assert "VIDA %.0f/20 · COMIDA %.0f/20" in ENGINE
+    assert 'std::snprintf(status, sizeof(status), "FPS %.0f", fps_);' in ENGINE
+    assert "ui_.SetVitals(playerHealth_, playerHunger_" in ENGINE
+    assert '#vitals-health-fill { background: #e53935; }' in RML
+    assert '#vitals-hunger-fill { background: #c58a2c; }' in RML
+    assert '#vitals-xp-fill { width: 0%; height: 6dp; background: #43a047;' in RML
 
 
 def test_melee_combat_is_forward_limited_and_targets_hostiles_only():
