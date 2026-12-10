@@ -69,3 +69,9 @@ def test_android_fallback_controls_keep_working_actions_and_compact_hotbar():
     assert "else if (tag == FALLBACK_TAG_PAUSE) showFallbackPauseDialog();" in JAVA
     assert "Math.min(32," in JAVA
     assert 'TextView pause = statusButton("II", false);' in JAVA
+
+
+def test_pause_action_logs_both_paused_and_resumed_states():
+    assert 'ENGINE_LOGI("HUD pause state: visible=%d paused=%d"' in ENGINE
+    assert 'else if (action == "pause")' in ENGINE
+    assert 'else if (action == "resume")' in ENGINE
