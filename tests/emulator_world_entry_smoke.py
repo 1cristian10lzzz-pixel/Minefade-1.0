@@ -206,13 +206,13 @@ def pause_button_screen_point():
         ["adb", "exec-out", "screencap", "-p"],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=True,
     ).stdout
-    if len(screenshot) < 24 or screenshot[:8] != b"\\x89PNG\\r\\n\\x1a\\n":
+    if len(screenshot) < 24 or screenshot[:8] != b"\x89PNG\r\n\x1a\n":
         raise RuntimeError("Could not read emulator screenshot dimensions.")
     width_px, height_px = struct.unpack(">II", screenshot[16:24])
     density_output = adb("shell", "wm", "density")
-    match = re.search(r"Override density:\\s*(\\d+)", density_output)
+    match = re.search(r"Override density:\s*(\d+)", density_output)
     if match is None:
-        match = re.search(r"Physical density:\\s*(\\d+)", density_output)
+        match = re.search(r"Physical density:\s*(\d+)", density_output)
     if match is None:
         raise RuntimeError("Android did not report display density.")
     density = int(match.group(1)) / 160.0
