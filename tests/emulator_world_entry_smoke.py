@@ -321,7 +321,7 @@ def main():
         "and re-entered the persisted world.\n"
         "PASS: GLES startup diagnostics present and primary world shader compiled/linked.\n"
         "First entry UI: " + first_entry + "\n"
-        pause_result + "\n"
+        + pause_result + "\n"
         "Saved-world re-entry UI: " + second_entry + "\n",
         encoding="utf-8",
     )
