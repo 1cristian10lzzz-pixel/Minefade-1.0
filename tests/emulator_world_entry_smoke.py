@@ -224,7 +224,7 @@ def pause_button_screen_point():
     # actual app-window bounds from the same accessibility hierarchy as the
     # other UI automation helpers instead.
     root = hierarchy()
-    values = [int(part) for part in re.findall(r"-?\\d+", root.attrib.get("bounds", ""))]
+    values = [int(part) for part in re.findall(r"-?\d+", root.attrib.get("bounds", ""))]
     if len(values) != 4:
         raise RuntimeError("Android accessibility root did not expose valid app-window bounds.")
     left, top, right, bottom = values
