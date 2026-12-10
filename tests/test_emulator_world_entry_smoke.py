@@ -55,7 +55,7 @@ def test_pause_button_screen_point_uses_android_app_window_bounds(monkeypatch):
 
     monkeypatch.setattr(smoke.subprocess, "run", lambda *args, **kwargs: Screenshot())
     monkeypatch.setattr(smoke, "adb", lambda *args, **kwargs: "Physical density: 160")
-    root = ET.fromstring('<node bounds="[0,0][1794,1080]"/>')
+    root = ET.fromstring('<hierarchy><node bounds="[0,0][1794,1080]"/></hierarchy>')
     monkeypatch.setattr(smoke, "hierarchy", lambda: root)
 
     assert smoke.pause_button_screen_point() == (1768, 26)
