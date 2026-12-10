@@ -837,6 +837,29 @@ int main() {
     assert(loadedInventory == inventoryBeforeFailedLoad);
     std::filesystem::remove(damagedPath);
 
+    // If an interrupted replacement leaves a damaged primary and a valid
+    // previous generation, loading must recover the backup instead of losing
+    // the player's last committed world.
+    const std::string recoveryPath = path + ".recovery";
+    const std::string recoveryBackupPath = recoveryPath + ".bak";
+    std::filesystem::copy_file(path, recoveryBackupPath,
+        std::filesystem::copy_options::overwrite_existing);
+    {
+        std::ofstream damagedPrimary(recoveryPath, std::ios::binary | std::ios::trunc);
+        damagedPrimary.write("MF", 2);
+        assert(damagedPrimary.good());
+    }
+    VoxelWorld recovered(9u);
+    Vec3 recoveredPlayer{};
+    std::array<std::uint32_t, 36> recoveredInventory{};
+    assert(recovered.Load(recoveryPath, recoveredPlayer, recoveredInventory));
+    assert(recovered.ChunkCount() == loaded.ChunkCount());
+    assert(recovered.GetBlock(8, height + 1, 8) == BlockId::Dirt);
+    assert(std::abs(recoveredPlayer.x - savedPlayer.x) < 0.001f);
+    assert(recoveredInventory == inventory);
+    std::filesystem::remove(recoveryPath);
+    std::filesystem::remove(recoveryBackupPath);
+
     Inventory slots;
     assert(slots.SelectedItemId() == static_cast<std::uint16_t>(BlockId::Grass));
     assert(slots.Add(static_cast<std::uint16_t>(BlockId::Grass), 2));
