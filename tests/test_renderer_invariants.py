@@ -81,6 +81,14 @@ def test_chunk_mesh_work_is_budgeted_and_nearby_first():
     assert "worldMesh_" not in ENGINE and "transparentWorldMesh_" not in ENGINE
 
 
+def test_cpu_mesh_cache_has_a_hard_mobile_memory_budget_and_nearest_eviction():
+    assert "kMaxCpuMeshCacheBytes = 64u * 1024u * 1024u" in WORLD
+    assert "while (residentBytes > kMaxCpuMeshCacheBytes" in WORLD
+    assert "distance(*it) > distance(*farthest)" in WORLD
+    assert "chunkMeshCache_.erase(farthest)" in WORLD
+    assert "Missing cache entries are rebuilt by the existing bounded mesh queue." in WORLD
+
+
 def test_both_shaders_sample_raw_opengl_atlas_rows_without_double_flip():
     uv = "return vec2(pixel.x / atlasSize.x, pixel.y / atlasSize.y);"
     assert ENGINE.count(uv) == 2
@@ -114,6 +122,7 @@ if __name__ == "__main__":
     test_lod_is_optional_and_never_replaces_voxel_terrain()
     test_terrain_gpu_resources_are_incremental_per_chunk()
     test_frustum_uses_real_mesh_height_bounds()
+    test_cpu_mesh_cache_has_a_hard_mobile_memory_budget_and_nearest_eviction()
     test_chunk_mesh_work_is_budgeted_and_nearby_first()
     test_both_shaders_sample_raw_opengl_atlas_rows_without_double_flip()
     test_gpu_chunk_uploads_are_bounded_and_nearest_first()
