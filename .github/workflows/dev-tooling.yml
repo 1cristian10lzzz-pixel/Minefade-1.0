@@ -34,7 +34,7 @@ jobs:
           go-version: "1.26.4"
       - name: Install Rust quality and analysis tools
         run: |
-          cargo install --locked cargo-nextest cargo-deny cargo-audit cargo-llvm-cov cargo-fuzz cargo-mutants
+          cargo install --locked cargo-nextest cargo-deny cargo-audit cargo-llvm-cov cargo-fuzz cargo-mutants cargo-machete
           go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - name: Record installed tool versions
@@ -45,6 +45,7 @@ jobs:
           cargo llvm-cov --version
           cargo fuzz --version
           cargo mutants --version
+          cargo machete --version
           osv-scanner --version
       - name: Generate dependency lock for audit
         working-directory: rust-core
@@ -55,6 +56,9 @@ jobs:
       - name: Clippy
         working-directory: rust-core
         run: cargo clippy --all-targets -- -D warnings
+      - name: Unused Rust dependency check
+        working-directory: rust-core
+        run: cargo machete
       - name: Rust tests
         working-directory: rust-core
         run: cargo nextest run --all-targets

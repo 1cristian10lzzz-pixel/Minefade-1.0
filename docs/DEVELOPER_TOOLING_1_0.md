@@ -13,6 +13,8 @@ The stable `main` branch is unchanged; integrate this branch through review afte
 | cargo-llvm-cov | Rust code coverage | Installed and run in CI; LCOV uploaded as artifact |
 | cargo-fuzz | libFuzzer integration for Rust | Installed in CI; fuzz targets/runs are a follow-up |
 | cargo-mutants | Rust mutation testing | Installed in CI; expensive mutation campaigns are a follow-up |
+| cargo-machete | Detect unused Cargo dependencies | Installed and run in CI |
+| Dependabot | Automated updates for GitHub Actions, Gradle and Cargo dependencies | `.github/dependabot.yml` |
 | OSV-Scanner | Cross-ecosystem dependency vulnerability scanning | Installed and run in CI |
 | actionlint | GitHub Actions workflow static validation | Installed and run in CI |
 | Clippy | Rust static analysis | Installed and run in CI |
