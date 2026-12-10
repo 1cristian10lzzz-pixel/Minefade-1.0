@@ -25,6 +25,12 @@ struct ModBlockBreakEvent {
     float chance{1.0f};
 };
 
+struct ModBlockPlaceEvent {
+    std::uint16_t itemId{0u};
+    std::uint16_t count{1u};
+    float chance{1.0f};
+};
+
 struct ModRecipeIngredient {
     std::string itemId;
     std::uint16_t count{1u};
@@ -103,6 +109,7 @@ public:
     const std::vector<ModStructureDefinition>& Structures() const noexcept { return structures_; }
     const std::vector<ModEntityDefinition>& Entities() const noexcept { return entities_; }
     const std::vector<ModBlockBreakEvent>* BlockBreakEvents(BlockId block) const noexcept;
+    const std::vector<ModBlockPlaceEvent>* BlockPlaceEvents(BlockId block) const noexcept;
     const std::vector<std::filesystem::path>& PackageRoots() const noexcept { return packageRoots_; }
     const std::vector<ModUiDocument>& UiDocuments() const noexcept { return uiDocuments_; }
     const std::vector<ModBlockDropRule>* DropsForBlock(BlockId block) const noexcept;
@@ -133,6 +140,7 @@ private:
     std::vector<ModStructureDefinition> structures_;
     std::vector<ModEntityDefinition> entities_;
     std::map<std::uint16_t, std::vector<ModBlockBreakEvent>> blockBreakEvents_;
+    std::map<std::uint16_t, std::vector<ModBlockPlaceEvent>> blockPlaceEvents_;
     std::vector<std::filesystem::path> packageRoots_;
     std::vector<ModUiDocument> uiDocuments_;
     std::vector<PendingBlockDrops> pendingBlockDrops_;
