@@ -98,7 +98,7 @@ def test_world_save_flushes_file_and_parent_directory_before_success():
     assert "#include <unistd.h>" in WORLD
     assert "bool SyncPathToDisk" in WORLD
     assert "if (!SyncPathToDisk(temp))" in WORLD
-    assert "if (!SyncPathToDisk(parent, true)) return false;" in WORLD
+    assert "if (!SyncPathToDisk(parentDirectory, true)) return false;" in WORLD
     assert "file.flush();" in WORLD
 
 
