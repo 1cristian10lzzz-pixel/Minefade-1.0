@@ -762,25 +762,151 @@ button:active { background: #a77b48; }
 #inventory-items .inventory-row { width: 9.5%; min-width: 0dp; flex-shrink: 0; height: 42dp; padding: 1dp; }
 #inventory-items .inventory-row .inventory-icon { width: 70%; height: 70%; }
 
+/*
+ * Minefade 1.x mobile HUD: compact controls, clear survival colours and a live minimap.
+ * Kept as final overrides so all existing document IDs and native action bindings remain intact.
+ */
+#topbar { top: 6dp; height: 40dp; align-items: center; }
+#topbar .actions { gap: 4dp; }
+#topbar #stats {
+  min-width: 52dp; padding: 5dp 8dp; border-radius: 8dp;
+  font-size: 9dp; font-weight: bold; text-align: center;
+  color: #fff7e9; background: #403126ee; border: 1dp #d3b17d;
+}
+#topbar button {
+  min-width: 34dp; height: 34dp; padding: 0dp 5dp;
+  border-radius: 8dp; font-size: 8dp; font-weight: bold;
+  color: #fff6e6; background: #765638f0; border: 1dp #d7b27a;
+}
+#topbar #map-open { min-width: 46dp; }
+#topbar #pause { min-width: 36dp; font-size: 11dp; font-weight: bold; }
+#topbar #starter-chest-open { min-width: 42dp; font-size: 7dp; }
+
+/* The 7x7 map remains tied to the live world sample, not a decorative texture. */
+#minimap {
+  top: 48dp; left: 10dp; width: 112dp; padding: 6dp;
+  background: #e9d9bcf5; border: 2dp #9b7449;
+  border-radius: 10dp; box-shadow: 0dp 2dp 5dp #15100a88;
+}
+#minimap-title {
+  margin-bottom: 4dp; color: #4a3624; font-size: 9dp;
+  font-weight: bold; letter-spacing: 1dp;
+}
+#minimap-grid {
+  width: 100dp; height: 100dp; gap: 1dp;
+  background: #b9aa8a; border: 1dp #806344; border-radius: 5dp;
+}
+#minimap-grid .map-tile {
+  width: 13dp; height: 13dp; min-width: 13dp;
+  border-radius: 1dp;
+}
+#minimap-grid .map-player {
+  border: 2dp #fff4b8; border-radius: 50%;
+  background: #f1d65e;
+}
+#minimap-north {
+  top: 3dp; right: 4dp; width: 18dp; height: 18dp;
+  border: 1dp #e9cf9c; background: #614a30;
+  color: #fff5de; font-size: 10dp; font-weight: bold;
+  border-radius: 9dp;
+}
+#minimap-coords {
+  margin-top: 4dp; color: #4d3927;
+  font-size: 8dp; font-weight: bold;
+}
+
+/* Compact nine-slot bar: each slot has a fixed measured width, never flexes to fill the screen. */
+#quickbar {
+  left: auto; right: auto; bottom: 10dp;
+  display: flex; flex-direction: row; flex-wrap: nowrap;
+  justify-content: flex-start; align-items: center;
+  gap: 3dp; padding: 4dp;
+  background: #241d18bb; border: 1dp #b49469;
+  border-radius: 7dp; box-shadow: 0dp 2dp 5dp #00000066;
+}
+#quickbar .slot {
+  flex: 0 0 auto; min-width: 0dp; max-width: 34dp;
+  height: 36dp; padding: 0dp;
+  display: flex; align-items: center; justify-content: center;
+  background: #30271feF; border: 1dp #a98b62;
+  border-radius: 4dp; color: #fff2d8; font-size: 8dp;
+}
+#quickbar .slot img { width: 24dp; height: 24dp; }
+#quickbar .slot .slot-count { right: 1dp; bottom: 0dp; font-size: 8dp; }
+#quickbar .slot.inventory-cursor,
+#quickbar .slot:focus {
+  background: #65502c; border: 2dp #ffe08a;
+}
+
+/* Survival readout: heart-red health, amber hunger and green XP. */
+#vitals {
+  left: 8dp; right: auto; bottom: 10dp; width: 76dp;
+  margin-left: 0dp; padding: 0dp; gap: 4dp;
+  display: flex; flex-direction: column; align-items: stretch;
+  justify-content: flex-end; background: transparent;
+  border: 0dp transparent; box-shadow: none;
+}
+#vitals .vital-bar { width: 72dp; gap: 3dp; }
+#vitals .vital-symbol { width: 12dp; font-size: 11dp; font-weight: bold; }
+#vitals .heart-on, #vitals-health .vital-symbol { color: #e53935; }
+#vitals .food-on, #vitals-hunger .vital-symbol { color: #c58a2c; }
+#vitals .heart-off { color: #75434a; }
+#vitals .food-off { color: #765b3b; }
+#vitals .vital-track {
+  width: 56dp; height: 8dp; background: #33261e;
+  border: 1dp #9c805f; border-radius: 3dp;
+}
+#vitals .vital-fill { height: 8dp; border-radius: 2dp; }
+#vitals-health-fill { background: #e53935; }
+#vitals-hunger-fill { background: #c58a2c; }
+#vitals-armor { display: flex; flex-direction: row; justify-content: center; gap: 2dp; }
+#vitals-level { width: 72dp; color: #f0cf8c; text-align: center; font-size: 8dp; font-weight: bold; }
+#vitals-xp {
+  width: 72dp; height: 6dp; background: #33291e;
+  border: 1dp #9c805f; border-radius: 4dp;
+}
+#vitals-xp-fill { width: 0%; height: 6dp; background: #43a047; border-radius: 4dp; }
+
+/* Larger touch targets with simple font-safe labels for Android system fonts. */
+#movement-pad { width: 132dp; height: 132dp; }
+#movement-pad .pad-arrow {
+  width: 42dp; height: 42dp; font-size: 16dp; font-weight: bold;
+  color: #fff8ea; background: #765638eF; border: 1dp #ddbd8b;
+  border-radius: 10dp; text-shadow: none;
+}
+#movement-pad #crouch {
+  width: 42dp; height: 42dp; font-size: 12dp; font-weight: bold;
+  color: #fff8ea; background: #5b4833; border: 1dp #ddbd8b;
+}
+#jump {
+  width: 54dp; height: 54dp; font-size: 17dp; font-weight: bold;
+  color: #fff8e9; background: #a8783d; border: 2dp #f0d39a;
+  border-radius: 15dp;
+}
+#attack {
+  width: 48dp; height: 48dp; font-size: 13dp; font-weight: bold;
+  color: #fff4e8; background: #a45e48; border: 2dp #e6b59a;
+}
+
 </style>
 </head>
 <body>
 <div id="topbar">
   <div class="actions">
-    <div id="stats">FPS -- · Chunks --</div>
+    <div id="stats">FPS --</div>
     <button id="starter-chest-open">COFRE</button>
-    <button id="chat">✉</button><button id="map-open">MAPA</button>
-    <button id="inventory">▦</button>
-    <button id="perspective">◉</button>
-    <button id="pause">Ⅱ</button>
+    <button id="chat">CHAT</button><button id="map-open">MAPA</button>
+    <button id="inventory">INV</button>
+    <button id="perspective">3D</button>
+    <button id="pause">II</button>
   </div>
 </div>
 <div id="minimap"><div id="minimap-title">MAPA</div><div id="minimap-grid"></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></div><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><button id="world-map-close">Cerrar mapa</button></div>
 <div id="crosshair"><div id="crosshair-v"></div><div id="crosshair-h"></div><div id="crosshair-center"></div></div>
 <div id="movement-pad">
-  <div id="move-up" class="pad-arrow">↑</div><div id="move-down" class="pad-arrow">↓</div>
-  <div id="move-left" class="pad-arrow">←</div><div id="move-right" class="pad-arrow">→</div>
-  <button id="crouch">▣</button>
+  <div id="move-up" class="pad-arrow">^</div><div id="move-down" class="pad-arrow">v</div>
+  <div id="move-left" class="pad-arrow">L</div><div id="move-right" class="pad-arrow">R</div>
+  <button id="crouch">C</button>
 </div>
 <div id="hint"></div>
 <div id="vitals"><div id="vitals-health" class="vital-bar"><span class="vital-symbol heart-on">♥</span><div class="vital-track"><div id="vitals-health-fill" class="vital-fill"></div></div></div><div id="vitals-hunger" class="vital-bar"><span class="vital-symbol food-on">◆</span><div class="vital-track"><div id="vitals-hunger-fill" class="vital-fill"></div></div></div><div class="vital-group" id="vitals-armor"></div><div id="vitals-level">NV 1</div><div id="vitals-xp"><div id="vitals-xp-fill"></div></div></div>
@@ -789,7 +915,7 @@ button:active { background: #a77b48; }
   <button class="slot" id="slot-3"></button><button class="slot" id="slot-4"></button><button class="slot" id="slot-5"></button>
   <button class="slot" id="slot-6"></button><button class="slot" id="slot-7"></button><button class="slot" id="slot-8"></button>
 </div>
-<button id="jump">↑</button>
+<button id="jump">J</button>
 <div id="target"><div id="target-name"></div><div id="target-progress"><div id="target-progress-fill"></div></div></div>
 <div id="selected-item"></div>
 <div id="pickup"></div>
@@ -1090,6 +1216,7 @@ std::size_t RmlUiRuntime::MemoryOnlyFileInterface::Tell(Rml::FileHandle file) {
 
 void RmlUiRuntime::ActionListener::ProcessEvent(Rml::Event& event) {
     event.StopPropagation();
+    __android_log_print(ANDROID_LOG_INFO, kTag, "HUD click action: %s", action_.c_str());
     if (callback_) callback_(action_);
 }
 
@@ -1590,48 +1717,59 @@ bool RmlUiRuntime::CrouchButtonAt(float x, float y) const {
 bool RmlUiRuntime::Touch(int action, int pointerId, float x, float y) {
     if (!ready_ || context_ == nullptr || usingSafeDocument_) return true;
 
-    // RmlUi's mouse API represents one pointer. Reserve it for the finger that
-    // actually pressed a HUD element; other fingers remain world/camera gestures.
-    // Otherwise a second finger can send MouseUp and release the first finger's
-    // button while the player is trying to move and operate the HUD simultaneously.
+    // RmlUi exposes one virtual mouse. Keep the first finger that pressed a
+    // button as its owner; other fingers remain available for movement/look.
     if (action == 0) {
         if (mousePointerId_ >= 0 && mousePointerId_ != pointerId) {
-            // A second finger landing on another HUD button is UI input, not
-            // a quick world tap (which could place a block on release).
-            Rml::Element* hit = context_->GetElementAtPoint(Rml::Vector2f(
-                static_cast<float>(x), static_cast<float>(y)));
-            return hit == nullptr || hit->Closest("button") == nullptr;
+            const Rml::Vector2f point(static_cast<float>(x), static_cast<float>(y));
+            Rml::Element* secondHit = context_->GetElementAtPoint(point);
+            // Consume another button tap rather than letting it become a world action.
+            return secondHit == nullptr || secondHit->Closest("button") == nullptr;
         }
+
+        const int px = static_cast<int>(x);
+        const int py = static_cast<int>(y);
+        context_->ProcessMouseMove(px, py, 0);
         const Rml::Vector2f point(static_cast<float>(x), static_cast<float>(y));
         Rml::Element* hit = context_->GetElementAtPoint(point);
-        // Only real HUD buttons capture a finger. Decorative panels, bars and
-        // labels never swallow the camera-look pointer while another finger moves.
-        if (hit == nullptr || hit->Closest("button") == nullptr) {
+        Rml::Element* button = hit != nullptr ? hit->Closest("button") : nullptr;
+        if (button == nullptr) {
             mouseCaptured_ = false;
             mousePointerId_ = -1;
             return true;
         }
-        const int px = static_cast<int>(x);
-        const int py = static_cast<int>(y);
-        const bool outside = context_->ProcessMouseMove(px, py, 0);
-        const bool buttonOutside = context_->ProcessMouseButtonDown(0, 0);
-        mouseCaptured_ = !(outside && buttonOutside);
-        mousePointerId_ = mouseCaptured_ ? pointerId : -1;
-        return !mouseCaptured_;
+
+        // A successful hit-test on a button is authoritative. Do not infer
+        // pointer ownership from ProcessMouseMove/Down's "unhandled" return value.
+        context_->ProcessMouseButtonDown(0, 0);
+        mouseCaptured_ = true;
+        mousePointerId_ = pointerId;
+        const Rml::String elementId = button->GetId();
+        __android_log_print(ANDROID_LOG_INFO, kTag,
+            "HUD touch captured: id=%s pointer=%d x=%d y=%d",
+            elementId.c_str(), pointerId, px, py);
+        return false;
     }
 
-    // An unrelated pointer must never move, press or release the virtual mouse.
+    // Only the pointer which pressed the UI button may release the virtual mouse.
     if (mousePointerId_ != pointerId || !mouseCaptured_) return true;
-
     const int px = static_cast<int>(x);
     const int py = static_cast<int>(y);
-    const bool outside = context_->ProcessMouseMove(px, py, 0);
-    if (action == 1 || action == 3) {
-        const bool buttonOutside = context_->ProcessMouseButtonUp(0, 0);
-        const bool consumed = mouseCaptured_ || !outside || !buttonOutside;
+    if (action == 3) {
+        // A cancelled gesture must not synthesize a click.
+        context_->ProcessMouseMove(-2, -2, 0);
+        context_->ProcessMouseButtonUp(0, 0);
         mouseCaptured_ = false;
         mousePointerId_ = -1;
-        return !consumed;
+        return false;
+    }
+
+    context_->ProcessMouseMove(px, py, 0);
+    if (action == 1) {
+        context_->ProcessMouseButtonUp(0, 0);
+        mouseCaptured_ = false;
+        mousePointerId_ = -1;
+        return false;
     }
     return false;
 }
@@ -1690,40 +1828,45 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
         attack->SetProperty("right", leftHanded_ ? "auto" : "24dp");
     }
 
-    // Nine slots stay present at every width. The bar is positioned from the
-    // live surface width (not a fixed negative margin) with safe side margins.
+    // Reserve the bottom-left vital rail, then size all nine hotbar slots explicitly.
     constexpr float kSafeMarginDp = 10.0f;
-    constexpr float kVitalsWidthDp = 72.0f;
+    constexpr float kVitalsRailDp = 76.0f;
     constexpr float kVitalsGapDp = 8.0f;
     constexpr float kGapDp = 3.0f;
-    constexpr float kOuterPaddingDp = 5.0f;
+    constexpr float kOuterPaddingDp = 4.0f;
     constexpr float kBorderDp = 2.0f;
     constexpr float kSlotCount = 9.0f;
     const float surfaceWidthDp = static_cast<float>(width_) / density_;
-    // Reserve a permanent left rail for health, hunger and XP so it never
-    // overlaps the nine-slot quickbar on narrow Android screens.
     const float availableWidthDp = std::max(
-        0.0f, surfaceWidthDp - 2.0f * kSafeMarginDp - kVitalsWidthDp - kVitalsGapDp);
+        0.0f, surfaceWidthDp - 2.0f * kSafeMarginDp - kVitalsRailDp - kVitalsGapDp);
     const float fixedWidthDp = 8.0f * kGapDp + 2.0f * kOuterPaddingDp + 2.0f * kBorderDp;
-    const float slotWidth = std::clamp((availableWidthDp - fixedWidthDp) / kSlotCount,
-                                       16.0f, 42.0f);
+    const float computedSlotWidth = (availableWidthDp - fixedWidthDp) / kSlotCount;
+    const float slotWidth = std::clamp(computedSlotWidth, 16.0f, 34.0f);
     const float barWidth = kSlotCount * slotWidth + fixedWidthDp;
-    const float leftDp = kSafeMarginDp + kVitalsWidthDp + kVitalsGapDp +
+    const float railStartDp = kSafeMarginDp + kVitalsRailDp + kVitalsGapDp;
+    const float centeredLeftDp = railStartDp +
         std::max(0.0f, (availableWidthDp - barWidth) * 0.5f);
+    const float maxLeftDp = std::max(kSafeMarginDp, surfaceWidthDp - kSafeMarginDp - barWidth);
+    const float leftDp = std::min(centeredLeftDp, maxLeftDp);
+
     if (Rml::Element* quickbar = document_->GetElementById("quickbar")) {
         quickbar->SetProperty("left", std::to_string(leftDp) + "dp");
+        quickbar->SetProperty("right", "auto");
+        quickbar->SetProperty("width", std::to_string(barWidth) + "dp");
         quickbar->SetProperty("margin-left", "0dp");
         quickbar->SetProperty("gap", std::to_string(kGapDp) + "dp");
         quickbar->SetProperty("padding", std::to_string(kOuterPaddingDp) + "dp");
     }
     const std::string slotValue = std::to_string(slotWidth) + "dp";
-    const std::string iconValue = std::to_string(std::clamp(slotWidth * 0.78f, 16.0f, 32.0f)) + "dp";
+    const std::string iconValue = std::to_string(std::clamp(slotWidth * 0.76f, 14.0f, 26.0f)) + "dp";
     for (int slot = 0; slot < 9; ++slot) {
         const std::string id = "slot-" + std::to_string(slot);
         if (Rml::Element* element = document_->GetElementById(id)) {
+            element->SetProperty("flex", "0 0 " + slotValue);
             element->SetProperty("width", slotValue);
             element->SetProperty("min-width", slotValue);
-            element->SetProperty("height", "42dp");
+            element->SetProperty("max-width", slotValue);
+            element->SetProperty("height", "36dp");
             if (Rml::Element* icon = element->GetFirstChild()) {
                 icon->SetProperty("width", iconValue);
                 icon->SetProperty("height", iconValue);
@@ -1782,7 +1925,7 @@ void RmlUiRuntime::SetMinimapPosition(int position) {
     const bool bottom = minimapPosition_ >= 2;
     minimap->SetProperty("left", right ? "auto" : "10dp");
     minimap->SetProperty("right", right ? "10dp" : "auto");
-    minimap->SetProperty("top", bottom ? "auto" : "54dp");
+    minimap->SetProperty("top", bottom ? "auto" : "48dp");
     minimap->SetProperty("bottom", bottom ? "58dp" : "auto");
 }
 
