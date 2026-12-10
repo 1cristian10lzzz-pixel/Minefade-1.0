@@ -105,6 +105,7 @@ def test_world_save_flushes_file_and_parent_directory_before_success():
 def test_cpu_mesh_cache_has_a_hard_mobile_memory_budget_and_nearest_eviction():
     assert WORLD.count("kMaxCpuMeshCacheBytes = 64u * 1024u * 1024u") == 2
     assert WORLD.count("while (residentBytes > kMaxCpuMeshCacheBytes") == 2
+    assert WORLD.count("if (radiusInChunks >= 0) {") >= 2
     assert "Apply the same hard CPU geometry budget in the low-memory path." in WORLD
     assert "distance(*it) > distance(*farthest)" in WORLD
     assert "chunkMeshCache_.erase(farthest)" in WORLD
