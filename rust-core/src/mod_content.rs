@@ -276,9 +276,9 @@ mod tests {
     }
     #[test]
     fn validates_safe_block_break_event_actions() {
-        let valid = br#"{"blocks":[{"id":"addon:ore"}],"items":[{"id":"addon:gem"}],"events":[{"id":"addon:ore_drop","event":"block.break","block":"addon:ore","actions":[{"type":"drop_item","item":"addon:gem","count":2,"chance":0.75}]}]}"#;
+        let valid = br#"{"blocks":[{"id":"addon:ore"}],"items":[{"id":"addon:gem"}],"events":[{"id":"addon:ore_drop","event":"block.break","block":"addon:ore","actions":[{"type":"drop_item","item":"addon:gem","count":2,"chance":0.75}]},{"id":"addon:ore_place","event":"block.place","block":"addon:ore","actions":[{"type":"drop_item","item":"addon:gem","count":1,"chance":0.25}]}]}"#;
         let summary = validate_content("addon", valid).unwrap();
-        assert_eq!(summary.events, 1);
+        assert_eq!(summary.events, 2);
         let unsupported = br#"{"blocks":[{"id":"addon:ore"}],"events":[{"id":"addon:script","event":"block.break","block":"addon:ore","actions":[{"type":"run_script","code":"os.execute('bad')"}]}]}"#;
         assert!(validate_content("addon", unsupported).unwrap_err().contains("Acción"));
         let missing = br#"{"blocks":[{"id":"addon:ore"}],"events":[{"id":"addon:bad","event":"block.break","block":"addon:ore","actions":[{"type":"drop_item","item":"addon:missing","count":1}]}]}"#;
