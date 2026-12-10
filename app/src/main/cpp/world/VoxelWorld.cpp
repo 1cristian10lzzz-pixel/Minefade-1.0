@@ -3,6 +3,10 @@
 #include "../mods/ModContentRegistry.h"
 
 #include <algorithm>
+#if defined(__unix__) || defined(__APPLE__)
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 #include <array>
 #include <cmath>
 #include <chrono>
@@ -35,6 +39,21 @@ Vec3 Normalize(const Vec3& v) {
     const float length = std::sqrt(std::max(v.x * v.x + v.y * v.y + v.z * v.z, kEpsilon));
     return {v.x / length, v.y / length, v.z / length};
 }
+#if defined(__unix__) || defined(__APPLE__)
+bool SyncPathToDisk(const std::filesystem::path& path, bool directory = false) noexcept {
+    const int flags = O_RDONLY
+#ifdef O_DIRECTORY
+        | (directory ? O_DIRECTORY : 0)
+#endif
+        ;
+    const int fd = ::open(path.c_str(), flags);
+    if (fd < 0) return false;
+    const bool ok = ::fsync(fd) == 0;
+    ::close(fd);
+    return ok;
+}
+#endif
+
 bool IsLodDecorativeThin(const BlockDefinition& def) noexcept {
     const std::string_view key(def.key);
     // Never cull functional thin blocks such as rails, ladders, torches,
@@ -2017,6 +2036,11 @@ bool VoxelWorld::Save(const std::string& filePath,const Vec3& playerPosition,
             file.write(reinterpret_cast<const char*>(chunk.blocks.data()),static_cast<std::streamsize>(chunk.blocks.size()*sizeof(BlockId)));
         }
         file.flush();if(!file){file.close();std::filesystem::remove(temp);return false;}file.close();
+#if defined(__unix__) || defined(__APPLE__)
+        // flush() only drains C++ buffers; fsync also asks the OS to persist
+        // the completed temporary world before it can replace the last save.
+        if (!SyncPathToDisk(temp)) { std::filesystem::remove(temp); return false; }
+#endif
         std::error_code ec;
         std::filesystem::rename(temp,path,ec);
         if (ec) {
@@ -2045,6 +2069,11 @@ bool VoxelWorld::Save(const std::string& filePath,const Vec3& playerPosition,
                 std::filesystem::remove(backup, cleanupError);
             }
         }
+#if defined(__unix__) || defined(__APPLE__)
+        const std::filesystem::path parent = path.has_parent_path()
+            ? path.parent_path() : std::filesystem::path(".");
+        if (!SyncPathToDisk(parent, true)) return false;
+#endif
         return true;
     } catch(...) { return false; }
 }
