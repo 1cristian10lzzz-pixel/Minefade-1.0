@@ -3241,12 +3241,16 @@ void Engine::HandleUiAction(const std::string& action) {
         }
         ui_.SetPanelVisible("pause-panel", pauseVisible_);
         paused_ = pauseVisible_ || inventoryVisible_;
+        ENGINE_LOGI("HUD pause state: visible=%d paused=%d",
+                    pauseVisible_ ? 1 : 0, paused_ ? 1 : 0);
     } else if (action == "resume") {
         pauseVisible_ = false;
         pauseSettingsVisible_ = false;
         paused_ = inventoryVisible_;
         ui_.SetPanelVisible("pause-panel", false);
         ui_.SetPanelVisible("pause-settings-panel", false);
+        ENGINE_LOGI("HUD pause state: visible=%d paused=%d",
+                    pauseVisible_ ? 1 : 0, paused_ ? 1 : 0);
     } else if (action == "save") {
         if (ReturnCraftingInputs() && SaveWorld()) ui_.SetStatus("Mundo guardado");
         else ui_.SetChatMessage("No se pudo guardar: revisa los ingredientes del taller.");
