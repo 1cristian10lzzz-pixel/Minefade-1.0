@@ -78,7 +78,7 @@ El hash es un marcador y debe reemplazarse por SHA-256 real. files debe indexar 
 
 ## API declarativa de eventos MFMod v1
 
-El paquete puede incluir data/events.json y declarar la capability events. En esta implementación inicial solo existe el evento block.break y la acción drop_item; el motor los ejecuta después de confirmar que el bloque se rompió.
+El paquete puede incluir data/events.json y declarar la capability events. Los eventos implementados son block.break y block.place; ambos admiten la acción drop_item. El motor los ejecuta únicamente después de confirmar la rotura o colocación del bloque.
 
 Ejemplo:
 
@@ -95,7 +95,7 @@ Ejemplo:
 ]
 ```
 
-Límites: 128 reglas por paquete, 8 acciones por regla, cantidad 1–16, probabilidad 0–1, IDs namespaced y referencias locales/vanilla permitidas. No hay ejecución de scripts ni llamadas arbitrarias. loot, progression, fluids, scripting, eventos de entidad y eventos de UI siguen sin runtime y no deben considerarse habilitados solo por aparecer en un manifiesto.
+Límites: 128 reglas por paquete, 8 acciones por regla, cantidad 1–16, probabilidad 0–1, IDs namespaced y referencias locales/vanilla permitidas. block.break y block.place solo admiten drop_item. No hay ejecución de scripts ni llamadas arbitrarias. loot, progression, fluids, scripting, eventos de entidad y eventos de UI siguen sin runtime y no deben considerarse habilitados solo por aparecer en un manifiesto.
 
 ## Presupuestos iniciales
 
