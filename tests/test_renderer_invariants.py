@@ -81,6 +81,18 @@ def test_chunk_mesh_work_is_budgeted_and_nearby_first():
     assert "worldMesh_" not in ENGINE and "transparentWorldMesh_" not in ENGINE
 
 
+def test_mfmod_block_place_events_are_bounded_and_run_after_successful_placement():
+    registry = (CPP / "mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
+    registry_h = (CPP / "mods/ModContentRegistry.h").read_text(encoding="utf-8")
+    assert 'eventName != "block.break" && eventName != "block.place"' in registry
+    assert "blockPlaceEvents_" in registry
+    assert "BlockPlaceEvents(BlockId block)" in registry_h
+    place = ENGINE.index("world_.PlaceRay(ViewPosition(), ViewDirection(), 6.0f,")
+    event = ENGINE.index("BlockPlaceEvents(", place)
+    assert place < event
+    assert "droppedItems_.Spawn({placed.x + 0.5f" in ENGINE
+
+
 def test_world_save_flushes_file_and_parent_directory_before_success():
     assert "#include <fcntl.h>" in WORLD
     assert "#include <unistd.h>" in WORLD
