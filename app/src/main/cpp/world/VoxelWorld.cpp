@@ -1258,7 +1258,7 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
         const int centerChunkX = FloorDiv(centerWorldX, kChunkSize);
         const int centerChunkZ = FloorDiv(centerWorldZ, kChunkSize);
         const auto pruneOutsideRadius = [this, centerChunkX, centerChunkZ, radiusInChunks]() {
-            if (radiusInChunks < 0) return;
+            if (radiusInChunks >= 0) {
             for (auto it = chunkMeshCache_.begin(); it != chunkMeshCache_.end();) {
                 if (std::abs(it->first.first - centerChunkX) > radiusInChunks ||
                     std::abs(it->first.second - centerChunkZ) > radiusInChunks) {
@@ -1274,6 +1274,7 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                 } else {
                     ++it;
                 }
+            }
             }
             // Apply the same hard CPU geometry budget in the low-memory path.
             constexpr std::size_t kMaxCpuMeshCacheBytes = 64u * 1024u * 1024u;
@@ -1844,7 +1845,7 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
 
     // Keep cached geometry bounded to the currently resident render radius.
     const auto pruneCachedMeshes = [&]() {
-        if (radiusInChunks < 0) return;
+        if (radiusInChunks >= 0) {
         for (auto it = chunkMeshCache_.begin(); it != chunkMeshCache_.end();) {
             if (std::abs(it->first.first - centerChunkX) > radiusInChunks ||
                 std::abs(it->first.second - centerChunkZ) > radiusInChunks) {
@@ -1860,6 +1861,7 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
             } else {
                 ++it;
             }
+        }
         }
 
         // Mobile GPUs and CPUs share a tight memory budget. Keep the closest
