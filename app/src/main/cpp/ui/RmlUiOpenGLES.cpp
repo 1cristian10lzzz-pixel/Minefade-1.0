@@ -17,8 +17,7 @@ namespace {
 constexpr const char* kTag = "MinefadeRmlUi";
 #define UI_LOGE(...) __android_log_print(ANDROID_LOG_ERROR, kTag, __VA_ARGS__)
 
-constexpr char kVertexShader[] = R"(
-#version 300 es
+constexpr char kVertexShader[] = R"(#version 300 es
 precision highp float;
 layout(location=0) in vec2 aPosition;
 layout(location=1) in vec4 aColour;
@@ -37,8 +36,7 @@ void main() {
 }
 )";
 
-constexpr char kFragmentShader[] = R"(
-#version 300 es
+constexpr char kFragmentShader[] = R"(#version 300 es
 precision mediump float;
 in vec4 vColour;
 in vec2 vTexCoord;
