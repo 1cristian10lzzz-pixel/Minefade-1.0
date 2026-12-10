@@ -756,8 +756,8 @@ button:active { background: #a77b48; }
 #minimap-north { background: #392c20dd; color: #fff1d8; }
 #minimap-title, #minimap-coords { color: #f0dfc2; }
 #quickbar {
-  left: auto; right: 10dp; width: auto; margin-left: 0dp;
-  gap: 3dp; padding: 0dp; background-color: transparent;
+  left: auto; right: auto; width: auto; margin-left: 0dp;
+  justify-content: flex-start; gap: 3dp; padding: 0dp; background-color: transparent;
   border: 0dp transparent; border-radius: 0dp; box-shadow: none;
 }
 #quickbar .slot {
@@ -1249,7 +1249,7 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
 #topbar { top: 8dp; left: auto; right: 8dp; height: 34dp; }
 #topbar button { width: 32dp; min-width: 32dp; height: 32dp; margin-left: 3dp; padding: 0dp 2dp; font-size: 8dp; }
 #topbar #map-open { width: 38dp; min-width: 38dp; }
-#quickbar { left: auto; right: 10dp; margin-left: 0dp; gap: 3dp; padding: 0dp; background-color: transparent; border: 0dp transparent; }
+#quickbar { left: auto; right: auto; width: auto; margin-left: 0dp; justify-content: flex-start; gap: 3dp; padding: 0dp; background-color: transparent; border: 0dp transparent; }
 #quickbar .slot { width: 34dp; min-width: 34dp; height: 38dp; background: #222b30e8; border-color: #b69a75bb; color: #fff3df; border-radius: 4dp; }
 #minimap { top: 58dp; left: 10dp; width: 92dp; padding: 5dp; background: #211d1add; border: 1dp #c1a77fbb; border-radius: 8dp; }
 #minimap-grid { width: 80dp; height: 80dp; background: #342b22; border: 1dp #c1a77f88; }
@@ -1265,7 +1265,8 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
 .panel { background: #e8d8bd; border-color: #a9875b; color: #382b20; }
 #death-panel { background: #ead0c2; border-color: #b76b55; }
 #selected-item, #pickup { background: #6a5036ef; border-color: #d6b27e; color: #fff4df; }
-.vital-track, #vitals-xp { background: #d4c1a2; border-color: #9f8057; }
+.vital-track, #vitals-xp { background: #171412dd; border-color: #b69a75aa; }
+#vitals-xp-fill { background: #79c943; }
 .pad-arrow { background: #795a39dd; border-color: #d6b27e; color: #fff4e3; }
 #jump { background: #a8783d; border-color: #f2d59a; }
 #attack { background: #a45e48; border-color: #e6b59a; }
