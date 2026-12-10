@@ -90,8 +90,9 @@ pub fn validate_content(mod_id: &str, input: &[u8]) -> Result<RegistrySummary, S
         if let Some(filler) = biome.get("filler") { check_reference(filler, mod_id, &block_ids, "filler")?; }
     }
     for event in &events {
-        if event.get("event").and_then(Value::as_str) != Some("block.break") {
-            return Err("Evento no admitido; solo se permite block.break en esta API.".into());
+        let event_name = event.get("event").and_then(Value::as_str);
+        if !matches!(event_name, Some("block.break") | Some("block.place")) {
+            return Err("Evento no admitido; solo se permiten block.break y block.place en esta API.".into());
         }
         let block = event.get("block").ok_or("Evento sin bloque de activación.")?;
         check_reference(block, mod_id, &block_ids, "event block")?;
