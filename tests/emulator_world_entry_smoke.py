@@ -223,10 +223,13 @@ def pause_button_screen_point():
     # Using PNG dimensions sends the tap outside the GLSurfaceView. Use the
     # actual app-window bounds from the same accessibility hierarchy as the
     # other UI automation helpers instead.
-    root = hierarchy()
-    values = [int(part) for part in re.findall(r"-?\d+", root.attrib.get("bounds", ""))]
+    accessibility_hierarchy = hierarchy()
+    window_node = accessibility_hierarchy.find("node")
+    if window_node is None:
+        raise RuntimeError("Android accessibility hierarchy did not expose the app window.")
+    values = [int(part) for part in re.findall(r"-?\d+", window_node.attrib.get("bounds", ""))]
     if len(values) != 4:
-        raise RuntimeError("Android accessibility root did not expose valid app-window bounds.")
+        raise RuntimeError("Android app-window node did not expose valid bounds.")
     left, top, right, bottom = values
     view_width = right - left
     view_height = bottom - top
