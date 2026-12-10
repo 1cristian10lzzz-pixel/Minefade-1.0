@@ -842,8 +842,12 @@ int main() {
     // the player's last committed world.
     const std::string recoveryPath = path + ".recovery";
     const std::string recoveryBackupPath = recoveryPath + ".bak";
-    std::filesystem::copy_file(path, recoveryBackupPath,
-        std::filesystem::copy_options::overwrite_existing);
+    {
+        std::ofstream recoveryBackup(recoveryBackupPath, std::ios::binary | std::ios::trunc);
+        assert(recoveryBackup.good());
+        recoveryBackup.write(savedBytes.data(), static_cast<std::streamsize>(savedBytes.size()));
+        assert(recoveryBackup.good());
+    }
     {
         std::ofstream damagedPrimary(recoveryPath, std::ios::binary | std::ios::trunc);
         damagedPrimary.write("MF", 2);
