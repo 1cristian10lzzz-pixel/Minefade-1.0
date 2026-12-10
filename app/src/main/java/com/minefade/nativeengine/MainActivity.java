@@ -951,9 +951,9 @@ public final class MainActivity extends Activity {
         LinearLayout healthRow = new LinearLayout(this);
         healthRow.setOrientation(LinearLayout.HORIZONTAL);
         healthRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView heart = statusText("♥", 12, 0xffffc36b, true);
+        TextView heart = statusText("♥", 12, 0xffe53935, true);
         healthRow.addView(heart, new LinearLayout.LayoutParams(dp(14), dp(16)));
-        fallbackHealthBar = fallbackProgressBar(0xffe9a83e);
+        fallbackHealthBar = fallbackProgressBar(0xffe53935);
         healthRow.addView(fallbackHealthBar, new LinearLayout.LayoutParams(dp(56), dp(8)));
         vitals.addView(healthRow, new LinearLayout.LayoutParams(dp(72), dp(12)));
 
@@ -962,7 +962,7 @@ public final class MainActivity extends Activity {
         hungerRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView food = statusText("◆", 11, 0xffffbd62, true);
         hungerRow.addView(food, new LinearLayout.LayoutParams(dp(14), dp(16)));
-        fallbackHungerBar = fallbackProgressBar(0xffc98536);
+        fallbackHungerBar = fallbackProgressBar(0xffbd8128);
         hungerRow.addView(fallbackHungerBar, new LinearLayout.LayoutParams(dp(56), dp(8)));
         LinearLayout.LayoutParams hungerRowParams = new LinearLayout.LayoutParams(dp(72), dp(12));
         hungerRowParams.topMargin = dp(3);
@@ -971,7 +971,7 @@ public final class MainActivity extends Activity {
         LinearLayout statsRow = new LinearLayout(this);
         statsRow.setOrientation(LinearLayout.HORIZONTAL);
         statsRow.setGravity(Gravity.CENTER);
-        fallbackArmorLabel = statusText("⬟0", 8, 0xffe6d4b8, true);
+        fallbackArmorLabel = statusText("A0", 8, 0xffe6d4b8, true);
         statsRow.addView(fallbackArmorLabel, new LinearLayout.LayoutParams(-2, dp(13)));
         fallbackLevelLabel = statusText("NV 1", 8, 0xffffd18a, true);
         LinearLayout.LayoutParams levelParams = new LinearLayout.LayoutParams(-2, dp(13));
@@ -981,7 +981,7 @@ public final class MainActivity extends Activity {
         statsParams.topMargin = dp(2);
         vitals.addView(statsRow, statsParams);
 
-        fallbackXpBar = fallbackProgressBar(0xffffc05c);
+        fallbackXpBar = fallbackProgressBar(0xff43a047);
         LinearLayout.LayoutParams xpParams = new LinearLayout.LayoutParams(dp(72), dp(6));
         xpParams.topMargin = dp(2);
         vitals.addView(fallbackXpBar, xpParams);
@@ -1000,11 +1000,11 @@ public final class MainActivity extends Activity {
         if (leftHanded) padParams.rightMargin = dp(16); else padParams.leftMargin = dp(16);
         padParams.bottomMargin = dp(66);
         overlay.addView(pad, padParams);
-        TextView up = statusButton("↑", false);
-        TextView down = statusButton("↓", false);
-        TextView left = statusButton("←", false);
-        TextView right = statusButton("→", false);
-        TextView crouch = statusButton("▣", true);
+        TextView up = statusButton("^", false);
+        TextView down = statusButton("v", false);
+        TextView left = statusButton("L", false);
+        TextView right = statusButton("R", false);
+        TextView crouch = statusButton("C", true);
         for (TextView button : new TextView[]{up, down, left, right, crouch}) {
             button.setTextSize(19);
             button.setPadding(0, 0, 0, 0);
@@ -1026,7 +1026,7 @@ public final class MainActivity extends Activity {
         left.setContentDescription("Mover a la izquierda"); right.setContentDescription("Mover a la derecha");
         crouch.setContentDescription("Agacharse");
 
-        TextView jump = statusButton("↑", true);
+        TextView jump = statusButton("J", true);
         jump.setTextSize(22);
         jump.setTag(0);
         jump.setClickable(false);
@@ -1044,15 +1044,23 @@ public final class MainActivity extends Activity {
         quickbar.setPadding(0, 0, 0, 0);
         quickbar.setBackgroundColor(Color.TRANSPARENT);
         quickbar.setClickable(false);
-        FrameLayout.LayoutParams quickbarParams = new FrameLayout.LayoutParams(-2, dp(52),
-                Gravity.BOTTOM | Gravity.RIGHT);
-        quickbarParams.rightMargin = dp(8);
-        quickbarParams.bottomMargin = dp(7);
-        overlay.addView(quickbar, quickbarParams);
         final float density = getResources().getDisplayMetrics().density;
         final int screenWidthDp = Math.max(240, Math.round(getResources().getDisplayMetrics().widthPixels / density));
-        final int slotWidthDp = Math.max(12, Math.min(36,
-                (screenWidthDp - 96 - 8 * 3 - 8) / 9));
+        final int quickbarRailStartDp = 94;
+        final int quickbarAvailableDp = Math.max(0, screenWidthDp - quickbarRailStartDp - 16);
+        final int quickbarFixedDp = 8 * 2;
+        final int slotWidthDp = Math.max(16, Math.min(32,
+                (quickbarAvailableDp - quickbarFixedDp) / 9));
+        final int quickbarWidthDp = slotWidthDp * 9 + quickbarFixedDp;
+        final int preferredQuickbarLeftDp = quickbarRailStartDp +
+                Math.max(0, (quickbarAvailableDp - quickbarWidthDp) / 2);
+        final int maxQuickbarLeftDp = Math.max(8, screenWidthDp - 8 - quickbarWidthDp);
+        final int quickbarLeftDp = Math.min(preferredQuickbarLeftDp, maxQuickbarLeftDp);
+        FrameLayout.LayoutParams quickbarParams = new FrameLayout.LayoutParams(-2, dp(44),
+                Gravity.BOTTOM | Gravity.LEFT);
+        quickbarParams.leftMargin = dp(quickbarLeftDp);
+        quickbarParams.bottomMargin = dp(8);
+        overlay.addView(quickbar, quickbarParams);
         for (int i = 0; i < 9; ++i) {
             TextView item = statusButton("", false);
             item.setTextSize(7);
@@ -1064,7 +1072,7 @@ public final class MainActivity extends Activity {
             item.setFocusable(false);
             item.setTag(FALLBACK_TAG_QUICKBAR_BASE - i);
             item.setContentDescription("Seleccionar espacio " + (i + 1));
-            LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(dp(slotWidthDp), dp(43));
+            LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(dp(slotWidthDp), dp(36));
             if (i > 0) itemParams.leftMargin = dp(2);
             quickbar.addView(item, itemParams);
             fallbackQuickbarSlots[i] = item;
@@ -1080,14 +1088,14 @@ public final class MainActivity extends Activity {
         topParams.topMargin = dp(8);
         topParams.rightMargin = dp(8);
         overlay.addView(topButtons, topParams);
-        TextView perspective = statusButton("◉", false);
+        TextView perspective = statusButton("3D", false);
         perspective.setTextSize(17);
         perspective.setTag(FALLBACK_TAG_PERSPECTIVE);
         perspective.setClickable(false);
         perspective.setContentDescription("Cambiar perspectiva");
         fallbackPerspectiveView = perspective;
         topButtons.addView(perspective, new LinearLayout.LayoutParams(dp(40), dp(40)));
-        TextView inventory = statusButton("▦", false);
+        TextView inventory = statusButton("INV", false);
         inventory.setTextSize(17);
         inventory.setTag(FALLBACK_TAG_INVENTORY);
         inventory.setClickable(false);
@@ -1096,7 +1104,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams inventoryParams = new LinearLayout.LayoutParams(dp(40), dp(40));
         inventoryParams.leftMargin = dp(6);
         topButtons.addView(inventory, inventoryParams);
-        TextView pause = statusButton("Ⅱ", false);
+        TextView pause = statusButton("II", false);
         pause.setTextSize(17);
         pause.setTag(FALLBACK_TAG_PAUSE);
         pause.setClickable(false);
@@ -1311,7 +1319,7 @@ public final class MainActivity extends Activity {
             if (fallbackHungerBar != null) fallbackHungerBar.setProgress(hunger);
             if (fallbackXpBar != null) fallbackXpBar.setProgress(xp);
             if (fallbackLevelLabel != null) fallbackLevelLabel.setText("NV " + level);
-            if (fallbackArmorLabel != null) fallbackArmorLabel.setText("⬟" + armor);
+            if (fallbackArmorLabel != null) fallbackArmorLabel.setText("A" + armor);
             if (versionTwo) {
                 int fps = Math.max(0, Math.min(1000, Integer.parseInt(values[8])));
                 int mapX = Integer.parseInt(values[9]);
@@ -1401,8 +1409,8 @@ public final class MainActivity extends Activity {
             }
             slot.setContentDescription("Espacio " + (i + 1) + ": " +
                     ("0".equals(amount) ? "vacío" : label + ", " + amount));
-            int stroke = i == selected ? 0xffffc66e : 0x88b69a75;
-            int[] colors = i == selected ? new int[]{0xff654725, 0xff48321d}
+            int stroke = i == selected ? 0xffffdf8a : 0x88b69a75;
+            int[] colors = i == selected ? new int[]{0xff73552e, 0xff4d3821}
                     : new int[]{0xff49372a, 0xff30251e};
             GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors);
             bg.setCornerRadius(dp(6));
