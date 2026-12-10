@@ -2365,6 +2365,28 @@ void Engine::Touch(int action, int pointerId, float x, float y) {
                 firstPersonActionKind_ = 2; // PLACE: only after a successful world edit.
                 if (gameMode_ != 1) inventory_.ConsumeSelected();
                 if (progressionBlocksPlaced_ < 10000000u) ++progressionBlocksPlaced_;
+                // MFMod v1 block.place actions are data-only and execute only
+                // after PlaceRay has committed the block to the authoritative world.
+                if (const auto* events = ModContentRegistry::Instance().BlockPlaceEvents(
+                        static_cast<BlockId>(selected))) {
+                    for (std::size_t index = 0; index < events->size(); ++index) {
+                        const ModBlockPlaceEvent& event = (*events)[index];
+                        std::uint32_t roll =
+                            static_cast<std::uint32_t>(static_cast<std::int32_t>(placed.x)) * 0x45d9f3bu ^
+                            static_cast<std::uint32_t>(static_cast<std::int32_t>(placed.y)) * 0x119de1f3u ^
+                            static_cast<std::uint32_t>(static_cast<std::int32_t>(placed.z)) * 0x27d4eb2du ^
+                            progressionBlocksPlaced_ ^
+                            static_cast<std::uint32_t>(index + 1u) * 0x9e3779b9u;
+                        roll ^= roll >> 16u; roll *= 0x7feb352du;
+                        roll ^= roll >> 15u; roll *= 0x846ca68bu;
+                        roll ^= roll >> 16u;
+                        const float chance = (static_cast<float>(roll) + 0.5f) / 4294967296.0f;
+                        if (chance < event.chance && event.itemId != 0u && event.count > 0u) {
+                            droppedItems_.Spawn({placed.x + 0.5f, placed.y + 0.55f, placed.z + 0.5f},
+                                                event.itemId, event.count);
+                        }
+                    }
+                }
                 if (gameMode_ != 1) AddProgressionXp(1u);
                 RefreshInventoryUi();
                 soundEvents_.fetch_or(2u, std::memory_order_release);
