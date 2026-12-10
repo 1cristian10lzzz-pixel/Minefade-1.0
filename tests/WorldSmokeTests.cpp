@@ -850,12 +850,12 @@ int main() {
         assert(damagedPrimary.good());
     }
     VoxelWorld recovered(9u);
-    Vec3 recoveredPlayer{};
+    Vec3 recoveredPosition{};
     std::array<std::uint32_t, 36> recoveredInventory{};
-    assert(recovered.Load(recoveryPath, recoveredPlayer, recoveredInventory));
+    assert(recovered.Load(recoveryPath, recoveredPosition, recoveredInventory));
     assert(recovered.ChunkCount() == loaded.ChunkCount());
     assert(recovered.GetBlock(8, height + 1, 8) == BlockId::Dirt);
-    assert(std::abs(recoveredPlayer.x - savedPlayer.x) < 0.001f);
+    assert(std::abs(recoveredPosition.x - savedPlayer.x) < 0.001f);
     assert(recoveredInventory == inventory);
     std::filesystem::remove(recoveryPath);
     std::filesystem::remove(recoveryBackupPath);
