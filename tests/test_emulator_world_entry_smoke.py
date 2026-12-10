@@ -2,6 +2,7 @@
 """Regression tests for the real clickable target and world-ready signal."""
 from pathlib import Path
 import sys
+import struct
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,10 +44,11 @@ def test_accessibility_hierarchy_exposes_world_ready_and_error_states():
     assert "Full world shader compiled and linked" in SMOKE
     assert "Fallback GLES world shader" not in SMOKE
 
+
 def test_pause_button_screen_point_uses_android_app_window_bounds(monkeypatch):
     # The framebuffer can be 1920px wide while Android exposes a 1794-unit
     # app window. ADB taps must use the latter coordinate space.
-    png = b"\\x89PNG\\r\\n\\x1a\\n" + b"\\x00" * 8 + __import__("struct").pack(">II", 1920, 1080)
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 8 + struct.pack(">II", 1920, 1080)
 
     class Screenshot:
         stdout = png
