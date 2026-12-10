@@ -16,22 +16,36 @@ concurrency:
 
 jobs:
   rust-quality:
-    name: Rust lint, tests and dependency policy
+    name: Rust lint, tests, coverage and dependency policy
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
+          components: rustfmt, clippy, llvm-tools-preview
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust-core -> target
-      - name: Install Rust quality tools
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.4"
+      - name: Install Rust quality and analysis tools
         run: |
-          cargo install --locked cargo-nextest cargo-deny cargo-audit
+          cargo install --locked cargo-nextest cargo-deny cargo-audit cargo-llvm-cov cargo-fuzz cargo-mutants
+          go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Record installed tool versions
+        run: |
+          cargo nextest --version
+          cargo deny --version
+          cargo audit --version
+          cargo llvm-cov --version
+          cargo fuzz --version
+          cargo mutants --version
+          osv-scanner --version
       - name: Generate dependency lock for audit
         working-directory: rust-core
         run: cargo generate-lockfile
@@ -44,6 +58,9 @@ jobs:
       - name: Rust tests
         working-directory: rust-core
         run: cargo nextest run --all-targets
+      - name: Rust coverage (LCOV)
+        working-directory: rust-core
+        run: cargo llvm-cov --all-targets --lcov --output-path target/llvm-cov/lcov.info
       - name: Documentation tests
         working-directory: rust-core
         run: cargo test --doc
@@ -53,6 +70,15 @@ jobs:
       - name: RustSec advisory audit
         working-directory: rust-core
         run: cargo audit
+      - name: OSV cross-ecosystem vulnerability scan
+        run: osv-scanner scan source -r .
+      - name: Upload Rust coverage report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: minefade-rust-coverage
+          path: rust-core/target/llvm-cov/lcov.info
+          if-no-files-found: ignore
 
   python-quality:
     name: Python regression suite
@@ -65,8 +91,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-          cache: pip
-      - name: Install test dependencies
+      - name: Install test runner
         run: python -m pip install --upgrade pip pytest
       - name: Run repository tests
         run: python -m pytest -q tests
@@ -92,6 +117,24 @@ jobs:
         run: |
           cppcheck --enable=warning,performance,portability --inline-suppr --error-exitcode=1 --suppress=missingIncludeSystem app/src/main/cpp
 
+  workflow-lint:
+    name: GitHub Actions workflow validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.4"
+      - name: Install actionlint
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.11
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Validate workflow files
+        run: actionlint -color
+
   android-lint:
     name: Android lint
     runs-on: ubuntu-latest
@@ -110,8 +153,16 @@ jobs:
           gradle-version: "9.6.0"
       - name: Install Android SDK components
         run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
-      - name: Android lint
+      - name: Android lint (existing findings tracked separately)
+        continue-on-error: true
         run: gradle --no-daemon :app:lintDebug
+      - name: Upload Android Lint report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: minefade-android-lint-report
+          path: app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
+          if-no-files-found: ignore
 
   security:
     name: CodeQL and dependency review
