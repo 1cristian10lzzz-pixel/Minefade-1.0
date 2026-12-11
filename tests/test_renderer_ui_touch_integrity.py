@@ -144,7 +144,9 @@ def test_secondary_pointer_over_hud_button_is_consumed_not_sent_to_world():
     branch = RML[owner:normal_press]
     assert "context_->GetElementAtPoint" in branch
     assert 'hit->Closest("button")' in branch
-    assert "return secondHit == nullptr || secondHit->Closest(\"button\") == nullptr;" in branch
+    assert 'Rml::Element* secondControl = secondHit != nullptr ? secondHit->Closest("button") : nullptr;' in branch
+    assert 'secondControl = secondHit->Closest("#minimap");' in branch
+    assert "return secondControl == nullptr;" in branch
     # The handler returns false for HUD buttons (consumed) and true only\n    # for non-UI touches; it must not synthesize a normal mouse-down here.\n    assert "context_->ProcessMouseButtonDown" not in branch
 
 
@@ -175,7 +177,7 @@ def test_hotbar_resizes_and_left_handed_positions_update_live():
     assert "constexpr float kSafeMarginDp = 10.0f" in RML
     assert "constexpr float kSlotCount = 9.0f" in RML
     assert "margin-left: -150dp" not in RML
-    assert "flex: 0 0 auto; min-width: 0dp; max-width: 34dp" in RML
+    assert "flex: 0 0 auto; min-width: 0dp; max-width: 30dp" in RML
     assert "#selected-item" in RML
     assert 'SetProperty("flex", "0 0 " + slotValue)' in RML
     assert 'SetProperty("min-width", slotValue)' in RML
