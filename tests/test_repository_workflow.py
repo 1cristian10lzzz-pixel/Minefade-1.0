@@ -42,11 +42,11 @@ def test_release_uses_persistent_signing_key_and_production_apk():
 
 
 def test_android_version_and_release_documentation_match():
-    assert "versionCode = 53" in GRADLE
+    assert "versionCode = 54" in GRADLE
     assert 'versionName = "1.1.5"' in GRADLE
     assert "versionCode = 53" in BUILD_DOC
     assert "versionName = 1.1.5" in BUILD_DOC
-    assert "versionCode='53'" in WORKFLOW
+    assert "versionCode='54'" in WORKFLOW
     assert "versionName='1.1.5'" in WORKFLOW
 
 
