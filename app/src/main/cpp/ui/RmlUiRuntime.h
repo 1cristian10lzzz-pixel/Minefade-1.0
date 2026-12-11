@@ -161,7 +161,7 @@ private:
     bool ready_{false};
     bool mapExpanded_{false};
     bool minimapVisible_{true};
-    int minimapPosition_{0};
+    int minimapPosition_{1};
     bool usingSafeDocument_{false};
     bool rmlInitialised_{false};
     bool mouseCaptured_{false};
