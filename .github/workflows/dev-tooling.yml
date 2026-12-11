@@ -208,9 +208,9 @@ jobs:
       - name: Prepare Miri sysroot
         working-directory: rust-core
         run: cargo miri setup
-      - name: Run Rust tests under Miri
+      - name: Run Rust tests under Miri (skip filesystem integration tests unsupported by Miri isolation)
         working-directory: rust-core
-        run: cargo miri test
+        run: cargo miri test -- --skip mod_package::install_tests
 
   security:
     name: CodeQL and dependency review
