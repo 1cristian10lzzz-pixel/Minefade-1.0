@@ -196,7 +196,7 @@ jobs:
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee dist/signature-verification.txt
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$APK" > dist/apk-badging.txt
           grep -q "package: name='com.minefade.nativeengine'" dist/apk-badging.txt
-          grep -q "versionCode='53'" dist/apk-badging.txt
+          grep -q "versionCode='54'" dist/apk-badging.txt
           grep -q "versionName='1.1.5'" dist/apk-badging.txt
           if [[ "$BUILD_KIND" == "release" ]] && grep -q "application-debuggable" dist/apk-badging.txt; then
             echo "::error::Release APK is marked debuggable."
@@ -347,7 +347,7 @@ jobs:
             Minefade 1.1.5 — terreno V2 versionado, carga diferida de chunks, memoria GPU limitada y shader GLES validado.
 
             Application ID: com.minefade.nativeengine
-            versionCode: 53
+            versionCode: 54
             versionName: 1.1.5
             ABI: arm64-v8a + armeabi-v7a
             Nuevas mejoras: terreno V2 versionado, lectura diferida de MFVOX, presupuestos de memoria CPU/GPU, niebla adaptativa y brillos de agua/emisión de lava.
