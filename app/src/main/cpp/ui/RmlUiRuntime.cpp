@@ -1892,6 +1892,11 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
     if (Rml::Element* jump = document_->GetElementById("jump")) {
         jump->SetProperty("left", leftHanded_ ? "22dp" : "auto");
         jump->SetProperty("right", leftHanded_ ? "auto" : "22dp");
+        jump->SetProperty("width", "48dp");
+        jump->SetProperty("height", "48dp");
+        jump->SetProperty("border-radius", "14dp");
+        jump->SetProperty("z-index", "8");
+        jump->SetProperty("pointer-events", "auto");
     }
     if (Rml::Element* attack = document_->GetElementById("attack")) {
         attack->SetProperty("left", leftHanded_ ? "24dp" : "auto");
@@ -1919,13 +1924,39 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
     const float maxLeftDp = std::max(kSafeMarginDp, surfaceWidthDp - kSafeMarginDp - barWidth);
     const float leftDp = std::min(centeredLeftDp, maxLeftDp);
 
+    if (Rml::Element* topbar = document_->GetElementById("topbar"))
+        topbar->SetProperty("pointer-events", "auto");
+    const char* tappableControls[] = {
+        "chat", "map-open", "inventory", "perspective", "pause", "jump",
+        "world-map-close", "inventory-close", "resume", "save-exit"
+    };
+    for (const char* id : tappableControls) {
+        if (Rml::Element* control = document_->GetElementById(id))
+            control->SetProperty("pointer-events", "auto");
+    }
     if (Rml::Element* quickbar = document_->GetElementById("quickbar")) {
+        // The nine slots float individually; the parent must stay fully transparent.
+        quickbar->SetProperty("background", "transparent");
+        quickbar->SetProperty("background-color", "transparent");
+        quickbar->SetProperty("background-image", "none");
+        quickbar->SetProperty("border", "0dp transparent");
+        quickbar->SetProperty("border-radius", "0dp");
+        quickbar->SetProperty("box-shadow", "none");
         quickbar->SetProperty("left", std::to_string(leftDp) + "dp");
         quickbar->SetProperty("right", "auto");
         quickbar->SetProperty("width", std::to_string(barWidth) + "dp");
         quickbar->SetProperty("margin-left", "0dp");
         quickbar->SetProperty("gap", std::to_string(kGapDp) + "dp");
         quickbar->SetProperty("padding", std::to_string(kOuterPaddingDp) + "dp");
+    }
+    if (Rml::Element* minimap = document_->GetElementById("minimap")) {
+        minimap->SetProperty("background", "#211d1aee");
+        minimap->SetProperty("background-color", "#211d1aee");
+        minimap->SetProperty("border", "1dp #c1a77fbb");
+    }
+    if (Rml::Element* minimapGrid = document_->GetElementById("minimap-grid")) {
+        minimapGrid->SetProperty("background", "#342b22");
+        minimapGrid->SetProperty("background-color", "#342b22");
     }
     const std::string slotValue = std::to_string(slotWidth) + "dp";
     const std::string iconValue = std::to_string(std::clamp(slotWidth * 0.76f, 14.0f, 26.0f)) + "dp";
