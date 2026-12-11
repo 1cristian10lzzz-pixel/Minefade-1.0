@@ -24,6 +24,8 @@ import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.LinkedHashMap;
+import java.util.Iterator;
 import java.util.UUID;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -44,6 +46,7 @@ public final class LanMultiplayerService implements Closeable {
     private static final String SERVICE_TYPE = "_minefade._tcp.";
     private static final int PROTOCOL_VERSION = 4;
     private static final int MAX_PLAYERS = 8;
+    private static final int MAX_HOST_BLOCK_JOURNAL = 16384;
     private static final long STATE_INTERVAL_NS = 50_000_000L;
     private static final long INTERPOLATION_DELAY_NS = 110_000_000L;
 
@@ -194,6 +197,14 @@ public final class LanMultiplayerService implements Closeable {
             writer.flush();
         }
 
+        synchronized void sendBatch(List<String> messages) throws IOException {
+            for (String message : messages) {
+                writer.write(message);
+                writer.newLine();
+            }
+            writer.flush();
+        }
+
         void close() {
             try { socket.close(); } catch (IOException ignored) { }
         }
@@ -209,6 +220,9 @@ public final class LanMultiplayerService implements Closeable {
     private final Map<Integer, RemotePlayer> remotePlayers = new ConcurrentHashMap<>();
     private final Map<Integer, String> playerNames = new ConcurrentHashMap<>();
     private final ConcurrentLinkedQueue<int[]> inboundBlockEdits = new ConcurrentLinkedQueue<>();
+    private final Object hostBlockJournalLock = new Object();
+    // Latest change per cell, retained for clients that reconnect during this host session.
+    private final LinkedHashMap<String, int[]> hostBlockJournal = new LinkedHashMap<>();
     private final AtomicInteger nextPlayerId = new AtomicInteger(1);
     private final AtomicInteger discoveryGeneration = new AtomicInteger();
     private final Object clientWriteLock = new Object();
@@ -549,6 +563,35 @@ public final class LanMultiplayerService implements Closeable {
         });
     }
 
+    private static String blockEditKey(int[] edit) {
+        return edit[0] + ":" + edit[1] + ":" + edit[2];
+    }
+
+    private static String encodeBlockEdit(int[] edit) {
+        return "BLOCK|" + edit[0] + "|" + edit[1] + "|" + edit[2] + "|" + edit[3];
+    }
+
+    private void recordHostBlockEdit(int[] edit) {
+        if (edit == null || edit.length < 4) return;
+        synchronized (hostBlockJournalLock) {
+            hostBlockJournal.put(blockEditKey(edit), new int[]{edit[0], edit[1], edit[2], edit[3]});
+            while (hostBlockJournal.size() > MAX_HOST_BLOCK_JOURNAL) {
+                Iterator<Map.Entry<String, int[]>> iterator = hostBlockJournal.entrySet().iterator();
+                if (!iterator.hasNext()) break;
+                iterator.next();
+                iterator.remove();
+            }
+        }
+    }
+
+    private void sendHostBlockSnapshot(Peer peer) throws IOException {
+        List<String> snapshot = new ArrayList<>();
+        synchronized (hostBlockJournalLock) {
+            for (int[] edit : hostBlockJournal.values()) snapshot.add(encodeBlockEdit(edit));
+        }
+        if (!snapshot.isEmpty()) peer.sendBatch(snapshot);
+    }
+
     private void acceptLoop(ServerSocket server) {
         while (!closed && hosting && !server.isClosed()) {
             try {
@@ -608,6 +651,8 @@ public final class LanMultiplayerService implements Closeable {
                 if (entry.getKey() != 0 && entry.getKey() != id)
                     peer.send("PLAYER|" + entry.getKey() + "|" + entry.getValue());
             }
+            // Replay retained edits before this peer starts receiving live deltas.
+            sendHostBlockSnapshot(peer);
             broadcast("PLAYER|" + id + "|" + name, peer);
             postStatus("Jugador conectado: " + name + " · " + peers.size() + " conectado(s)");
 
@@ -639,6 +684,7 @@ public final class LanMultiplayerService implements Closeable {
                             peer.send("BLOCK_DENIED");
                             continue;
                         }
+                        recordHostBlockEdit(edit);
                         inboundBlockEdits.offer(edit);
                         broadcast(line, peer);
                     }
@@ -784,6 +830,7 @@ public final class LanMultiplayerService implements Closeable {
             String line = "BLOCK|" + edits[i] + "|" + edits[i + 1] + "|"
                     + edits[i + 2] + "|" + edits[i + 3];
             if (hosting) {
+                recordHostBlockEdit(new int[]{edits[i], edits[i + 1], edits[i + 2], edits[i + 3]});
                 broadcast(line, null);
             } else {
                 synchronized (clientWriteLock) {
@@ -953,6 +1000,7 @@ public final class LanMultiplayerService implements Closeable {
         playerNames.clear();
         remotePlayers.clear();
         inboundBlockEdits.clear();
+        synchronized (hostBlockJournalLock) { hostBlockJournal.clear(); }
         releaseMulticastLock();
     }
 
