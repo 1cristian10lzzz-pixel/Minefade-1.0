@@ -1,0 +1,246 @@
+name: Minefade 1.0 developer tooling
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "chore/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: minefade-dev-tooling-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust-quality:
+    name: Rust lint, tests, coverage and dependency policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy, llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-core -> target
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27.3"
+      - name: Install Rust quality and analysis tools
+        run: |
+          cargo install --locked cargo-nextest cargo-deny cargo-audit cargo-llvm-cov cargo-fuzz cargo-mutants cargo-machete cargo-flamegraph cargo-bloat cargo-semver-checks samply
+          go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Record installed tool versions
+        run: |
+          cargo nextest --version
+          cargo deny --version
+          cargo audit --version
+          cargo llvm-cov --version
+          cargo fuzz --version
+          cargo mutants --version
+          cargo machete --version
+          cargo flamegraph --version
+          cargo bloat --version
+          cargo semver-checks --version
+          samply --version
+          osv-scanner --version
+      - name: Generate dependency lock for audit
+        working-directory: rust-core
+        run: cargo generate-lockfile
+      - name: Format
+        working-directory: rust-core
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        working-directory: rust-core
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Unused Rust dependency check
+        working-directory: rust-core
+        run: cargo machete
+      - name: Rust tests
+        working-directory: rust-core
+        run: cargo nextest run --all-targets
+      - name: Rust coverage (LCOV)
+        working-directory: rust-core
+        run: cargo llvm-cov --all-targets --lcov --output-path target/llvm-cov/lcov.info
+      - name: Documentation tests
+        working-directory: rust-core
+        run: cargo test --doc
+      - name: Dependency policy
+        working-directory: rust-core
+        run: cargo deny check
+      - name: RustSec advisory audit
+        working-directory: rust-core
+        run: cargo audit
+      - name: OSV cross-ecosystem vulnerability scan
+        run: osv-scanner scan source -r .
+      - name: Upload Rust coverage report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: minefade-rust-coverage
+          path: rust-core/target/llvm-cov/lcov.info
+          if-no-files-found: ignore
+
+  python-quality:
+    name: Python regression suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install test runner
+        run: python -m pip install --upgrade pip pytest
+      - name: Generate model fixture used by regression tests
+        run: python tools/mfmodelc.py
+      - name: Run repository tests
+        run: python -m pytest -q tests
+
+  native-tooling:
+    name: Native diagnostics tool availability
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install native analysis tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-format clang-tidy cppcheck apitrace heaptrack
+      - name: Record tool versions
+        run: |
+          clang-format --version
+          clang-tidy --version
+          cppcheck --version
+          apitrace version
+          heaptrack --version
+          curl -fsSL https://get.perfetto.dev/trace_processor -o trace_processor
+          chmod +x trace_processor
+          ./trace_processor --help >/dev/null
+          curl -fsSL https://raw.githubusercontent.com/google/perfetto/main/tools/heap_profile -o heap_profile
+          chmod +x heap_profile
+          ./heap_profile --help >/dev/null
+      - name: C++ static analysis
+        run: |
+          touch cppcheck-report.txt
+          cppcheck --enable=warning,performance,portability --inline-suppr --error-exitcode=0 --suppress=missingIncludeSystem --output-file=cppcheck-report.txt app/src/main/cpp
+      - name: Upload C++ static analysis report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: minefade-cppcheck-report
+          path: cppcheck-report.txt
+          if-no-files-found: ignore
+
+  workflow-lint:
+    name: GitHub Actions workflow validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.4"
+      - name: Install actionlint
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.11
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Validate workflow files
+        run: actionlint -color
+
+  android-lint:
+    name: Android lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.6.0"
+      - name: Install Android SDK components
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+      - name: Android lint (existing findings tracked separately)
+        continue-on-error: true
+        run: gradle --no-daemon :app:lintDebug
+      - name: Upload Android Lint report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: minefade-android-lint-report
+          path: app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
+          if-no-files-found: ignore
+
+
+  rust-miri:
+    name: Rust unsafe-code checks with Miri
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-core -> target
+      - name: Prepare Miri sysroot
+        working-directory: rust-core
+        run: cargo miri setup
+      - name: Run Rust tests under Miri (skip filesystem integration tests unsupported by Miri isolation)
+        working-directory: rust-core
+        run: cargo miri test -- --skip mod_package::
+
+  security:
+    name: CodeQL and dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.6.0"
+      - name: Install Android SDK components
+        run: |
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          rustup target add aarch64-linux-android armv7-linux-androideabi
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: cpp, java-kotlin, python
+      - name: Build Android app for CodeQL extraction
+        run: gradle --no-daemon :app:assembleDebug
+      - uses: github/codeql-action/analyze@v4
+      - uses: actions/dependency-review-action@v4

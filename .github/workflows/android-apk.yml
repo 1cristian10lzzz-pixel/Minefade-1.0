@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: minefade-1x-\${{ github.ref }}
+  group: minefade-1x-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -85,18 +85,16 @@ jobs:
         if: startsWith(github.ref, 'refs/heads/release/')
         shell: bash
         env:
-          MINEFADE_RELEASE_KEYSTORE_BASE64: \${{ secrets.MINEFADE_RELEASE_KEYSTORE_BASE64 }}
-          MINEFADE_RELEASE_STORE_PASSWORD: \${{ secrets.MINEFADE_RELEASE_STORE_PASSWORD }}
-          MINEFADE_RELEASE_KEY_ALIAS: \${{ secrets.MINEFADE_RELEASE_KEY_ALIAS }}
-          MINEFADE_RELEASE_KEY_PASSWORD: \${{ secrets.MINEFADE_RELEASE_KEY_PASSWORD }}
+          MINEFADE_RELEASE_KEYSTORE_BASE64: ${{ secrets.MINEFADE_RELEASE_KEYSTORE_BASE64 }}
+          MINEFADE_RELEASE_STORE_PASSWORD: ${{ secrets.MINEFADE_RELEASE_STORE_PASSWORD }}
+          MINEFADE_RELEASE_KEY_ALIAS: ${{ secrets.MINEFADE_RELEASE_KEY_ALIAS }}
+          MINEFADE_RELEASE_KEY_PASSWORD: ${{ secrets.MINEFADE_RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          for secret_name in MINEFADE_RELEASE_KEYSTORE_BASE64 MINEFADE_RELEASE_STORE_PASSWORD MINEFADE_RELEASE_KEY_ALIAS MINEFADE_RELEASE_KEY_PASSWORD; do
-            if [[ -z "\${!secret_name:-}" ]]; then
-              echo "::error::Missing \${secret_name}. Add the persistent production signing secret in Minefade-1.0 > Settings > Secrets and variables > Actions."
-              exit 1
-            fi
-          done
+          if [[ -z "$MINEFADE_RELEASE_KEYSTORE_BASE64" || -z "$MINEFADE_RELEASE_STORE_PASSWORD" || -z "$MINEFADE_RELEASE_KEY_ALIAS" || -z "$MINEFADE_RELEASE_KEY_PASSWORD" ]]; then
+            echo "::error::One or more production signing secrets are missing. Add all four persistent signing secrets in Minefade-1.0 > Settings > Secrets and variables > Actions."
+            exit 1
+          fi
           KEYSTORE="$RUNNER_TEMP/minefade-release.p12"
           printf '%s' "$MINEFADE_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
@@ -114,7 +112,7 @@ jobs:
         run: gradle --no-daemon --stacktrace :app:assembleRelease
 
       - name: Build non-distributable CI validation APK
-        if: \${{ !startsWith(github.ref, 'refs/heads/release/') }}
+        if: ${{ !startsWith(github.ref, 'refs/heads/release/') }}
         run: gradle --no-daemon --stacktrace :app:assembleDebug
 
       - name: Verify package, version and signing certificate
@@ -261,7 +259,7 @@ jobs:
         with:
           name: Minefade 1.0.2
           tag_name: v1.0.2
-          target_commitish: \${{ github.sha }}
+          target_commitish: ${{ github.sha }}
           draft: true
           prerelease: true
           files: |
