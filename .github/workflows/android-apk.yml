@@ -136,7 +136,7 @@ jobs:
           grep -q "package: name='com.minefade.nativeengine'" dist/apk-badging.txt
           grep -q "versionCode='40'" dist/apk-badging.txt
           grep -q "versionName='1.0.2'" dist/apk-badging.txt
-          grep -q "application-label='Minefade 1.0'" dist/apk-badging.txt
+          grep -q "application-label:'Minefade 1.0'" dist/apk-badging.txt
           if [[ "$BUILD_KIND" == "release" ]] && grep -q "application-debuggable" dist/apk-badging.txt; then
             echo "::error::Release APK is marked debuggable."
             exit 1
