@@ -110,6 +110,7 @@ public final class MainActivity extends Activity {
     private static final int FALLBACK_TAG_INVENTORY = -101;
     private static final int FALLBACK_TAG_PAUSE = -102;
     private static final int FALLBACK_TAG_PERSPECTIVE = -103;
+    private static final int FALLBACK_TAG_MINIMAP = -104;
     private static final int FALLBACK_TAG_QUICKBAR_BASE = -200;
 
     private String previousExitDiagnostic;
@@ -909,15 +910,16 @@ public final class MainActivity extends Activity {
         fallbackMinimapLabel.setIncludeFontPadding(false);
         fallbackMinimapLabel.setLineSpacing(0f, 0.9f);
         fallbackMinimapLabel.setPadding(dp(4), dp(3), dp(4), dp(3));
-        fallbackMinimapLabel.setBackgroundColor(0xff342b22);
+        fallbackMinimapLabel.setBackgroundColor(0xff211d1a);
+        fallbackMinimapLabel.setTag(FALLBACK_TAG_MINIMAP);
         fallbackTelemetry.addView(fallbackMinimapLabel, new LinearLayout.LayoutParams(-1, -2));
         fallbackMinimapCoords = statusText("X 0 · Z 0", 7, 0xffffe7bd, true);
         fallbackMinimapCoords.setGravity(Gravity.CENTER);
         fallbackTelemetry.addView(fallbackMinimapCoords, new LinearLayout.LayoutParams(-1, dp(14)));
-        FrameLayout.LayoutParams telemetryParams = new FrameLayout.LayoutParams(dp(100), -2,
-                Gravity.TOP | Gravity.LEFT);
+        FrameLayout.LayoutParams telemetryParams = new FrameLayout.LayoutParams(dp(92), -2,
+                Gravity.TOP | Gravity.RIGHT);
         telemetryParams.topMargin = dp(8);
-        telemetryParams.leftMargin = dp(8);
+        telemetryParams.rightMargin = dp(8);
         overlay.addView(fallbackTelemetry, telemetryParams);
 
         // Centre reticle and targeted-block label are also present when RmlUi is unavailable.
@@ -962,7 +964,7 @@ public final class MainActivity extends Activity {
         hungerRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView food = statusText("◆", 11, 0xffffbd62, true);
         hungerRow.addView(food, new LinearLayout.LayoutParams(dp(14), dp(16)));
-        fallbackHungerBar = fallbackProgressBar(0xffbd8128);
+        fallbackHungerBar = fallbackProgressBar(0xffe0b35c);
         hungerRow.addView(fallbackHungerBar, new LinearLayout.LayoutParams(dp(56), dp(8)));
         LinearLayout.LayoutParams hungerRowParams = new LinearLayout.LayoutParams(dp(72), dp(12));
         hungerRowParams.topMargin = dp(3);
@@ -1083,35 +1085,35 @@ public final class MainActivity extends Activity {
         topButtons.setOrientation(LinearLayout.HORIZONTAL);
         topButtons.setGravity(Gravity.CENTER_VERTICAL);
         topButtons.setClickable(false);
-        FrameLayout.LayoutParams topParams = new FrameLayout.LayoutParams(-2, dp(42),
+        FrameLayout.LayoutParams topParams = new FrameLayout.LayoutParams(-2, dp(36),
                 Gravity.TOP | Gravity.RIGHT);
         topParams.topMargin = dp(8);
         topParams.rightMargin = dp(8);
         overlay.addView(topButtons, topParams);
         TextView perspective = statusButton("3D", false);
-        perspective.setTextSize(17);
+        perspective.setTextSize(11);
         perspective.setTag(FALLBACK_TAG_PERSPECTIVE);
         perspective.setClickable(false);
         perspective.setContentDescription("Cambiar perspectiva");
         fallbackPerspectiveView = perspective;
-        topButtons.addView(perspective, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        topButtons.addView(perspective, new LinearLayout.LayoutParams(dp(32), dp(32)));
         TextView inventory = statusButton("INV", false);
-        inventory.setTextSize(17);
+        inventory.setTextSize(10);
         inventory.setTag(FALLBACK_TAG_INVENTORY);
         inventory.setClickable(false);
         inventory.setContentDescription("Inventario");
         fallbackInventoryView = inventory;
-        LinearLayout.LayoutParams inventoryParams = new LinearLayout.LayoutParams(dp(40), dp(40));
-        inventoryParams.leftMargin = dp(6);
+        LinearLayout.LayoutParams inventoryParams = new LinearLayout.LayoutParams(dp(32), dp(32));
+        inventoryParams.leftMargin = dp(4);
         topButtons.addView(inventory, inventoryParams);
         TextView pause = statusButton("II", false);
-        pause.setTextSize(17);
+        pause.setTextSize(12);
         pause.setTag(FALLBACK_TAG_PAUSE);
         pause.setClickable(false);
         pause.setContentDescription("Pausar");
         fallbackPauseView = pause;
-        LinearLayout.LayoutParams pauseParams = new LinearLayout.LayoutParams(dp(40), dp(40));
-        pauseParams.leftMargin = dp(6);
+        LinearLayout.LayoutParams pauseParams = new LinearLayout.LayoutParams(dp(32), dp(32));
+        pauseParams.leftMargin = dp(4);
         topButtons.addView(pause, pauseParams);
 
         // One parent dispatcher owns the full gesture stream; Android child touch
@@ -1265,7 +1267,8 @@ public final class MainActivity extends Activity {
 
     private void performFallbackClick(int tag) {
         if (surfaceView == null || !engineReady) return;
-        if (tag == FALLBACK_TAG_INVENTORY) showFallbackInventoryDialog();
+        if (tag == FALLBACK_TAG_MINIMAP) surfaceView.dispatchFallbackAction(11, true);
+        else if (tag == FALLBACK_TAG_INVENTORY) showFallbackInventoryDialog();
         else if (tag == FALLBACK_TAG_PAUSE) showFallbackPauseDialog();
         else if (tag == FALLBACK_TAG_PERSPECTIVE)
             surfaceView.dispatchFallbackAction(2, true);
