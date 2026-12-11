@@ -31,10 +31,10 @@ jobs:
           workspaces: rust-core -> target
       - uses: actions/setup-go@v6
         with:
-          go-version: "1.26.4"
+          go-version: "1.27.3"
       - name: Install Rust quality and analysis tools
         run: |
-          cargo install --locked cargo-nextest cargo-deny cargo-audit cargo-llvm-cov cargo-fuzz cargo-mutants cargo-machete
+          cargo install --locked cargo-nextest cargo-deny cargo-audit cargo-llvm-cov cargo-fuzz cargo-mutants cargo-machete cargo-flamegraph cargo-bloat cargo-semver-checks samply
           go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - name: Record installed tool versions
@@ -46,6 +46,10 @@ jobs:
           cargo fuzz --version
           cargo mutants --version
           cargo machete --version
+          cargo flamegraph --version
+          cargo bloat --version
+          cargo semver-checks --version
+          samply --version
           osv-scanner --version
       - name: Generate dependency lock for audit
         working-directory: rust-core
@@ -113,12 +117,20 @@ jobs:
       - name: Install native analysis tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-format clang-tidy cppcheck
+          sudo apt-get install -y clang-format clang-tidy cppcheck apitrace heaptrack
       - name: Record tool versions
         run: |
           clang-format --version
           clang-tidy --version
           cppcheck --version
+          apitrace --version
+          heaptrack --version
+          curl -fsSL https://get.perfetto.dev/trace_processor -o trace_processor
+          chmod +x trace_processor
+          ./trace_processor --help >/dev/null
+          curl -fsSL https://raw.githubusercontent.com/google/perfetto/main/tools/heap_profile -o heap_profile
+          chmod +x heap_profile
+          ./heap_profile --help >/dev/null
       - name: C++ static analysis
         run: |
           cppcheck --enable=warning,performance,portability --inline-suppr --error-exitcode=0 --suppress=missingIncludeSystem --output-file=cppcheck-report.txt app/src/main/cpp
@@ -177,6 +189,28 @@ jobs:
           path: app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
           if-no-files-found: ignore
 
+
+  rust-miri:
+    name: Rust unsafe-code checks with Miri
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-core -> target
+      - name: Prepare Miri sysroot
+        working-directory: rust-core
+        run: cargo miri setup
+      - name: Run Rust tests under Miri
+        working-directory: rust-core
+        run: cargo miri test
+
   security:
     name: CodeQL and dependency review
     if: github.event_name == 'pull_request'
@@ -199,7 +233,9 @@ jobs:
         with:
           gradle-version: "9.6.0"
       - name: Install Android SDK components
-        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+        run: |
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          rustup target add aarch64-linux-android armv7-linux-androideabi
       - uses: github/codeql-action/init@v4
         with:
           languages: cpp, java-kotlin, python
