@@ -37,3 +37,22 @@ def test_local_and_remote_host_edits_both_update_journal_and_stop_clears_it():
     assert "recordHostBlockEdit(edit);" in peer
     assert "recordHostBlockEdit(new int[]{edits[i], edits[i + 1], edits[i + 2], edits[i + 3]});" in publish
     assert "hostBlockJournal.clear()" in stop
+
+
+def test_peer_departure_removes_avatar_from_client_snapshot():
+    client = method_body("private void handleClientMessage(String line)", "private void broadcast(")
+    assert 'line.startsWith("LEAVE|")' in client
+    leave = client[client.index('line.startsWith("LEAVE|")'):]
+    assert "remotePlayers.remove(id);" in leave
+    assert "playerNames.remove(id);" in leave
+    snapshot = method_body("public float[] getRemotePlayerSnapshot()", "public int[] drainRemoteBlockEdits()")
+    assert "new ArrayList<>(remotePlayers.values())" in snapshot
+    cleanup = method_body("private void handlePeer(Socket socket)", "private void handleClientMessage(")
+    assert "remotePlayers.remove(id);" in cleanup
+    assert 'broadcast("LEAVE|" + id, null);' in cleanup
+
+
+def test_new_host_session_does_not_replay_a_previous_world_journal():
+    stop = method_body("private void stopSession()", "private void clearRemotePlayers()")
+    assert "hostBlockJournal.clear()" in stop
+    assert "inboundBlockEdits.clear()" in stop
