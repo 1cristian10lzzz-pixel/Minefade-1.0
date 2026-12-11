@@ -8,7 +8,7 @@ def test_full_hud_uses_compact_transparent_map_and_hotbar():
     assert "background: #211d1add; border: 1dp #c1a77fbb; border-radius: 8dp;" in RUNTIME
     assert "left: auto; right: auto; width: auto; margin-left: 0dp;" in RUNTIME
     assert "justify-content: flex-start; gap: 3dp; padding: 0dp; background-color: transparent;" in RUNTIME
-    assert "#quickbar .slot {\n  flex: 0 0 34dp; width: 34dp; min-width: 34dp; height: 38dp;" in RUNTIME
+    assert "#quickbar .slot {\n  flex: 0 0 auto; width: 34dp; min-width: 34dp; height: 38dp;" in RUNTIME
 
 
 def test_top_navigation_buttons_are_compact_and_keep_action_wiring():
