@@ -136,6 +136,7 @@ jobs:
           grep -q "package: name='com.minefade.nativeengine'" dist/apk-badging.txt
           grep -q "versionCode='40'" dist/apk-badging.txt
           grep -q "versionName='1.0.2'" dist/apk-badging.txt
+          grep -q "application-label='Minefade 1.0'" dist/apk-badging.txt
           if [[ "$BUILD_KIND" == "release" ]] && grep -q "application-debuggable" dist/apk-badging.txt; then
             echo "::error::Release APK is marked debuggable."
             exit 1
@@ -163,6 +164,7 @@ jobs:
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
             dist/apk-badging.txt
+            dist/build-type.txt
           if-no-files-found: error
           retention-days: 90
 
