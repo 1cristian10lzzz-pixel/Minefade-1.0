@@ -1001,7 +1001,7 @@ void EntitySystem::Update(const VoxelWorld& world, const Player& player, float d
         const float movedDistance = std::sqrt(movedX*movedX + movedZ*movedZ);
         entity.movementAmount = movedDistance / std::max(dt, 0.001f);
         if (movedDistance > 0.0005f)
-            entity.yaw = std::atan2(movedX, movedZ);
+            entity.yaw = std::atan2(movedZ, movedX);
         const std::uint8_t nextVisualState = entity.behavior == 2 ? 2u
             : (entity.movementAmount > 0.035f ? 1u : 0u);
         if (nextVisualState != previousVisualState) {
