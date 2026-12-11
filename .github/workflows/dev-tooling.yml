@@ -123,7 +123,7 @@ jobs:
           clang-format --version
           clang-tidy --version
           cppcheck --version
-          apitrace --version
+          apitrace version
           heaptrack --version
           curl -fsSL https://get.perfetto.dev/trace_processor -o trace_processor
           chmod +x trace_processor
@@ -133,6 +133,7 @@ jobs:
           ./heap_profile --help >/dev/null
       - name: C++ static analysis
         run: |
+          touch cppcheck-report.txt
           cppcheck --enable=warning,performance,portability --inline-suppr --error-exitcode=0 --suppress=missingIncludeSystem --output-file=cppcheck-report.txt app/src/main/cpp
       - name: Upload C++ static analysis report
         if: always()
