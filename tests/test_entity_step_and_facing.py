@@ -10,8 +10,9 @@ PLAYER_H = (ROOT / "app/src/main/cpp/game/Player.h").read_text(encoding="utf-8")
 def test_entity_mesh_uses_the_heading_calculated_from_its_motion():
     assert "AppendEntityBoxAnimatedFacing" in PLAYER_CPP
     assert "AppendPlayerBoxAnimated(output, anchor, yaw" in PLAYER_CPP
+    assert "kPi * 0.5f - entity.yaw" in PLAYER_CPP
     assert "if (movedDistance > 0.0005f)" in PLAYER_CPP
-    assert "entity.yaw = std::atan2(movedZ, movedX);" in PLAYER_CPP
+    assert "entity.yaw = std::atan2(movedX, movedZ);" in PLAYER_CPP
     legacy = PLAYER_CPP[PLAYER_CPP.index("void EntitySystem::AppendLegacyMesh("):
                         PLAYER_CPP.index("void EnvironmentSystem::SetTimeOfDay(")]
     assert "AppendEntityBoxAnimated(output, entity.position" not in legacy
