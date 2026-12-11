@@ -37,7 +37,7 @@ def test_survival_vitals_use_health_red_hunger_amber_and_xp_green():
     assert "#vitals-xp-fill { width: 0%; height: 6dp; background: #43a047;" in RML
     assert 'statusText("♥", 12, 0xffe53935, true)' in JAVA
     assert "fallbackHealthBar = fallbackProgressBar(0xffe53935);" in JAVA
-    assert "fallbackHungerBar = fallbackProgressBar(0xffbd8128);" in JAVA
+    assert "fallbackHungerBar = fallbackProgressBar(0xffe0b35c);" in JAVA
     assert "fallbackXpBar = fallbackProgressBar(0xff43a047);" in JAVA
 
 
