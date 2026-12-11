@@ -137,6 +137,14 @@ private:
     Rml::ElementDocument* activeModDocument_{nullptr};
     bool modDocumentClosePending_{false};
     ActionCallback callback_;
+    // Core HUD controls use a pointer-owned direct touch route. Dynamic inventory
+    // and recipe controls retain RmlUi's virtual mouse/event dispatch.
+    std::unordered_map<std::string, std::string> touchActionByElementId_;
+    std::vector<std::string> holdActionElementIds_;
+    std::string touchCapturedAction_;
+    std::string touchCapturedElementId_;
+    int touchActionPointerId_{-1};
+    bool directTouchCaptured_{false};
     std::vector<std::unique_ptr<ActionListener>> listeners_;
     std::vector<std::unique_ptr<ActionListener>> holdListeners_;
     std::vector<std::unique_ptr<ActionListener>> inventoryListeners_;
