@@ -111,6 +111,7 @@ public final class MainActivity extends Activity {
     private static final int FALLBACK_TAG_PAUSE = -102;
     private static final int FALLBACK_TAG_PERSPECTIVE = -103;
     private static final int FALLBACK_TAG_MINIMAP = -104;
+    private static final int FALLBACK_TAG_CHAT = -105;
     private static final int FALLBACK_TAG_QUICKBAR_BASE = -200;
 
     private String previousExitDiagnostic;
@@ -818,7 +819,8 @@ public final class MainActivity extends Activity {
                         if (surfaceView != null && !surfaceView.isNativeHudAvailable()) {
                             android.util.Log.e("Minefade", "RmlUi unavailable; installing Android touch fallback: "
                                     + surfaceView.nativeHudDiagnostic());
-                            if (commandButton != null) commandButton.setVisibility(View.VISIBLE);
+                            // The fallback overlay owns the single CHAT entry in its top bar.
+                            if (commandButton != null) commandButton.setVisibility(View.GONE);
                             showFallbackTouchControls();
                             String hudDiagnostic = surfaceView.nativeHudDiagnostic();
                             if (hudDiagnostic == null) hudDiagnostic = "";
@@ -887,6 +889,7 @@ public final class MainActivity extends Activity {
         overlay.setBackgroundColor(Color.TRANSPARENT);
         overlay.setClickable(true);
         overlay.setFocusable(false);
+        if (commandButton != null) commandButton.setVisibility(View.GONE);
 
         // RmlUi safe-document fallback must keep the requested FPS counter and live minimap.
         LinearLayout fallbackTelemetry = new LinearLayout(this);
@@ -918,7 +921,8 @@ public final class MainActivity extends Activity {
         fallbackTelemetry.addView(fallbackMinimapCoords, new LinearLayout.LayoutParams(-1, dp(14)));
         FrameLayout.LayoutParams telemetryParams = new FrameLayout.LayoutParams(dp(92), -2,
                 Gravity.TOP | Gravity.RIGHT);
-        telemetryParams.topMargin = dp(8);
+        // Keep the live minimap below the top action row rather than behind it.
+        telemetryParams.topMargin = dp(48);
         telemetryParams.rightMargin = dp(8);
         overlay.addView(fallbackTelemetry, telemetryParams);
 
@@ -1090,29 +1094,49 @@ public final class MainActivity extends Activity {
         topParams.topMargin = dp(8);
         topParams.rightMargin = dp(8);
         overlay.addView(topButtons, topParams);
-        TextView perspective = statusButton("3D", false);
-        perspective.setTextSize(11);
-        perspective.setTag(FALLBACK_TAG_PERSPECTIVE);
-        perspective.setClickable(false);
-        perspective.setContentDescription("Cambiar perspectiva");
-        fallbackPerspectiveView = perspective;
-        topButtons.addView(perspective, new LinearLayout.LayoutParams(dp(32), dp(32)));
+        TextView chat = statusButton("CHAT", false);
+        chat.setTextSize(8);
+        chat.setTag(FALLBACK_TAG_CHAT);
+        chat.setClickable(false);
+        chat.setContentDescription("Abrir chat y comandos");
+        topButtons.addView(chat, new LinearLayout.LayoutParams(dp(38), dp(32)));
+
+        TextView map = statusButton("MAPA", false);
+        map.setTextSize(8);
+        map.setTag(FALLBACK_TAG_MINIMAP);
+        map.setClickable(false);
+        map.setContentDescription("Abrir mapa del mundo");
+        LinearLayout.LayoutParams mapParams = new LinearLayout.LayoutParams(dp(38), dp(32));
+        mapParams.leftMargin = dp(4);
+        topButtons.addView(map, mapParams);
+
         TextView inventory = statusButton("INV", false);
-        inventory.setTextSize(10);
+        inventory.setTextSize(9);
         inventory.setTag(FALLBACK_TAG_INVENTORY);
         inventory.setClickable(false);
         inventory.setContentDescription("Inventario");
         fallbackInventoryView = inventory;
-        LinearLayout.LayoutParams inventoryParams = new LinearLayout.LayoutParams(dp(32), dp(32));
+        LinearLayout.LayoutParams inventoryParams = new LinearLayout.LayoutParams(dp(34), dp(32));
         inventoryParams.leftMargin = dp(4);
         topButtons.addView(inventory, inventoryParams);
+
+        TextView perspective = statusButton("3D", false);
+        perspective.setTextSize(10);
+        perspective.setTag(FALLBACK_TAG_PERSPECTIVE);
+        perspective.setClickable(false);
+        perspective.setContentDescription("Cambiar perspectiva");
+        fallbackPerspectiveView = perspective;
+        LinearLayout.LayoutParams perspectiveParams = new LinearLayout.LayoutParams(dp(34), dp(32));
+        perspectiveParams.leftMargin = dp(4);
+        topButtons.addView(perspective, perspectiveParams);
+
         TextView pause = statusButton("II", false);
         pause.setTextSize(12);
         pause.setTag(FALLBACK_TAG_PAUSE);
         pause.setClickable(false);
         pause.setContentDescription("Pausar");
         fallbackPauseView = pause;
-        LinearLayout.LayoutParams pauseParams = new LinearLayout.LayoutParams(dp(32), dp(32));
+        LinearLayout.LayoutParams pauseParams = new LinearLayout.LayoutParams(dp(34), dp(32));
         pauseParams.leftMargin = dp(4);
         topButtons.addView(pause, pauseParams);
 
@@ -1268,6 +1292,7 @@ public final class MainActivity extends Activity {
     private void performFallbackClick(int tag) {
         if (surfaceView == null || !engineReady) return;
         if (tag == FALLBACK_TAG_MINIMAP) surfaceView.dispatchFallbackAction(11, true);
+        else if (tag == FALLBACK_TAG_CHAT) showCommandDialog();
         else if (tag == FALLBACK_TAG_INVENTORY) showFallbackInventoryDialog();
         else if (tag == FALLBACK_TAG_PAUSE) showFallbackPauseDialog();
         else if (tag == FALLBACK_TAG_PERSPECTIVE)
