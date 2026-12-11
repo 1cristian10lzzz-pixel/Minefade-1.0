@@ -685,7 +685,13 @@ int main() {
     assert(hasWallFace(wallOpaque, 9.0f, 1.0f, 50.0f, 51.0f, 8.0f, 9.0f));
     assert(!hasWallFace(wallTransparent, 9.0f, -1.0f, 50.0f, 51.0f, 8.0f, 9.0f));
     assert(hasWallFace(wallTransparent, 10.0f, 1.0f, 50.0f, 51.0f, 8.0f, 9.0f));
-    assert(hasWallFace(wallTransparent, 9.0f, 0.0f, 51.0f, 51.0f, 8.0f, 9.0f));
+    const bool waterTopVisible = std::any_of(
+        wallTransparent.begin(), wallTransparent.end(), [](const WorldVertex& vertex) {
+            return std::abs(vertex.y - 51.0f) < 0.001f && vertex.ny > 0.9f &&
+                vertex.r < -0.5f && vertex.x >= 9.0f && vertex.x <= 10.0f &&
+                vertex.z >= 8.0f && vertex.z <= 9.0f;
+        });
+    assert(waterTopVisible);
 
     // Optional LOD uses three distance rings but keeps both separated terrain
     // layers and fluid surfaces in the far chunk. Turning it off restores LOD0.
