@@ -51,3 +51,12 @@ def test_save_and_exit_returns_to_the_in_app_home_screen():
     exit_branch = exit_branch[:exit_branch.index("} catch")]
     assert "showHome();" in exit_branch
     assert "finish();" not in exit_branch
+
+
+def test_minimap_is_tappable_and_hotbar_respects_live_responsive_slot_widths():
+    assert 'AttachAction("minimap", "map-toggle");' in HUD
+    assert 'AttachAction("map-open", "map-toggle");' in HUD
+    assert "flex: 0 0 auto;" in HUD
+    assert 'SetProperty("width", slotValue)' in HUD
+    assert 'SetProperty("min-width", slotValue)' in HUD
+    assert 'element->SetProperty("background-color", selected ? "#f4d79c" : "#222b30e8");' in HUD
