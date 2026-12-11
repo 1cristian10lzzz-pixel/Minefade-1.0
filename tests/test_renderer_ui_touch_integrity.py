@@ -139,15 +139,33 @@ def test_non_owner_pointer_cannot_release_or_move_a_hud_button():
 
 
 def test_secondary_pointer_over_hud_button_is_consumed_not_sent_to_world():
-    owner = RML.index("mousePointerId_ >= 0 && mousePointerId_ != pointerId")
-    normal_press = RML.index("context_->ProcessMouseButtonDown", owner)
-    branch = RML[owner:normal_press]
-    assert "context_->GetElementAtPoint" in branch
-    assert 'hit->Closest("button")' in branch
-    assert 'Rml::Element* secondControl = secondHit != nullptr ? secondHit->Closest("button") : nullptr;' in branch
-    assert 'secondControl = secondHit->Closest("#minimap");' in branch
-    assert "return secondControl == nullptr;" in branch
-    # The handler returns false for HUD buttons (consumed) and true only\n    # for non-UI touches; it must not synthesize a normal mouse-down here.\n    assert "context_->ProcessMouseButtonDown" not in branch
+    start = RML.index("bool RmlUiRuntime::Touch(")
+    end = RML.index("\nvoid RmlUiRuntime::SetVitals(", start)
+    touch = RML[start:end]
+    owner = touch.index("directTouchCaptured_ && touchActionPointerId_ != pointerId")
+    next_control = touch.index("if (mousePointerId_ >= 0 && mousePointerId_ != pointerId)", owner)
+    branch = touch[owner:next_control]
+    assert "findControlAt(x, y)" in touch
+    assert "hasDirectAction(control)" in branch
+    assert "return false;" in branch
+    assert "touchActionPointerId_" in branch
+    assert "directTouchCaptured_" in branch
+    assert "if (directTouchCaptured_ && touchActionPointerId_ == pointerId)" in touch
+    assert "sameControl && callback_" in touch
+    assert "callback_(dispatchedAction);" in touch
+
+
+def test_primary_hud_actions_use_pointer_owned_release_and_preserve_hold_controls():
+    header = (CPP / "ui/RmlUiRuntime.h").read_text(encoding="utf-8")
+    assert "touchActionByElementId_" in header
+    assert "holdActionElementIds_" in header
+    assert "touchCapturedElementId_" in header
+    assert "directTouchCaptured_{false}" in header
+    assert 'touchActionByElementId_[elementId] = action;' in RML
+    assert "holdActionElementIds_.push_back(id);" in RML
+    assert "touchCapturedElementId_.clear();" in RML
+    assert "action == 3 || action == 1" in RML
+    assert "releasedNormally ? findControlAt(x, y) : nullptr" in RML
 
 
 
@@ -298,12 +316,6 @@ def test_first_person_viewmodel_uses_only_confirmed_gameplay_action_events():
     assert "actionLift = 0.07f * envelope" in render
 
 
-if __name__ == "__main__":
-    checks = [value for name, value in globals().items()
-              if name.startswith("test_") and callable(value)]
-    for check in checks:
-        check()
-    print(f"Minefade HUD/touch/GLES regressions passed ({len(checks)} checks).")
 
 
 def test_android_fallback_hud_and_inventory_are_bound_to_real_engine_state():
@@ -371,3 +383,11 @@ def test_inventory_supports_full_slot_move_merge_split_and_drop_actions():
     assert "inventory_.MoveOrMergeSlot(source, slot)" in ENGINE
     assert "inventory_.SplitStack(source, destination)" in ENGINE
     assert "inventory_.RemoveFromSlot(slot, 1u, &itemId)" in ENGINE
+
+
+if __name__ == "__main__":
+    checks = [value for name, value in globals().items()
+              if name.startswith("test_") and callable(value)]
+    for check in checks:
+        check()
+    print(f"Minefade HUD/touch/GLES regressions passed ({len(checks)} checks).")
