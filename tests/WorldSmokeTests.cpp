@@ -658,6 +658,35 @@ int main() {
     assert(farWaterSurfaceVisible);
     assert(sharedWaterFaceMissing);
 
+    // Water must not draw its shared interface through a fully opaque block.
+    // Keep the solid block's visible face, hide only the touching water face,
+    // and retain the exposed water surface and far side.
+    VoxelWorld waterWallWorld(0x57414c4cu);
+    waterWallWorld.GenerateAround(8, 8, 0);
+    for (int y = 48; y <= 52; ++y)
+        for (int z = 7; z <= 9; ++z)
+            for (int x = 7; x <= 10; ++x)
+                assert(waterWallWorld.SetBlock(x, y, z, BlockId::Air));
+    assert(waterWallWorld.SetBlock(8, 50, 8, BlockId::Stone));
+    assert(waterWallWorld.SetBlock(9, 50, 8, BlockId::Water));
+    std::vector<WorldVertex> wallOpaque, wallTransparent;
+    waterWallWorld.BuildMesh(wallOpaque, 8, 8, 0, &wallTransparent);
+    const auto hasWallFace = [](const std::vector<WorldVertex>& mesh,
+                                float xPlane, float normalX,
+                                float minY, float maxY,
+                                float minZ, float maxZ) {
+        return std::any_of(mesh.begin(), mesh.end(), [&](const WorldVertex& vertex) {
+            return std::abs(vertex.x - xPlane) < 0.001f &&
+                vertex.nx * normalX > 0.9f &&
+                vertex.y >= minY - 0.001f && vertex.y <= maxY + 0.001f &&
+                vertex.z >= minZ - 0.001f && vertex.z <= maxZ + 0.001f;
+        });
+    };
+    assert(hasWallFace(wallOpaque, 9.0f, 1.0f, 50.0f, 51.0f, 8.0f, 9.0f));
+    assert(!hasWallFace(wallTransparent, 9.0f, -1.0f, 50.0f, 51.0f, 8.0f, 9.0f));
+    assert(hasWallFace(wallTransparent, 10.0f, 1.0f, 50.0f, 51.0f, 8.0f, 9.0f));
+    assert(hasWallFace(wallTransparent, 9.0f, 0.0f, 51.0f, 51.0f, 8.0f, 9.0f));
+
     // Optional LOD uses three distance rings but keeps both separated terrain
     // layers and fluid surfaces in the far chunk. Turning it off restores LOD0.
     lodWorld.BuildMesh(lodMesh, 8, 8, 4, &farTransparentMesh, &lodRanges,
