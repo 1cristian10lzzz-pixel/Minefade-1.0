@@ -761,7 +761,7 @@ button:active { background: #a77b48; }
   border: 0dp transparent; border-radius: 0dp; box-shadow: none;
 }
 #quickbar .slot {
-  flex: 0 0 34dp; width: 34dp; min-width: 34dp; height: 38dp;
+  flex: 0 0 auto; width: 34dp; min-width: 34dp; height: 38dp;
   background: #222b30e8; border: 1dp #b69a75bb; border-radius: 4dp;
   color: #fff3df;
 }
@@ -1327,6 +1327,7 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
 
     AttachAction("chat", "chat");
     AttachAction("map-open", "map-toggle");
+    AttachAction("minimap", "map-toggle");
     AttachAction("world-map-close", "map-close");
     AttachAction("respawn", "respawn");
     AttachAction("death-exit", "save-exit");
@@ -1813,9 +1814,10 @@ void RmlUiRuntime::SetQuickbarSlot(int slot,const std::string& label,bool select
     const std::string id="slot-"+std::to_string(slot);
     if(Rml::Element* element=document_->GetElementById(id)) {
         element->SetInnerRML(label);
-        element->SetProperty("border", selected ? "2dp #fff0c8" : "1dp #98a8b7bb");
-        element->SetProperty("background-color", selected ? "#596f4bf2" : "#101923e8");
-        element->SetProperty("border-radius", "3dp");
+        element->SetProperty("border", selected ? "2dp #ffc66e" : "1dp #b69a75bb");
+        element->SetProperty("background-color", selected ? "#f4d79c" : "#222b30e8");
+        element->SetProperty("color", selected ? "#493523" : "#fff3df");
+        element->SetProperty("border-radius", "4dp");
     }
 }
 
