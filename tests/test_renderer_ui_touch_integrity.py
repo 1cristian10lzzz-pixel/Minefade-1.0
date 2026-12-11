@@ -171,7 +171,7 @@ def test_hotbar_resizes_and_left_handed_positions_update_live():
     assert "constexpr float kVitalsGapDp = 8.0f" in RML
     assert "surfaceWidthDp - 2.0f * kSafeMarginDp - kVitalsRailDp - kVitalsGapDp" in RML
     assert "railStartDp = kSafeMarginDp + kVitalsRailDp + kVitalsGapDp" in RML
-    assert "std::clamp(computedSlotWidth, 16.0f, 34.0f)" in RML
+    assert "std::clamp(computedSlotWidth, 16.0f, 30.0f)" in RML
     assert "constexpr float kSafeMarginDp = 10.0f" in RML
     assert "constexpr float kSlotCount = 9.0f" in RML
     assert "margin-left: -150dp" not in RML
