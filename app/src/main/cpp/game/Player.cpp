@@ -1001,7 +1001,7 @@ void EntitySystem::Update(const VoxelWorld& world, const Player& player, float d
         const float movedDistance = std::sqrt(movedX*movedX + movedZ*movedZ);
         entity.movementAmount = movedDistance / std::max(dt, 0.001f);
         if (movedDistance > 0.0005f)
-            entity.yaw = std::atan2(movedZ, movedX);
+            entity.yaw = std::atan2(movedX, movedZ);
         const std::uint8_t nextVisualState = entity.behavior == 2 ? 2u
             : (entity.movementAmount > 0.035f ? 1u : 0u);
         if (nextVisualState != previousVisualState) {
@@ -1075,7 +1075,7 @@ void EntitySystem::AppendLegacyMesh(std::vector<WorldVertex>& output,
             const std::array<float, 3> wool{0.91f, 0.88f, 0.78f};
             const std::array<float, 3> face{0.63f, 0.47f, 0.37f};
             const std::array<float, 3> hoof{0.28f, 0.24f, 0.21f};
-            AppendEntityBoxAnimatedFacing(output, entity.position, entity.yaw, {0.0f,0.58f+bob,0.0f},
+            AppendEntityBoxAnimatedFacing(output, entity.position, kPi * 0.5f - entity.yaw, {0.0f,0.58f+bob,0.0f},
                 {0.48f,0.38f,0.64f}, wool, {0.0f,0.58f,0.0f}, {0.0f,0.0f,0.0f});
             AppendEntityBoxAnimatedFacing(output, entity.position, entity.yaw, {0.0f,0.73f+bob,0.64f},
                 {0.24f,0.25f,0.24f}, face, {0.0f,0.74f,0.54f}, {pose.head_pitch,pose.head_yaw,0.0f});
@@ -1086,7 +1086,7 @@ void EntitySystem::AppendLegacyMesh(std::vector<WorldVertex>& output,
                                                pose.rear_left_leg_pitch,pose.rear_right_leg_pitch}};
             for (std::size_t i=0;i<legs.size();++i) {
                 const Vec3& c=legs[i];
-                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,
+                AppendEntityBoxAnimatedFacing(output,entity.position,kPi * 0.5f - entity.yaw,
                     {c.x,c.y+bob,c.z},{0.10f,0.24f,0.11f},hoof,
                     {c.x,0.43f,c.z},{swings[i],0.0f,0.0f});
             }
