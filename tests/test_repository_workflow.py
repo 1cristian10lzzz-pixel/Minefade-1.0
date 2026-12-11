@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = (ROOT / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
 GRADLE = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
 BUILD_DOC = (ROOT / "docs/ANDROID_BUILD_AND_RELEASE.md").read_text(encoding="utf-8")
+APP_NAME = (ROOT / "app/src/main/res/values/strings.xml").read_text(encoding="utf-8")
 
 
 def test_pull_requests_build_and_generated_assets_are_verified():
@@ -44,6 +45,9 @@ def test_android_version_and_release_documentation_match():
     assert "Minefade 1.0.2" in BUILD_DOC
     assert "versionCode: 40" in WORKFLOW
     assert "versionName: 1.0.2" in WORKFLOW
+    assert "<string name=\"app_name\">Minefade 1.0</string>" in APP_NAME
+    assert "application-label" in WORKFLOW and "Minefade 1.0" in WORKFLOW
+    assert "Upload build-verified APK artifact" in WORKFLOW
 
 
 if __name__ == "__main__":
