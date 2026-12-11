@@ -1577,6 +1577,10 @@ void RmlUiRuntime::AttachHoldAction(const char* elementId, const char* beginActi
     if (document_ == nullptr) return;
     Rml::Element* element = document_->GetElementById(elementId);
     if (element == nullptr) return;
+    const std::string id = elementId;
+    if (std::find(holdActionElementIds_.begin(), holdActionElementIds_.end(), id) ==
+            holdActionElementIds_.end())
+        holdActionElementIds_.push_back(id);
     holdListeners_.push_back(std::make_unique<ActionListener>(callback_, beginAction));
     element->AddEventListener("mousedown", holdListeners_.back().get());
     holdListeners_.push_back(std::make_unique<ActionListener>(callback_, endAction));
@@ -1587,6 +1591,7 @@ void RmlUiRuntime::AttachAction(const char* elementId, const char* action) {
     if (document_ == nullptr) return;
     Rml::Element* element = document_->GetElementById(elementId);
     if (element == nullptr) return;
+    touchActionByElementId_[elementId] = action;
     listeners_.push_back(std::make_unique<ActionListener>(callback_, action));
     element->AddEventListener("click", listeners_.back().get());
 }
@@ -1612,6 +1617,12 @@ void RmlUiRuntime::Shutdown() {
     }
     listeners_.clear();
     holdListeners_.clear();
+    touchActionByElementId_.clear();
+    holdActionElementIds_.clear();
+    touchCapturedAction_.clear();
+    touchCapturedElementId_.clear();
+    touchActionPointerId_ = -1;
+    directTouchCaptured_ = false;
     inventoryListeners_.clear();
     inventoryCatalogListeners_.clear();
     craftingFavoriteListeners_.clear();
@@ -1718,52 +1729,104 @@ bool RmlUiRuntime::CrouchButtonAt(float x, float y) const {
 bool RmlUiRuntime::Touch(int action, int pointerId, float x, float y) {
     if (!ready_ || context_ == nullptr || usingSafeDocument_) return true;
 
-    // RmlUi exposes one virtual mouse. Keep the first finger that pressed a
-    // button as its owner; other fingers remain available for movement/look.
-    if (action == 0) {
-        if (mousePointerId_ >= 0 && mousePointerId_ != pointerId) {
-            const Rml::Vector2f point(static_cast<float>(x), static_cast<float>(y));
-            Rml::Element* secondHit = context_->GetElementAtPoint(point);
-            Rml::Element* secondControl = secondHit != nullptr ? secondHit->Closest("button") : nullptr;
-            if (secondControl == nullptr && secondHit != nullptr)
-                secondControl = secondHit->Closest("#minimap");
-            // Consume another control tap rather than turning it into a world action.
-            return secondControl == nullptr;
-        }
+    const auto findControlAt = [this](float touchX, float touchY) -> Rml::Element* {
+        const Rml::Vector2f point(touchX, touchY);
+        Rml::Element* hit = context_->GetElementAtPoint(point);
+        Rml::Element* control = hit != nullptr ? hit->Closest("button") : nullptr;
+        // The minimap is intentionally a div because it contains a live tile grid.
+        if (control == nullptr && hit != nullptr)
+            control = hit->Closest("#minimap");
+        return control;
+    };
+    const auto hasDirectAction = [this](const Rml::Element* element) {
+        if (element == nullptr) return false;
+        const std::string id = element->GetId();
+        return touchActionByElementId_.find(id) != touchActionByElementId_.end() &&
+            std::find(holdActionElementIds_.begin(), holdActionElementIds_.end(), id) ==
+                holdActionElementIds_.end();
+    };
 
+    if (action == 0) {
         const int px = static_cast<int>(x);
         const int py = static_cast<int>(y);
         context_->ProcessMouseMove(px, py, 0);
-        const Rml::Vector2f point(static_cast<float>(x), static_cast<float>(y));
-        Rml::Element* hit = context_->GetElementAtPoint(point);
-        Rml::Element* button = hit != nullptr ? hit->Closest("button") : nullptr;
-        // The minimap is a touch target but stays a non-button container for its live terrain grid.
-        if (button == nullptr && hit != nullptr)
-            button = hit->Closest("#minimap");
-        if (button == nullptr) {
+        Rml::Element* control = findControlAt(x, y);
+
+        // A second finger may continue camera movement or use a dynamic inventory
+        // entry, but it cannot steal or double-fire a core HUD button already held.
+        if (directTouchCaptured_ && touchActionPointerId_ != pointerId &&
+                hasDirectAction(control)) {
+            return false;
+        }
+
+        if (mousePointerId_ >= 0 && mousePointerId_ != pointerId) {
+            // RmlUi has one virtual mouse. Consume another UI tap instead of
+            // turning it into a world action or releasing the first finger.
+            return control == nullptr;
+        }
+
+        if (hasDirectAction(control)) {
+            touchCapturedElementId_ = control->GetId();
+            touchCapturedAction_ = touchActionByElementId_.at(touchCapturedElementId_);
+            touchActionPointerId_ = pointerId;
+            directTouchCaptured_ = true;
+            __android_log_print(ANDROID_LOG_INFO, kTag,
+                "HUD touch captured directly: id=%s action=%s pointer=%d x=%d y=%d",
+                touchCapturedElementId_.c_str(), touchCapturedAction_.c_str(),
+                pointerId, px, py);
+            return false;
+        }
+
+        if (control == nullptr) {
             mouseCaptured_ = false;
             mousePointerId_ = -1;
             return true;
         }
 
-        // A successful hit-test on a button is authoritative. Do not infer
-        // pointer ownership from ProcessMouseMove/Down's "unhandled" return value.
+        // Dynamic controls (inventory rows, recipes and mod documents) keep
+        // RmlUi's normal virtual mouse event path and their existing listeners.
         context_->ProcessMouseButtonDown(0, 0);
         mouseCaptured_ = true;
         mousePointerId_ = pointerId;
-        const Rml::String elementId = button->GetId();
         __android_log_print(ANDROID_LOG_INFO, kTag,
-            "HUD touch captured: id=%s pointer=%d x=%d y=%d",
-            elementId.c_str(), pointerId, px, py);
+            "HUD touch captured by RmlUi: id=%s pointer=%d x=%d y=%d",
+            control->GetId().c_str(), pointerId, px, py);
         return false;
     }
 
-    // Only the pointer which pressed the UI button may release the virtual mouse.
+    // Static HUD actions are dispatched only by the pointer that began the
+    // press, and only if it is released over the same control. Cancel never fires.
+    if (directTouchCaptured_ && touchActionPointerId_ == pointerId) {
+        if (action == 2) {
+            context_->ProcessMouseMove(static_cast<int>(x), static_cast<int>(y), 0);
+            return false;
+        }
+        if (action == 3 || action == 1) {
+            const bool releasedNormally = action == 1;
+            Rml::Element* releasedControl = releasedNormally ? findControlAt(x, y) : nullptr;
+            const bool sameControl = releasedControl != nullptr &&
+                releasedControl->GetId() == touchCapturedElementId_;
+            const std::string dispatchedAction = touchCapturedAction_;
+            directTouchCaptured_ = false;
+            touchActionPointerId_ = -1;
+            touchCapturedAction_.clear();
+            touchCapturedElementId_.clear();
+            if (sameControl && callback_) {
+                __android_log_print(ANDROID_LOG_INFO, kTag,
+                    "HUD touch action dispatched: %s pointer=%d",
+                    dispatchedAction.c_str(), pointerId);
+                callback_(dispatchedAction);
+            }
+            return false;
+        }
+        return false;
+    }
+
+    // Preserve the legacy virtual mouse for generated/dynamic elements.
     if (mousePointerId_ != pointerId || !mouseCaptured_) return true;
     const int px = static_cast<int>(x);
     const int py = static_cast<int>(y);
     if (action == 3) {
-        // A cancelled gesture must not synthesize a click.
         context_->ProcessMouseMove(-2, -2, 0);
         context_->ProcessMouseButtonUp(0, 0);
         mouseCaptured_ = false;
@@ -1874,6 +1937,26 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
             element->SetProperty("min-width", slotValue);
             element->SetProperty("max-width", slotValue);
             element->SetProperty("height", "36dp");
+            if (Rml::Element* icon = element->GetFirstChild()) {
+                icon->SetProperty("width", iconValue);
+                icon->SetProperty("height", iconValue);
+            }
+        }
+    }
+
+    const bool wideLandscape = width_ > height_ && surfaceWidthDp >= 520.0f;
+    if (Rml::Element* layout = document_->GetElementById("inventory-layout"))
+        layout->SetProperty("flex-direction", wideLandscape ? "row" : "column");
+    if (Rml::Element* left = document_->GetElementById("inventory-left")) {
+        left->SetProperty("width", wideLandscape ? "34%" : "100%");
+        left->SetProperty("height", wideLandscape ? "100%" : "47%");
+    }
+    if (Rml::Element* right = document_->GetElementById("inventory-right")) {
+        right->SetProperty("width", wideLandscape ? "63%" : "100%");
+        right->SetProperty("height", wideLandscape ? "100%" : "47%");
+    }
+}
+>SetProperty("height", "36dp");
             if (Rml::Element* icon = element->GetFirstChild()) {
                 icon->SetProperty("width", iconValue);
                 icon->SetProperty("height", iconValue);
