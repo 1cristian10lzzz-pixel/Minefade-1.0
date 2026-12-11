@@ -153,6 +153,48 @@ void AppendEntityBoxAnimated(std::vector<WorldVertex>& output, const Vec3& ancho
                             color, pivotOffset, rotation);
 }
 
+void AppendEntityBoxAnimatedFacing(std::vector<WorldVertex>& output, const Vec3& anchor, float yaw,
+                                   const Vec3& centerOffset, const Vec3& half,
+                                   const std::array<float, 3>& color,
+                                   const Vec3& pivotOffset, const Vec3& rotation) {
+    AppendPlayerBoxAnimated(output, anchor, yaw, centerOffset, half,
+                            color, pivotOffset, rotation);
+}
+
+void UpdateEntityVerticalMotion(Entity& entity, const VoxelWorld& world, float dt) {
+    const float targetY = static_cast<float>(world.GetSurfaceHeight(
+        FloorToInt(entity.position.x), FloorToInt(entity.position.z))) + 1.0f;
+    const float heightError = targetY - entity.position.y;
+
+    // A one-block rise starts a short hop; a drop is handled by gravity.
+    // Both paths share the same landing probe, avoiding visible Y teleports.
+    if (entity.grounded) {
+        if (heightError > 0.20f && heightError <= 1.20f) {
+            entity.verticalVelocity = 6.5f;
+            entity.grounded = false;
+        } else if (heightError >= -0.06f && heightError <= 0.06f) {
+            entity.position.y = targetY;
+            entity.verticalVelocity = 0.0f;
+            return;
+        } else {
+            entity.grounded = false;
+            if (heightError < -0.06f) entity.verticalVelocity = 0.0f;
+        }
+    }
+
+    constexpr float gravity = 18.0f;
+    entity.verticalVelocity = std::max(-18.0f, entity.verticalVelocity - gravity * dt);
+    const float nextY = entity.position.y + entity.verticalVelocity * dt;
+    if (nextY <= targetY) {
+        entity.position.y = targetY;
+        entity.verticalVelocity = 0.0f;
+        entity.grounded = true;
+    } else {
+        entity.position.y = nextY;
+        entity.grounded = false;
+    }
+}
+
 std::uint8_t WorldSolidForRust(std::int32_t x, std::int32_t y, std::int32_t z, void* userData) {
     const auto* world = static_cast<const VoxelWorld*>(userData);
     return world != nullptr && world->IsSolid(x, y, z) ? 1u : 0u;
@@ -402,13 +444,34 @@ void Player::Update(const VoxelWorld& world, float deltaSeconds) {
     MfPlayerState state = ToRustPlayerState(*this);
     const float inputX = state.movement_x;
     const float inputY = state.movement_y;
+    float crouchMultiplier = 1.0f;
     if (crouching) {
-        const float crouchMultiplier = std::clamp(crouchSpeedMultiplier, 0.25f, 1.0f);
+        crouchMultiplier = std::clamp(crouchSpeedMultiplier, 0.25f, 1.0f);
         state.movement_x *= crouchMultiplier;
         state.movement_y *= crouchMultiplier;
     }
-    state.movement_x *= std::clamp(speedMultiplier, 0.25f, 3.0f);
-    state.movement_y *= std::clamp(speedMultiplier, 0.25f, 3.0f);
+    const float safeSpeedMultiplier = std::clamp(speedMultiplier, 0.25f, 3.0f);
+    state.movement_x *= safeSpeedMultiplier;
+    state.movement_y *= safeSpeedMultiplier;
+
+    // Crouching movement requires support at the same foot height. It cannot
+    // climb a block or walk off an edge; an explicit jump remains available.
+    if (crouching && grounded && deltaSeconds > 0.0f && inFluid == 0 &&
+        (std::abs(state.movement_x) + std::abs(state.movement_y)) > 0.001f) {
+        const float forwardX = std::cos(yaw), forwardZ = std::sin(yaw);
+        const float rightX = -forwardZ, rightZ = forwardX;
+        const float moveSpeed = 5.0f * safeSpeedMultiplier * crouchMultiplier * deltaSeconds;
+        const float nextX = position.x + (forwardX * state.movement_y + rightX * state.movement_x) * moveSpeed;
+        const float nextZ = position.z + (forwardZ * state.movement_y + rightZ * state.movement_x) * moveSpeed;
+        const int supportY = FloorToInt(position.y - 0.06f);
+        const int cellX = FloorToInt(nextX), cellZ = FloorToInt(nextZ);
+        const bool sameLevelSupport = world.IsSolid(cellX, supportY, cellZ);
+        const bool oneBlockStep = world.IsSolid(cellX, supportY + 1, cellZ);
+        if (!sameLevelSupport || oneBlockStep) {
+            state.movement_x = 0.0f;
+            state.movement_y = 0.0f;
+        }
+    }
     minefade_player_update(&state, deltaSeconds, inFluid, WorldSolidForRust,
                            const_cast<VoxelWorld*>(&world));
     ApplyRustPlayerState(*this, state);
@@ -881,8 +944,13 @@ void EntitySystem::Update(const VoxelWorld& world, const Player& player, float d
             for (const auto& direction : directions) {
                 const float nextX = entity.position.x + direction[0] * step;
                 const float nextZ = entity.position.z + direction[1] * step;
-                if (world.IsSolid(FloorToInt(nextX), FloorToInt(entity.position.y + 0.25f),
-                                  FloorToInt(nextZ))) continue;
+                const int feetCell = FloorToInt(entity.position.y + 0.25f);
+                const int blockX = FloorToInt(nextX), blockZ = FloorToInt(nextZ);
+                const bool blocked = world.IsSolid(blockX, feetCell, blockZ);
+                const bool canStepUp = blocked &&
+                    !world.IsSolid(blockX, feetCell + 1, blockZ) &&
+                    !world.IsSolid(blockX, feetCell + 2, blockZ);
+                if (blocked && !canStepUp) continue;
                 const float alignment = direction[0] * desiredX + direction[1] * desiredZ;
                 if (alignment > bestAlignment) {
                     bestAlignment = alignment;
@@ -893,8 +961,6 @@ void EntitySystem::Update(const VoxelWorld& world, const Player& player, float d
             if (bestAlignment > -1.0f) {
                 entity.position.x = bestX;
                 entity.position.z = bestZ;
-                entity.position.y = static_cast<float>(world.GetSurfaceHeight(
-                    FloorToInt(bestX), FloorToInt(bestZ))) + 1.0f;
             }
             entity.phase = std::fmod(entity.phase + dt * speed * 7.0f, 4096.0f);
         } else if (entity.behavior == 2) {
@@ -909,12 +975,15 @@ void EntitySystem::Update(const VoxelWorld& world, const Player& player, float d
             const float step = entity.speed * speedMultiplier_ * passiveSpeedMultiplier_ * dt * 0.45f;
             const float nextX = entity.position.x + std::cos(entity.phase) * step;
             const float nextZ = entity.position.z + std::sin(entity.phase) * step;
-            if (!world.IsSolid(FloorToInt(nextX), FloorToInt(entity.position.y + 0.25f),
-                               FloorToInt(nextZ))) {
+            const int feetCell = FloorToInt(entity.position.y + 0.25f);
+            const int blockX = FloorToInt(nextX), blockZ = FloorToInt(nextZ);
+            const bool blocked = world.IsSolid(blockX, feetCell, blockZ);
+            const bool canStepUp = blocked &&
+                !world.IsSolid(blockX, feetCell + 1, blockZ) &&
+                !world.IsSolid(blockX, feetCell + 2, blockZ);
+            if (!blocked || canStepUp) {
                 entity.position.x = nextX;
                 entity.position.z = nextZ;
-                entity.position.y = static_cast<float>(world.GetSurfaceHeight(
-                    FloorToInt(nextX), FloorToInt(nextZ))) + 1.0f;
             }
         } else {
             MfEntityState state{entity.position.x, entity.position.y, entity.position.z,
@@ -922,10 +991,11 @@ void EntitySystem::Update(const VoxelWorld& world, const Player& player, float d
                                     (passive ? passiveSpeedMultiplier_ : hostileSpeedMultiplier_), 0.0f, 3.0f), entity.kind};
             minefade_entity_update(&state, dt, WorldSolidForRust, WorldSurfaceForRust,
                                    const_cast<VoxelWorld*>(&world));
-            entity.position = {state.x, state.y, state.z};
+            entity.position = {state.x, previousPosition.y, state.z};
             entity.phase = state.phase;
         }
 
+        UpdateEntityVerticalMotion(entity, world, dt);
         const float movedX = entity.position.x - previousPosition.x;
         const float movedZ = entity.position.z - previousPosition.z;
         const float movedDistance = std::sqrt(movedX*movedX + movedZ*movedZ);
@@ -1005,9 +1075,9 @@ void EntitySystem::AppendLegacyMesh(std::vector<WorldVertex>& output,
             const std::array<float, 3> wool{0.91f, 0.88f, 0.78f};
             const std::array<float, 3> face{0.63f, 0.47f, 0.37f};
             const std::array<float, 3> hoof{0.28f, 0.24f, 0.21f};
-            AppendEntityBoxAnimated(output, entity.position, {0.0f,0.58f+bob,0.0f},
+            AppendEntityBoxAnimatedFacing(output, entity.position, entity.yaw, {0.0f,0.58f+bob,0.0f},
                 {0.48f,0.38f,0.64f}, wool, {0.0f,0.58f,0.0f}, {0.0f,0.0f,0.0f});
-            AppendEntityBoxAnimated(output, entity.position, {0.0f,0.73f+bob,0.64f},
+            AppendEntityBoxAnimatedFacing(output, entity.position, entity.yaw, {0.0f,0.73f+bob,0.64f},
                 {0.24f,0.25f,0.24f}, face, {0.0f,0.74f,0.54f}, {pose.head_pitch,pose.head_yaw,0.0f});
             const std::array<Vec3,4> legs{{
                 {-0.27f,0.22f,-0.34f},{0.27f,0.22f,-0.34f},
@@ -1016,41 +1086,41 @@ void EntitySystem::AppendLegacyMesh(std::vector<WorldVertex>& output,
                                                pose.rear_left_leg_pitch,pose.rear_right_leg_pitch}};
             for (std::size_t i=0;i<legs.size();++i) {
                 const Vec3& c=legs[i];
-                AppendEntityBoxAnimated(output,entity.position,
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,
                     {c.x,c.y+bob,c.z},{0.10f,0.24f,0.11f},hoof,
                     {c.x,0.43f,c.z},{swings[i],0.0f,0.0f});
             }
             const std::array<float,3> eye{0.12f,0.10f,0.08f};
-            AppendEntityBoxAnimated(output,entity.position,{-0.13f,0.79f+bob,0.855f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{-0.13f,0.79f+bob,0.855f},
                 {0.035f,0.045f*eyeOpen,0.028f},eye,{0.0f,0.74f,0.54f},{pose.head_pitch,0.0f,0.0f});
-            AppendEntityBoxAnimated(output,entity.position,{0.13f,0.79f+bob,0.855f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.13f,0.79f+bob,0.855f},
                 {0.035f,0.045f,0.028f},eye,{0.0f,0.74f,0.54f},{pose.head_pitch,0.0f,0.0f});
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.62f+bob,0.87f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.62f+bob,0.87f},
                 {0.12f,0.08f,0.045f},face,{0.0f,0.74f,0.54f},{pose.head_pitch,0.0f,0.0f});
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.70f+bob,-0.71f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.70f+bob,-0.71f},
                 {0.055f,0.07f,0.15f},wool,{0.0f,0.70f,-0.56f},{0.0f,pose.tail_yaw+tailIdle,0.0f});
             // Low-poly ears and nose give the sheep a more recognisable face.
             for (float side : {-1.0f,1.0f}) {
-                AppendEntityBoxAnimated(output,entity.position,{side*0.27f,0.84f+bob,0.66f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.27f,0.84f+bob,0.66f},
                     {0.10f,0.075f,0.16f},face,{0.0f,0.74f,0.54f},
                     {0.0f,0.0f,side*earIdle});
             }
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.60f+bob,0.915f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.60f+bob,0.915f},
                 {0.07f,0.045f,0.025f},{0.33f,0.25f,0.22f},
                 {0.0f,0.74f,0.54f},{pose.head_pitch,0.0f,0.0f});
         } else if (entity.kind == 1) {
             const std::array<float,3> hide{0.83f,0.80f,0.70f};
             const std::array<float,3> patch{0.23f,0.20f,0.19f};
             const std::array<float,3> muzzle{0.66f,0.47f,0.39f};
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.66f+bob,0.0f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.66f+bob,0.0f},
                 {0.54f,0.43f,0.72f},hide,{0.0f,0.66f,0.0f},{0.0f,0.0f,0.0f});
-            AppendEntityBoxAnimated(output,entity.position,{-0.25f,0.79f+bob,-0.10f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{-0.25f,0.79f+bob,-0.10f},
                 {0.17f,0.22f,0.18f},patch,{0.0f,0.66f,0.0f},{0.0f,0.0f,0.0f});
-            AppendEntityBoxAnimated(output,entity.position,{0.20f,0.54f+bob,0.18f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.20f,0.54f+bob,0.18f},
                 {0.16f,0.18f,0.19f},patch,{0.0f,0.66f,0.0f},{0.0f,0.0f,0.0f});
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.80f+bob,0.72f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.80f+bob,0.72f},
                 {0.29f,0.29f,0.27f},hide,{0.0f,0.82f,0.64f},{pose.head_pitch,0.0f,0.0f});
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.62f+bob,0.97f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.62f+bob,0.97f},
                 {0.20f,0.13f,0.12f},muzzle,{0.0f,0.82f,0.64f},{pose.head_pitch,0.0f,0.0f});
             const std::array<Vec3,4> legs{{
                 {-0.34f,0.22f,-0.42f},{0.34f,0.22f,-0.42f},
@@ -1059,30 +1129,30 @@ void EntitySystem::AppendLegacyMesh(std::vector<WorldVertex>& output,
                                                pose.rear_left_leg_pitch,pose.rear_right_leg_pitch}};
             for (std::size_t i=0;i<legs.size();++i) {
                 const Vec3& c=legs[i];
-                AppendEntityBoxAnimated(output,entity.position,
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,
                     {c.x,c.y+bob,c.z},{0.11f,0.25f,0.11f},patch,
                     {c.x,0.47f,c.z},{swings[i],0.0f,0.0f});
             }
             const std::array<float,3> eye{0.10f,0.08f,0.07f};
             const std::array<float,3> horn{0.88f,0.82f,0.67f};
             for (float side : {-1.0f,1.0f}) {
-                AppendEntityBoxAnimated(output,entity.position,{side*0.17f,0.88f+bob,0.94f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.17f,0.88f+bob,0.94f},
                     {0.04f,0.05f*eyeOpen,0.028f},eye,{0.0f,0.82f,0.64f},{pose.head_pitch,0.0f,0.0f});
-                AppendEntityBoxAnimated(output,entity.position,{side*0.22f,1.13f+bob,0.68f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.22f,1.13f+bob,0.68f},
                     {0.065f,0.15f,0.065f},horn,{0.0f,0.82f,0.64f},{pose.head_pitch,0.0f,0.0f});
             }
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.70f+bob,-0.73f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.70f+bob,-0.73f},
                 {0.045f,0.06f,0.20f},hide,{0.0f,0.70f,-0.55f},{0.0f,pose.tail_yaw+tailIdle,0.0f});
             // The cow gains small flicking ears, nostrils and a soft underside silhouette.
             for (float side : {-1.0f,1.0f}) {
-                AppendEntityBoxAnimated(output,entity.position,{side*0.31f,0.94f+bob,0.67f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.31f,0.94f+bob,0.67f},
                     {0.13f,0.075f,0.18f},hide,{0.0f,0.82f,0.64f},
                     {0.0f,0.0f,side*earIdle});
-                AppendEntityBoxAnimated(output,entity.position,{side*0.105f,0.61f+bob,1.085f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.105f,0.61f+bob,1.085f},
                     {0.035f,0.045f,0.018f},{0.22f,0.15f,0.13f},
                     {0.0f,0.82f,0.64f},{pose.head_pitch,0.0f,0.0f});
             }
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.29f+bob,0.23f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.29f+bob,0.23f},
                 {0.22f,0.12f,0.20f},{0.68f,0.52f,0.48f},
                 {0.0f,0.42f,0.23f},{tailIdle*0.12f,0.0f,0.0f});
         } else if (entity.kind == 2) {
@@ -1090,36 +1160,36 @@ void EntitySystem::AppendLegacyMesh(std::vector<WorldVertex>& output,
             const std::array<float,3> beak{0.91f,0.60f,0.18f};
             const std::array<float,3> foot{0.80f,0.49f,0.15f};
             const std::array<float,3> wing{0.70f,0.66f,0.57f};
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.39f+bob,0.0f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.39f+bob,0.0f},
                 {0.34f,0.30f,0.42f},feather,{0.0f,0.39f,0.0f},{0.0f,0.0f,0.0f});
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.69f+bob,0.36f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.69f+bob,0.36f},
                 {0.20f,0.20f,0.20f},feather,{0.0f,0.69f,0.36f},{pose.head_pitch,pose.head_yaw,0.0f});
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.61f+bob,0.59f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.61f+bob,0.59f},
                 {0.11f,0.07f,0.10f},beak,{0.0f,0.69f,0.36f},{pose.head_pitch,0.0f,0.0f});
             for (float side : {-1.0f,1.0f}) {
                 const float legPitch = side < 0.0f ? pose.front_left_leg_pitch : pose.front_right_leg_pitch;
-                AppendEntityBoxAnimated(output,entity.position,{side*0.13f,0.12f+bob,0.0f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.13f,0.12f+bob,0.0f},
                     {0.045f,0.13f,0.045f},foot,{side*0.13f,0.25f,0.0f},{legPitch,0.0f,0.0f});
             }
-            AppendEntityBoxAnimated(output,entity.position,{-0.27f,0.40f+bob,-0.03f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{-0.27f,0.40f+bob,-0.03f},
                 {0.13f,0.11f,0.31f},wing,{-0.14f,0.40f,-0.03f},{0.0f,0.0f,pose.left_wing_roll});
-            AppendEntityBoxAnimated(output,entity.position,{0.27f,0.40f+bob,-0.03f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.27f,0.40f+bob,-0.03f},
                 {0.13f,0.11f,0.31f},wing,{0.14f,0.40f,-0.03f},{0.0f,0.0f,pose.right_wing_roll});
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.36f+bob,-0.47f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.36f+bob,-0.47f},
                 {0.12f,0.09f,0.24f},feather,{0.0f,0.36f,-0.25f},{0.0f,pose.tail_yaw+tailIdle,0.0f});
             // Three small tail feathers and a subtle crest keep the bird animated
             // even between wing movements and give it a less block-like profile.
             for (float side : {-1.0f,0.0f,1.0f}) {
-                AppendEntityBoxAnimated(output,entity.position,{side*0.095f,0.39f+bob,-0.67f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.095f,0.39f+bob,-0.67f},
                     {0.055f,0.055f,0.18f},feather,{side*0.06f,0.39f,-0.50f},
                     {tailIdle*0.18f,pose.tail_yaw+side*0.08f,0.0f});
             }
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.92f+bob,0.30f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.92f+bob,0.30f},
                 {0.08f,0.12f,0.08f},{0.78f,0.44f,0.29f},
                 {0.0f,0.69f,0.36f},{pose.head_pitch*0.5f,pose.head_yaw,0.0f});
             const std::array<float,3> eye{0.12f,0.09f,0.05f};
             for (float side : {-1.0f,1.0f}) {
-                AppendEntityBoxAnimated(output,entity.position,{side*0.12f,0.73f+bob,0.52f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.12f,0.73f+bob,0.52f},
                     {0.035f,0.04f*eyeOpen,0.025f},eye,{0.0f,0.69f,0.36f},{pose.head_pitch,pose.head_yaw,0.0f});
             }
         } else if (entity.kind == 3) {
@@ -1127,11 +1197,11 @@ void EntitySystem::AppendLegacyMesh(std::vector<WorldVertex>& output,
             const std::array<float,3> pink{0.84f,0.50f,0.52f};
             const std::array<float,3> pale{0.96f,0.69f,0.70f};
             const std::array<float,3> hoof{0.30f,0.22f,0.23f};
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.60f+bob,0.0f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.60f+bob,0.0f},
                 {0.49f,0.38f,0.63f},pink,{0.0f,0.60f,0.0f},{0.0f,0.0f,0.0f});
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.77f+bob,0.60f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.77f+bob,0.60f},
                 {0.26f,0.24f,0.25f},pink,{0.0f,0.77f,0.52f},{pose.head_pitch,pose.head_yaw,0.0f});
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.67f+bob,0.87f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.67f+bob,0.87f},
                 {0.18f,0.13f,0.10f},pale,{0.0f,0.77f,0.52f},{pose.head_pitch,pose.head_yaw,0.0f});
             const std::array<Vec3,4> legs{{
                 {-0.29f,0.20f,-0.36f},{0.29f,0.20f,-0.36f},
@@ -1140,20 +1210,20 @@ void EntitySystem::AppendLegacyMesh(std::vector<WorldVertex>& output,
                                                pose.rear_left_leg_pitch,pose.rear_right_leg_pitch}};
             for (std::size_t i=0;i<legs.size();++i) {
                 const Vec3& c=legs[i];
-                AppendEntityBoxAnimated(output,entity.position,{c.x,c.y+bob,c.z},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{c.x,c.y+bob,c.z},
                     {0.105f,0.22f,0.11f},hoof,{c.x,0.40f,c.z},{swings[i],0.0f,0.0f});
             }
             const std::array<float,3> eye{0.12f,0.08f,0.075f};
             for (float side : {-1.0f,1.0f}) {
-                AppendEntityBoxAnimated(output,entity.position,{side*0.16f,0.82f+bob,0.80f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.16f,0.82f+bob,0.80f},
                     {0.035f,0.04f*eyeOpen,0.025f},eye,{0.0f,0.77f,0.52f},{pose.head_pitch,0.0f,0.0f});
-                AppendEntityBoxAnimated(output,entity.position,{side*0.18f,1.02f+bob,0.57f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.18f,1.02f+bob,0.57f},
                     {0.075f,0.11f,0.09f},pink,{0.0f,0.77f,0.52f},{0.0f,0.0f,side*earIdle});
-                AppendEntityBoxAnimated(output,entity.position,{side*0.075f,0.66f+bob,0.965f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.075f,0.66f+bob,0.965f},
                     {0.025f,0.035f,0.018f},{0.45f,0.21f,0.24f},
                     {0.0f,0.77f,0.52f},{pose.head_pitch,0.0f,0.0f});
             }
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.55f+bob,-0.69f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.55f+bob,-0.69f},
                 {0.045f,0.065f,0.16f},pale,{0.0f,0.56f,-0.55f},
                 {0.0f,pose.tail_yaw+tailIdle,tailIdle*0.45f});
         } else if (entity.kind == 4) {
@@ -1162,55 +1232,55 @@ void EntitySystem::AppendLegacyMesh(std::vector<WorldVertex>& output,
             const std::array<float,3> skinLight{0.39f,0.62f,0.34f};
             const std::array<float,3> shirt{0.18f,0.40f,0.58f};
             const std::array<float,3> pants{0.16f,0.24f,0.36f};
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,1.04f+bob,0.0f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,1.04f+bob,0.0f},
                 {0.29f,0.34f,0.17f},shirt,{0.0f,1.04f,0.0f},{0.0f,0.0f,0.0f});
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,1.58f+bob,0.025f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,1.58f+bob,0.025f},
                 {0.235f,0.235f,0.22f},skin,{0.0f,1.58f,0.025f},{pose.head_pitch,pose.head_yaw,0.0f});
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,1.47f+bob,0.245f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,1.47f+bob,0.245f},
                 {0.15f,0.045f,0.025f},skinLight,{0.0f,1.58f,0.025f},{pose.head_pitch,pose.head_yaw,0.0f});
             for (float side : {-1.0f,1.0f}) {
                 const float armPitch = side < 0.0f ? pose.front_left_leg_pitch : pose.front_right_leg_pitch;
                 const float legPitch = side < 0.0f ? pose.rear_left_leg_pitch : pose.rear_right_leg_pitch;
-                AppendEntityBoxAnimated(output,entity.position,{side*0.37f,1.24f+bob,0.0f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.37f,1.24f+bob,0.0f},
                     {0.12f,0.31f,0.13f},shirt,{side*0.34f,1.43f,0.0f},{armPitch,0.0f,side*0.04f});
-                AppendEntityBoxAnimated(output,entity.position,{side*0.37f,0.90f+bob,0.015f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.37f,0.90f+bob,0.015f},
                     {0.105f,0.11f,0.11f},skin,{side*0.34f,1.43f,0.0f},{armPitch,0.0f,0.0f});
-                AppendEntityBoxAnimated(output,entity.position,{side*0.15f,0.43f+bob,0.0f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.15f,0.43f+bob,0.0f},
                     {0.13f,0.34f,0.14f},pants,{side*0.15f,0.77f,0.0f},{legPitch,0.0f,0.0f});
-                AppendEntityBoxAnimated(output,entity.position,{side*0.15f,0.12f+bob,0.06f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.15f,0.12f+bob,0.06f},
                     {0.13f,0.10f,0.20f},{0.20f,0.16f,0.13f},
                     {side*0.15f,0.77f,0.0f},{legPitch,0.0f,0.0f});
             }
             const std::array<float,3> eye{0.78f,0.12f,0.10f};
             for (float side : {-1.0f,1.0f})
-                AppendEntityBoxAnimated(output,entity.position,{side*0.105f,1.60f+bob,0.245f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.105f,1.60f+bob,0.245f},
                     {0.035f,0.04f*eyeOpen,0.022f},eye,{0.0f,1.58f,0.025f},{pose.head_pitch,pose.head_yaw,0.0f});
         } else if (entity.kind == 5) {
             // Skeleton: separated bone segments and a rib cage built from narrow voxel parts.
             const std::array<float,3> bone{0.82f,0.83f,0.76f};
             const std::array<float,3> shadowBone{0.48f,0.50f,0.48f};
             const std::array<float,3> dark{0.11f,0.13f,0.15f};
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,1.57f+bob,0.0f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,1.57f+bob,0.0f},
                 {0.22f,0.22f,0.19f},bone,{0.0f,1.57f,0.0f},{pose.head_pitch,pose.head_yaw,0.0f});
             for (int rib=0;rib<3;++rib) {
                 const float y=1.22f-static_cast<float>(rib)*0.13f+bob;
-                AppendEntityBoxAnimated(output,entity.position,{0.0f,y,0.02f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,y,0.02f},
                     {0.22f,0.035f,0.12f},shadowBone,{0.0f,1.06f,0.0f},{0.0f,0.0f,0.0f});
             }
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.99f+bob,-0.02f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.99f+bob,-0.02f},
                 {0.10f,0.18f,0.10f},bone,{0.0f,1.06f,0.0f},{0.0f,0.0f,0.0f});
             for (float side : {-1.0f,1.0f}) {
                 const float armPitch = side < 0.0f ? pose.front_left_leg_pitch : pose.front_right_leg_pitch;
                 const float legPitch = side < 0.0f ? pose.rear_left_leg_pitch : pose.rear_right_leg_pitch;
-                AppendEntityBoxAnimated(output,entity.position,{side*0.29f,1.24f+bob,0.0f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.29f,1.24f+bob,0.0f},
                     {0.055f,0.28f,0.06f},bone,{side*0.29f,1.48f,0.0f},{armPitch,0.0f,0.0f});
-                AppendEntityBoxAnimated(output,entity.position,{side*0.29f,0.88f+bob,0.0f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.29f,0.88f+bob,0.0f},
                     {0.045f,0.16f,0.05f},bone,{side*0.29f,1.00f,0.0f},{armPitch,0.0f,0.0f});
-                AppendEntityBoxAnimated(output,entity.position,{side*0.13f,0.48f+bob,0.0f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.13f,0.48f+bob,0.0f},
                     {0.06f,0.30f,0.07f},bone,{side*0.13f,0.78f,0.0f},{legPitch,0.0f,0.0f});
-                AppendEntityBoxAnimated(output,entity.position,{side*0.13f,0.14f+bob,0.06f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.13f,0.14f+bob,0.06f},
                     {0.07f,0.08f,0.14f},shadowBone,{side*0.13f,0.78f,0.0f},{legPitch,0.0f,0.0f});
-                AppendEntityBoxAnimated(output,entity.position,{side*0.085f,1.60f+bob,0.19f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.085f,1.60f+bob,0.19f},
                     {0.04f,0.045f*eyeOpen,0.025f},dark,{0.0f,1.57f,0.0f},{pose.head_pitch,pose.head_yaw,0.0f});
             }
         } else {
@@ -1219,26 +1289,26 @@ void EntitySystem::AppendLegacyMesh(std::vector<WorldVertex>& output,
             const std::array<float,3> fur{0.78f,0.73f,0.65f};
             const std::array<float,3> innerEar{0.83f,0.47f,0.50f};
             const std::array<float,3> paw{0.67f,0.58f,0.53f};
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.38f+bob,0.0f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.38f+bob,0.0f},
                 {0.28f,0.24f,0.38f},fur,{0.0f,0.38f,0.0f},{0.0f,0.0f,0.0f});
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.65f+bob,0.32f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.65f+bob,0.32f},
                 {0.18f,0.18f,0.18f},fur,{0.0f,0.65f,0.32f},{pose.head_pitch,pose.head_yaw,0.0f});
             for (float side : {-1.0f,1.0f}) {
                 const float pitch = side < 0.0f ? pose.front_left_leg_pitch : pose.front_right_leg_pitch;
-                AppendEntityBoxAnimated(output,entity.position,{side*0.12f,0.95f+bob,0.28f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.12f,0.95f+bob,0.28f},
                     {0.065f,0.23f,0.075f},fur,{side*0.10f,0.69f,0.28f},{0.0f,0.0f,side*earIdle});
-                AppendEntityBoxAnimated(output,entity.position,{side*0.12f,0.95f+bob,0.36f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.12f,0.95f+bob,0.36f},
                     {0.028f,0.16f,0.02f},innerEar,{side*0.10f,0.69f,0.28f},{0.0f,0.0f,side*earIdle});
-                AppendEntityBoxAnimated(output,entity.position,{side*0.12f,0.16f+bob,0.18f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.12f,0.16f+bob,0.18f},
                     {0.07f,0.12f,0.07f},paw,{side*0.12f,0.28f,0.18f},{pitch,0.0f,0.0f});
-                AppendEntityBoxAnimated(output,entity.position,{side*0.18f,0.13f+bob,-0.22f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.18f,0.13f+bob,-0.22f},
                     {0.08f,0.13f,0.09f},paw,{side*0.18f,0.31f,-0.22f},{pitch,0.0f,0.0f});
-                AppendEntityBoxAnimated(output,entity.position,{side*0.09f,0.69f+bob,0.47f},
+                AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{side*0.09f,0.69f+bob,0.47f},
                     {0.03f,0.035f*eyeOpen,0.025f},dark,{0.0f,0.65f,0.32f},{pose.head_pitch,pose.head_yaw,0.0f});
             }
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.40f+bob,-0.41f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.40f+bob,-0.41f},
                 {0.09f,0.09f,0.10f},fur,{0.0f,0.40f,-0.32f},{0.0f,tailIdle,0.0f});
-            AppendEntityBoxAnimated(output,entity.position,{0.0f,0.56f+bob,0.49f},
+            AppendEntityBoxAnimatedFacing(output,entity.position,entity.yaw,{0.0f,0.56f+bob,0.49f},
                 {0.05f,0.04f,0.035f},{0.80f,0.35f,0.42f},
                 {0.0f,0.65f,0.32f},{pose.head_pitch,pose.head_yaw,0.0f});
         }
