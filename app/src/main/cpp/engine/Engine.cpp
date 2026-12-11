@@ -207,11 +207,18 @@ void Engine::FallbackAction(int action, bool pressed) {
         // Match the main RmlUi HUD: crouch is a toggle, not a hold-only control.
         if (!pressed) return;
         crouching_ = !crouching_;
+        if (crouching_) { sprintEnabled_ = false; lastForwardTapAt_ = -1.0; }
         player_.SetCrouching(crouching_);
         ui_.SetCrouchEnabled(crouching_);
         return;
     }
     if (action >= 6 && action <= 9) {
+        if (action == 6 && pressed && !crouching_) {
+            const double tapAt = ElapsedSeconds();
+            if (lastForwardTapAt_ >= 0.0 && tapAt - lastForwardTapAt_ <= 0.32)
+                sprintEnabled_ = !sprintEnabled_;
+            lastForwardTapAt_ = tapAt;
+        }
         fallbackMovementButtons_[static_cast<std::size_t>(action - 6)] = pressed;
         UpdateTouchMovement();
         return;
@@ -258,6 +265,7 @@ void Engine::FallbackAction(int action, bool pressed) {
             exitRequested_.store(true, std::memory_order_release);
             break;
         case 10: HandleUiAction("attack"); break;
+        case 11: HandleUiAction("map-toggle"); break;
         default: break;
     }
 }
@@ -2198,7 +2206,7 @@ void Engine::Render() {
                 }
             }
         }
-        if (autoJump_ && autoJumpCooldown_ <= 0.0f && player_.grounded &&
+        if (autoJump_ && !crouching_ && autoJumpCooldown_ <= 0.0f && player_.grounded &&
             player_.movementY > 0.28f) {
             // Bedrock-style auto-jump: jump only when forward movement meets a
             // one-block obstacle and the destination column has enough headroom.
@@ -2757,7 +2765,7 @@ void Engine::UpdateTouchMovement() {
     const float boundedX = std::clamp(moveX, -1.0f, 1.0f);
     const float boundedY = std::clamp(moveY, -1.0f, 1.0f);
     player_.SetMovement(boundedX, boundedY);
-    player_.SetSpeedMultiplier(modPlayerSpeed_ * (sprintEnabled_ && boundedY > 0.12f ? 1.55f : 1.0f));
+    player_.SetSpeedMultiplier(modPlayerSpeed_ * (!crouching_ && sprintEnabled_ && boundedY > 0.12f ? 1.55f : 1.0f));
 }
 
 void Engine::Touch(int action, int pointerId, float x, float y) {
@@ -2788,7 +2796,7 @@ void Engine::Touch(int action, int pointerId, float x, float y) {
         float moveX = 0.0f;
         float moveY = 0.0f;
         if (ui_.MovementVectorAt(x, y, moveX, moveY)) {
-            if (moveY > 0.66f) {
+            if (!crouching_ && moveY > 0.66f) {
                 const double tapAt = ElapsedSeconds();
                 if (lastForwardTapAt_ >= 0.0 && tapAt - lastForwardTapAt_ <= 0.32)
                     sprintEnabled_ = !sprintEnabled_;
@@ -3270,6 +3278,7 @@ void Engine::HandleUiAction(const std::string& action) {
         }
     } else if (action == "crouch") {
         crouching_ = !crouching_;
+        if (crouching_) { sprintEnabled_ = false; lastForwardTapAt_ = -1.0; }
         player_.SetCrouching(crouching_);
         ui_.SetCrouchEnabled(crouching_);
     } else if (action == "starter-chest-open") {

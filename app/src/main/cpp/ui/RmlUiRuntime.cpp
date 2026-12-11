@@ -755,8 +755,8 @@ button:active { background: #a77b48; }
   background: #ead9b9; border: 2dp #9a7952; border-radius: 0dp;
   color: #392918; text-shadow: none;
 }
-#minimap { background: #e0c9a2; border: 2dp #8a6842; border-radius: 0dp; }
-#minimap-title, #minimap-coords { color: #4b341e; }
+#minimap { background: #211d1aee; border: 1dp #c1a77fbb; border-radius: 8dp; }
+#minimap-title, #minimap-coords { color: #e9d8bd; }
 /* Keep the 36 inventory slots in four exact rows of nine at every landscape width. */
 #inventory-items { gap: 2dp; align-content: flex-start; }
 #inventory-items .inventory-row { width: 9.5%; min-width: 0dp; flex-shrink: 0; height: 42dp; padding: 1dp; }
@@ -766,7 +766,7 @@ button:active { background: #a77b48; }
  * Minefade 1.x mobile HUD: compact controls, clear survival colours and a live minimap.
  * Kept as final overrides so all existing document IDs and native action bindings remain intact.
  */
-#topbar { top: 6dp; height: 40dp; align-items: center; }
+#topbar { top: 6dp; height: 36dp; align-items: center; }
 #topbar .actions { gap: 4dp; }
 #topbar #stats {
   min-width: 52dp; padding: 5dp 8dp; border-radius: 8dp;
@@ -774,30 +774,30 @@ button:active { background: #a77b48; }
   color: #fff7e9; background: #403126ee; border: 1dp #d3b17d;
 }
 #topbar button {
-  min-width: 34dp; height: 34dp; padding: 0dp 5dp;
+  min-width: 30dp; height: 30dp; padding: 0dp 2dp;
   border-radius: 8dp; font-size: 8dp; font-weight: bold;
   color: #fff6e6; background: #765638f0; border: 1dp #d7b27a;
 }
-#topbar #map-open { min-width: 46dp; }
-#topbar #pause { min-width: 36dp; font-size: 11dp; font-weight: bold; }
+#topbar #map-open { min-width: 36dp; }
+#topbar #pause { min-width: 32dp; font-size: 10dp; font-weight: bold; }
 #topbar #starter-chest-open { min-width: 42dp; font-size: 7dp; }
 
 /* The 7x7 map remains tied to the live world sample, not a decorative texture. */
 #minimap {
-  top: 48dp; left: 10dp; width: 112dp; padding: 6dp;
-  background: #e9d9bcf5; border: 2dp #9b7449;
-  border-radius: 10dp; box-shadow: 0dp 2dp 5dp #15100a88;
+  top: 48dp; left: auto; right: 10dp; width: 92dp; padding: 5dp;
+  background: #211d1aee; border: 1dp #c1a77fbb;
+  border-radius: 8dp; box-shadow: 0dp 2dp 5dp #00000066;
 }
 #minimap-title {
-  margin-bottom: 4dp; color: #4a3624; font-size: 9dp;
+  margin-bottom: 3dp; color: #f0dfc2; font-size: 8dp;
   font-weight: bold; letter-spacing: 1dp;
 }
 #minimap-grid {
-  width: 100dp; height: 100dp; gap: 1dp;
-  background: #b9aa8a; border: 1dp #806344; border-radius: 5dp;
+  width: 80dp; height: 80dp; gap: 1dp;
+  background: #342b22; border: 1dp #c1a77f88; border-radius: 5dp;
 }
 #minimap-grid .map-tile {
-  width: 13dp; height: 13dp; min-width: 13dp;
+  width: 10dp; height: 10dp; min-width: 10dp;
   border-radius: 1dp;
 }
 #minimap-grid .map-player {
@@ -805,14 +805,14 @@ button:active { background: #a77b48; }
   background: #f1d65e;
 }
 #minimap-north {
-  top: 3dp; right: 4dp; width: 18dp; height: 18dp;
-  border: 1dp #e9cf9c; background: #614a30;
-  color: #fff5de; font-size: 10dp; font-weight: bold;
-  border-radius: 9dp;
+  top: 3dp; right: 4dp; width: 16dp; height: 16dp;
+  border: 1dp #c1a77f; background: #392c20dd;
+  color: #fff1d8; font-size: 9dp; font-weight: bold;
+  border-radius: 8dp;
 }
 #minimap-coords {
-  margin-top: 4dp; color: #4d3927;
-  font-size: 8dp; font-weight: bold;
+  margin-top: 3dp; color: #e9d8bd;
+  font-size: 7dp; font-weight: bold;
 }
 
 /* Compact nine-slot bar: each slot has a fixed measured width, never flexes to fill the screen. */
@@ -825,7 +825,7 @@ button:active { background: #a77b48; }
   border-radius: 7dp; box-shadow: 0dp 2dp 5dp #00000066;
 }
 #quickbar .slot {
-  flex: 0 0 auto; min-width: 0dp; max-width: 34dp;
+  flex: 0 0 auto; min-width: 0dp; max-width: 30dp;
   height: 36dp; padding: 0dp;
   display: flex; align-items: center; justify-content: center;
   background: #30271feF; border: 1dp #a98b62;
@@ -849,7 +849,7 @@ button:active { background: #a77b48; }
 #vitals .vital-bar { width: 72dp; gap: 3dp; }
 #vitals .vital-symbol { width: 12dp; font-size: 11dp; font-weight: bold; }
 #vitals .heart-on, #vitals-health .vital-symbol { color: #e53935; }
-#vitals .food-on, #vitals-hunger .vital-symbol { color: #c58a2c; }
+#vitals .food-on, #vitals-hunger .vital-symbol { color: #e0b35c; }
 #vitals .heart-off { color: #75434a; }
 #vitals .food-off { color: #765b3b; }
 #vitals .vital-track {
@@ -858,7 +858,7 @@ button:active { background: #a77b48; }
 }
 #vitals .vital-fill { height: 8dp; border-radius: 2dp; }
 #vitals-health-fill { background: #e53935; }
-#vitals-hunger-fill { background: #c58a2c; }
+#vitals-hunger-fill { background: #e0b35c; }
 #vitals-armor { display: flex; flex-direction: row; justify-content: center; gap: 2dp; }
 #vitals-level { width: 72dp; color: #f0cf8c; text-align: center; font-size: 8dp; font-weight: bold; }
 #vitals-xp {
@@ -1393,7 +1393,7 @@ button { background-color: rgba(52, 83, 105, 0.88); border: 1dp solid rgba(220, 
 body { color: #493523; }
 button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff4e3; }
 #stats { background: #5a4633e8; border-color: #e4c28b; color: #fff4df; }
-#quickbar .slot { background: #e4d2b4cc; border-color: #a9875b; color: #493523; }
+#quickbar .slot { background: #30271fef; border-color: #a98b62; color: #fff2d8; }
 #minimap { background: #e5d4b8f2; border-color: #a9875b; }
 #minimap-grid { background: #c4b08e; border-color: #92744f; }
 #minimap-title, #minimap-coords { color: #4b3827; }
@@ -1504,6 +1504,7 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
 
     AttachAction("chat", "chat");
     AttachAction("map-open", "map-toggle");
+    AttachAction("minimap", "map-toggle");
     AttachAction("world-map-close", "map-close");
     AttachAction("respawn", "respawn");
     AttachAction("death-exit", "save-exit");
@@ -1723,8 +1724,11 @@ bool RmlUiRuntime::Touch(int action, int pointerId, float x, float y) {
         if (mousePointerId_ >= 0 && mousePointerId_ != pointerId) {
             const Rml::Vector2f point(static_cast<float>(x), static_cast<float>(y));
             Rml::Element* secondHit = context_->GetElementAtPoint(point);
-            // Consume another button tap rather than letting it become a world action.
-            return secondHit == nullptr || secondHit->Closest("button") == nullptr;
+            Rml::Element* secondControl = secondHit != nullptr ? secondHit->Closest("button") : nullptr;
+            if (secondControl == nullptr && secondHit != nullptr)
+                secondControl = secondHit->Closest("#minimap");
+            // Consume another control tap rather than turning it into a world action.
+            return secondControl == nullptr;
         }
 
         const int px = static_cast<int>(x);
@@ -1733,6 +1737,9 @@ bool RmlUiRuntime::Touch(int action, int pointerId, float x, float y) {
         const Rml::Vector2f point(static_cast<float>(x), static_cast<float>(y));
         Rml::Element* hit = context_->GetElementAtPoint(point);
         Rml::Element* button = hit != nullptr ? hit->Closest("button") : nullptr;
+        // The minimap is a touch target but stays a non-button container for its live terrain grid.
+        if (button == nullptr && hit != nullptr)
+            button = hit->Closest("#minimap");
         if (button == nullptr) {
             mouseCaptured_ = false;
             mousePointerId_ = -1;
@@ -1841,7 +1848,7 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
         0.0f, surfaceWidthDp - 2.0f * kSafeMarginDp - kVitalsRailDp - kVitalsGapDp);
     const float fixedWidthDp = 8.0f * kGapDp + 2.0f * kOuterPaddingDp + 2.0f * kBorderDp;
     const float computedSlotWidth = (availableWidthDp - fixedWidthDp) / kSlotCount;
-    const float slotWidth = std::clamp(computedSlotWidth, 16.0f, 34.0f);
+    const float slotWidth = std::clamp(computedSlotWidth, 16.0f, 30.0f);
     const float barWidth = kSlotCount * slotWidth + fixedWidthDp;
     const float railStartDp = kSafeMarginDp + kVitalsRailDp + kVitalsGapDp;
     const float centeredLeftDp = railStartDp +

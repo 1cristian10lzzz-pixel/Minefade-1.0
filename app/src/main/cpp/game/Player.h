@@ -89,6 +89,8 @@ struct Entity {
     // Runtime-only combat health; it is not part of MFVOX or the Rust ABI.
     float health{5.0f};
     float attackDamage{1.0f};
+    float verticalVelocity{0.0f};
+    bool grounded{true};
     bool hostile{false};
     bool modded{false};
 
