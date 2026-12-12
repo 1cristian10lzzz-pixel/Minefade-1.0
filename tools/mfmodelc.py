@@ -10,6 +10,7 @@ resources fail the build instead of producing a partially usable model.
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import math
 import struct
@@ -209,8 +210,67 @@ def add_string(table: bytearray, offsets: dict[str,int], value: str) -> int:
     return offset
 
 
+def evaluate_animation_value(value: Any, time: float) -> float:
+    """Evaluate numeric Bedrock animation components with a tiny safe math grammar."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return finite_number(value, "animation component")
+    if not isinstance(value, str):
+        fail("animation component must be numeric or a supported expression")
+    expression = value.replace("Math.", "math.").replace("query.anim_time", "anim_time").replace("q.anim_time", "anim_time")
+    try:
+        tree = ast.parse(expression, mode="eval")
+    except SyntaxError as exc:
+        fail(f"invalid animation expression: {exc}")
+
+    binary = {
+        ast.Add: lambda a, b: a + b,
+        ast.Sub: lambda a, b: a - b,
+        ast.Mult: lambda a, b: a * b,
+        ast.Div: lambda a, b: a / b,
+        ast.Pow: lambda a, b: a ** b,
+        ast.Mod: lambda a, b: a % b,
+    }
+    unary = {ast.UAdd: lambda a: a, ast.USub: lambda a: -a}
+    functions = {
+        "sin": math.sin, "cos": math.cos, "tan": math.tan,
+        "abs": abs, "sqrt": math.sqrt,
+    }
+
+    def visit(node: ast.AST) -> float:
+        if isinstance(node, ast.Expression):
+            return visit(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+            return float(node.value)
+        if isinstance(node, ast.Name) and node.id == "anim_time":
+            return time
+        if isinstance(node, ast.BinOp) and type(node.op) in binary:
+            left, right = visit(node.left), visit(node.right)
+            try:
+                return float(binary[type(node.op)](left, right))
+            except (ArithmeticError, OverflowError, ValueError) as exc:
+                fail(f"invalid animation math: {exc}")
+        if isinstance(node, ast.UnaryOp) and type(node.op) in unary:
+            return float(unary[type(node.op)](visit(node.operand)))
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
+            if node.func.value.id != "math" or node.func.attr not in functions or node.keywords:
+                fail("unsupported animation math function")
+            return float(functions[node.func.attr](*(visit(arg) for arg in node.args)))
+        fail("unsupported animation expression; only anim_time and basic Math functions are allowed")
+
+    result = visit(tree)
+    if not math.isfinite(result):
+        fail("animation expression produced a non-finite value")
+    return result
+
+
+def has_animation_expression(channel: Any) -> bool:
+    return isinstance(channel, list) and any(isinstance(value, str) for value in channel)
+
+
 def sample_channel(channel: Any, time: float, default: tuple[float,...]) -> tuple[float,...]:
-    if not isinstance(channel,dict) or not channel:
+    if isinstance(channel, list) and len(channel) == 3:
+        return tuple(evaluate_animation_value(value, time) for value in channel)
+    if not isinstance(channel, dict) or not channel:
         return default
     keys=sorted((float(k),vec3(v,"animation key")) for k,v in channel.items())
     if time<=keys[0][0]: return keys[0][1]
@@ -298,7 +358,19 @@ def build_model(geometry: dict[str,Any], animations: dict[str,Any], controller: 
     clips=[]; tracks=[]; keys=[]
     clip_indices={}
     for clip_name,clip in animation_list.items():
-        duration=finite_number(clip.get("animation_length",0),f"{clip_name}.animation_length")
+        raw_duration = clip.get("animation_length")
+        if raw_duration is None:
+            key_times = []
+            expression_only = False
+            for channels in clip.get("bones", {}).values():
+                for channel in channels.values():
+                    if isinstance(channel, dict):
+                        key_times.extend(float(key) for key in channel.keys())
+                    elif has_animation_expression(channel):
+                        expression_only = True
+            inferred = max(key_times, default=2.0 if expression_only else 0.0)
+            raw_duration = inferred
+        duration=finite_number(raw_duration,f"{clip_name}.animation_length")
         if duration<=0 or duration>120: fail(f"{clip_name} duration outside 0..120 seconds")
         loop=clip.get("loop",False) in (True,"true","hold_on_last_frame")
         clip_index=len(clips); clip_indices[str(clip_name)]=clip_index
@@ -307,10 +379,25 @@ def build_model(geometry: dict[str,Any], animations: dict[str,Any], controller: 
         for bone_name,channels in bone_channels.items():
             if bone_name not in bone_index: fail(f"{clip_name} targets unknown bone {bone_name}")
             channel_times=set()
+            expression_channel = False
+            has_channel = False
             for channel_name in ("position","rotation","scale"):
                 source=channels.get(channel_name,{})
-                if isinstance(source,dict): channel_times.update(float(t) for t in source.keys())
-            if not channel_times: continue
+                if isinstance(source,dict):
+                    channel_times.update(float(t) for t in source.keys())
+                    has_channel = has_channel or bool(source)
+                elif isinstance(source,list) and len(source) == 3:
+                    has_channel = True
+                    expression_channel = expression_channel or has_animation_expression(source)
+            if not has_channel: continue
+            if expression_channel:
+                # Bedrock query.anim_time expressions are baked at a bounded
+                # 30 Hz sample rate into ordinary MFModel keyframes. Runtime
+                # never evaluates pack expressions or executes arbitrary code.
+                sample_count = min(255, max(1, int(math.ceil(duration * 30.0))))
+                channel_times.update(duration * index / sample_count for index in range(sample_count + 1))
+            elif not channel_times:
+                channel_times.add(0.0)
             times=sorted(channel_times)
             if len(times)>256 or any(t<0 or t>duration+1e-4 for t in times):
                 fail(f"{clip_name}.{bone_name} invalid keyframe times")
