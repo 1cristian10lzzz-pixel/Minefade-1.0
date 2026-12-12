@@ -159,9 +159,11 @@ int main() {
     std::filesystem::create_directories(modJsonPackage / "data");
     {
         std::ofstream manifest(modJsonPackage / "manifest.json", std::ios::binary);
-        manifest << R"({"format":3,"id":"runtime_test"})";
+        const std::string gameplayContents =
+            "id=runtime_test\nname=Runtime Test\nversion=1.0\nenabled=true\n";
+        manifest << R"({"format":3,"id":"runtime_test","name":"Runtime Test","version":"1.0.0","engine_min":"1.1.5","engine_max":"1.1.99","entry":"data/gameplay.mfmod","description":"Runtime integrity fixture","capabilities":[],"dependencies":{},"files":{"data/gameplay.mfmod":{"size":59,"sha256":"55c1fb276f2c4a21f90454dc44f939fd850bba44f5df706ee0f7b56aa744259f"}}})";
         std::ofstream gameplay(modJsonPackage / "data" / "gameplay.mfmod", std::ios::binary);
-        gameplay << "id=runtime_test\nname=Runtime Test\nversion=1.0\nenabled=true\n";
+        gameplay << gameplayContents;
     }
     std::vector<std::uint8_t> baseModAtlas(kBlockAtlasByteCount, 0u);
     std::vector<std::uint8_t> expandedModAtlas;
