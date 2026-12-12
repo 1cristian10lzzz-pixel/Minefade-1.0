@@ -44,7 +44,7 @@ def test_safe_rml_placeholder_is_removed_and_android_recovery_is_mutually_exclus
     activity = (JAVA / "MainActivity.java").read_text(encoding="utf-8")
     assert "kFallbackHud" not in runtime
     assert "usingSafeDocument_" not in runtime + header
-    assert "if (!surfaceView.isNativeHudAvailable())" in activity
+    assert "if (surfaceView != null && !surfaceView.isNativeHudAvailable())" in activity
     assert "showFallbackTouchControls();" in activity
 
 
