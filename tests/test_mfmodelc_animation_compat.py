@@ -31,10 +31,10 @@ def test_bedrock_catmullrom_pre_post_and_step_keyframes_are_supported():
         "0.0": [0, 0, 0],
         "1.0": {"pre": [8, 0, 0], "post": [2, 0, 0], "lerp_mode": "catmullrom"},
         "2.0": {"pre": [10, 0, 0], "post": [10, 0, 0], "lerp_mode": "step"},
-        "3.0": [12, 0, 0],
+        "3.0": [20, 0, 0],
     }
     assert MF.sample_channel(channel, 1.0, (0, 0, 0)) == (2.0, 0.0, 0.0)
-    assert MF.sample_channel(channel, 1.5, (0, 0, 0))[0] != 6.0
+    assert abs(MF.sample_channel(channel, 1.5, (0, 0, 0))[0] - 5.5) < 1e-6
     assert MF.sample_channel(channel, 2.5, (0, 0, 0)) == (10.0, 0.0, 0.0)
 
 
