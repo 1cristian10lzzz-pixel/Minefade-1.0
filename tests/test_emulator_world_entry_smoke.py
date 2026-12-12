@@ -37,7 +37,7 @@ def test_accessibility_hierarchy_exposes_world_ready_and_error_states():
     assert "def verify_pause_button_round_trip()" in SMOKE
     assert "pause_result = verify_pause_button_round_trip()" in SMOKE
     assert "HUD action received: pause" in SMOKE
-    assert "HUD click action: pause" in SMOKE
+    assert "HUD touch action dispatched: pause" in SMOKE
     assert "HUD pause state: visible=1 paused=1" in SMOKE
     assert "HUD pause state: visible=0 paused=0" in SMOKE
     assert "GLES startup vendor=" in SMOKE
