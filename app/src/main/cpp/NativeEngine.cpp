@@ -212,6 +212,28 @@ Java_com_minefade_nativeengine_NativeBridge_nativeConsumeChatRequest(JNIEnv*, jc
     return minefade::GetEngine().ConsumeChatRequest() ? JNI_TRUE : JNI_FALSE;
 }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_minefade_nativeengine_NativeBridge_nativeConsumeHudLayoutEditRequest(JNIEnv*, jclass) {
+    return minefade::GetEngine().ConsumeHudLayoutEditRequest() ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_minefade_nativeengine_NativeBridge_nativeSetHudControlLayout(
+        JNIEnv* env, jclass, jfloatArray values) {
+    if (values == nullptr || env->GetArrayLength(values) != 12) return;
+    std::array<jfloat, 12> raw{};
+    env->GetFloatArrayRegion(values, 0, static_cast<jsize>(raw.size()), raw.data());
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        __android_log_print(ANDROID_LOG_WARN, kTag, "Could not read the 12 HUD layout coordinates");
+        return;
+    }
+    std::array<float, 12> layout{};
+    for (std::size_t i = 0; i < raw.size(); ++i)
+        layout[i] = static_cast<float>(raw[i]);
+    minefade::GetEngine().SetHudControlLayout(layout);
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_com_minefade_nativeengine_NativeBridge_nativeTouch(JNIEnv*, jclass, jint action, jint pointerId,
                                                          jfloat x, jfloat y) {
