@@ -2813,7 +2813,18 @@ void Engine::UpdateTouchMovement() {
 }
 
 void Engine::ClearTouchInput() {
-    touches_.clear();
+    // Do not erase the map here: this helper can run synchronously from a HUD
+    // callback while Engine::Touch still owns an iterator into touches_.
+    // Mark active pointers consumed instead; their matching UP/CANCEL releases
+    // them safely through the normal pointer lifecycle.
+    for (auto& entry : touches_) {
+        TouchState& touch = entry.second;
+        touch.uiHandled = true;
+        touch.movementPad = false;
+        touch.mining = false;
+        touch.movementX = 0.0f;
+        touch.movementY = 0.0f;
+    }
     movementPointerId_ = -1;
     ui_.SetMovementJoystick(0.0f, 0.0f, false);
     fallbackMovementButtons_.fill(false);
