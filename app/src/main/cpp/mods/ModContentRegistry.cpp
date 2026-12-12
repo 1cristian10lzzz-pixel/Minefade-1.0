@@ -324,7 +324,6 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
         if (!ReadFile(root / "manifest.json", 256u * 1024u, manifestBytes) ||
             !ParseJson(std::string_view(reinterpret_cast<const char*>(manifestBytes.data()),
                                         manifestBytes.size()), manifest, parseError)) continue;
-        if (!ReadPackageEnabled(root, manifest)) continue;
         if (IsV1Manifest(manifest)) {
             const std::string rootPath = root.string();
             std::array<std::uint8_t, 512u> integrityError{};
@@ -336,6 +335,7 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
                     std::string(reinterpret_cast<const char*>(integrityError.data()));
                 return false;
             }
+            if (!ReadPackageEnabled(root, manifest)) continue;
             packages.push_back(root);
         } else if (IsV3Manifest(manifest)) {
             const std::string rootPath = root.string();
@@ -348,6 +348,7 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
                     std::string(reinterpret_cast<const char*>(integrityError.data()));
                 return false;
             }
+            if (!ReadPackageEnabled(root, manifest)) continue;
             packages.push_back(root);
         }
     }
