@@ -28,7 +28,7 @@ public final class HudControlLayout {
     };
 
     // Approximate logical group bounds used by the draggable editor (dp).
-    private static final int[] WIDTH_DP = {132, 48, 320, 250, 102, 82};
+    private static final int[] WIDTH_DP = {132, 48, 320, 340, 102, 82};
     private static final int[] HEIGHT_DP = {132, 48, 44, 38, 128, 58};
 
     private HudControlLayout() { }
