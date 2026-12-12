@@ -106,7 +106,16 @@ void main() {
     float diffuse = max(dot(normal, lightDirection), 0.0);
     vec3 halfVector = normalize(lightDirection + viewDirection);
     float waterSpecular = pow(max(dot(normal, halfVector), 0.0), 48.0);
-    vWaterGlint = waterSurface ? waterSpecular * (0.25 + 0.75 * uDaylight) : 0.0;
+    // A restrained Schlick-style Fresnel term brightens grazing water angles,
+    // giving lakes and rivers a stronger reflective edge without a costly
+    // screen-space pass or extra texture fetches on mobile GPUs.
+    float waterFacing = max(dot(normal, viewDirection), 0.0);
+    float waterFresnel = pow(1.0 - waterFacing, 5.0);
+    float qualityFactor = clamp(uQuality * 0.5, 0.0, 1.0);
+    vWaterGlint = waterSurface
+        ? min(0.45, waterSpecular * (0.25 + 0.75 * uDaylight)
+                    + waterFresnel * (0.035 + 0.055 * qualityFactor))
+        : 0.0;
     vLavaEmission = (lavaSurface && uLavaAnimations == 1)
         ? 0.10 + 0.12 * (0.5 + 0.5 * sin(uTime * 1.35 + position.x * 0.2 + position.z * 0.17))
         : 0.0;
