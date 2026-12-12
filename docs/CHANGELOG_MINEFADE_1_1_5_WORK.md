@@ -1,4 +1,27 @@
-# Registro de cambios de Minefade 1.1.5 — sustitución de recursos
+# Registro de cambios
+
+## 2026-12-12 — Avance de las tres fases nuevas
+
+### Fase 1 — estabilidad y automatización
+- Corregida la prueba de pausa para calcular el punto desde la posición normalizada guardada del HUD, igual que la interfaz móvil real.
+- Actualizadas las expectativas del test de workflow para permitir PR dirigidas a ramas release sin eliminar la protección de main.
+- El workflow #670 encontró dos expectativas antiguas en los tests; ambas se actualizaron en la rama de mantenimiento. La nueva ejecución #677 debe confirmar el arreglo. No se considera validada todavía la instalación/entrada Android.
+
+### Fase 2 — biblioteca MFMod
+- Mejoradas las tarjetas de la biblioteca existente: ahora muestran versión e ID del paquete, además de una descripción acotada a dos líneas con truncado seguro.
+- Se mantiene el gestor MFMod actual, sus importadores, validación, dependencias, conflictos y registro nativo; no se crea otro sistema ni se ejecutan scripts de mods.
+- Añadida prueba de regresión para identidad y descripción de las tarjetas. La compatibilidad simultánea de varios paquetes reales en Android sigue pendiente.
+
+### Fase 3 — agua y reflejos ligeros
+- Añadido un término Fresnel tipo Schlick al brillo del agua: refuerza los ángulos rasantes y mejora la sensación de reflexión sin renderizado de pantalla ni lecturas adicionales de textura.
+- La intensidad está limitada y depende del nivel gráfico para controlar el coste en GPU móvil.
+- Añadida prueba estática de regresión. La validación GLSL en dispositivos ARM64 y las sombras dinámicas/luz local siguen pendientes.
+
+### Validación
+- No declarar terminada ninguna fase hasta que pasen las suites Python/Rust/C++, la compilación y el smoke test Android.
+- No hay APK final nuevo validado en este avance.
+
+ de Minefade 1.1.5 — sustitución de recursos
 
 ## 2026-12-12 — Revisión del enfoque y corrección de pruebas
 
