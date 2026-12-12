@@ -216,20 +216,8 @@ void Engine::FallbackAction(int action, bool pressed) {
         // Match the main RmlUi HUD: crouch is a toggle, not a hold-only control.
         if (!pressed) return;
         crouching_ = !crouching_;
-        if (crouching_) { sprintEnabled_ = false; lastForwardTapAt_ = -1.0; }
         player_.SetCrouching(crouching_);
         ui_.SetCrouchEnabled(crouching_);
-        return;
-    }
-    if (action >= 6 && action <= 9) {
-        if (action == 6 && pressed && !crouching_) {
-            const double tapAt = ElapsedSeconds();
-            if (lastForwardTapAt_ >= 0.0 && tapAt - lastForwardTapAt_ <= 0.32)
-                sprintEnabled_ = !sprintEnabled_;
-            lastForwardTapAt_ = tapAt;
-        }
-        fallbackMovementButtons_[static_cast<std::size_t>(action - 6)] = pressed;
-        UpdateTouchMovement();
         return;
     }
     if (!pressed) return;
@@ -252,7 +240,6 @@ void Engine::FallbackAction(int action, bool pressed) {
         case 2: CyclePerspective(); break;
         case 3:
             if (!paused_) {
-                fallbackMovementButtons_.fill(false);
                 fallbackMovementActive_ = false;
                 fallbackMovementX_ = 0.0f;
                 fallbackMovementY_ = 0.0f;
@@ -1332,7 +1319,6 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     progressionWorldEntered_ = true;
     thirdPerson_ = false;
     thirdPersonFront_ = false;
-    fallbackMovementButtons_.fill(false);
     ui_.SetPerspectiveEnabled(false);
     ui_.SetMinimapShape(minimapShape_);
     ui_.SetMinimapVisible(minimapVisible_);
@@ -2781,12 +2767,8 @@ void Engine::Render() {
 }
 
 void Engine::UpdateTouchMovement() {
-    float moveX = (fallbackMovementActive_ ? fallbackMovementX_ : 0.0f) +
-                  (fallbackMovementButtons_[3] ? 1.0f : 0.0f) -
-                  (fallbackMovementButtons_[2] ? 1.0f : 0.0f);
-    float moveY = (fallbackMovementActive_ ? fallbackMovementY_ : 0.0f) +
-                  (fallbackMovementButtons_[0] ? 1.0f : 0.0f) -
-                  (fallbackMovementButtons_[1] ? 1.0f : 0.0f);
+    float moveX = fallbackMovementActive_ ? fallbackMovementX_ : 0.0f;
+    float moveY = fallbackMovementActive_ ? fallbackMovementY_ : 0.0f;
     bool analogSprint = fallbackMovementActive_ &&
         fallbackMovementY_ > 0.55f &&
         std::sqrt(fallbackMovementX_ * fallbackMovementX_ +
@@ -2809,7 +2791,7 @@ void Engine::UpdateTouchMovement() {
     const float boundedY = std::clamp(moveY, -1.0f, 1.0f);
     player_.SetMovement(boundedX, boundedY);
     player_.SetSpeedMultiplier(modPlayerSpeed_ *
-        (!crouching_ && (sprintEnabled_ || analogSprint) && boundedY > 0.12f ? 1.55f : 1.0f));
+        (!crouching_ && analogSprint && boundedY > 0.12f ? 1.55f : 1.0f));
 }
 
 void Engine::ClearTouchInput() {
@@ -2827,7 +2809,6 @@ void Engine::ClearTouchInput() {
     }
     movementPointerId_ = -1;
     ui_.SetMovementJoystick(0.0f, 0.0f, false);
-    fallbackMovementButtons_.fill(false);
     fallbackMovementX_ = 0.0f;
     fallbackMovementY_ = 0.0f;
     fallbackMovementActive_ = false;
@@ -3367,7 +3348,6 @@ void Engine::HandleUiAction(const std::string& action) {
         }
     } else if (action == "crouch") {
         crouching_ = !crouching_;
-        if (crouching_) { sprintEnabled_ = false; lastForwardTapAt_ = -1.0; }
         player_.SetCrouching(crouching_);
         ui_.SetCrouchEnabled(crouching_);
     } else if (action == "starter-chest-open") {
