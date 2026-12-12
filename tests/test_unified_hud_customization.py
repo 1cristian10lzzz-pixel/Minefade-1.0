@@ -89,3 +89,27 @@ def test_installed_mfmod_v3_is_reverified_by_rust_before_native_activation():
     branch = registry[start:end]
     assert "minefade_mod_verify_installed_v3" in branch
     assert branch.index("minefade_mod_verify_installed_v3") < branch.index("packages.push_back(root)")
+
+
+def test_quickbar_editor_uses_same_reserved_rail_and_inverse_coordinates():
+    editor = (JAVA / "HudControlLayoutEditor.java").read_text(encoding="utf-8")
+    runtime = (CPP / "ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
+    activity = (JAVA / "MainActivity.java").read_text(encoding="utf-8")
+    assert "widthDp - 2.0f * 10.0f - 76.0f - 8.0f" in editor
+    assert "94.0f + values[group * 2] * range" in editor
+    assert "(left / density - 94.0f) / range" in editor
+    assert "quickbarLeft = kSafeMarginDp + kVitalsRailDp + kVitalsGapDp" in runtime
+    assert "applyFallbackQuickbarGroup" in activity
+
+
+def test_mfmod_v3_integrity_runs_before_enabled_marker_and_checks_engine_range():
+    rust = (ROOT / "rust-core/src/mod_package.rs").read_text(encoding="utf-8")
+    registry = (CPP / "mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
+    start = registry.index("} else if (IsV3Manifest(manifest))")
+    end = registry.index("packages.push_back(root);", start) + len("packages.push_back(root);")
+    branch = registry[start:end]
+    assert branch.index("minefade_mod_verify_installed_v3") < branch.index("ReadPackageEnabled")
+    assert 'Version::parse("1.1.5")' in rust
+    assert "current_engine < min_version || current_engine > max_version" in rust
+    assert "installed_v3_verifier_rejects_engine_ranges_that_exclude_115" in rust
+    assert "installed_v3_verifier_rejects_symlinked_enabled_marker" in rust
