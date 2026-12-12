@@ -10,7 +10,8 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** In-game drag editor for the six shared HUD layout groups. */
+/** In-game drag editor for the six shared HUD layout groups:
+ * movement, jump, quickbar, topbar, minimap and vitals. */
 public final class HudControlLayoutEditor extends FrameLayout {
     public interface Listener {
         void onSave(float[] layout);
