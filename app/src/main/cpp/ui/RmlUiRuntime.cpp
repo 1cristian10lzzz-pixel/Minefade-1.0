@@ -1551,6 +1551,22 @@ bool RmlUiRuntime::MovementVectorAt(float x, float y, float& moveX, float& moveY
     return true;
 }
 
+void RmlUiRuntime::SetMovementJoystick(float moveX, float moveY, bool active) {
+    if (document_ == nullptr) return;
+    if (!std::isfinite(moveX)) moveX = 0.0f;
+    if (!std::isfinite(moveY)) moveY = 0.0f;
+    moveX = std::clamp(moveX, -1.0f, 1.0f);
+    moveY = std::clamp(moveY, -1.0f, 1.0f);
+    constexpr float kCenterOffsetDp = 44.0f;
+    constexpr float kTravelDp = 30.0f;
+    if (Rml::Element* knob = document_->GetElementById("joystick-knob")) {
+        knob->SetProperty("left", std::to_string(kCenterOffsetDp + moveX * kTravelDp) + "dp");
+        knob->SetProperty("top", std::to_string(kCenterOffsetDp - moveY * kTravelDp) + "dp");
+    }
+    if (Rml::Element* ring = document_->GetElementById("joystick-ring"))
+        ring->SetProperty("opacity", active ? "0.96" : "0.52");
+}
+
 bool RmlUiRuntime::CrouchButtonAt(float x, float y) const {
     if (density_ <= 0.0f) return false;
     const float widthDp = static_cast<float>(width_) / density_;
@@ -1746,7 +1762,6 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
     constexpr float kPadSizeDp = 132.0f;
     constexpr float kActionClusterWidthDp = 112.0f;
     constexpr float kActionClusterHeightDp = 56.0f;
-    constexpr float kJumpSizeDp = 48.0f;
     constexpr float kQuickbarHeightDp = 44.0f;
     constexpr float kTopbarWidthDp = 340.0f;
     constexpr float kTopbarHeightDp = 38.0f;
