@@ -30,6 +30,7 @@ La única pieza visual que se conserva sin rediseño es la barra rápida de nuev
 ### Distribución y ergonomía
 
 - Movimiento analógico circular bajo el pulgar izquierdo, con zona muerta calibrable, magnitud progresiva, diagonales normalizadas y retorno inmediato a cero.
+- El joystick tiene un solo puntero propietario; al empujar el anillo exterior hacia delante se activa la carrera, sin necesitar doble toque.
 - Cámara con deslizamiento directo en la zona derecha, sin joystick derecho obligatorio.
 - Acciones primarias agrupadas en una zona compacta derecha y con objetivos táctiles amplios; acciones contextuales solo cuando estén disponibles.
 - Gestos de toque, pulsación larga y doble toque configurables cuando no provoquen acciones accidentales.
