@@ -58,3 +58,19 @@ El defecto de formato de log se corrigió en el commit 004ca5685899eb9b4b0b94eff
 - Ejecutar la suite Python/Rust/C++ y compilar el APK.
 - Probar en Android la activación, desactivación y recarga de sonidos de un paquete MFMod instalado.
 - La corrección no se declara terminada hasta que el workflow confirme los pasos anteriores.
+
+
+## 2026-12-12 — Fase 2: compatibilidad de modelos MFMod sin textura externa
+
+### Cambios exactos
+- app/src/main/cpp/engine/Engine.cpp: el cargador de entidades de mods ya no descarta modelos solo porque `texturePath` esté vacío. Se sigue exigiendo un modelo `.mfmodel` y se mantienen las comprobaciones de ruta canónica, tamaño y validación del modelo.
+- Se aprovecha el fallback que ya existe en EntityVisualSystem: cuando no hay textura externa, el renderer utiliza los colores por cara almacenados en MFModel v1. No se introduce un formato nuevo.
+- tests/test_mod_entity_texture_fallback.py: prueba preventiva de la carga sin textura y del fallback por colores de cara.
+
+### Compatibilidad
+- Los paquetes MFMod existentes que incluyen textura conservan su ruta de carga actual.
+- Los paquetes que declaran una entidad con modelo y sin textura dejan de ser ignorados; sus colores por cara se muestran mediante el renderer existente.
+
+### Verificación pendiente
+- Ejecutar las pruebas Python/Rust/C++ y la compilación Android.
+- Validar visualmente una entidad MFMod sin textura en Android; no se considera validación visual completada por una prueba estática.
