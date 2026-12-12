@@ -92,6 +92,7 @@ private:
         bool uiHandled{false};
         bool joystick{false};
         bool movementPad{false};
+        bool joystickBlocked{false};
         float movementX{0.0f};
         float movementY{0.0f};
         bool moved{false};
