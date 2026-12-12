@@ -372,6 +372,7 @@ private:
     std::vector<float> remotePlayers_;
     std::vector<int> pendingBlockEdits_;
     std::unordered_map<int, TouchState> touches_;
+    int movementPointerId_{-1};
     int miningPointerId_{-1};
     Vec3 miningBlock_{};
     BlockId miningBlockType_{BlockId::Air};
