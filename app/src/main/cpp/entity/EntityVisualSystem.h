@@ -45,6 +45,7 @@ private:
     LegacyModelAdapter legacyAdapter_{LegacyModelMode::Auto};
     std::map<int, ModelData> modModels_;
     std::map<int, std::uint16_t> modTextureTiles_;
+    std::map<int, bool> modTextureAvailable_;
     bool sheepValidated_{false};
     std::uint8_t animationQuality_{2};
     bool animationsEnabled_{true};
