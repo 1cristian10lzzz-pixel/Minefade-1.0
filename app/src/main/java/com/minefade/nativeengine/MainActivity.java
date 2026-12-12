@@ -1008,7 +1008,7 @@ public final class MainActivity extends Activity {
         // can hold movement and turn the camera at the same time.
         FrameLayout pad = new FrameLayout(this);
         fallbackPad = pad;
-        FrameLayout.LayoutParams padParams = new FrameLayout.LayoutParams(dp(144), dp(144),
+        FrameLayout.LayoutParams padParams = new FrameLayout.LayoutParams(dp(132), dp(132),
                 Gravity.TOP | Gravity.LEFT);
         overlay.addView(pad, padParams);
         TextView up = statusButton("^", false);
@@ -1038,12 +1038,12 @@ public final class MainActivity extends Activity {
         crouch.setContentDescription("Agacharse");
 
         TextView jump = statusButton("J", true);
-        jump.setTextSize(22);
+        jump.setTextSize(18);
         jump.setTag(0);
         jump.setClickable(false);
         jump.setContentDescription("Saltar");
         fallbackJumpView = jump;
-        FrameLayout.LayoutParams jumpParams = new FrameLayout.LayoutParams(dp(58), dp(58),
+        FrameLayout.LayoutParams jumpParams = new FrameLayout.LayoutParams(dp(48), dp(48),
                 Gravity.TOP | Gravity.LEFT);
         overlay.addView(jump, jumpParams);
 
@@ -1173,8 +1173,8 @@ public final class MainActivity extends Activity {
         Runnable apply = () -> {
             if (fallbackOverlay != overlay || overlay.getWidth() <= 0 || overlay.getHeight() <= 0)
                 return;
-            applyFallbackGroup(overlay, fallbackPad, layout, HudControlLayout.MOVEMENT, 144, 144);
-            applyFallbackGroup(overlay, fallbackJumpView, layout, HudControlLayout.JUMP, 58, 58);
+            applyFallbackGroup(overlay, fallbackPad, layout, HudControlLayout.MOVEMENT, 132, 132);
+            applyFallbackGroup(overlay, fallbackJumpView, layout, HudControlLayout.JUMP, 48, 48);
             applyFallbackGroup(overlay, fallbackQuickbarContainer, layout,
                     HudControlLayout.QUICKBAR, 300, 44);
             applyFallbackGroup(overlay, fallbackTopbar, layout, HudControlLayout.TOPBAR, 250, 36);
