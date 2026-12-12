@@ -298,6 +298,15 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
         return true;
     }
 
+    /** Apply the shared saved HUD layout on the same GL thread that owns RmlUi. */
+    public void setHudControlLayout(float[] values) {
+        if (!nativeReady || values == null || values.length != HudControlLayout.VALUE_COUNT) return;
+        final float[] copy = HudControlLayout.sanitize(values);
+        queueEvent(() -> {
+            if (nativeReady) NativeBridge.nativeSetHudControlLayout(copy);
+        });
+    }
+
     /** Read the real nine-slot quickbar on the GL thread without racing the native inventory. */
     public void requestQuickbarSnapshot(java.util.function.Consumer<String> callback) {
         if (callback == null) return;
@@ -758,6 +767,9 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                 }
                 if (!nativeReady && restoringSession) nativeSessionInitialised = false;
                 if (nativeReady) {
+                    final boolean leftHandedLayout = preferences.getBoolean("left_handed_controls", false);
+                    NativeBridge.nativeSetHudControlLayout(
+                            HudControlLayout.load(getContext(), leftHandedLayout));
                     nativeSessionInitialised = true;
                     preferences.edit().putBoolean("achievement_world_entered", true).apply();
                     CrashDiagnostics.mark(getContext(), "NATIVE_INIT_SUCCESS", "native engine returned ready");
