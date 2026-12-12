@@ -209,9 +209,13 @@ pub fn verify_installed_v3_package(root: &std::path::Path) -> Result<(), String>
     let max_version = Version::parse(engine_max)
         .map_err(|_| "engine_max MFMod v3 no es semver.".to_string())?;
     Version::parse(version).map_err(|_| "Versión MFMod v3 no es semver.".to_string())?;
+    let current_engine = Version::parse("1.1.5").expect("Minefade 1.1.5 is a valid semver version");
     if !valid_id(id) || name.trim().is_empty() || name.len() > 96
         || description.len() > 512 || min_version > max_version {
         return Err("Los metadatos MFMod v3 instalados no son válidos.".into());
+    }
+    if current_engine < min_version || current_engine > max_version {
+        return Err("El paquete MFMod v3 no es compatible con Minefade 1.1.5.".into());
     }
 
     let capabilities = manifest.get("capabilities")
