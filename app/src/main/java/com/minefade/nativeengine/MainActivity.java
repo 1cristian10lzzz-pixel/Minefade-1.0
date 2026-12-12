@@ -55,6 +55,12 @@ public final class MainActivity extends Activity {
     private TextView loadingProgressLabel;
     private FrameLayout gameContainer;
     private FrameLayout fallbackOverlay;
+    private View fallbackPad;
+    private View fallbackQuickbarContainer;
+    private View fallbackTopbar;
+    private View fallbackMinimapContainer;
+    private View fallbackVitalsContainer;
+    private HudControlLayoutEditor hudLayoutEditor;
     private final TextView[] fallbackQuickbarSlots = new TextView[9];
     private final View[] fallbackQuickbarViews = new View[9];
     private final View[] fallbackMovementViews = new View[4];
@@ -132,6 +138,9 @@ public final class MainActivity extends Activity {
                     // finish the Activity: that would close Minefade completely.
                     showHome();
                     return;
+                }
+                if (NativeBridge.nativeConsumeHudLayoutEditRequest()) {
+                    showHudLayoutEditor();
                 }
             } catch (LinkageError | RuntimeException error) {
                 android.util.Log.e("Minefade", "Exit polling failed", error);
