@@ -731,3 +731,49 @@ mod install_tests {
         std::fs::remove_dir_all(root).unwrap();
     }
 }
+
+
+#[cfg(test)]
+mod installed_v3_integrity_tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn fresh_root() -> std::path::PathBuf {
+        let unique = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        std::env::temp_dir().join(format!(
+            "minefade-mfmod3-integrity-{}-{unique}", std::process::id()
+        ))
+    }
+
+    fn install_v3_fixture(root: &std::path::Path) -> Vec<u8> {
+        let gameplay = b"id=integrity_test\nname=Integrity Test\nversion=1.0.0\nenabled=false\n";
+        std::fs::create_dir_all(root.join("data")).unwrap();
+        std::fs::write(root.join("data/gameplay.mfmod"), gameplay).unwrap();
+        std::fs::write(root.join(".enabled"), b"true\n").unwrap();
+        let hash = format!("{:x}", Sha256::digest(gameplay));
+        let manifest = format!(
+            r#"{{"format":3,"id":"integrity_test","name":"Integrity Test","version":"1.0.0","engine_min":"1.1.5","engine_max":"1.1.5","entry":"data/gameplay.mfmod","description":"Installed verifier fixture","capabilities":["blocks"],"dependencies":{{}},"files":{{"data/gameplay.mfmod":{{"size":{},"sha256":"{}"}}}}}}"#,
+            gameplay.len(), hash
+        );
+        std::fs::write(root.join("manifest.json"), manifest).unwrap();
+        gameplay.to_vec()
+    }
+
+    #[test]
+    fn installed_v3_verifier_accepts_exact_tree_then_rejects_modified_or_extra_files() {
+        let root = fresh_root();
+        let original = install_v3_fixture(&root);
+        assert!(verify_installed_v3_package(&root).is_ok());
+
+        std::fs::write(root.join("data/gameplay.mfmod"), b"id=changed\n").unwrap();
+        let tampered = verify_installed_v3_package(&root).unwrap_err();
+        assert!(tampered.contains("SHA-256"), "unexpected error: {tampered}");
+
+        std::fs::write(root.join("data/gameplay.mfmod"), &original).unwrap();
+        std::fs::write(root.join("assets-extra.txt"), b"not indexed").unwrap();
+        let unexpected = verify_installed_v3_package(&root).unwrap_err();
+        assert!(unexpected.contains("no declarado"), "unexpected error: {unexpected}");
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
