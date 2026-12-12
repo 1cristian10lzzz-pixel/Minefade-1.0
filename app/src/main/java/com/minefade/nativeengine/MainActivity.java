@@ -1153,9 +1153,10 @@ public final class MainActivity extends Activity {
         overlay.setOnTouchListener((view, event) -> dispatchFallbackOverlayTouch(event, overlay));
         fallbackOverlay = overlay;
         gameContainer.addView(overlay, 1, new FrameLayout.LayoutParams(-1, -1));
-        overlay.addOnLayoutChangeListener((view, left, top, right, bottom,
+        overlay.addOnLayoutChangeListener((view, newLeft, newTop, newRight, newBottom,
                                           oldLeft, oldTop, oldRight, oldBottom) -> {
-            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop)
+            if (newRight - newLeft != oldRight - oldLeft ||
+                    newBottom - newTop != oldBottom - oldTop)
                 applyFallbackHudLayout(HudControlLayout.load(MainActivity.this, leftHanded));
         });
         applyFallbackHudLayout(HudControlLayout.load(this, leftHanded));
