@@ -268,13 +268,10 @@ private:
     float rainClock_{0.0f};
     bool thirdPerson_{false};
     bool thirdPersonFront_{false};
-    std::array<bool, 4> fallbackMovementButtons_{{false, false, false, false}};
     float fallbackMovementX_{0.0f};
     float fallbackMovementY_{0.0f};
     bool fallbackMovementActive_{false};
     bool crouching_{false};
-    bool sprintEnabled_{false};
-    double lastForwardTapAt_{-1.0};
     bool eatHeld_{false};
     bool eatHoldConsumed_{false};
     bool ignoreEatClick_{false};
