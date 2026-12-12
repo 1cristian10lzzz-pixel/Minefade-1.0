@@ -2806,6 +2806,8 @@ void Engine::UpdateTouchMovement() {
 
 void Engine::ClearTouchInput() {
     touches_.clear();
+    movementPointerId_ = -1;
+    ui_.SetMovementJoystick(0.0f, 0.0f, false);
     fallbackMovementButtons_.fill(false);
     fallbackMovementX_ = 0.0f;
     fallbackMovementY_ = 0.0f;
@@ -2843,24 +2845,36 @@ void Engine::Touch(int action, int pointerId, float x, float y) {
         // Only a DOWN inside the circular left-thumb zone claims the joystick.
         // Once claimed, the same pointer remains its owner even when it travels
         // beyond the visible ring; the vector is clamped by the radial response.
-        if (ui_.IsInMovementPad(x, y) &&
-                ui_.MovementVectorAt(x, y, moveX, moveY)) {
+        if (ui_.IsInMovementPad(x, y)) {
             TouchState state;
             state.startX = state.lastX = x;
             state.startY = state.lastY = y;
             state.startedAt = ElapsedSeconds();
-            state.movementPad = true;
-            state.movementX = moveX;
-            state.movementY = moveY;
-            state.moved = true;
-            touches_[pointerId] = state;
-            UpdateTouchMovement();
-            return;
+            if (movementPointerId_ >= 0 && movementPointerId_ != pointerId) {
+                state.joystickBlocked = true;
+                touches_[pointerId] = state;
+                return;
+            }
+            if (ui_.MovementVectorAt(x, y, moveX, moveY)) {
+                movementPointerId_ = pointerId;
+                state.movementPad = true;
+                state.movementX = moveX;
+                state.movementY = moveY;
+                state.moved = true;
+                touches_[pointerId] = state;
+                ui_.SetMovementJoystick(moveX, moveY, true);
+                UpdateTouchMovement();
+                return;
+            }
         }
     }
 
     auto found = touches_.find(pointerId);
     if (action != kDown && found == touches_.end()) return;
+    if (action != kDown && found != touches_.end() && found->second.joystickBlocked) {
+        if (action == kUp || action == kCancel) touches_.erase(found);
+        return;
+    }
     if (action != kDown && found != touches_.end() && found->second.movementPad) {
         if (action == kMove) {
             float moveX = 0.0f;
@@ -2870,9 +2884,14 @@ void Engine::Touch(int action, int pointerId, float x, float y) {
             found->second.movementY = moveY;
             found->second.lastX = x;
             found->second.lastY = y;
+            ui_.SetMovementJoystick(moveX, moveY, true);
             UpdateTouchMovement();
         } else if (action == kUp || action == kCancel) {
             touches_.erase(found);
+            if (movementPointerId_ == pointerId) {
+                movementPointerId_ = -1;
+                ui_.SetMovementJoystick(0.0f, 0.0f, false);
+            }
             UpdateTouchMovement();
         }
         return;
