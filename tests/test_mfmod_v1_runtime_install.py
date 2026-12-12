@@ -3,6 +3,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+
+def test_mod_library_cards_expose_identity_and_description():
+    home = (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeHomeScreen.java").read_text(encoding="utf-8")
+    card = home[home.index("private void addModCard"):home.index("private void showModDiagnostics")]
+    assert 'mod.version + " · " + mod.id' in card
+    assert "mod.description" in card
+    assert "description.setMaxLines(2)" in card
+    assert "description.setEllipsize(android.text.TextUtils.TruncateAt.END)" in card
+
 def test_mfmod_v1_install_is_rust_owned_and_transactional():
     package = (ROOT / "rust-core/src/mod_package.rs").read_text(encoding="utf-8")
     header = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
