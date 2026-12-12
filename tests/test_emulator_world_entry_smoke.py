@@ -53,7 +53,7 @@ def test_pause_button_screen_point_uses_saved_hud_layout_and_window_bounds(monke
     class Screenshot:
         stdout = png
 
-    saved_layout = "0.02,0.60,0.91,0.73,0.34,0.90,0.50,0.25,0.98,0.20,0.02,0.86"
+    saved_layout = "0.02,0.60,0.91,0.73,0.34,0.90,0.50,0.251,0.98,0.20,0.02,0.86"
 
     def fake_adb(*args, **kwargs):
         if "cat" in args:
@@ -66,4 +66,4 @@ def test_pause_button_screen_point_uses_saved_hud_layout_and_window_bounds(monke
     root = ET.fromstring('<hierarchy><node bounds="[0,0][1794,1080]"/></hierarchy>')
     monkeypatch.setattr(smoke, "hierarchy", lambda: root)
 
-    assert smoke.pause_button_screen_point() == (1051, 285)
+    assert smoke.pause_button_screen_point() == (1051, 286)
