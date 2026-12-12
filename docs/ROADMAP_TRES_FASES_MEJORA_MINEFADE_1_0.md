@@ -76,3 +76,11 @@ Objetivo: mejorar la fidelidad visual en móviles manteniendo una ruta de render
 - No marcar una fase ni una función como terminada antes de superar sus criterios.
 - No redistribuir recursos de terceros sin autorización verificable.
 - No declarar un APK final hasta descargarlo y verificar firma, paquete, versión, checksum e instalación.
+
+
+## Auditoría del punto de partida (12-12-2026)
+La fase 2 y la fase 3 no parten de cero. El código existente ya incorpora:
+- MFMod: paquetes v1/v3, integridad, validación declarativa Rust, dependencias SemVer, conflictos, orden determinista y registro nativo de contenido.
+- Renderer: luz hemisférica día/noche, niebla, ondas y brillo de agua, emisión animada de lava, viento de hojas, sombras de contacto, LOD y distancia configurable.
+
+Estas capacidades se consideran base existente y quedan protegidas por pruebas de regresión. No se confunden con los objetivos pendientes: biblioteca visual avanzada y pruebas multi-mod en Android; sombras dinámicas del mundo, iluminación local propagada, materiales PBR, reflejos y resolución dinámica.
