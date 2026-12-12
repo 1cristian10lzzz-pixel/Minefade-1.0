@@ -251,10 +251,11 @@ def pause_button_screen_point():
             view_width <= 0 or view_height <= 0 or density <= 0):
         raise RuntimeError("Invalid emulator screenshot or app-window dimensions.")
 
-    # The HUD topbar is a movable 340x38dp group. Its saved normalized
-    # position can differ from the screen edge, so derive the pause button
-    # from the same shared layout contract instead of guessing from the
-    # activity bounds.
+    # The Android recovery HUD applies the shared TOPBAR position to a
+    # 250x36dp container (MainActivity.applyFallbackHudLayout). The pause
+    # button is 34x32dp and is the final child, so tap its actual center.
+    # Keep this geometry synchronized with the production layout, not the
+    # larger 340x38dp editor hit-area estimate.
     layout = [0.02, 0.60, 0.91, 0.73, 0.34, 0.90,
               0.98, 0.02, 0.98, 0.20, 0.02, 0.86]
     saved_layout = adb(
@@ -274,12 +275,12 @@ def pause_button_screen_point():
 
     surface_width_dp = view_width / density
     surface_height_dp = view_height / density
-    topbar_left_dp = layout[6] * max(0.0, surface_width_dp - 340.0)
-    topbar_top_dp = layout[7] * max(0.0, surface_height_dp - 38.0)
-    # Final HUD CSS: 340dp-wide topbar, 36dp high, 6dp from its top;
-    # the 32dp pause control is the final right-aligned action.
-    x = left + round((topbar_left_dp + 340.0 - 16.0) * density)
-    y = top + round((topbar_top_dp + 24.0) * density)
+    topbar_left_dp = layout[6] * max(0.0, surface_width_dp - 250.0)
+    topbar_top_dp = layout[7] * max(0.0, surface_height_dp - 36.0)
+    # MainActivity builds the pause view as the final 34x32dp child
+    # of the 250x36dp topbar. Tap its center, in Android logical coordinates.
+    x = left + round((topbar_left_dp + 250.0 - 17.0) * density)
+    y = top + round((topbar_top_dp + 16.0) * density)
     if not (left <= x < right and top <= y < bottom):
         raise RuntimeError("Calculated pause-button coordinate is outside the app window.")
     return x, y
