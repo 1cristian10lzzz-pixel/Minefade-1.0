@@ -56,6 +56,8 @@ public final class MainActivity extends Activity {
     private FrameLayout gameContainer;
     private FrameLayout fallbackOverlay;
     private View fallbackPad;
+    private View fallbackJoystickKnob;
+    private int fallbackJoystickPointerId = -1;
     private View fallbackQuickbarContainer;
     private View fallbackTopbar;
     private View fallbackMinimapContainer;
@@ -63,7 +65,6 @@ public final class MainActivity extends Activity {
     private HudControlLayoutEditor hudLayoutEditor;
     private final TextView[] fallbackQuickbarSlots = new TextView[9];
     private final View[] fallbackQuickbarViews = new View[9];
-    private final View[] fallbackMovementViews = new View[4];
     private final java.util.HashMap<Integer, FallbackPointerState> fallbackPointers = new java.util.HashMap<>();
     private View fallbackCrouchView;
     private View fallbackJumpView;
@@ -109,6 +110,7 @@ public final class MainActivity extends Activity {
         int clickTag = 0;
         View target;
         boolean camera;
+        boolean joystick;
         float lastX;
         float lastY;
     }
@@ -118,6 +120,7 @@ public final class MainActivity extends Activity {
     private static final int FALLBACK_TAG_PERSPECTIVE = -103;
     private static final int FALLBACK_TAG_MINIMAP = -104;
     private static final int FALLBACK_TAG_CHAT = -105;
+    private static final int FALLBACK_TAG_JOYSTICK = -106;
     private static final int FALLBACK_TAG_QUICKBAR_BASE = -200;
 
     private String previousExitDiagnostic;
@@ -1004,38 +1007,44 @@ public final class MainActivity extends Activity {
                 Gravity.TOP | Gravity.LEFT);
         overlay.addView(vitals, vitalsParams);
 
-        // Four-way D-pad; all touches are routed by the parent so multiple fingers
-        // can hold movement and turn the camera at the same time.
+        // One radial analog joystick replaces the four-direction D-pad.
+        // The overlay owns the pointer and streams a normalized vector to the GL thread.
         FrameLayout pad = new FrameLayout(this);
         fallbackPad = pad;
         FrameLayout.LayoutParams padParams = new FrameLayout.LayoutParams(dp(132), dp(132),
                 Gravity.TOP | Gravity.LEFT);
         overlay.addView(pad, padParams);
-        TextView up = statusButton("^", false);
-        TextView down = statusButton("v", false);
-        TextView left = statusButton("L", false);
-        TextView right = statusButton("R", false);
+        View ring = new View(this);
+        ring.setTag(FALLBACK_TAG_JOYSTICK);
+        ring.setBackground(new GradientDrawable() {{
+            setColor(0x55795a39);
+            setCornerRadius(dp(58));
+            setStroke(dp(2), 0xffd6b27e);
+        }});
+        ring.setContentDescription("Joystick analógico de movimiento");
+        ring.setClickable(false);
+        ring.setFocusable(false);
+        pad.addView(ring, new FrameLayout.LayoutParams(dp(116), dp(116),
+                Gravity.CENTER));
+        View knob = new View(this);
+        knob.setBackground(new GradientDrawable() {{
+            setColor(0xff795a39);
+            setCornerRadius(dp(22));
+            setStroke(dp(2), 0xfff0d39a);
+        }});
+        knob.setClickable(false);
+        knob.setFocusable(false);
+        fallbackJoystickKnob = knob;
+        pad.addView(knob, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER));
+
         TextView crouch = statusButton("C", true);
-        for (TextView button : new TextView[]{up, down, left, right, crouch}) {
-            button.setTextSize(19);
-            button.setPadding(0, 0, 0, 0);
-            button.setClickable(false);
-            button.setFocusable(false);
-        }
-        up.setTag(6); down.setTag(7); left.setTag(8); right.setTag(9); crouch.setTag(1);
-        fallbackMovementViews[0] = up;
-        fallbackMovementViews[1] = down;
-        fallbackMovementViews[2] = left;
-        fallbackMovementViews[3] = right;
-        fallbackCrouchView = crouch;
-        pad.addView(up, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
-        pad.addView(down, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
-        pad.addView(left, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.LEFT | Gravity.CENTER_VERTICAL));
-        pad.addView(right, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.RIGHT | Gravity.CENTER_VERTICAL));
-        pad.addView(crouch, new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER));
-        up.setContentDescription("Adelante"); down.setContentDescription("Atrás");
-        left.setContentDescription("Mover a la izquierda"); right.setContentDescription("Mover a la derecha");
+        crouch.setTextSize(14);
+        crouch.setTag(1);
+        crouch.setClickable(false);
         crouch.setContentDescription("Agacharse");
+        fallbackCrouchView = crouch;
+        overlay.addView(crouch, new FrameLayout.LayoutParams(dp(48), dp(48),
+                Gravity.TOP | Gravity.LEFT));
 
         TextView jump = statusButton("J", true);
         jump.setTextSize(18);
@@ -1043,9 +1052,8 @@ public final class MainActivity extends Activity {
         jump.setClickable(false);
         jump.setContentDescription("Saltar");
         fallbackJumpView = jump;
-        FrameLayout.LayoutParams jumpParams = new FrameLayout.LayoutParams(dp(48), dp(48),
-                Gravity.TOP | Gravity.LEFT);
-        overlay.addView(jump, jumpParams);
+        overlay.addView(jump, new FrameLayout.LayoutParams(dp(48), dp(48),
+                Gravity.TOP | Gravity.LEFT));
 
         LinearLayout quickbar = new LinearLayout(this);
         quickbar.setOrientation(LinearLayout.HORIZONTAL);
@@ -1175,7 +1183,7 @@ public final class MainActivity extends Activity {
             if (fallbackOverlay != overlay || overlay.getWidth() <= 0 || overlay.getHeight() <= 0)
                 return;
             applyFallbackGroup(overlay, fallbackPad, layout, HudControlLayout.MOVEMENT, 132, 132);
-            applyFallbackGroup(overlay, fallbackJumpView, layout, HudControlLayout.JUMP, 48, 48);
+            applyFallbackActionCluster(overlay, layout);
             applyFallbackQuickbarGroup(overlay, fallbackQuickbarContainer, layout);
             applyFallbackGroup(overlay, fallbackTopbar, layout, HudControlLayout.TOPBAR, 250, 36);
             applyFallbackGroup(overlay, fallbackMinimapContainer, layout,
@@ -1184,6 +1192,29 @@ public final class MainActivity extends Activity {
         };
         if (overlay.getWidth() <= 0 || overlay.getHeight() <= 0) overlay.post(apply);
         else apply.run();
+    }
+
+    private void applyFallbackActionCluster(FrameLayout overlay, float[] layout) {
+        final int width = dp(112);
+        final int height = dp(56);
+        final int left = HudControlLayout.leftPx(layout, HudControlLayout.JUMP,
+                overlay.getWidth(), width);
+        final int top = HudControlLayout.topPx(layout, HudControlLayout.JUMP,
+                overlay.getHeight(), height);
+        if (fallbackCrouchView != null && fallbackCrouchView.getParent() == overlay) {
+            FrameLayout.LayoutParams crouch = (FrameLayout.LayoutParams) fallbackCrouchView.getLayoutParams();
+            crouch.gravity = Gravity.TOP | Gravity.LEFT;
+            crouch.leftMargin = left;
+            crouch.topMargin = top + dp(4);
+            fallbackCrouchView.setLayoutParams(crouch);
+        }
+        if (fallbackJumpView != null && fallbackJumpView.getParent() == overlay) {
+            FrameLayout.LayoutParams jump = (FrameLayout.LayoutParams) fallbackJumpView.getLayoutParams();
+            jump.gravity = Gravity.TOP | Gravity.LEFT;
+            jump.leftMargin = left + dp(60);
+            jump.topMargin = top;
+            fallbackJumpView.setLayoutParams(jump);
+        }
     }
 
     private void applyFallbackQuickbarGroup(FrameLayout overlay, View view, float[] layout) {
