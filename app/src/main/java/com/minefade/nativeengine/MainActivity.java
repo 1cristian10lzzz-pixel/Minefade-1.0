@@ -928,11 +928,9 @@ public final class MainActivity extends Activity {
         fallbackMinimapCoords = statusText("X 0 · Z 0", 7, 0xffffe7bd, true);
         fallbackMinimapCoords.setGravity(Gravity.CENTER);
         fallbackTelemetry.addView(fallbackMinimapCoords, new LinearLayout.LayoutParams(-1, dp(14)));
+        fallbackMinimapContainer = fallbackTelemetry;
         FrameLayout.LayoutParams telemetryParams = new FrameLayout.LayoutParams(dp(92), -2,
-                Gravity.TOP | Gravity.RIGHT);
-        // Keep the live minimap below the top action row rather than behind it.
-        telemetryParams.topMargin = dp(48);
-        telemetryParams.rightMargin = dp(8);
+                Gravity.TOP | Gravity.LEFT);
         overlay.addView(fallbackTelemetry, telemetryParams);
 
         // Centre reticle and targeted-block label are also present when RmlUi is unavailable.
@@ -1001,19 +999,17 @@ public final class MainActivity extends Activity {
         xpParams.topMargin = dp(2);
         vitals.addView(fallbackXpBar, xpParams);
 
+        fallbackVitalsContainer = vitals;
         FrameLayout.LayoutParams vitalsParams = new FrameLayout.LayoutParams(dp(76), -2,
-                Gravity.BOTTOM | Gravity.LEFT);
-        vitalsParams.leftMargin = dp(8);
-        vitalsParams.bottomMargin = dp(8);
+                Gravity.TOP | Gravity.LEFT);
         overlay.addView(vitals, vitalsParams);
 
         // Four-way D-pad; all touches are routed by the parent so multiple fingers
         // can hold movement and turn the camera at the same time.
         FrameLayout pad = new FrameLayout(this);
+        fallbackPad = pad;
         FrameLayout.LayoutParams padParams = new FrameLayout.LayoutParams(dp(144), dp(144),
-                Gravity.BOTTOM | (leftHanded ? Gravity.RIGHT : Gravity.LEFT));
-        if (leftHanded) padParams.rightMargin = dp(16); else padParams.leftMargin = dp(16);
-        padParams.bottomMargin = dp(66);
+                Gravity.TOP | Gravity.LEFT);
         overlay.addView(pad, padParams);
         TextView up = statusButton("^", false);
         TextView down = statusButton("v", false);
@@ -1048,9 +1044,7 @@ public final class MainActivity extends Activity {
         jump.setContentDescription("Saltar");
         fallbackJumpView = jump;
         FrameLayout.LayoutParams jumpParams = new FrameLayout.LayoutParams(dp(58), dp(58),
-                Gravity.BOTTOM | (leftHanded ? Gravity.LEFT : Gravity.RIGHT));
-        if (leftHanded) jumpParams.leftMargin = dp(18); else jumpParams.rightMargin = dp(18);
-        jumpParams.bottomMargin = dp(62);
+                Gravity.TOP | Gravity.LEFT);
         overlay.addView(jump, jumpParams);
 
         LinearLayout quickbar = new LinearLayout(this);
@@ -1071,10 +1065,9 @@ public final class MainActivity extends Activity {
                 Math.max(0, (quickbarAvailableDp - quickbarWidthDp) / 2);
         final int maxQuickbarLeftDp = Math.max(8, screenWidthDp - 8 - quickbarWidthDp);
         final int quickbarLeftDp = Math.min(preferredQuickbarLeftDp, maxQuickbarLeftDp);
+        fallbackQuickbarContainer = quickbar;
         FrameLayout.LayoutParams quickbarParams = new FrameLayout.LayoutParams(-2, dp(44),
-                Gravity.BOTTOM | Gravity.LEFT);
-        quickbarParams.leftMargin = dp(quickbarLeftDp);
-        quickbarParams.bottomMargin = dp(8);
+                Gravity.TOP | Gravity.LEFT);
         overlay.addView(quickbar, quickbarParams);
         for (int i = 0; i < 9; ++i) {
             TextView item = statusButton("", false);
@@ -1098,11 +1091,16 @@ public final class MainActivity extends Activity {
         topButtons.setOrientation(LinearLayout.HORIZONTAL);
         topButtons.setGravity(Gravity.CENTER_VERTICAL);
         topButtons.setClickable(false);
+        fallbackTopbar = topButtons;
         FrameLayout.LayoutParams topParams = new FrameLayout.LayoutParams(-2, dp(36),
-                Gravity.TOP | Gravity.RIGHT);
-        topParams.topMargin = dp(8);
-        topParams.rightMargin = dp(8);
+                Gravity.TOP | Gravity.LEFT);
         overlay.addView(topButtons, topParams);
+        // FPS belongs to the top action group, matching the primary RmlUi HUD.
+        if (fallbackStatsLabel != null) {
+            fallbackTelemetry.removeView(fallbackStatsLabel);
+            topButtons.addView(fallbackStatsLabel, 0,
+                    new LinearLayout.LayoutParams(dp(52), dp(32)));
+        }
         TextView chat = statusButton("CHAT", false);
         chat.setTextSize(8);
         chat.setTag(FALLBACK_TAG_CHAT);
@@ -1155,6 +1153,12 @@ public final class MainActivity extends Activity {
         overlay.setOnTouchListener((view, event) -> dispatchFallbackOverlayTouch(event, overlay));
         fallbackOverlay = overlay;
         gameContainer.addView(overlay, 1, new FrameLayout.LayoutParams(-1, -1));
+        overlay.addOnLayoutChangeListener((view, left, top, right, bottom,
+                                          oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop)
+                applyFallbackHudLayout(HudControlLayout.load(MainActivity.this, leftHanded));
+        });
+        applyFallbackHudLayout(HudControlLayout.load(this, leftHanded));
         mainHandler.removeCallbacks(fallbackQuickbarRefresh);
         mainHandler.removeCallbacks(fallbackHudRefresh);
         mainHandler.post(fallbackQuickbarRefresh);
