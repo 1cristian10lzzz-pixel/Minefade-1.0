@@ -196,6 +196,26 @@ def test_radial_joystick_has_deadzone_clamped_diagonals_and_separate_action_clus
     assert 'HandleUiAction("crouch");' in touch
 
 
+
+def test_joystick_has_one_pointer_owner_visual_feedback_and_pause_cancellation():
+    header = (CPP / "engine/Engine.h").read_text(encoding="utf-8")
+    runtime_header = (CPP / "ui/RmlUiRuntime.h").read_text(encoding="utf-8")
+    assert "int movementPointerId_{-1};" in header
+    assert "bool joystickBlocked{false};" in header
+    assert "SetMovementJoystick(float moveX, float moveY, bool active)" in runtime_header
+    assert "movementPointerId_ >= 0 && movementPointerId_ != pointerId" in ENGINE
+    assert "ui_.SetMovementJoystick(moveX, moveY, true);" in ENGINE
+    assert "ui_.SetMovementJoystick(0.0f, 0.0f, false);" in ENGINE
+    clear = ENGINE[ENGINE.index("void Engine::ClearTouchInput()"):ENGINE.index("void Engine::Touch(int action")]
+    assert "touches_.clear();" in clear
+    assert "movementPointerId_ = -1;" in clear
+    assert "fallbackMovementActive_ = false;" in clear
+    pause = ENGINE[ENGINE.index("bool Engine::Pause()"):]
+    assert "ClearTouchInput();" in pause[:pause.index("void Engine::Resume()")]
+    assert "knob->SetProperty(\"left\"" in RML
+    assert "ring->SetProperty(\"opacity\"" in RML
+
+
 def test_hotbar_resizes_and_user_positions_update_live():
     assert "void RmlUiRuntime::ApplyResponsiveLayout()" in RML
     assert "const float computedSlotWidth = (availableWidthDp - kFixedQuickbarDp) / kSlotCount" in RML
