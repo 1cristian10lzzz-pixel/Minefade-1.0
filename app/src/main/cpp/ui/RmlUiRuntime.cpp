@@ -8,6 +8,7 @@
 #include <array>
 #include <chrono>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -1720,69 +1721,111 @@ void RmlUiRuntime::SetLeftHanded(bool enabled) {
     ApplyResponsiveLayout();
 }
 
+void RmlUiRuntime::SetHudControlLayout(const std::array<float, 12>& values) {
+    for (std::size_t i = 0; i < hudControlLayout_.size(); ++i) {
+        const float value = std::isfinite(values[i]) ? values[i] : 0.0f;
+        hudControlLayout_[i] = std::clamp(value, 0.0f, 1.0f);
+    }
+    ApplyResponsiveLayout();
+}
+
 void RmlUiRuntime::ApplyResponsiveLayout() {
     if (document_ == nullptr || density_ <= 0.0f) return;
-    if (Rml::Element* pad = document_->GetElementById("movement-pad")) {
-        pad->SetProperty("left", leftHanded_ ? "auto" : "14dp");
-        pad->SetProperty("right", leftHanded_ ? "14dp" : "auto");
-    }
-    if (Rml::Element* jump = document_->GetElementById("jump")) {
-        jump->SetProperty("left", leftHanded_ ? "22dp" : "auto");
-        jump->SetProperty("right", leftHanded_ ? "auto" : "22dp");
-        jump->SetProperty("width", "48dp");
-        jump->SetProperty("height", "48dp");
-        jump->SetProperty("border-radius", "14dp");
-        jump->SetProperty("z-index", "8");
-        jump->SetProperty("pointer-events", "auto");
-    }
-    if (Rml::Element* attack = document_->GetElementById("attack")) {
-        attack->SetProperty("left", leftHanded_ ? "24dp" : "auto");
-        attack->SetProperty("right", leftHanded_ ? "auto" : "24dp");
-    }
 
-    // Reserve the bottom-left vital rail, then size all nine hotbar slots explicitly.
     constexpr float kSafeMarginDp = 10.0f;
     constexpr float kVitalsRailDp = 76.0f;
     constexpr float kVitalsGapDp = 8.0f;
     constexpr float kGapDp = 3.0f;
     constexpr float kOuterPaddingDp = 4.0f;
-    constexpr float kBorderDp = 2.0f;
+    constexpr float kFixedQuickbarDp = 8.0f * kGapDp + 2.0f * kOuterPaddingDp + 2.0f;
     constexpr float kSlotCount = 9.0f;
+    constexpr float kPadSizeDp = 132.0f;
+    constexpr float kJumpSizeDp = 48.0f;
+    constexpr float kQuickbarHeightDp = 44.0f;
+    constexpr float kTopbarWidthDp = 250.0f;
+    constexpr float kTopbarHeightDp = 38.0f;
+    constexpr float kMinimapWidthDp = 102.0f;
+    constexpr float kMinimapHeightDp = 112.0f;
+    constexpr float kVitalsWidthDp = 76.0f;
+    constexpr float kVitalsHeightDp = 58.0f;
+
     const float surfaceWidthDp = static_cast<float>(width_) / density_;
+    const float surfaceHeightDp = static_cast<float>(height_) / density_;
+    const auto positionX = [this, surfaceWidthDp](std::size_t group, float widthDp) {
+        const float maximum = std::max(0.0f, surfaceWidthDp - widthDp);
+        return std::clamp(hudControlLayout_[group * 2], 0.0f, 1.0f) * maximum;
+    };
+    const auto positionY = [this, surfaceHeightDp](std::size_t group, float heightDp) {
+        const float maximum = std::max(0.0f, surfaceHeightDp - heightDp);
+        return std::clamp(hudControlLayout_[group * 2 + 1], 0.0f, 1.0f) * maximum;
+    };
+    const auto applyAbsolute = [](Rml::Element* element, float left, float top) {
+        if (element == nullptr) return;
+        element->SetProperty("left", std::to_string(left) + "dp");
+        element->SetProperty("right", "auto");
+        element->SetProperty("top", std::to_string(top) + "dp");
+        element->SetProperty("bottom", "auto");
+        element->SetProperty("margin-left", "0dp");
+        element->SetProperty("margin-top", "0dp");
+    };
+
+    applyAbsolute(document_->GetElementById("movement-pad"),
+                  positionX(0u, kPadSizeDp), positionY(0u, kPadSizeDp));
+    applyAbsolute(document_->GetElementById("jump"),
+                  positionX(1u, kJumpSizeDp), positionY(1u, kJumpSizeDp));
+    applyAbsolute(document_->GetElementById("topbar"),
+                  positionX(3u, kTopbarWidthDp), positionY(3u, kTopbarHeightDp));
+    applyAbsolute(document_->GetElementById("minimap"),
+                  positionX(4u, kMinimapWidthDp), positionY(4u, kMinimapHeightDp));
+    applyAbsolute(document_->GetElementById("vitals"),
+                  positionX(5u, kVitalsWidthDp), positionY(5u, kVitalsHeightDp));
+
     const float availableWidthDp = std::max(
         0.0f, surfaceWidthDp - 2.0f * kSafeMarginDp - kVitalsRailDp - kVitalsGapDp);
-    const float fixedWidthDp = 8.0f * kGapDp + 2.0f * kOuterPaddingDp + 2.0f * kBorderDp;
-    const float computedSlotWidth = (availableWidthDp - fixedWidthDp) / kSlotCount;
+    const float computedSlotWidth = (availableWidthDp - kFixedQuickbarDp) / kSlotCount;
     const float slotWidth = std::clamp(computedSlotWidth, 16.0f, 30.0f);
-    const float barWidth = kSlotCount * slotWidth + fixedWidthDp;
-    const float railStartDp = kSafeMarginDp + kVitalsRailDp + kVitalsGapDp;
-    const float centeredLeftDp = railStartDp +
-        std::max(0.0f, (availableWidthDp - barWidth) * 0.5f);
-    const float maxLeftDp = std::max(kSafeMarginDp, surfaceWidthDp - kSafeMarginDp - barWidth);
-    const float leftDp = std::min(centeredLeftDp, maxLeftDp);
+    const float barWidth = kSlotCount * slotWidth + kFixedQuickbarDp;
+    const float quickbarRange = std::max(0.0f, availableWidthDp - barWidth);
+    const float quickbarLeft = kSafeMarginDp + kVitalsRailDp + kVitalsGapDp +
+        std::clamp(hudControlLayout_[4], 0.0f, 1.0f) * quickbarRange;
+    const float quickbarTop = positionY(2u, kQuickbarHeightDp);
 
-    if (Rml::Element* topbar = document_->GetElementById("topbar"))
+    if (Rml::Element* topbar = document_->GetElementById("topbar")) {
+        topbar->SetProperty("width", std::to_string(kTopbarWidthDp) + "dp");
+        topbar->SetProperty("height", std::to_string(kTopbarHeightDp) + "dp");
         topbar->SetProperty("pointer-events", "auto");
+    }
     const char* tappableControls[] = {
         "chat", "map-open", "inventory", "perspective", "pause", "jump",
-        "world-map-close", "inventory-close", "resume", "save-exit"
+        "world-map-close", "inventory-close", "resume", "save-exit",
+        "hud-layout-open"
     };
     for (const char* id : tappableControls) {
         if (Rml::Element* control = document_->GetElementById(id))
             control->SetProperty("pointer-events", "auto");
     }
+    if (Rml::Element* jump = document_->GetElementById("jump")) {
+        jump->SetProperty("width", std::to_string(kJumpSizeDp) + "dp");
+        jump->SetProperty("height", std::to_string(kJumpSizeDp) + "dp");
+        jump->SetProperty("border-radius", "14dp");
+        jump->SetProperty("z-index", "8");
+        jump->SetProperty("pointer-events", "auto");
+    }
     if (Rml::Element* quickbar = document_->GetElementById("quickbar")) {
-        // The nine slots float individually; the parent must stay fully transparent.
         quickbar->SetProperty("background", "transparent");
         quickbar->SetProperty("background-color", "transparent");
         quickbar->SetProperty("background-image", "none");
         quickbar->SetProperty("border", "0dp transparent");
         quickbar->SetProperty("border-radius", "0dp");
         quickbar->SetProperty("box-shadow", "none");
-        quickbar->SetProperty("left", std::to_string(leftDp) + "dp");
+        quickbar->SetProperty("left", std::to_string(quickbarLeft) + "dp");
         quickbar->SetProperty("right", "auto");
+        quickbar->SetProperty("top", std::to_string(quickbarTop) + "dp");
+        quickbar->SetProperty("bottom", "auto");
         quickbar->SetProperty("width", std::to_string(barWidth) + "dp");
+        quickbar->SetProperty("height", "42dp");
         quickbar->SetProperty("margin-left", "0dp");
+        quickbar->SetProperty("margin-top", "0dp");
         quickbar->SetProperty("gap", std::to_string(kGapDp) + "dp");
         quickbar->SetProperty("padding", std::to_string(kOuterPaddingDp) + "dp");
     }
@@ -1790,13 +1833,23 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
         minimap->SetProperty("background", "#211d1aee");
         minimap->SetProperty("background-color", "#211d1aee");
         minimap->SetProperty("border", "1dp #c1a77fbb");
+        minimap->SetProperty("width", std::to_string(kMinimapWidthDp - 10.0f) + "dp");
+        minimap->SetProperty("z-index", "9");
     }
     if (Rml::Element* minimapGrid = document_->GetElementById("minimap-grid")) {
         minimapGrid->SetProperty("background", "#342b22");
         minimapGrid->SetProperty("background-color", "#342b22");
     }
+    if (Rml::Element* vitals = document_->GetElementById("vitals")) {
+        vitals->SetProperty("width", std::to_string(kVitalsWidthDp) + "dp");
+        vitals->SetProperty("background", "transparent");
+        vitals->SetProperty("border", "0dp transparent");
+        vitals->SetProperty("box-shadow", "none");
+    }
+
     const std::string slotValue = std::to_string(slotWidth) + "dp";
-    const std::string iconValue = std::to_string(std::clamp(slotWidth * 0.76f, 14.0f, 26.0f)) + "dp";
+    const std::string iconValue =
+        std::to_string(std::clamp(slotWidth * 0.76f, 14.0f, 26.0f)) + "dp";
     for (int slot = 0; slot < 9; ++slot) {
         const std::string id = "slot-" + std::to_string(slot);
         if (Rml::Element* element = document_->GetElementById(id)) {
@@ -1805,26 +1858,6 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
             element->SetProperty("min-width", slotValue);
             element->SetProperty("max-width", slotValue);
             element->SetProperty("height", "36dp");
-            if (Rml::Element* icon = element->GetFirstChild()) {
-                icon->SetProperty("width", iconValue);
-                icon->SetProperty("height", iconValue);
-            }
-        }
-    }
-
-    const bool wideLandscape = width_ > height_ && surfaceWidthDp >= 520.0f;
-    if (Rml::Element* layout = document_->GetElementById("inventory-layout"))
-        layout->SetProperty("flex-direction", wideLandscape ? "row" : "column");
-    if (Rml::Element* left = document_->GetElementById("inventory-left")) {
-        left->SetProperty("width", wideLandscape ? "34%" : "100%");
-        left->SetProperty("height", wideLandscape ? "100%" : "47%");
-    }
-    if (Rml::Element* right = document_->GetElementById("inventory-right")) {
-        right->SetProperty("width", wideLandscape ? "63%" : "100%");
-        right->SetProperty("height", wideLandscape ? "100%" : "47%");
-    }
-}
->SetProperty("height", "36dp");
             if (Rml::Element* icon = element->GetFirstChild()) {
                 icon->SetProperty("width", iconValue);
                 icon->SetProperty("height", iconValue);
