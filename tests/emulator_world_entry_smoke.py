@@ -34,6 +34,22 @@ def fail(message: str) -> None:
             text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30,
         ).stdout
         (ROOT / "emulator-world-entry-logcat.txt").write_text(output, encoding="utf-8")
+        # Surface native crash evidence in the Actions console as well as the
+        # downloadable diagnostics artifact, so a failed CI run is actionable.
+        crash_markers = (
+            "FATAL EXCEPTION", "Fatal signal", "SIGSEGV", "SIGABRT",
+            "Abort message:", "backtrace:", "tombstone", "lowmemorykiller",
+            "OutOfMemoryError", "ANR in ", "Process: com.minefade.nativeengine",
+            "WORLD_ENTRY_READY", "World ready:", "Initial mesh upload complete:",
+        )
+        evidence = [
+            line for line in output.splitlines()
+            if any(marker.casefold() in line.casefold() for marker in crash_markers)
+        ]
+        if evidence:
+            print("Relevant Android crash/world-entry diagnostics:", file=sys.stderr)
+            for line in evidence[-100:]:
+                print(line, file=sys.stderr)
         # Preserve the exact UI and screen when automation cannot locate a control.
         subprocess.run(
             ["adb", "shell", "uiautomator", "dump", DEVICE_TREE],
