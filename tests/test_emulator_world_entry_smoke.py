@@ -45,17 +45,25 @@ def test_accessibility_hierarchy_exposes_world_ready_and_error_states():
     assert "Fallback GLES world shader" not in SMOKE
 
 
-def test_pause_button_screen_point_uses_android_app_window_bounds(monkeypatch):
+def test_pause_button_screen_point_uses_saved_hud_layout_and_window_bounds(monkeypatch):
     # The framebuffer can be 1920px wide while Android exposes a 1794-unit
-    # app window. ADB taps must use the latter coordinate space.
+    # app window. The pause button also follows the user's saved movable HUD.
     png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 8 + struct.pack(">II", 1920, 1080)
 
     class Screenshot:
         stdout = png
 
+    saved_layout = "0.02,0.60,0.91,0.73,0.34,0.90,0.50,0.25,0.98,0.20,0.02,0.86"
+
+    def fake_adb(*args, **kwargs):
+        if "cat" in args:
+            return ('<map><string name="hud_control_layout_v1">' +
+                    saved_layout + '</string></map>')
+        return "Physical density: 160"
+
     monkeypatch.setattr(smoke.subprocess, "run", lambda *args, **kwargs: Screenshot())
-    monkeypatch.setattr(smoke, "adb", lambda *args, **kwargs: "Physical density: 160")
+    monkeypatch.setattr(smoke, "adb", fake_adb)
     root = ET.fromstring('<hierarchy><node bounds="[0,0][1794,1080]"/></hierarchy>')
     monkeypatch.setattr(smoke, "hierarchy", lambda: root)
 
-    assert smoke.pause_button_screen_point() == (1768, 26)
+    assert smoke.pause_button_screen_point() == (1051, 285)
