@@ -88,6 +88,11 @@ public final class HudControlLayoutEditor extends FrameLayout {
         actionParams.bottomMargin = dp(10);
         addView(actions, actionParams);
 
+        addOnLayoutChangeListener((view, left, top, right, bottom,
+                                   oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop)
+                placeHandles();
+        });
         post(this::placeHandles);
     }
 
@@ -129,7 +134,18 @@ public final class HudControlLayoutEditor extends FrameLayout {
     }
 
     private void updateNormalized(int group, int left, int top, int maxLeft, int maxTop) {
-        values[group * 2] = maxLeft == 0 ? 0.0f : Math.max(0f, Math.min(1f, left / (float) maxLeft));
+        if (group == HudControlLayout.QUICKBAR) {
+            float widthDp = getWidth() / density;
+            float available = Math.max(0.0f, widthDp - 2.0f * 10.0f - 76.0f - 8.0f);
+            float slot = Math.max(16.0f, Math.min(30.0f,
+                    (available - (8.0f * 3.0f + 2.0f * 4.0f + 2.0f)) / 9.0f));
+            float barWidth = 9.0f * slot + (8.0f * 3.0f + 2.0f * 4.0f + 2.0f);
+            float range = Math.max(0.0f, available - barWidth);
+            values[group * 2] = range == 0.0f ? 0.0f : Math.max(0f, Math.min(1f,
+                    (left / density - 94.0f) / range));
+        } else {
+            values[group * 2] = maxLeft == 0 ? 0.0f : Math.max(0f, Math.min(1f, left / (float) maxLeft));
+        }
         values[group * 2 + 1] = maxTop == 0 ? 0.0f : Math.max(0f, Math.min(1f, top / (float) maxTop));
     }
 
