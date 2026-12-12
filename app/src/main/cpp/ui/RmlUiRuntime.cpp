@@ -172,15 +172,13 @@ button:active { background: #47789b; }
 .inventory-row { display: flex; align-items: center; gap: 7dp; color: #e0e8ed; font-size: 12dp; padding: 5dp 2dp; border-bottom: 1dp #43576a; }
 .inventory-icon { width: 19dp; height: 19dp; }
 #inventory, #pause, #perspective, #chat { width: 38dp; min-width: 38dp; height: 38dp; padding: 0dp; text-align: center; background: #142638cc; border: 1dp #d8e6ee77; border-radius: 11dp; }
-#movement-pad { position: absolute; z-index: 6; left: 14dp; bottom: 54dp; width: 132dp; height: 132dp; border-radius: 18dp; background: transparent; border: none; pointer-events: none; }
-.pad-arrow { position: absolute; width: 42dp; height: 42dp; display: flex; align-items: center; justify-content: center; text-align: center; color: #f5fbff; font-size: 21dp; font-weight: bold; text-shadow: 0dp 1dp 2dp #071321; border: 1dp #d7e8ef88; border-radius: 11dp; background: #1b3850dd; pointer-events: none; }
-#move-up { left: 45dp; top: 2dp; }
-#move-down { left: 45dp; bottom: 2dp; }
-#move-left { left: 2dp; top: 45dp; }
-#move-right { right: 2dp; top: 45dp; }
-#jump { position: absolute; z-index: 7; right: 22dp; bottom: 60dp; width: 56dp; height: 56dp; padding: 2dp; text-align: center; border-radius: 18dp; background: #2f6479f2; border: 2dp #d9e9a4ee; color: #ffffff; font-size: 20dp; }
-#attack { position: absolute; z-index: 7; right: 24dp; bottom: 126dp; width: 50dp; height: 50dp; padding: 1dp; text-align: center; border-radius: 16dp; background: #7d3d36ee; border: 2dp #f0c1a1cc; color: #fff7f0; font-size: 17dp; }
-#movement-pad #crouch { position: absolute; z-index: 8; left: 45dp; top: 45dp; right: auto; bottom: auto; width: 42dp; height: 42dp; padding: 0dp; text-align: center; border-radius: 11dp; background: #20394cf0; border: 1dp #c3d8e8aa; color: #f5fbff; font-size: 15dp; pointer-events: auto; }
+#movement-pad { position: absolute; z-index: 6; left: 14dp; bottom: 54dp; width: 132dp; height: 132dp; border-radius: 50%; background: transparent; border: none; pointer-events: none; }
+#joystick-ring { position: absolute; left: 8dp; top: 8dp; width: 116dp; height: 116dp; border-radius: 58dp; background: #1b385044; border: 2dp #d7e8ef88; }
+#joystick-ring:active { background: #795a3955; border-color: #f0d39a; }
+#joystick-knob { position: absolute; left: 44dp; top: 44dp; width: 44dp; height: 44dp; border-radius: 22dp; background: #795a39dd; border: 2dp #f0d39a; box-shadow: 0dp 2dp 6dp #07132199; }
+#jump { position: absolute; z-index: 7; right: 22dp; bottom: 60dp; width: 52dp; height: 52dp; padding: 2dp; text-align: center; border-radius: 26dp; background: #2f6479f2; border: 2dp #d9e9a4ee; color: #ffffff; font-size: 20dp; }
+#crouch { position: absolute; z-index: 7; right: 82dp; bottom: 62dp; width: 48dp; height: 48dp; padding: 0dp; text-align: center; border-radius: 24dp; background: #20394cf0; border: 2dp #c3d8e8aa; color: #f5fbff; font-size: 14dp; }
+#attack { position: absolute; z-index: 7; right: 24dp; bottom: 126dp; width: 50dp; height: 50dp; padding: 1dp; text-align: center; border-radius: 25dp; background: #7d3d36ee; border: 2dp #f0c1a1cc; color: #fff7f0; font-size: 17dp; }
 #inventory-panel { z-index: 9; left: 50%; top: 50%; width: 94%; height: 88%; margin-left: -47%; margin-top: -44%; padding: 7dp; background: #20344aef; border: 2dp #a9c1d4aa; border-radius: 13dp; overflow: hidden; }
 .inventory-layout { width: 100%; height: 100%; display: flex; flex-direction: row; gap: 8dp; }
 .inventory-left, .inventory-right { width: 50%; height: 100%; overflow-y: auto; background: #263449ee; border: 1dp #a8bdce66; border-radius: 9dp; padding: 7dp; }
@@ -870,15 +868,10 @@ button:active { background: #a77b48; }
 
 /* Larger touch targets with simple font-safe labels for Android system fonts. */
 #movement-pad { width: 132dp; height: 132dp; }
-#movement-pad .pad-arrow {
-  width: 42dp; height: 42dp; font-size: 16dp; font-weight: bold;
-  color: #fff8ea; background: #765638eF; border: 1dp #ddbd8b;
-  border-radius: 10dp; text-shadow: none;
-}
-#movement-pad #crouch {
-  width: 42dp; height: 42dp; font-size: 12dp; font-weight: bold;
-  color: #fff8ea; background: #5b4833; border: 1dp #ddbd8b;
-}
+#joystick-ring { left: 8dp; top: 8dp; width: 116dp; height: 116dp; border-radius: 58dp; }
+#joystick-knob { left: 44dp; top: 44dp; width: 44dp; height: 44dp; border-radius: 22dp; }
+#crouch { width: 48dp; height: 48dp; font-size: 12dp; font-weight: bold;
+  color: #fff8ea; background: #5b4833; border: 2dp #ddbd8b; }
 #jump {
   width: 54dp; height: 54dp; font-size: 17dp; font-weight: bold;
   color: #fff8e9; background: #a8783d; border: 2dp #f0d39a;
@@ -904,11 +897,10 @@ button:active { background: #a77b48; }
 </div>
 <div id="minimap"><div id="minimap-title">MAPA</div><div id="minimap-grid"></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></div><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><button id="world-map-close">Cerrar mapa</button></div>
 <div id="crosshair"><div id="crosshair-v"></div><div id="crosshair-h"></div><div id="crosshair-center"></div></div>
-<div id="movement-pad">
-  <div id="move-up" class="pad-arrow">^</div><div id="move-down" class="pad-arrow">v</div>
-  <div id="move-left" class="pad-arrow">L</div><div id="move-right" class="pad-arrow">R</div>
-  <button id="crouch">C</button>
+<div id="movement-pad" aria-label="Control analógico de movimiento">
+  <div id="joystick-ring"><div id="joystick-knob"></div></div>
 </div>
+<button id="crouch" aria-label="Agacharse">C</button>
 <div id="hint"></div>
 <div id="vitals"><div id="vitals-health" class="vital-bar"><span class="vital-symbol heart-on">♥</span><div class="vital-track"><div id="vitals-health-fill" class="vital-fill"></div></div></div><div id="vitals-hunger" class="vital-bar"><span class="vital-symbol food-on">◆</span><div class="vital-track"><div id="vitals-hunger-fill" class="vital-fill"></div></div></div><div class="vital-group" id="vitals-armor"></div><div id="vitals-level">NV 1</div><div id="vitals-xp"><div id="vitals-xp-fill"></div></div></div>
 <div id="quickbar">
@@ -1521,50 +1513,61 @@ void RmlUiRuntime::Resize(int width, int height) {
 }
 
 bool RmlUiRuntime::IsInMovementPad(float x, float y) const {
+    if (density_ <= 0.0f) return false;
     const float widthDp = static_cast<float>(width_) / density_;
     const float heightDp = static_cast<float>(height_) / density_;
-    const float sizePx = 132.0f * density_;
     const float left = std::clamp(hudControlLayout_[0], 0.0f, 1.0f) *
         std::max(0.0f, widthDp - 132.0f) * density_;
     const float top = std::clamp(hudControlLayout_[1], 0.0f, 1.0f) *
         std::max(0.0f, heightDp - 132.0f) * density_;
-    return x >= left && x <= left + sizePx &&
-           y >= top && y <= top + sizePx;
+    const float centerX = left + 66.0f * density_;
+    const float centerY = top + 66.0f * density_;
+    const float radius = 66.0f * density_;
+    const float dx = x - centerX;
+    const float dy = y - centerY;
+    return dx * dx + dy * dy <= radius * radius;
 }
 
 bool RmlUiRuntime::MovementVectorAt(float x, float y, float& moveX, float& moveY) const {
     moveX = 0.0f;
     moveY = 0.0f;
+    if (density_ <= 0.0f) return false;
     const float widthDp = static_cast<float>(width_) / density_;
     const float heightDp = static_cast<float>(height_) / density_;
-    const float size = 132.0f * density_;
     const float left = std::clamp(hudControlLayout_[0], 0.0f, 1.0f) *
         std::max(0.0f, widthDp - 132.0f) * density_;
     const float top = std::clamp(hudControlLayout_[1], 0.0f, 1.0f) *
         std::max(0.0f, heightDp - 132.0f) * density_;
-    const float button = 42.0f * density_;
-    const float offset = 45.0f * density_;
-    const auto hit = [x, y, button](float l, float t) {
-        return x >= l && x <= l + button && y >= t && y <= t + button;
-    };
-    if (hit(left + offset, top + 2.0f * density_)) { moveY = 1.0f; return true; }
-    if (hit(left + offset, top + size - button - 2.0f * density_)) { moveY = -1.0f; return true; }
-    if (hit(left + 2.0f * density_, top + offset)) { moveX = -1.0f; return true; }
-    if (hit(left + size - button - 2.0f * density_, top + offset)) { moveX = 1.0f; return true; }
-    return false;
+    constexpr float kRadiusDp = 52.0f;
+    constexpr float kDeadZone = 0.16f;
+    const float radius = kRadiusDp * density_;
+    const float dx = x - (left + 66.0f * density_);
+    const float dy = y - (top + 66.0f * density_);
+    const float distance = std::sqrt(dx * dx + dy * dy);
+    if (distance <= radius * kDeadZone) return true;
+    const float magnitude = std::clamp((distance / radius - kDeadZone) /
+        (1.0f - kDeadZone), 0.0f, 1.0f);
+    const float inverseDistance = 1.0f / std::max(distance, 0.0001f);
+    moveX = std::clamp(dx * inverseDistance * magnitude, -1.0f, 1.0f);
+    moveY = std::clamp(-dy * inverseDistance * magnitude, -1.0f, 1.0f);
+    return true;
 }
 
 bool RmlUiRuntime::CrouchButtonAt(float x, float y) const {
+    if (density_ <= 0.0f) return false;
     const float widthDp = static_cast<float>(width_) / density_;
     const float heightDp = static_cast<float>(height_) / density_;
-    const float left = std::clamp(hudControlLayout_[0], 0.0f, 1.0f) *
-        std::max(0.0f, widthDp - 132.0f) * density_;
-    const float top = std::clamp(hudControlLayout_[1], 0.0f, 1.0f) *
-        std::max(0.0f, heightDp - 132.0f) * density_;
-    const float startX = left + 45.0f * density_;
-    const float startY = top + 45.0f * density_;
-    const float button = 42.0f * density_;
-    return x >= startX && x <= startX + button && y >= startY && y <= startY + button;
+    constexpr float kActionWidthDp = 112.0f;
+    constexpr float kActionHeightDp = 56.0f;
+    const float left = std::clamp(hudControlLayout_[2], 0.0f, 1.0f) *
+        std::max(0.0f, widthDp - kActionWidthDp) * density_;
+    const float top = std::clamp(hudControlLayout_[3], 0.0f, 1.0f) *
+        std::max(0.0f, heightDp - kActionHeightDp) * density_;
+    const float buttonLeft = left;
+    const float buttonTop = top + 4.0f * density_;
+    const float button = 48.0f * density_;
+    return x >= buttonLeft && x <= buttonLeft + button &&
+           y >= buttonTop && y <= buttonTop + button;
 }
 
 bool RmlUiRuntime::Touch(int action, int pointerId, float x, float y) {
@@ -1743,6 +1746,8 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
     constexpr float kFixedQuickbarDp = 8.0f * kGapDp + 2.0f * kOuterPaddingDp + 2.0f;
     constexpr float kSlotCount = 9.0f;
     constexpr float kPadSizeDp = 132.0f;
+    constexpr float kActionClusterWidthDp = 112.0f;
+    constexpr float kActionClusterHeightDp = 56.0f;
     constexpr float kJumpSizeDp = 48.0f;
     constexpr float kQuickbarHeightDp = 44.0f;
     constexpr float kTopbarWidthDp = 340.0f;
@@ -1774,8 +1779,10 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
 
     applyAbsolute(document_->GetElementById("movement-pad"),
                   positionX(0u, kPadSizeDp), positionY(0u, kPadSizeDp));
-    applyAbsolute(document_->GetElementById("jump"),
-                  positionX(1u, kJumpSizeDp), positionY(1u, kJumpSizeDp));
+    const float actionLeft = positionX(1u, kActionClusterWidthDp);
+    const float actionTop = positionY(1u, kActionClusterHeightDp);
+    applyAbsolute(document_->GetElementById("crouch"), actionLeft, actionTop + 4.0f);
+    applyAbsolute(document_->GetElementById("jump"), actionLeft + 60.0f, actionTop);
     applyAbsolute(document_->GetElementById("topbar"),
                   positionX(3u, kTopbarWidthDp), positionY(3u, kTopbarHeightDp));
     applyAbsolute(document_->GetElementById("minimap"),
