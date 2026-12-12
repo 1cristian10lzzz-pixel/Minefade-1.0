@@ -63,8 +63,8 @@ def test_custom_layout_values_are_bounded_before_they_reach_the_renderers():
     runtime = (CPP / "ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
     assert "Math.max" in layout and "Math.min" in layout
     assert "std::clamp" in runtime
-    assert "width_ / density_" in runtime
-    assert "height_ / density_" in runtime
+    assert "static_cast<float>(width_) / density_" in runtime
+    assert "static_cast<float>(height_) / density_" in runtime
 
 
 if __name__ == "__main__":
@@ -73,3 +73,18 @@ if __name__ == "__main__":
     for check in checks:
         check()
     print(f"Unified HUD checks passed ({len(checks)} checks).")
+
+
+def test_installed_mfmod_v3_is_reverified_by_rust_before_native_activation():
+    rust = (ROOT / "rust-core/src/mod_package.rs").read_text(encoding="utf-8")
+    rust_abi = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
+    header = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
+    registry = (CPP / "mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
+    assert "verify_installed_v3_package" in rust
+    assert "installed_v3_verifier_accepts_exact_tree_then_rejects_modified_or_extra_files" in rust
+    assert "minefade_mod_verify_installed_v3" in rust_abi
+    assert "minefade_mod_verify_installed_v3" in header
+    start = registry.index("} else if (IsV3Manifest(manifest))")
+    branch = registry[start:registry.index("        }", start + 10)]
+    assert "minefade_mod_verify_installed_v3" in branch
+    assert branch.index("minefade_mod_verify_installed_v3") < branch.index("packages.push_back(root)")
