@@ -160,3 +160,30 @@ El defecto de formato de log se corrigió en el commit 004ca5685899eb9b4b0b94eff
 - La auditoría confirma que MFMod v1/v3 ya integra validador Rust, dependencias SemVer, conflictos, orden determinista y registro nativo de contenido. La fase 2 sigue abierta por UX de biblioteca, pruebas de varios paquetes y categorías de recursos pendientes.
 - La auditoría confirma que el renderer ya implementa iluminación hemisférica día/noche, niebla, ondas/brillo de agua, emisión de lava, viento de hojas y sombras de contacto. La fase 3 sigue abierta por sombras dinámicas del mundo, iluminación local propagada, PBR, reflejos y adaptación dinámica.
 - Validación Android: pendiente de un nuevo run completo. No se declara APK final.
+
+
+## 2026-12-12 — Rediseño inicial de controles táctiles unificados
+
+### Cambios exactos
+- `app/src/main/cpp/ui/RmlUiRuntime.cpp`:
+  - sustituido el D-pad de cuatro direcciones por una zona analógica radial;
+  - añadido cálculo circular con radio acotado, zona muerta del 16 %, magnitud progresiva y diagonales normalizadas;
+  - el dedo que inicia el movimiento conserva el control aunque salga del anillo visible;
+  - agrupados salto y agacharse en un bloque de acciones común y configurable;
+  - la barra rápida no se ha rediseñado.
+- `app/src/main/cpp/engine/Engine.cpp`: el movimiento táctil se captura únicamente al iniciar dentro de la zona circular; después el vector se actualiza sin perder el propietario al salir del anillo.
+- `app/src/main/cpp/engine/Engine.h`, `NativeEngine.cpp`, `NativeBridge.java` y `MinefadeSurfaceView.java`: añadido un contrato de movimiento analógico para el HUD Android de recuperación, con validación de valores finitos, normalización y despacho en el hilo GL.
+- `MainActivity.java`: reemplazado el D-pad del HUD de recuperación por joystick circular con captura de un solo dedo propietario; se agrupan salto y agacharse en el mismo conjunto de acciones.
+- `HudControlLayout.java` y `HudControlLayoutEditor.java`: actualizadas las dimensiones y nombres de los grupos de joystick y acciones.
+- Pruebas de regresión actualizadas para verificar joystick radial, zona muerta, diagonales, propiedad del puntero y ruta analógica de recuperación.
+- `docs/ROADMAP_CONTROLES_UNIFICADOS_Y_MEJORAS_MINEFADE_1_1_X.md`: especificadas las tres nuevas fases de controles, jugabilidad/MFMod y renderer.
+
+### Investigación de diseño
+- Se prioriza movimiento analógico con el pulgar izquierdo, cámara mediante deslizamiento a la derecha, acciones agrupadas, feedback visual y zonas táctiles amplias.
+- Referencias: Android Developers (eventos multitáctiles y seguimiento por ID de puntero) y Apple Human Interface Guidelines (controles táctiles dinámicos, combinación de acciones y zonas predecibles de movimiento/cámara).
+
+### Validación pendiente
+- Ejecutar Python, Rust/C++, compilación Android y smoke test completo en esta rama.
+- Verificar joystick y acciones simultáneas con varios dedos, cancelación, pausa/reanudación y orientación en emulador.
+- Validar sensación, ergonomía y sensibilidad en un teléfono físico.
+- No se declara el rediseño terminado ni se publica un APK hasta completar estas pruebas.
