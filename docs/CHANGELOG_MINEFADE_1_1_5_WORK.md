@@ -20,3 +20,13 @@ Rama: release/1.1.5-repository-refresh
 - Ejecutar tests Rust/C++.
 - Construir e instalar el APK de smoke test.
 - Probar creación de mundo, entrada, pausa/reanudación, salida y reentrada en el mundo guardado.
+
+
+## 2026-12-12 — Prevención de regresión del arranque nativo
+
+### Cambios exactos
+- tests/test_native_startup_regressions.py: añadido test que verifica que el log de inicialización de RmlUi no contiene un marcador de formato sin argumento.
+- docs/ESTUDIO_MINEFADE_1_1_5_ACTION_STUFF_1_13.md: añadida evidencia de los workflows históricos #615: el motor alcanzó WORLD_ENTRY_READY; el fallo ocurrió después en la interacción del botón de pausa.
+
+### Evidencia
+El defecto de formato de log se corrigió en el commit 004ca5685899eb9b4b0b94eff56b45f4820c755e. El workflow #615 registró subida de malla inicial, World ready y WORLD_ENTRY_READY. No se considera todavía validada la reentrada a mundos guardados.
