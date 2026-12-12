@@ -257,7 +257,10 @@ void Engine::FallbackAction(int action, bool pressed) {
             break;
         case 4:
             pauseVisible_ = false;
+            pauseSettingsVisible_ = false;
             inventoryVisible_ = false;
+            ui_.SetPanelVisible("pause-panel", false);
+            ui_.SetPanelVisible("pause-settings-panel", false);
             Resume();
             break;
         case 5:
@@ -1291,6 +1294,7 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     for (const ModUiDocument& entry : ModContentRegistry::Instance().UiDocuments())
         modUiLabels.push_back(entry.modId + " · " + entry.relativePath);
     ui_.SetModUiDocuments(modUiLabels);
+    ui_.SetHudControlLayout(hudControlLayout_);
     ui_.SetRenderDistanceChunks(renderDistanceChunks_);
     lastFrame_ = std::chrono::steady_clock::now();
     lastStats_ = lastFrame_;
@@ -1427,6 +1431,7 @@ bool Engine::RestoreGlContext(float displayDensity, const std::uint8_t* atlasPix
     for (const ModUiDocument& entry : ModContentRegistry::Instance().UiDocuments())
         restoredModUiLabels.push_back(entry.modId + " · " + entry.relativePath);
     ui_.SetModUiDocuments(restoredModUiLabels);
+    ui_.SetHudControlLayout(hudControlLayout_);
     ui_.SetRenderDistanceChunks(renderDistanceChunks_);
     ui_.Resize(width_, height_);
     ui_.SetPerspectiveEnabled(thirdPerson_);
@@ -3236,6 +3241,11 @@ void Engine::HandleUiAction(const std::string& action) {
         entityVisuals_.SetAnimationOptions(static_cast<std::uint8_t>(animationQuality_), animationsEnabled_);
         ui_.SetChatMessage(animationsEnabled_ ? "Animaciones activadas." : "Animaciones desactivadas.");
         RebuildEntityMesh(); UploadEntityMesh();
+    } else if (action == "hud-layout-open") {
+        pauseVisible_ = true;
+        paused_ = true;
+        player_.SetMovement(0.0f, 0.0f);
+        hudLayoutEditRequested_.store(true, std::memory_order_release);
     } else if (action == "pause") {
         pauseSettingsVisible_ = false;
         ui_.SetPanelVisible("pause-settings-panel", false);
@@ -6136,6 +6146,14 @@ void Engine::SetHudOptions(bool showStats) {
     pendingShowHudStats_ = showStats;
     showHudStats_ = showStats;
     ui_.SetStatusVisible(showHudStats_);
+}
+
+void Engine::SetHudControlLayout(const std::array<float, 12>& values) {
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        const float value = std::isfinite(values[i]) ? values[i] : 0.0f;
+        hudControlLayout_[i] = std::clamp(value, 0.0f, 1.0f);
+    }
+    ui_.SetHudControlLayout(hudControlLayout_);
 }
 
 void Engine::SetMinimapShape(int shape) {

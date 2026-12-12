@@ -298,6 +298,15 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
         return true;
     }
 
+    /** Apply the shared saved HUD layout on the same GL thread that owns RmlUi. */
+    public void setHudControlLayout(float[] values) {
+        if (!nativeReady || values == null || values.length != HudControlLayout.VALUE_COUNT) return;
+        final float[] copy = HudControlLayout.sanitize(values);
+        queueEvent(() -> {
+            if (nativeReady) NativeBridge.nativeSetHudControlLayout(copy);
+        });
+    }
+
     /** Read the real nine-slot quickbar on the GL thread without racing the native inventory. */
     public void requestQuickbarSnapshot(java.util.function.Consumer<String> callback) {
         if (callback == null) return;
@@ -681,8 +690,8 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                     float joystickDeadzone = preferences.getInt("joystick_deadzone", 12) / 100.0f;
                     boolean invertLookY = preferences.getBoolean("invert_look_y", false);
                     boolean leftHanded = preferences.getBoolean("left_handed_controls", false);
-                    int controlMode = 0;
-                    preferences.edit().putInt("control_mode", 0).apply();
+                    // Compatibility value for older native builds; the only visible scheme is the D-pad.
+                    final int dPadOnlyControlMode = 0;
                     notifyProgress("Opciones del mundo y controles preparados", 2, 3);
                     int minimapShape = Math.max(0, Math.min(1, preferences.getInt("minimap_shape", 0)));
                     NativeBridge.nativeSetMinimapShape(minimapShape);
@@ -700,7 +709,7 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                             preferences.getBoolean("leaf_wind", true),
                             preferences.getInt("leaf_wind_strength", 4) / 100.0f);
                     NativeBridge.nativeSetInputOptions(sensitivityX, sensitivityY, joystickDeadzone,
-                            invertLookY, leftHanded, controlMode,
+                            invertLookY, leftHanded, dPadOnlyControlMode,
                             preferences.getBoolean("auto_jump", true));
                     NativeBridge.nativeSetHudOptions(showHudStats);
                     int animationQuality = Math.max(0, Math.min(2, preferences.getInt("animation_quality", 2)));
@@ -758,6 +767,9 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                 }
                 if (!nativeReady && restoringSession) nativeSessionInitialised = false;
                 if (nativeReady) {
+                    final boolean leftHandedLayout = preferences.getBoolean("left_handed_controls", false);
+                    NativeBridge.nativeSetHudControlLayout(
+                            HudControlLayout.load(getContext(), leftHandedLayout));
                     nativeSessionInitialised = true;
                     preferences.edit().putBoolean("achievement_world_entered", true).apply();
                     CrashDiagnostics.mark(getContext(), "NATIVE_INIT_SUCCESS", "native engine returned ready");

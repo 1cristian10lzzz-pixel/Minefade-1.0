@@ -8,6 +8,7 @@
 #include <array>
 #include <chrono>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -183,7 +184,7 @@ button:active { background: #47789b; }
 #inventory-panel { z-index: 9; left: 50%; top: 50%; width: 94%; height: 88%; margin-left: -47%; margin-top: -44%; padding: 7dp; background: #20344aef; border: 2dp #a9c1d4aa; border-radius: 13dp; overflow: hidden; }
 .inventory-layout { width: 100%; height: 100%; display: flex; flex-direction: row; gap: 8dp; }
 .inventory-left, .inventory-right { width: 50%; height: 100%; overflow-y: auto; background: #263449ee; border: 1dp #a8bdce66; border-radius: 9dp; padding: 7dp; }
-.inventory-left { display: flex; flex-direction: column; }
+.inventory-left { min-width:0dp; display:flex; flex-direction:column; }
 .inventory-right { display: flex; flex-direction: column; }
 .inventory-heading { font-size: 12dp; color: #f2f7fb; padding: 3dp 4dp 7dp 4dp; border-bottom: 1dp #d9e9f044; }
 .inventory-equipment { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4dp; padding: 5dp 0dp; }
@@ -980,6 +981,7 @@ button:active { background: #a77b48; }
       <div class="pause-main-actions">
         <button id="resume" class="pause-primary"><span class="pause-button-title">Volver al juego</span><span class="pause-button-note">Continuar tu aventura</span></button>
         <button id="pause-settings"><span class="pause-button-title">Ajustes</span><span class="pause-button-note">Gráficos y opciones rápidas</span></button>
+        <button id="hud-layout-open"><span class="pause-button-title">Personalizar controles</span><span class="pause-button-note">Mueve y coloca los botones a tu gusto</span></button>
         <button id="mod-ui-open"><span class="pause-button-title">Interfaces de mods</span><span class="pause-button-note">Abrir paneles disponibles</span></button>
         <button id="save-exit" class="pause-exit"><span class="pause-button-title">Guardar y salir</span><span class="pause-button-note">Guardar el mundo y volver al inicio</span></button>
       </div>
@@ -1332,174 +1334,15 @@ bool RmlUiRuntime::Initialise(int width, int height, float displayDensity, Actio
         document_ = context_->LoadDocumentFromMemory(hudMarkup, "minefade://hud.rml");
     if (document_ == nullptr) {
         const std::string primaryError = gLastRmlLogMessage;
-        __android_log_print(ANDROID_LOG_WARN, kTag,
-                            "The full HUD did not parse; retrying a safe touch HUD: %s",
-                            primaryError.c_str());
-        gLastRmlLogMessage.clear();
-        constexpr char kFallbackHud[] = R"RML(
-<rml>
-<head>
-<title>Minefade Safe HUD</title>
-<style>
-body { margin: 0dp; padding: 0dp; width: 100%; height: 100%; color: #ffffff; font-family: Roboto; }
-button { background-color: rgba(52, 83, 105, 0.88); border: 1dp solid rgba(220, 238, 249, 0.65); border-radius: 9dp; color: #ffffff; padding: 5dp; font-size: 12dp; }
-#topbar { position: absolute; top: 8dp; right: 8dp; display: flex; }
-#topbar button { width: 38dp; height: 38dp; margin-left: 4dp; }
-#stats { position: absolute; right: 112dp; top: 12dp; display: block; padding: 6dp 8dp; color: #f3f8fb; font-size: 10dp; border: 1dp solid #d7e8ef77; border-radius: 5dp; background: #1c344acb; }
-#movement-pad { position: absolute; left: 14dp; bottom: 54dp; width: 132dp; height: 132dp; border-radius: 18dp; pointer-events: none; }
-.pad-arrow { position: absolute; width: 42dp; height: 42dp; text-align: center; background: rgba(25, 50, 73, 0.88); border: 1dp solid #e1efb8; border-radius: 11dp; font-size: 20dp; }
-#move-up { left: 45dp; top: 2dp; } #move-down { left: 45dp; bottom: 2dp; }
-#move-left { left: 2dp; top: 45dp; } #move-right { right: 2dp; top: 45dp; }
-#quickbar { position: absolute; bottom: 10dp; left: 50%; margin-left: 0dp; display: flex; gap: 2.5dp; padding: 0dp; background: transparent; border: 0dp transparent; border-radius: 0dp; box-shadow: none; }
-.slot { width: 34dp; min-width: 34dp; height: 36dp; margin-right: 0dp; padding: 0dp; background: #30363dcc; border: 1dp #7e878fbb; border-radius: 2dp; }
-.slot img { width: 26dp; height: 26dp; }
-#jump { position: absolute; right: 22dp; bottom: 60dp; width: 56dp; height: 56dp; font-size: 20dp; }
-#attack { position: absolute; right: 24dp; bottom: 126dp; width: 50dp; height: 50dp; font-size: 17dp; }
-#movement-pad #crouch { position: absolute; left: 45dp; top: 45dp; right: auto; bottom: auto; width: 42dp; height: 42dp; font-size: 15dp; pointer-events: auto; }
-#minimap { position: absolute; z-index: 9; top: 54dp; left: 10dp; width: 98dp; padding: 5dp; display: flex; flex-direction: column; opacity: 1; visibility: visible; border: 1dp solid #d7e8efcc; border-radius: 8dp; background-color: #10243aee; }
-#minimap-title { color: #dcebf5; font-size: 8dp; font-weight: bold; text-align: center; margin-bottom: 3dp; }
-#minimap-grid { display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 1dp; width: 88dp; height: 88dp; border: 1dp solid #e2f0f4aa; border-radius: 5dp; overflow: hidden; background: #173047; }
-.map-tile { width: 11dp; height: 11dp; border-radius: 1dp; }
-.map-low { background: #6c8064; } .map-mid { background: #52805b; } .map-high { background: #8b9185; } .map-water { background: #326f9a; }
-.map-player { background: #d9ed94; border: 1dp solid #f8ffe8; border-radius: 5dp; }
-#minimap-north { position: absolute; right: 6dp; top: 18dp; width: 14dp; height: 14dp; background: #142638cc; color: #ffffff; border-radius: 7dp; text-align: center; font-size: 9dp; }
-#minimap-coords { margin-top: 3dp; text-align: center; color: #d4e4e9; font-size: 8dp; }
-#crosshair { position: absolute; z-index: 5; display: block; left: 50%; top: 50%; width: 16dp; height: 16dp; margin-left: -8dp; margin-top: -8dp; pointer-events: none; }
-#crosshair-v { position: absolute; left: 7dp; top: 0dp; width: 2dp; height: 16dp; background: #ffffffee; }
-#crosshair-h { position: absolute; left: 0dp; top: 7dp; width: 16dp; height: 2dp; background: #ffffffee; }
-#crosshair-center { position: absolute; left: 6dp; top: 6dp; width: 4dp; height: 4dp; background: #e7f6ad; border-radius: 2dp; }
-#target { position: absolute; top: 58%; left: 50%; margin-left: -70dp; width: 140dp; text-align: center; display: none; }
-#target-progress { width: 100dp; height: 4dp; margin: 4dp auto 0dp auto; background: #ffffff44; border-radius: 3dp; overflow: hidden; }
-#target-progress-fill { height: 4dp; width: 0%; background: #b9f27c; border-radius: 3dp; transition: width 0.10s linear; }
-#selected-item { position: absolute; left: 50%; bottom: 59dp; margin-left: -95dp; width: 190dp; max-width: 82%; padding: 4dp 8dp; text-align: center; background: #171c22d9; border: 1dp #aeb8c255; border-radius: 4dp; display: none; }
-#pickup { position: absolute; right: 12dp; bottom: 54dp; display: none; }
-.panel { position: absolute; left: 50%; top: 50%; width: 280dp; margin-left: -140dp; margin-top: -100dp; padding: 12dp; border: 1dp solid #ffffffaa; border-radius: 12dp; background-color: rgba(21, 41, 61, 0.96); display: none; }
-#pause-panel .actions { display: flex; }
-#pause-panel button { width: 128dp; margin-right: 6dp; }
-#death-panel { z-index: 20; width: 286dp; margin-left: -143dp; margin-top: -104dp; background: #251a25f5; border: 2dp solid #d46c70; }
-.death-title { color: #ff7e83; text-align: center; font-size: 23dp; font-weight: bold; margin-bottom: 8dp; }
-.death-subtitle { color: #e4d8dc; text-align: center; font-size: 11dp; margin-bottom: 16dp; }
-#death-panel .actions { display: flex; justify-content: center; }
-#death-panel button { width: 110dp; margin-right: 6dp; }
-.vital-bar { display: flex; flex-direction: row; align-items: center; gap: 3dp; width: 76dp; }
-.vital-track { width: 62dp; height: 8dp; background: #0b1420; border: 1dp solid #8ba0b2; border-radius: 3dp; overflow: hidden; }
-.vital-fill { width: 100%; height: 8dp; }
-#vitals-health-fill { background: #ff5e63; }
-#vitals-hunger-fill { background: #e5a34e; }
-#vitals-level { color: #d5f38c; font-size: 10dp; }
-#vitals-xp { width: 62dp; height: 5dp; background: #243240; border: 1dp solid #8296a5; }
-#vitals-xp-fill { height: 5dp; background: #9fdf59; }
-/* Safe-mode UI uses the same warm, non-black visual language as the full HUD. */
-body { color: #493523; }
-button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff4e3; }
-#stats { background: #5a4633e8; border-color: #e4c28b; color: #fff4df; }
-#quickbar .slot { background: #30271fef; border-color: #a98b62; color: #fff2d8; }
-#minimap { background: #e5d4b8f2; border-color: #a9875b; }
-#minimap-grid { background: #c4b08e; border-color: #92744f; }
-#minimap-title, #minimap-coords { color: #4b3827; }
-#minimap-north { background: #6d5236; color: #fff3df; }
-.panel { background: #e8d8bd; border-color: #a9875b; color: #382b20; }
-#death-panel { background: #ead0c2; border-color: #b76b55; }
-#selected-item, #pickup { background: #6a5036ef; border-color: #d6b27e; color: #fff4df; }
-.vital-track, #vitals-xp { background: #d4c1a2; border-color: #9f8057; }
-.pad-arrow { background: #795a39dd; border-color: #d6b27e; color: #fff4e3; }
-#jump { background: #a8783d; border-color: #f2d59a; }
-#attack { background: #a45e48; border-color: #e6b59a; }
-
-/* Minefade 1.0.4: responsive workbench and live minimap preferences. */
-#pause-settings-panel { width:92%; max-width:420dp; max-height:86%; margin-left:-46%; margin-top:-43%; padding:14dp; background:#e4d2b3; border:2dp #735334; border-radius:12dp; overflow-y:auto; }
-#pause-settings-panel .workbench-title { color:#392918; font-size:15dp; font-weight:bold; padding:3dp 2dp 9dp 2dp; border-bottom:2dp #98764f; }
-#pause-settings-panel .actions { display:flex; flex-direction:row; flex-wrap:wrap; gap:6dp; margin-top:7dp; }
-#pause-settings-panel button { flex:1 1 44%; min-width:0dp; min-height:38dp; color:#392918; background:#f0e2c9; border:1dp #92724c; border-radius:7dp; font-size:9dp; padding:6dp; }
-#pause-settings-panel button:active { background:#d6bd98; }
-#pause-settings-panel .render-distance-control { margin-top:10dp; padding:8dp; background:#d5c09f; border:1dp #92724c; border-radius:8dp; }
-#pause-settings-panel .render-distance-heading { color:#392918; font-size:10dp; font-weight:bold; text-align:center; }
-#pause-settings-panel .render-distance-row { display:flex; flex-direction:row; align-items:center; justify-content:center; gap:10dp; margin-top:6dp; }
-#pause-settings-panel .render-distance-row button { flex:0 0 44dp; min-height:36dp; font-size:18dp; }
-#pause-settings-panel #render-distance-value { min-width:100dp; color:#392918; font-size:15dp; font-weight:bold; text-align:center; }
-#pause-settings-panel .render-distance-note { color:#59432d; font-size:9dp; text-align:center; margin-top:4dp; }
-.crafting-workspace { display:flex; flex-direction:row; gap:8dp; height:68%; min-height:0dp; }
-#crafting-recipes { flex: 0 0 62%; width:62%; height:100%; min-height:0dp; overflow-y:auto; align-content:flex-start; background:#d6bd98; border:1dp #92724c; border-radius:7dp; padding:5dp; }
-#crafting-recipes button { width:48%; min-height:46dp; color:#392918; background:#f0e2c9; border-color:#92724c; }
-.crafting-side-info { flex:1; min-width:0dp; height:100%; overflow-y:auto; display:flex; flex-direction:column; align-items:center; padding:8dp; background:#ead9b9; border:1dp #92724c; border-radius:7dp; }
-.crafting-side-title { color:#62472e; font-size:11dp; font-weight:bold; text-align:center; }
-.crafting-side-mark { color:#8a6842; font-size:30dp; margin:12dp 0dp; }
-.crafting-side-copy { color:#493522; font-size:9dp; line-height:1.4; text-align:center; }
-.crafting-side-tip { color:#48633b; font-size:8dp; text-align:center; margin-top:12dp; }
-#minimap { box-shadow:0dp 3dp 9dp #00000055; }
-#minimap-grid { border:1dp #f5f0e7; }
-
-
-/* The JEI-style recipe catalog shares the left column with equipment. */
-.inventory-left { min-width:0dp; display:flex; flex-direction:column; align-items:stretch; }
-.inventory-right { min-width:0dp; }
-.inventory-catalog {
-  display:flex; flex-direction:column; flex:1 1 auto; min-height:0dp;
-  overflow-y:auto; gap:4dp; padding:4dp 1dp;
-  background:#d6bd98; border:1dp #92724c; border-radius:6dp;
-}
-#inventory-catalog button {
-  width:100%; min-height:38dp; padding:4dp;
-  color:#392918; background:#f0e2c9; border:1dp #92724c;
-  border-radius:5dp; font-size:8dp;
-}
-#inventory-catalog .recipe-category { color:#60462e; border-bottom-color:#92724c; }
-#inventory-catalog .recipe-craftable { border-color:#63834c; background:#e0edc8; }
-#inventory-catalog .recipe-unavailable { opacity:0.82; }
-
-</style>
-</head>
-<body>
-<div id="topbar">
-<div id="stats"></div>
-<button id="chat">✉</button><button id="map-open">MAPA</button>
-<button id="inventory">▦</button>
-<button id="perspective">◉</button>
-<button id="pause">Ⅱ</button>
-</div>
-<div id="minimap"><div id="minimap-title">MAPA</div><div id="minimap-grid"></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></div><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><button id="world-map-close">Cerrar mapa</button></div>
-<div id="crosshair"><div id="crosshair-v"></div><div id="crosshair-h"></div><div id="crosshair-center"></div></div>
-<div id="vitals"><div id="vitals-health" class="vital-bar"><span class="heart-on">♥</span><div class="vital-track"><div id="vitals-health-fill" class="vital-fill"></div></div></div><div id="vitals-hunger" class="vital-bar"><span class="food-on">◆</span><div class="vital-track"><div id="vitals-hunger-fill" class="vital-fill"></div></div></div><div id="vitals-armor" class="vital-group"></div><div id="vitals-level">NV 1</div><div id="vitals-xp"><div id="vitals-xp-fill"></div></div></div>
-<div id="movement-pad"><div id="move-up" class="pad-arrow">↑</div><div id="move-down" class="pad-arrow">↓</div><div id="move-left" class="pad-arrow">←</div><div id="move-right" class="pad-arrow">→</div><button id="crouch">▣</button></div>
-<div id="quickbar">
-<button class="slot" id="slot-0"></button><button class="slot" id="slot-1"></button><button class="slot" id="slot-2"></button>
-<button class="slot" id="slot-3"></button><button class="slot" id="slot-4"></button><button class="slot" id="slot-5"></button>
-<button class="slot" id="slot-6"></button><button class="slot" id="slot-7"></button><button class="slot" id="slot-8"></button>
-</div>
-<button id="jump">↑</button>
-<div id="target"><div id="target-name"></div><div id="target-progress"><div id="target-progress-fill"></div></div></div>
-<div id="selected-item"></div><div id="pickup"></div>
-<div id="inventory-panel" class="panel">
-<button id="inventory-close">Cerrar</button><div id="equipment-items"></div><div id="inventory-items"></div>
-<div id="inventory-catalog"></div>
-</div>
-<div id="crafting-panel" class="panel"><div id="crafting-recipes"></div><button id="crafting-close">Cerrar fabricación</button></div>
-<div id="pause-panel" class="panel"><div class="actions"><button id="resume">Continuar</button><button id="save-exit">Guardar y salir</button></div></div>
-<div id="starter-chest-panel" class="panel"><div class="container-title">COFRE · 27 ESPACIOS</div>
-<div id="starter-chest-items" class="container-grid"></div>
-<button id="starter-chest-take">Recoger todo</button><button id="container-put">Guardar selección</button><button id="starter-chest-close">Cerrar</button></div>
-<div id="death-panel" class="panel"><div class="death-title">HAS MUERTO</div><div class="death-subtitle">Tu aventura continúa.</div><div class="actions"><button id="respawn">Reaparecer</button><button id="death-exit">Guardar y salir</button></div></div>
-</body>
-</rml>
-)RML";
-        document_ = context_->LoadDocumentFromMemory(kFallbackHud, "minefade://hud-safe.rml");
-        if (document_ != nullptr) {
-            usingSafeDocument_ = true;
-            lastError_ = "El HUD principal no se pudo cargar; se solicita el HUD Android completo.";
-            if (!primaryError.empty()) lastError_ += " Diagnóstico del HUD principal: " + primaryError;
-            __android_log_print(ANDROID_LOG_WARN, kTag, "%s", lastError_.c_str());
-        }
-        if (document_ == nullptr) {
-            lastError_ = "RmlUi no pudo interpretar ni el HUD principal ni el HUD táctil seguro.";
-            if (!gLastRmlLogMessage.empty()) lastError_ += " Detalle: " + gLastRmlLogMessage;
-            __android_log_print(ANDROID_LOG_ERROR, kTag, "%s", lastError_.c_str());
-            Rml::RemoveContext("minefade_hud");
-            context_ = nullptr;
-            Rml::Shutdown();
-            rmlInitialised_ = false;
-            renderer_.Shutdown();
-            return false;
-        }
+        lastError_ = "El HUD principal RmlUi no pudo cargarse; se activará el único HUD Android de recuperación.";
+        if (!primaryError.empty()) lastError_ += " Diagnóstico: " + primaryError;
+        __android_log_print(ANDROID_LOG_ERROR, kTag, "%s", lastError_.c_str());
+        Rml::RemoveContext("minefade_hud");
+        context_ = nullptr;
+        if (rmlInitialised_) Rml::Shutdown();
+        rmlInitialised_ = false;
+        renderer_.Shutdown();
+        return false;
     }
 
     AttachAction("chat", "chat");
@@ -1542,6 +1385,7 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
     AttachAction("craft-only-available", "craft-only-available");
     AttachAction("craft-favorites-only", "craft-favorites-only");
     AttachAction("pause-settings", "pause-settings");
+    AttachAction("hud-layout-open", "hud-layout-open");
     AttachAction("mod-ui-open", "mod-ui-open");
     AttachAction("mod-ui-back", "mod-ui-back");
     AttachAction("pause-settings-close", "pause-settings-close");
@@ -1568,15 +1412,19 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
     ready_ = true;
     ApplyResponsiveLayout();
     SetMinimapShape(minimapShape_);
-    __android_log_print(ANDROID_LOG_INFO, kTag, "RmlUi %s initialised with OpenGL ES backend%s",
-                        Rml::GetVersion().c_str(), usingSafeDocument_ ? " (safe document; Android HUD required)" : "");
-    return !usingSafeDocument_;
+    __android_log_print(ANDROID_LOG_INFO, kTag, "RmlUi %s initialised with OpenGL ES backend",
+                        Rml::GetVersion().c_str());
+    return true;
 }
 
 void RmlUiRuntime::AttachHoldAction(const char* elementId, const char* beginAction, const char* endAction) {
     if (document_ == nullptr) return;
     Rml::Element* element = document_->GetElementById(elementId);
     if (element == nullptr) return;
+    const std::string id = elementId;
+    if (std::find(holdActionElementIds_.begin(), holdActionElementIds_.end(), id) ==
+            holdActionElementIds_.end())
+        holdActionElementIds_.push_back(id);
     holdListeners_.push_back(std::make_unique<ActionListener>(callback_, beginAction));
     element->AddEventListener("mousedown", holdListeners_.back().get());
     holdListeners_.push_back(std::make_unique<ActionListener>(callback_, endAction));
@@ -1587,6 +1435,7 @@ void RmlUiRuntime::AttachAction(const char* elementId, const char* action) {
     if (document_ == nullptr) return;
     Rml::Element* element = document_->GetElementById(elementId);
     if (element == nullptr) return;
+    touchActionByElementId_[elementId] = action;
     listeners_.push_back(std::make_unique<ActionListener>(callback_, action));
     element->AddEventListener("click", listeners_.back().get());
 }
@@ -1597,7 +1446,6 @@ void RmlUiRuntime::Shutdown() {
         hudOverrideActiveRoot_ = false;
     }
     ready_ = false;
-    usingSafeDocument_ = false;
     // Context/document destruction invokes listener detach callbacks, so listeners must outlive it.
     if (activeModDocument_ != nullptr) {
         activeModDocument_->Close();
@@ -1612,6 +1460,12 @@ void RmlUiRuntime::Shutdown() {
     }
     listeners_.clear();
     holdListeners_.clear();
+    touchActionByElementId_.clear();
+    holdActionElementIds_.clear();
+    touchCapturedAction_.clear();
+    touchCapturedElementId_.clear();
+    touchActionPointerId_ = -1;
+    directTouchCaptured_ = false;
     inventoryListeners_.clear();
     inventoryCatalogListeners_.clear();
     craftingFavoriteListeners_.clear();
@@ -1667,34 +1521,32 @@ void RmlUiRuntime::Resize(int width, int height) {
 }
 
 bool RmlUiRuntime::IsInMovementPad(float x, float y) const {
-    if (usingSafeDocument_) return false;
-    const float padSize = 132.0f * density_;
-    const float padMargin = 14.0f * density_;
-    const float padBottom = 54.0f * density_;
-    const float padLeft = leftHanded_
-        ? static_cast<float>(width_) - padMargin - padSize : padMargin;
-    const float padTop = static_cast<float>(height_) - padBottom - padSize;
-    return x >= padLeft && x <= padLeft + padSize &&
-           y >= padTop && y <= static_cast<float>(height_) - padBottom;
+    const float widthDp = static_cast<float>(width_) / density_;
+    const float heightDp = static_cast<float>(height_) / density_;
+    const float sizePx = 132.0f * density_;
+    const float left = std::clamp(hudControlLayout_[0], 0.0f, 1.0f) *
+        std::max(0.0f, widthDp - 132.0f) * density_;
+    const float top = std::clamp(hudControlLayout_[1], 0.0f, 1.0f) *
+        std::max(0.0f, heightDp - 132.0f) * density_;
+    return x >= left && x <= left + sizePx &&
+           y >= top && y <= top + sizePx;
 }
 
 bool RmlUiRuntime::MovementVectorAt(float x, float y, float& moveX, float& moveY) const {
     moveX = 0.0f;
     moveY = 0.0f;
-    if (usingSafeDocument_) return false;
+    const float widthDp = static_cast<float>(width_) / density_;
+    const float heightDp = static_cast<float>(height_) / density_;
     const float size = 132.0f * density_;
-    const float margin = 14.0f * density_;
-    const float bottom = 54.0f * density_;
-    const float left = leftHanded_ ? static_cast<float>(width_) - margin - size : margin;
-    const float top = static_cast<float>(height_) - bottom - size;
+    const float left = std::clamp(hudControlLayout_[0], 0.0f, 1.0f) *
+        std::max(0.0f, widthDp - 132.0f) * density_;
+    const float top = std::clamp(hudControlLayout_[1], 0.0f, 1.0f) *
+        std::max(0.0f, heightDp - 132.0f) * density_;
     const float button = 42.0f * density_;
     const float offset = 45.0f * density_;
-    const auto hit = [x,y,button](float l, float t) {
+    const auto hit = [x, y, button](float l, float t) {
         return x >= l && x <= l + button && y >= t && y <= t + button;
     };
-    // Only the four visible directional buttons capture movement. The gaps and
-    // centre are not a giant invisible joystick hitbox: they remain available
-    // for camera look or the dedicated crouch control.
     if (hit(left + offset, top + 2.0f * density_)) { moveY = 1.0f; return true; }
     if (hit(left + offset, top + size - button - 2.0f * density_)) { moveY = -1.0f; return true; }
     if (hit(left + 2.0f * density_, top + offset)) { moveX = -1.0f; return true; }
@@ -1703,12 +1555,12 @@ bool RmlUiRuntime::MovementVectorAt(float x, float y, float& moveX, float& moveY
 }
 
 bool RmlUiRuntime::CrouchButtonAt(float x, float y) const {
-    if (usingSafeDocument_) return false;
-    const float size = 132.0f * density_;
-    const float margin = 14.0f * density_;
-    const float bottom = 54.0f * density_;
-    const float left = leftHanded_ ? static_cast<float>(width_) - margin - size : margin;
-    const float top = static_cast<float>(height_) - bottom - size;
+    const float widthDp = static_cast<float>(width_) / density_;
+    const float heightDp = static_cast<float>(height_) / density_;
+    const float left = std::clamp(hudControlLayout_[0], 0.0f, 1.0f) *
+        std::max(0.0f, widthDp - 132.0f) * density_;
+    const float top = std::clamp(hudControlLayout_[1], 0.0f, 1.0f) *
+        std::max(0.0f, heightDp - 132.0f) * density_;
     const float startX = left + 45.0f * density_;
     const float startY = top + 45.0f * density_;
     const float button = 42.0f * density_;
@@ -1716,54 +1568,106 @@ bool RmlUiRuntime::CrouchButtonAt(float x, float y) const {
 }
 
 bool RmlUiRuntime::Touch(int action, int pointerId, float x, float y) {
-    if (!ready_ || context_ == nullptr || usingSafeDocument_) return true;
+    if (!ready_ || context_ == nullptr) return true;
 
-    // RmlUi exposes one virtual mouse. Keep the first finger that pressed a
-    // button as its owner; other fingers remain available for movement/look.
+    const auto findControlAt = [this](float touchX, float touchY) -> Rml::Element* {
+        const Rml::Vector2f point(touchX, touchY);
+        Rml::Element* hit = context_->GetElementAtPoint(point);
+        Rml::Element* control = hit != nullptr ? hit->Closest("button") : nullptr;
+        // The minimap is intentionally a div because it contains a live tile grid.
+        if (control == nullptr && hit != nullptr)
+            control = hit->Closest("#minimap");
+        return control;
+    };
+    const auto hasDirectAction = [this](const Rml::Element* element) {
+        if (element == nullptr) return false;
+        const std::string id = element->GetId();
+        return touchActionByElementId_.find(id) != touchActionByElementId_.end() &&
+            std::find(holdActionElementIds_.begin(), holdActionElementIds_.end(), id) ==
+                holdActionElementIds_.end();
+    };
+
     if (action == 0) {
-        if (mousePointerId_ >= 0 && mousePointerId_ != pointerId) {
-            const Rml::Vector2f point(static_cast<float>(x), static_cast<float>(y));
-            Rml::Element* secondHit = context_->GetElementAtPoint(point);
-            Rml::Element* secondControl = secondHit != nullptr ? secondHit->Closest("button") : nullptr;
-            if (secondControl == nullptr && secondHit != nullptr)
-                secondControl = secondHit->Closest("#minimap");
-            // Consume another control tap rather than turning it into a world action.
-            return secondControl == nullptr;
-        }
-
         const int px = static_cast<int>(x);
         const int py = static_cast<int>(y);
         context_->ProcessMouseMove(px, py, 0);
-        const Rml::Vector2f point(static_cast<float>(x), static_cast<float>(y));
-        Rml::Element* hit = context_->GetElementAtPoint(point);
-        Rml::Element* button = hit != nullptr ? hit->Closest("button") : nullptr;
-        // The minimap is a touch target but stays a non-button container for its live terrain grid.
-        if (button == nullptr && hit != nullptr)
-            button = hit->Closest("#minimap");
-        if (button == nullptr) {
+        Rml::Element* control = findControlAt(x, y);
+
+        // A second finger may continue camera movement or use a dynamic inventory
+        // entry, but it cannot steal or double-fire a core HUD button already held.
+        if (directTouchCaptured_ && touchActionPointerId_ != pointerId &&
+                hasDirectAction(control)) {
+            return false;
+        }
+
+        if (mousePointerId_ >= 0 && mousePointerId_ != pointerId) {
+            // RmlUi has one virtual mouse. Consume another UI tap instead of
+            // turning it into a world action or releasing the first finger.
+            return control == nullptr;
+        }
+
+        if (hasDirectAction(control)) {
+            touchCapturedElementId_ = control->GetId();
+            touchCapturedAction_ = touchActionByElementId_.at(touchCapturedElementId_);
+            touchActionPointerId_ = pointerId;
+            directTouchCaptured_ = true;
+            __android_log_print(ANDROID_LOG_INFO, kTag,
+                "HUD touch captured directly: id=%s action=%s pointer=%d x=%d y=%d",
+                touchCapturedElementId_.c_str(), touchCapturedAction_.c_str(),
+                pointerId, px, py);
+            return false;
+        }
+
+        if (control == nullptr) {
             mouseCaptured_ = false;
             mousePointerId_ = -1;
             return true;
         }
 
-        // A successful hit-test on a button is authoritative. Do not infer
-        // pointer ownership from ProcessMouseMove/Down's "unhandled" return value.
+        // Dynamic controls (inventory rows, recipes and mod documents) keep
+        // RmlUi's normal virtual mouse event path and their existing listeners.
         context_->ProcessMouseButtonDown(0, 0);
         mouseCaptured_ = true;
         mousePointerId_ = pointerId;
-        const Rml::String elementId = button->GetId();
         __android_log_print(ANDROID_LOG_INFO, kTag,
-            "HUD touch captured: id=%s pointer=%d x=%d y=%d",
-            elementId.c_str(), pointerId, px, py);
+            "HUD touch captured by RmlUi: id=%s pointer=%d x=%d y=%d",
+            control->GetId().c_str(), pointerId, px, py);
         return false;
     }
 
-    // Only the pointer which pressed the UI button may release the virtual mouse.
+    // Static HUD actions are dispatched only by the pointer that began the
+    // press, and only if it is released over the same control. Cancel never fires.
+    if (directTouchCaptured_ && touchActionPointerId_ == pointerId) {
+        if (action == 2) {
+            context_->ProcessMouseMove(static_cast<int>(x), static_cast<int>(y), 0);
+            return false;
+        }
+        if (action == 3 || action == 1) {
+            const bool releasedNormally = action == 1;
+            Rml::Element* releasedControl = releasedNormally ? findControlAt(x, y) : nullptr;
+            const bool sameControl = releasedControl != nullptr &&
+                releasedControl->GetId() == touchCapturedElementId_;
+            const std::string dispatchedAction = touchCapturedAction_;
+            directTouchCaptured_ = false;
+            touchActionPointerId_ = -1;
+            touchCapturedAction_.clear();
+            touchCapturedElementId_.clear();
+            if (sameControl && callback_) {
+                __android_log_print(ANDROID_LOG_INFO, kTag,
+                    "HUD touch action dispatched: %s pointer=%d",
+                    dispatchedAction.c_str(), pointerId);
+                callback_(dispatchedAction);
+            }
+            return false;
+        }
+        return false;
+    }
+
+    // Preserve the legacy virtual mouse for generated/dynamic elements.
     if (mousePointerId_ != pointerId || !mouseCaptured_) return true;
     const int px = static_cast<int>(x);
     const int py = static_cast<int>(y);
     if (action == 3) {
-        // A cancelled gesture must not synthesize a click.
         context_->ProcessMouseMove(-2, -2, 0);
         context_->ProcessMouseButtonUp(0, 0);
         mouseCaptured_ = false;
@@ -1820,52 +1724,135 @@ void RmlUiRuntime::SetLeftHanded(bool enabled) {
     ApplyResponsiveLayout();
 }
 
+void RmlUiRuntime::SetHudControlLayout(const std::array<float, 12>& values) {
+    for (std::size_t i = 0; i < hudControlLayout_.size(); ++i) {
+        const float value = std::isfinite(values[i]) ? values[i] : 0.0f;
+        hudControlLayout_[i] = std::clamp(value, 0.0f, 1.0f);
+    }
+    ApplyResponsiveLayout();
+}
+
 void RmlUiRuntime::ApplyResponsiveLayout() {
     if (document_ == nullptr || density_ <= 0.0f) return;
-    if (Rml::Element* pad = document_->GetElementById("movement-pad")) {
-        pad->SetProperty("left", leftHanded_ ? "auto" : "14dp");
-        pad->SetProperty("right", leftHanded_ ? "14dp" : "auto");
-    }
-    if (Rml::Element* jump = document_->GetElementById("jump")) {
-        jump->SetProperty("left", leftHanded_ ? "22dp" : "auto");
-        jump->SetProperty("right", leftHanded_ ? "auto" : "22dp");
-    }
-    if (Rml::Element* attack = document_->GetElementById("attack")) {
-        attack->SetProperty("left", leftHanded_ ? "24dp" : "auto");
-        attack->SetProperty("right", leftHanded_ ? "auto" : "24dp");
-    }
 
-    // Reserve the bottom-left vital rail, then size all nine hotbar slots explicitly.
     constexpr float kSafeMarginDp = 10.0f;
     constexpr float kVitalsRailDp = 76.0f;
     constexpr float kVitalsGapDp = 8.0f;
     constexpr float kGapDp = 3.0f;
     constexpr float kOuterPaddingDp = 4.0f;
-    constexpr float kBorderDp = 2.0f;
+    constexpr float kFixedQuickbarDp = 8.0f * kGapDp + 2.0f * kOuterPaddingDp + 2.0f;
     constexpr float kSlotCount = 9.0f;
+    constexpr float kPadSizeDp = 132.0f;
+    constexpr float kJumpSizeDp = 48.0f;
+    constexpr float kQuickbarHeightDp = 44.0f;
+    constexpr float kTopbarWidthDp = 340.0f;
+    constexpr float kTopbarHeightDp = 38.0f;
+    constexpr float kMinimapWidthDp = 102.0f;
+    constexpr float kMinimapHeightDp = 112.0f;
+    constexpr float kVitalsWidthDp = 76.0f;
+    constexpr float kVitalsHeightDp = 58.0f;
+
     const float surfaceWidthDp = static_cast<float>(width_) / density_;
+    const float surfaceHeightDp = static_cast<float>(height_) / density_;
+    const auto positionX = [this, surfaceWidthDp](std::size_t group, float widthDp) {
+        const float maximum = std::max(0.0f, surfaceWidthDp - widthDp);
+        return std::clamp(hudControlLayout_[group * 2], 0.0f, 1.0f) * maximum;
+    };
+    const auto positionY = [this, surfaceHeightDp](std::size_t group, float heightDp) {
+        const float maximum = std::max(0.0f, surfaceHeightDp - heightDp);
+        return std::clamp(hudControlLayout_[group * 2 + 1], 0.0f, 1.0f) * maximum;
+    };
+    const auto applyAbsolute = [](Rml::Element* element, float left, float top) {
+        if (element == nullptr) return;
+        element->SetProperty("left", std::to_string(left) + "dp");
+        element->SetProperty("right", "auto");
+        element->SetProperty("top", std::to_string(top) + "dp");
+        element->SetProperty("bottom", "auto");
+        element->SetProperty("margin-left", "0dp");
+        element->SetProperty("margin-top", "0dp");
+    };
+
+    applyAbsolute(document_->GetElementById("movement-pad"),
+                  positionX(0u, kPadSizeDp), positionY(0u, kPadSizeDp));
+    applyAbsolute(document_->GetElementById("jump"),
+                  positionX(1u, kJumpSizeDp), positionY(1u, kJumpSizeDp));
+    applyAbsolute(document_->GetElementById("topbar"),
+                  positionX(3u, kTopbarWidthDp), positionY(3u, kTopbarHeightDp));
+    applyAbsolute(document_->GetElementById("minimap"),
+                  positionX(4u, kMinimapWidthDp), positionY(4u, kMinimapHeightDp));
+    applyAbsolute(document_->GetElementById("vitals"),
+                  positionX(5u, kVitalsWidthDp), positionY(5u, kVitalsHeightDp));
+
     const float availableWidthDp = std::max(
         0.0f, surfaceWidthDp - 2.0f * kSafeMarginDp - kVitalsRailDp - kVitalsGapDp);
-    const float fixedWidthDp = 8.0f * kGapDp + 2.0f * kOuterPaddingDp + 2.0f * kBorderDp;
-    const float computedSlotWidth = (availableWidthDp - fixedWidthDp) / kSlotCount;
+    const float computedSlotWidth = (availableWidthDp - kFixedQuickbarDp) / kSlotCount;
     const float slotWidth = std::clamp(computedSlotWidth, 16.0f, 30.0f);
-    const float barWidth = kSlotCount * slotWidth + fixedWidthDp;
-    const float railStartDp = kSafeMarginDp + kVitalsRailDp + kVitalsGapDp;
-    const float centeredLeftDp = railStartDp +
-        std::max(0.0f, (availableWidthDp - barWidth) * 0.5f);
-    const float maxLeftDp = std::max(kSafeMarginDp, surfaceWidthDp - kSafeMarginDp - barWidth);
-    const float leftDp = std::min(centeredLeftDp, maxLeftDp);
+    const float barWidth = kSlotCount * slotWidth + kFixedQuickbarDp;
+    const float quickbarRange = std::max(0.0f, availableWidthDp - barWidth);
+    const float quickbarLeft = kSafeMarginDp + kVitalsRailDp + kVitalsGapDp +
+        std::clamp(hudControlLayout_[4], 0.0f, 1.0f) * quickbarRange;
+    const float quickbarTop = positionY(2u, kQuickbarHeightDp);
 
+    if (Rml::Element* topbar = document_->GetElementById("topbar")) {
+        topbar->SetProperty("width", std::to_string(kTopbarWidthDp) + "dp");
+        topbar->SetProperty("height", std::to_string(kTopbarHeightDp) + "dp");
+        topbar->SetProperty("pointer-events", "auto");
+    }
+    const char* tappableControls[] = {
+        "chat", "map-open", "inventory", "perspective", "pause", "jump",
+        "world-map-close", "inventory-close", "resume", "save-exit",
+        "hud-layout-open"
+    };
+    for (const char* id : tappableControls) {
+        if (Rml::Element* control = document_->GetElementById(id))
+            control->SetProperty("pointer-events", "auto");
+    }
+    if (Rml::Element* jump = document_->GetElementById("jump")) {
+        jump->SetProperty("width", std::to_string(kJumpSizeDp) + "dp");
+        jump->SetProperty("height", std::to_string(kJumpSizeDp) + "dp");
+        jump->SetProperty("border-radius", "14dp");
+        jump->SetProperty("z-index", "8");
+        jump->SetProperty("pointer-events", "auto");
+    }
     if (Rml::Element* quickbar = document_->GetElementById("quickbar")) {
-        quickbar->SetProperty("left", std::to_string(leftDp) + "dp");
+        quickbar->SetProperty("background", "transparent");
+        quickbar->SetProperty("background-color", "transparent");
+        quickbar->SetProperty("background-image", "none");
+        quickbar->SetProperty("border", "0dp transparent");
+        quickbar->SetProperty("border-radius", "0dp");
+        quickbar->SetProperty("box-shadow", "none");
+        quickbar->SetProperty("left", std::to_string(quickbarLeft) + "dp");
         quickbar->SetProperty("right", "auto");
+        quickbar->SetProperty("top", std::to_string(quickbarTop) + "dp");
+        quickbar->SetProperty("bottom", "auto");
         quickbar->SetProperty("width", std::to_string(barWidth) + "dp");
+        quickbar->SetProperty("height", "42dp");
         quickbar->SetProperty("margin-left", "0dp");
+        quickbar->SetProperty("margin-top", "0dp");
         quickbar->SetProperty("gap", std::to_string(kGapDp) + "dp");
         quickbar->SetProperty("padding", std::to_string(kOuterPaddingDp) + "dp");
     }
+    if (Rml::Element* minimap = document_->GetElementById("minimap")) {
+        minimap->SetProperty("background", "#211d1aee");
+        minimap->SetProperty("background-color", "#211d1aee");
+        minimap->SetProperty("border", "1dp #c1a77fbb");
+        minimap->SetProperty("width", std::to_string(kMinimapWidthDp - 10.0f) + "dp");
+        minimap->SetProperty("z-index", "9");
+    }
+    if (Rml::Element* minimapGrid = document_->GetElementById("minimap-grid")) {
+        minimapGrid->SetProperty("background", "#342b22");
+        minimapGrid->SetProperty("background-color", "#342b22");
+    }
+    if (Rml::Element* vitals = document_->GetElementById("vitals")) {
+        vitals->SetProperty("width", std::to_string(kVitalsWidthDp) + "dp");
+        vitals->SetProperty("background", "transparent");
+        vitals->SetProperty("border", "0dp transparent");
+        vitals->SetProperty("box-shadow", "none");
+    }
+
     const std::string slotValue = std::to_string(slotWidth) + "dp";
-    const std::string iconValue = std::to_string(std::clamp(slotWidth * 0.76f, 14.0f, 26.0f)) + "dp";
+    const std::string iconValue =
+        std::to_string(std::clamp(slotWidth * 0.76f, 14.0f, 26.0f)) + "dp";
     for (int slot = 0; slot < 9; ++slot) {
         const std::string id = "slot-" + std::to_string(slot);
         if (Rml::Element* element = document_->GetElementById(id)) {
@@ -1895,15 +1882,15 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
 }
 
 void RmlUiRuntime::UpdateAndRender() {
-    if (!ready_ || context_ == nullptr || usingSafeDocument_) return;
+    if (!ready_ || context_ == nullptr) return;
     ScopedRmlUiGlState stateGuard;
     FinalizeModDocumentClose();
     context_->Update();
     context_->Render();
 }
 
-void RmlUiRuntime::SetControlMode(int mode) {
-    (void)mode;
+void RmlUiRuntime::SetControlMode(int) {
+    // Kept for native ABI compatibility. Minefade 1.1.5 exposes one D-pad scheme.
     controlMode_ = 0;
 }
 
@@ -2219,7 +2206,7 @@ void RmlUiRuntime::SetModResourceRoots(
 }
 
 bool RmlUiRuntime::OpenModDocument(const std::filesystem::path& path) {
-    if (!ready_ || context_ == nullptr || document_ == nullptr || usingSafeDocument_) {
+    if (!ready_ || context_ == nullptr || document_ == nullptr) {
         lastError_ = "Las interfaces RML de mods requieren el HUD principal activo.";
         return false;
     }

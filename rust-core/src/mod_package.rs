@@ -153,6 +153,247 @@ pub fn verify_installed_package(root: &std::path::Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Revalidates the installed MFMod v3 tree before the C++ content registry
+/// consumes it. The manifest's exact file set and SHA-256 records are authoritative.
+pub fn verify_installed_v3_package(root: &std::path::Path) -> Result<(), String> {
+    const MAX_V3_MANIFEST: u64 = 64 * 1024;
+    const MAX_V3_FILES: usize = 256;
+    const MAX_V3_EXPANDED: u64 = 32 * 1024 * 1024;
+
+    let root_metadata = std::fs::symlink_metadata(root)
+        .map_err(|_| "No se pudo inspeccionar la carpeta MFMod v3.".to_string())?;
+    if !root_metadata.is_dir() || root_metadata.file_type().is_symlink() {
+        return Err("La raíz MFMod v3 no es un directorio seguro.".into());
+    }
+
+    let manifest_path = root.join("manifest.json");
+    let manifest_metadata = std::fs::symlink_metadata(&manifest_path)
+        .map_err(|_| "No se pudo inspeccionar manifest.json MFMod v3.".to_string())?;
+    if !manifest_metadata.is_file() || manifest_metadata.file_type().is_symlink()
+        || manifest_metadata.len() == 0 || manifest_metadata.len() > MAX_V3_MANIFEST {
+        return Err("manifest.json MFMod v3 no es un archivo regular válido.".into());
+    }
+    let manifest_bytes = std::fs::read(&manifest_path)
+        .map_err(|_| "No se pudo leer manifest.json MFMod v3.".to_string())?;
+    let manifest: serde_json::Value = serde_json::from_slice(&manifest_bytes)
+        .map_err(|_| "Manifiesto MFMod v3 instalado inválido.".to_string())?;
+    let object = manifest.as_object()
+        .ok_or_else(|| "Manifiesto MFMod v3 no es un objeto JSON.".to_string())?;
+    const REQUIRED_KEYS: [&str; 11] = [
+        "format", "id", "name", "version", "engine_min", "engine_max",
+        "entry", "description", "capabilities", "dependencies", "files",
+    ];
+    if object.len() != REQUIRED_KEYS.len()
+        || object.keys().any(|key| !REQUIRED_KEYS.contains(&key.as_str())) {
+        return Err("El manifiesto MFMod v3 contiene campos inesperados o incompletos.".into());
+    }
+    if manifest.get("format").and_then(serde_json::Value::as_u64) != Some(3)
+        || manifest.get("entry").and_then(serde_json::Value::as_str)
+            != Some("data/gameplay.mfmod") {
+        return Err("El manifiesto no declara el punto de entrada MFMod v3 permitido.".into());
+    }
+    let id = manifest.get("id").and_then(serde_json::Value::as_str)
+        .ok_or_else(|| "ID MFMod v3 inválido.".to_string())?;
+    let name = manifest.get("name").and_then(serde_json::Value::as_str)
+        .ok_or_else(|| "Nombre MFMod v3 inválido.".to_string())?;
+    let version = manifest.get("version").and_then(serde_json::Value::as_str)
+        .ok_or_else(|| "Versión MFMod v3 inválida.".to_string())?;
+    let engine_min = manifest.get("engine_min").and_then(serde_json::Value::as_str)
+        .ok_or_else(|| "engine_min MFMod v3 inválido.".to_string())?;
+    let engine_max = manifest.get("engine_max").and_then(serde_json::Value::as_str)
+        .ok_or_else(|| "engine_max MFMod v3 inválido.".to_string())?;
+    let description = manifest.get("description").and_then(serde_json::Value::as_str)
+        .ok_or_else(|| "Descripción MFMod v3 inválida.".to_string())?;
+    let min_version = Version::parse(engine_min)
+        .map_err(|_| "engine_min MFMod v3 no es semver.".to_string())?;
+    let max_version = Version::parse(engine_max)
+        .map_err(|_| "engine_max MFMod v3 no es semver.".to_string())?;
+    Version::parse(version).map_err(|_| "Versión MFMod v3 no es semver.".to_string())?;
+    let current_engine = Version::parse("1.1.5").expect("Minefade 1.1.5 is a valid semver version");
+    if !valid_id(id) || name.trim().is_empty() || name.len() > 96
+        || description.len() > 512 || min_version > max_version {
+        return Err("Los metadatos MFMod v3 instalados no son válidos.".into());
+    }
+    if current_engine < min_version || current_engine > max_version {
+        return Err("El paquete MFMod v3 no es compatible con Minefade 1.1.5.".into());
+    }
+
+    let capabilities = manifest.get("capabilities")
+        .and_then(serde_json::Value::as_array)
+        .ok_or_else(|| "La lista de capacidades MFMod v3 no es válida.".to_string())?;
+    const ALLOWED_CAPABILITIES: [&str; 12] = [
+        "blocks", "items", "recipes", "entities", "biomes", "structures",
+        "textures", "models", "animations", "sounds", "ui", "resource_overrides",
+    ];
+    let mut seen_capabilities = BTreeSet::new();
+    if capabilities.len() > ALLOWED_CAPABILITIES.len() {
+        return Err("Demasiadas capacidades MFMod v3.".into());
+    }
+    for capability in capabilities {
+        let value = capability.as_str()
+            .ok_or_else(|| "Capacidad MFMod v3 no textual.".to_string())?;
+        if !ALLOWED_CAPABILITIES.contains(&value) || !seen_capabilities.insert(value) {
+            return Err(format!("Capacidad MFMod v3 no permitida o duplicada: {value}"));
+        }
+    }
+
+    let dependencies = manifest.get("dependencies")
+        .and_then(serde_json::Value::as_object)
+        .ok_or_else(|| "Dependencias MFMod v3 no válidas.".to_string())?;
+    if dependencies.len() > 64 {
+        return Err("Demasiadas dependencias MFMod v3.".into());
+    }
+    for (dependency_id, requirement) in dependencies {
+        let value = requirement.as_str()
+            .ok_or_else(|| format!("Versión de dependencia MFMod v3 no válida: {dependency_id}"))?;
+        if !valid_id(dependency_id) || value.len() > 64 {
+            return Err(format!("Dependencia MFMod v3 no válida: {dependency_id}"));
+        }
+    }
+
+    let enabled_path = root.join(".enabled");
+    match std::fs::symlink_metadata(&enabled_path) {
+        Ok(metadata) if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() > 16 =>
+            return Err("El marcador .enabled MFMod v3 no es un archivo regular válido.".into()),
+        Ok(_) => {
+            let state = std::fs::read(&enabled_path)
+                .map_err(|_| "No se pudo leer .enabled MFMod v3.".to_string())?;
+            let state = String::from_utf8_lossy(&state);
+            if state.trim() != "true" && state.trim() != "false" {
+                return Err("El marcador .enabled MFMod v3 debe ser true o false.".into());
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {},
+        Err(_) => return Err("No se pudo inspeccionar .enabled MFMod v3.".into()),
+    }
+
+    let files = manifest.get("files")
+        .and_then(serde_json::Value::as_object)
+        .ok_or_else(|| "Índice files MFMod v3 no válido.".to_string())?;
+    if files.is_empty() || files.len() > MAX_V3_FILES {
+        return Err("Cantidad de archivos MFMod v3 fuera del límite.".into());
+    }
+    let mut declared = BTreeSet::new();
+    for (relative, record) in files {
+        if !safe_v3_installed_path(relative) || !declared.insert(relative.clone()) {
+            return Err(format!("Ruta MFMod v3 no permitida o duplicada: {relative}"));
+        }
+        let record = record.as_object()
+            .ok_or_else(|| format!("Registro de archivo MFMod v3 inválido: {relative}"))?;
+        if record.len() != 2
+            || !record.contains_key("size")
+            || !record.contains_key("sha256") {
+            return Err(format!("Registro size/SHA-256 MFMod v3 inválido: {relative}"));
+        }
+        let size = record.get("size").and_then(serde_json::Value::as_u64)
+            .ok_or_else(|| format!("Tamaño MFMod v3 inválido: {relative}"))?;
+        let hash = record.get("sha256").and_then(serde_json::Value::as_str)
+            .ok_or_else(|| format!("SHA-256 MFMod v3 inválido: {relative}"))?;
+        if size > max_v3_installed_file_bytes(relative) || !valid_hash(hash) {
+            return Err(format!("Tamaño o SHA-256 MFMod v3 fuera del límite: {relative}"));
+        }
+    }
+
+    let mut actual = BTreeSet::new();
+    let mut pending = vec![root.to_path_buf()];
+    let mut expanded = 0u64;
+    while let Some(directory) = pending.pop() {
+        let entries = std::fs::read_dir(&directory)
+            .map_err(|_| "No se pudo recorrer el paquete MFMod v3.".to_string())?;
+        for entry in entries {
+            let entry = entry.map_err(|_| "Entrada MFMod v3 ilegible.".to_string())?;
+            let path = entry.path();
+            let kind = entry.file_type()
+                .map_err(|_| "No se pudo comprobar el tipo de entrada MFMod v3.".to_string())?;
+            if kind.is_symlink() {
+                return Err("MFMod v3 contiene un enlace simbólico.".into());
+            }
+            if kind.is_dir() {
+                pending.push(path);
+                continue;
+            }
+            if !kind.is_file() {
+                return Err("MFMod v3 contiene un tipo de archivo no permitido.".into());
+            }
+            let relative = path.strip_prefix(root)
+                .map_err(|_| "Ruta MFMod v3 fuera de la raíz.".to_string())?
+                .to_str().ok_or("Ruta MFMod v3 no UTF-8.")?.replace('\\', "/");
+            if relative == "manifest.json" || relative == ".enabled" { continue; }
+            if !safe_v3_installed_path(&relative) || !actual.insert(relative.clone()) {
+                return Err(format!("Ruta instalada MFMod v3 insegura o duplicada: {relative}"));
+            }
+            let metadata = entry.metadata()
+                .map_err(|_| format!("No se pudo leer el tamaño de {relative}."))?;
+            let size = metadata.len();
+            if size > max_v3_installed_file_bytes(&relative) {
+                return Err(format!("Archivo MFMod v3 demasiado grande: {relative}"));
+            }
+            if relative.ends_with(".rgba") && size != 1024 {
+                return Err(format!("Textura RGBA MFMod v3 debe medir 16x16: {relative}"));
+            }
+            expanded = expanded.checked_add(size)
+                .ok_or_else(|| "Desbordamiento del tamaño MFMod v3.".to_string())?;
+            if expanded > MAX_V3_EXPANDED {
+                return Err("MFMod v3 instalado supera 32 MiB.".into());
+            }
+            let record = files.get(&relative)
+                .ok_or_else(|| format!("Archivo MFMod v3 no declarado en files: {relative}"))?;
+            let expected_size = record.get("size").and_then(serde_json::Value::as_u64)
+                .ok_or_else(|| format!("Tamaño declarado MFMod v3 inválido: {relative}"))?;
+            let expected_hash = record.get("sha256").and_then(serde_json::Value::as_str)
+                .ok_or_else(|| format!("SHA-256 declarado MFMod v3 inválido: {relative}"))?;
+            if size != expected_size {
+                return Err(format!("Tamaño instalado no coincide en MFMod v3: {relative}"));
+            }
+            let bytes = std::fs::read(&path)
+                .map_err(|_| format!("No se pudo leer el archivo MFMod v3: {relative}"))?;
+            if format!("{:x}", Sha256::digest(&bytes)) != expected_hash {
+                return Err(format!("SHA-256 incorrecto en archivo MFMod v3: {relative}"));
+            }
+        }
+    }
+    if actual != declared {
+        return Err("Los archivos MFMod v3 instalados no coinciden con el índice files.".into());
+    }
+    Ok(())
+}
+
+fn safe_v3_installed_path(path: &str) -> bool {
+    if path.is_empty() || path.starts_with('/') || path.contains('\\') || path.contains(':') {
+        return false;
+    }
+    let parts: Vec<&str> = path.split('/').collect();
+    if parts.iter().any(|part| part.is_empty() || *part == "." || *part == "..") {
+        return false;
+    }
+    const DATA_FILES: [&str; 10] = [
+        "data/gameplay.mfmod", "data/blocks.json", "data/items.json",
+        "data/recipes.json", "data/entities.json", "data/biomes.json",
+        "data/structures.json", "data/events.json", "data/ui.json", "data/sounds.json",
+    ];
+    if DATA_FILES.contains(&path) { return true; }
+    if !path.starts_with("assets/") || parts.len() < 3 { return false; }
+    let lower = path.to_ascii_lowercase();
+    [".rgba", ".png", ".webp", ".mfmodel", ".json", ".wav", ".ogg",
+        ".rml", ".rcss", ".ttf", ".otf"].iter().any(|ext| lower.ends_with(ext))
+}
+
+fn max_v3_installed_file_bytes(path: &str) -> u64 {
+    let lower = path.to_ascii_lowercase();
+    if lower.ends_with(".mfmodel") || lower.ends_with(".ttf") || lower.ends_with(".otf") {
+        8 * 1024 * 1024
+    } else if lower.ends_with(".wav") || lower.ends_with(".ogg") {
+        4 * 1024 * 1024
+    } else if lower.ends_with(".rgba") || lower.ends_with(".png") || lower.ends_with(".webp") {
+        2 * 1024 * 1024
+    } else if lower.ends_with(".json") || lower.ends_with(".rml")
+        || lower.ends_with(".rcss") || lower.ends_with(".mfmod") {
+        1024 * 1024
+    } else {
+        0
+    }
+}
+
 pub fn validate_package(bytes: &[u8]) -> Result<(), String> {
     if bytes.is_empty() || bytes.len() > MAX_ARCHIVE {
         return Err("Paquete vacío o supera 128 MiB.".into());
@@ -729,5 +970,81 @@ mod install_tests {
             1
         );
         std::fs::remove_dir_all(root).unwrap();
+    }
+}
+
+
+#[cfg(test)]
+mod installed_v3_integrity_tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn fresh_root() -> std::path::PathBuf {
+        let unique = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        std::env::temp_dir().join(format!(
+            "minefade-mfmod3-integrity-{}-{unique}", std::process::id()
+        ))
+    }
+
+    fn install_v3_fixture(root: &std::path::Path) -> Vec<u8> {
+        let gameplay = b"id=integrity_test\nname=Integrity Test\nversion=1.0.0\nenabled=false\n";
+        std::fs::create_dir_all(root.join("data")).unwrap();
+        std::fs::write(root.join("data/gameplay.mfmod"), gameplay).unwrap();
+        std::fs::write(root.join(".enabled"), b"true\n").unwrap();
+        let hash = format!("{:x}", Sha256::digest(gameplay));
+        let manifest = format!(
+            r#"{{"format":3,"id":"integrity_test","name":"Integrity Test","version":"1.0.0","engine_min":"1.1.5","engine_max":"1.1.5","entry":"data/gameplay.mfmod","description":"Installed verifier fixture","capabilities":["blocks"],"dependencies":{{}},"files":{{"data/gameplay.mfmod":{{"size":{},"sha256":"{}"}}}}}}"#,
+            gameplay.len(), hash
+        );
+        std::fs::write(root.join("manifest.json"), manifest).unwrap();
+        gameplay.to_vec()
+    }
+
+    #[test]
+    fn installed_v3_verifier_rejects_engine_ranges_that_exclude_115() {
+        let root = fresh_root();
+        install_v3_fixture(&root);
+        let manifest_path = root.join("manifest.json");
+        let manifest = std::fs::read_to_string(&manifest_path).unwrap()
+            .replace("\"engine_min\":\"1.1.5\"", "\"engine_min\":\"1.1.6\"")
+            .replace("\"engine_max\":\"1.1.5\"", "\"engine_max\":\"1.2.0\"");
+        std::fs::write(&manifest_path, manifest).unwrap();
+        let error = verify_installed_v3_package(&root).unwrap_err();
+        assert!(error.contains("no es compatible"), "unexpected error: {error}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn installed_v3_verifier_rejects_symlinked_enabled_marker() {
+        use std::os::unix::fs::symlink;
+        let root = fresh_root();
+        install_v3_fixture(&root);
+        std::fs::remove_file(root.join(".enabled")).unwrap();
+        symlink("manifest.json", root.join(".enabled")).unwrap();
+        let error = verify_installed_v3_package(&root).unwrap_err();
+        assert!(error.contains("marcador .enabled"), "unexpected error: {error}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn installed_v3_verifier_accepts_exact_tree_then_rejects_modified_or_extra_files() {
+        let root = fresh_root();
+        let original = install_v3_fixture(&root);
+        assert!(verify_installed_v3_package(&root).is_ok());
+
+        let mut tampered_bytes = original.clone();
+        tampered_bytes[0] = if tampered_bytes[0] == b'x' { b'y' } else { b'x' };
+        std::fs::write(root.join("data/gameplay.mfmod"), tampered_bytes).unwrap();
+        let tampered = verify_installed_v3_package(&root).unwrap_err();
+        assert!(tampered.contains("SHA-256"), "unexpected error: {tampered}");
+
+        std::fs::write(root.join("data/gameplay.mfmod"), &original).unwrap();
+        std::fs::create_dir_all(root.join("assets/test")).unwrap();
+        std::fs::write(root.join("assets/test/extra.json"), b"{}").unwrap();
+        let unexpected = verify_installed_v3_package(&root).unwrap_err();
+        assert!(unexpected.contains("no declarado"), "unexpected error: {unexpected}");
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

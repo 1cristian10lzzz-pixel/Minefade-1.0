@@ -64,3 +64,39 @@ def test_save_and_exit_returns_to_the_in_app_home_screen():
     exit_branch = exit_branch[:exit_branch.index("} catch")]
     assert "showHome();" in exit_branch
     assert "finish();" not in exit_branch
+
+
+def test_quickbar_parent_is_transparent_and_jump_target_is_compact():
+    start = HUD.index("void RmlUiRuntime::ApplyResponsiveLayout()")
+    end = HUD.index("\nvoid RmlUiRuntime::UpdateAndRender()", start)
+    layout = HUD[start:end]
+    assert 'quickbar->SetProperty("background-color", "transparent");' in layout
+    assert 'quickbar->SetProperty("background-image", "none");' in layout
+    assert 'quickbar->SetProperty("border", "0dp transparent");' in layout
+    assert 'quickbar->SetProperty("box-shadow", "none");' in layout
+    assert "constexpr float kJumpSizeDp = 48.0f;" in layout
+    assert 'jump->SetProperty("width", std::to_string(kJumpSizeDp) + "dp");' in layout
+    assert 'jump->SetProperty("height", std::to_string(kJumpSizeDp) + "dp");' in layout
+    assert 'minimap->SetProperty("background-color", "#211d1aee");' in layout
+
+
+def test_android_fallback_topbar_has_working_chat_and_map_actions():
+    assert "FALLBACK_TAG_CHAT = -105" in FALLBACK
+    assert 'statusButton("CHAT", false)' in FALLBACK
+    assert 'statusButton("MAPA", false)' in FALLBACK
+    assert "else if (tag == FALLBACK_TAG_CHAT) showCommandDialog();" in FALLBACK
+    assert "if (tag == FALLBACK_TAG_MINIMAP) surfaceView.dispatchFallbackAction(11, true);" in FALLBACK
+    assert "fallbackOverlay" in FALLBACK and "dispatchFallbackOverlayTouch" in FALLBACK
+
+
+def test_core_game_hud_actions_are_registered_for_direct_tap_dispatch():
+    assert 'AttachAction("chat", "chat");' in HUD
+    assert 'AttachAction("map-open", "map-toggle");' in HUD
+    assert 'AttachAction("inventory", "inventory");' in HUD
+    assert 'AttachAction("perspective", "perspective");' in HUD
+    assert 'AttachAction("pause", "pause");' in HUD
+    assert 'AttachAction("jump", "jump");' in HUD
+    assert "for (int slot = 0; slot < 9; ++slot)" in HUD
+    assert "action == \"jump\"" in ENGINE
+    assert "action == \"inventory\"" in ENGINE
+    assert "action == \"pause\"" in ENGINE

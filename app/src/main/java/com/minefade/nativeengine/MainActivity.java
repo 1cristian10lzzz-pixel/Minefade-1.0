@@ -55,6 +55,12 @@ public final class MainActivity extends Activity {
     private TextView loadingProgressLabel;
     private FrameLayout gameContainer;
     private FrameLayout fallbackOverlay;
+    private View fallbackPad;
+    private View fallbackQuickbarContainer;
+    private View fallbackTopbar;
+    private View fallbackMinimapContainer;
+    private View fallbackVitalsContainer;
+    private HudControlLayoutEditor hudLayoutEditor;
     private final TextView[] fallbackQuickbarSlots = new TextView[9];
     private final View[] fallbackQuickbarViews = new View[9];
     private final View[] fallbackMovementViews = new View[4];
@@ -111,6 +117,7 @@ public final class MainActivity extends Activity {
     private static final int FALLBACK_TAG_PAUSE = -102;
     private static final int FALLBACK_TAG_PERSPECTIVE = -103;
     private static final int FALLBACK_TAG_MINIMAP = -104;
+    private static final int FALLBACK_TAG_CHAT = -105;
     private static final int FALLBACK_TAG_QUICKBAR_BASE = -200;
 
     private String previousExitDiagnostic;
@@ -131,6 +138,9 @@ public final class MainActivity extends Activity {
                     // finish the Activity: that would close Minefade completely.
                     showHome();
                     return;
+                }
+                if (NativeBridge.nativeConsumeHudLayoutEditRequest()) {
+                    showHudLayoutEditor();
                 }
             } catch (LinkageError | RuntimeException error) {
                 android.util.Log.e("Minefade", "Exit polling failed", error);
@@ -818,7 +828,8 @@ public final class MainActivity extends Activity {
                         if (surfaceView != null && !surfaceView.isNativeHudAvailable()) {
                             android.util.Log.e("Minefade", "RmlUi unavailable; installing Android touch fallback: "
                                     + surfaceView.nativeHudDiagnostic());
-                            if (commandButton != null) commandButton.setVisibility(View.VISIBLE);
+                            // The fallback overlay owns the single CHAT entry in its top bar.
+                            if (commandButton != null) commandButton.setVisibility(View.GONE);
                             showFallbackTouchControls();
                             String hudDiagnostic = surfaceView.nativeHudDiagnostic();
                             if (hudDiagnostic == null) hudDiagnostic = "";
@@ -887,6 +898,7 @@ public final class MainActivity extends Activity {
         overlay.setBackgroundColor(Color.TRANSPARENT);
         overlay.setClickable(true);
         overlay.setFocusable(false);
+        if (commandButton != null) commandButton.setVisibility(View.GONE);
 
         // RmlUi safe-document fallback must keep the requested FPS counter and live minimap.
         LinearLayout fallbackTelemetry = new LinearLayout(this);
@@ -916,10 +928,9 @@ public final class MainActivity extends Activity {
         fallbackMinimapCoords = statusText("X 0 · Z 0", 7, 0xffffe7bd, true);
         fallbackMinimapCoords.setGravity(Gravity.CENTER);
         fallbackTelemetry.addView(fallbackMinimapCoords, new LinearLayout.LayoutParams(-1, dp(14)));
+        fallbackMinimapContainer = fallbackTelemetry;
         FrameLayout.LayoutParams telemetryParams = new FrameLayout.LayoutParams(dp(92), -2,
-                Gravity.TOP | Gravity.RIGHT);
-        telemetryParams.topMargin = dp(8);
-        telemetryParams.rightMargin = dp(8);
+                Gravity.TOP | Gravity.LEFT);
         overlay.addView(fallbackTelemetry, telemetryParams);
 
         // Centre reticle and targeted-block label are also present when RmlUi is unavailable.
@@ -988,19 +999,17 @@ public final class MainActivity extends Activity {
         xpParams.topMargin = dp(2);
         vitals.addView(fallbackXpBar, xpParams);
 
+        fallbackVitalsContainer = vitals;
         FrameLayout.LayoutParams vitalsParams = new FrameLayout.LayoutParams(dp(76), -2,
-                Gravity.BOTTOM | Gravity.LEFT);
-        vitalsParams.leftMargin = dp(8);
-        vitalsParams.bottomMargin = dp(8);
+                Gravity.TOP | Gravity.LEFT);
         overlay.addView(vitals, vitalsParams);
 
         // Four-way D-pad; all touches are routed by the parent so multiple fingers
         // can hold movement and turn the camera at the same time.
         FrameLayout pad = new FrameLayout(this);
-        FrameLayout.LayoutParams padParams = new FrameLayout.LayoutParams(dp(144), dp(144),
-                Gravity.BOTTOM | (leftHanded ? Gravity.RIGHT : Gravity.LEFT));
-        if (leftHanded) padParams.rightMargin = dp(16); else padParams.leftMargin = dp(16);
-        padParams.bottomMargin = dp(66);
+        fallbackPad = pad;
+        FrameLayout.LayoutParams padParams = new FrameLayout.LayoutParams(dp(132), dp(132),
+                Gravity.TOP | Gravity.LEFT);
         overlay.addView(pad, padParams);
         TextView up = statusButton("^", false);
         TextView down = statusButton("v", false);
@@ -1029,15 +1038,13 @@ public final class MainActivity extends Activity {
         crouch.setContentDescription("Agacharse");
 
         TextView jump = statusButton("J", true);
-        jump.setTextSize(22);
+        jump.setTextSize(18);
         jump.setTag(0);
         jump.setClickable(false);
         jump.setContentDescription("Saltar");
         fallbackJumpView = jump;
-        FrameLayout.LayoutParams jumpParams = new FrameLayout.LayoutParams(dp(58), dp(58),
-                Gravity.BOTTOM | (leftHanded ? Gravity.LEFT : Gravity.RIGHT));
-        if (leftHanded) jumpParams.leftMargin = dp(18); else jumpParams.rightMargin = dp(18);
-        jumpParams.bottomMargin = dp(62);
+        FrameLayout.LayoutParams jumpParams = new FrameLayout.LayoutParams(dp(48), dp(48),
+                Gravity.TOP | Gravity.LEFT);
         overlay.addView(jump, jumpParams);
 
         LinearLayout quickbar = new LinearLayout(this);
@@ -1058,10 +1065,9 @@ public final class MainActivity extends Activity {
                 Math.max(0, (quickbarAvailableDp - quickbarWidthDp) / 2);
         final int maxQuickbarLeftDp = Math.max(8, screenWidthDp - 8 - quickbarWidthDp);
         final int quickbarLeftDp = Math.min(preferredQuickbarLeftDp, maxQuickbarLeftDp);
+        fallbackQuickbarContainer = quickbar;
         FrameLayout.LayoutParams quickbarParams = new FrameLayout.LayoutParams(-2, dp(44),
-                Gravity.BOTTOM | Gravity.LEFT);
-        quickbarParams.leftMargin = dp(quickbarLeftDp);
-        quickbarParams.bottomMargin = dp(8);
+                Gravity.TOP | Gravity.LEFT);
         overlay.addView(quickbar, quickbarParams);
         for (int i = 0; i < 9; ++i) {
             TextView item = statusButton("", false);
@@ -1085,34 +1091,59 @@ public final class MainActivity extends Activity {
         topButtons.setOrientation(LinearLayout.HORIZONTAL);
         topButtons.setGravity(Gravity.CENTER_VERTICAL);
         topButtons.setClickable(false);
+        fallbackTopbar = topButtons;
         FrameLayout.LayoutParams topParams = new FrameLayout.LayoutParams(-2, dp(36),
-                Gravity.TOP | Gravity.RIGHT);
-        topParams.topMargin = dp(8);
-        topParams.rightMargin = dp(8);
+                Gravity.TOP | Gravity.LEFT);
         overlay.addView(topButtons, topParams);
-        TextView perspective = statusButton("3D", false);
-        perspective.setTextSize(11);
-        perspective.setTag(FALLBACK_TAG_PERSPECTIVE);
-        perspective.setClickable(false);
-        perspective.setContentDescription("Cambiar perspectiva");
-        fallbackPerspectiveView = perspective;
-        topButtons.addView(perspective, new LinearLayout.LayoutParams(dp(32), dp(32)));
+        // FPS belongs to the top action group, matching the primary RmlUi HUD.
+        if (fallbackStatsLabel != null) {
+            fallbackTelemetry.removeView(fallbackStatsLabel);
+            topButtons.addView(fallbackStatsLabel, 0,
+                    new LinearLayout.LayoutParams(dp(52), dp(32)));
+        }
+        TextView chat = statusButton("CHAT", false);
+        chat.setTextSize(8);
+        chat.setTag(FALLBACK_TAG_CHAT);
+        chat.setClickable(false);
+        chat.setContentDescription("Abrir chat y comandos");
+        topButtons.addView(chat, new LinearLayout.LayoutParams(dp(38), dp(32)));
+
+        TextView map = statusButton("MAPA", false);
+        map.setTextSize(8);
+        map.setTag(FALLBACK_TAG_MINIMAP);
+        map.setClickable(false);
+        map.setContentDescription("Abrir mapa del mundo");
+        LinearLayout.LayoutParams mapParams = new LinearLayout.LayoutParams(dp(38), dp(32));
+        mapParams.leftMargin = dp(4);
+        topButtons.addView(map, mapParams);
+
         TextView inventory = statusButton("INV", false);
-        inventory.setTextSize(10);
+        inventory.setTextSize(9);
         inventory.setTag(FALLBACK_TAG_INVENTORY);
         inventory.setClickable(false);
         inventory.setContentDescription("Inventario");
         fallbackInventoryView = inventory;
-        LinearLayout.LayoutParams inventoryParams = new LinearLayout.LayoutParams(dp(32), dp(32));
+        LinearLayout.LayoutParams inventoryParams = new LinearLayout.LayoutParams(dp(34), dp(32));
         inventoryParams.leftMargin = dp(4);
         topButtons.addView(inventory, inventoryParams);
+
+        TextView perspective = statusButton("3D", false);
+        perspective.setTextSize(10);
+        perspective.setTag(FALLBACK_TAG_PERSPECTIVE);
+        perspective.setClickable(false);
+        perspective.setContentDescription("Cambiar perspectiva");
+        fallbackPerspectiveView = perspective;
+        LinearLayout.LayoutParams perspectiveParams = new LinearLayout.LayoutParams(dp(34), dp(32));
+        perspectiveParams.leftMargin = dp(4);
+        topButtons.addView(perspective, perspectiveParams);
+
         TextView pause = statusButton("II", false);
         pause.setTextSize(12);
         pause.setTag(FALLBACK_TAG_PAUSE);
         pause.setClickable(false);
         pause.setContentDescription("Pausar");
         fallbackPauseView = pause;
-        LinearLayout.LayoutParams pauseParams = new LinearLayout.LayoutParams(dp(32), dp(32));
+        LinearLayout.LayoutParams pauseParams = new LinearLayout.LayoutParams(dp(34), dp(32));
         pauseParams.leftMargin = dp(4);
         topButtons.addView(pause, pauseParams);
 
@@ -1122,10 +1153,107 @@ public final class MainActivity extends Activity {
         overlay.setOnTouchListener((view, event) -> dispatchFallbackOverlayTouch(event, overlay));
         fallbackOverlay = overlay;
         gameContainer.addView(overlay, 1, new FrameLayout.LayoutParams(-1, -1));
+        overlay.addOnLayoutChangeListener((view, left, top, right, bottom,
+                                          oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop)
+                applyFallbackHudLayout(HudControlLayout.load(MainActivity.this, leftHanded));
+        });
+        applyFallbackHudLayout(HudControlLayout.load(this, leftHanded));
         mainHandler.removeCallbacks(fallbackQuickbarRefresh);
         mainHandler.removeCallbacks(fallbackHudRefresh);
         mainHandler.post(fallbackQuickbarRefresh);
         mainHandler.post(fallbackHudRefresh);
+    }
+
+    /** Apply the shared six-group layout to the Android recovery HUD. */
+    private void applyFallbackHudLayout(float[] requested) {
+        final FrameLayout overlay = fallbackOverlay;
+        if (overlay == null) return;
+        final float[] layout = HudControlLayout.sanitize(requested);
+        Runnable apply = () -> {
+            if (fallbackOverlay != overlay || overlay.getWidth() <= 0 || overlay.getHeight() <= 0)
+                return;
+            applyFallbackGroup(overlay, fallbackPad, layout, HudControlLayout.MOVEMENT, 132, 132);
+            applyFallbackGroup(overlay, fallbackJumpView, layout, HudControlLayout.JUMP, 48, 48);
+            applyFallbackQuickbarGroup(overlay, fallbackQuickbarContainer, layout);
+            applyFallbackGroup(overlay, fallbackTopbar, layout, HudControlLayout.TOPBAR, 250, 36);
+            applyFallbackGroup(overlay, fallbackMinimapContainer, layout,
+                    HudControlLayout.MINIMAP, 92, 142);
+            applyFallbackGroup(overlay, fallbackVitalsContainer, layout, HudControlLayout.VITALS, 76, 58);
+        };
+        if (overlay.getWidth() <= 0 || overlay.getHeight() <= 0) overlay.post(apply);
+        else apply.run();
+    }
+
+    private void applyFallbackQuickbarGroup(FrameLayout overlay, View view, float[] layout) {
+        if (view == null || view.getParent() != overlay) return;
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) view.getLayoutParams();
+        int width = view.getWidth() > 0 ? view.getWidth() : dp(300);
+        int height = view.getHeight() > 0 ? view.getHeight() : dp(44);
+        int railStart = dp(94);
+        int rightSafeArea = dp(10);
+        int range = Math.max(0, overlay.getWidth() - railStart - rightSafeArea - width);
+        float horizontal = Math.max(0.0f, Math.min(1.0f,
+                layout[HudControlLayout.QUICKBAR * 2]));
+        params.gravity = Gravity.TOP | Gravity.LEFT;
+        params.leftMargin = railStart + Math.round(horizontal * range);
+        params.topMargin = HudControlLayout.topPx(layout, HudControlLayout.QUICKBAR,
+                overlay.getHeight(), height);
+        params.rightMargin = 0;
+        params.bottomMargin = 0;
+        view.setLayoutParams(params);
+    }
+
+    private void applyFallbackGroup(FrameLayout overlay, View view, float[] layout,
+                                    int group, int fallbackWidthDp, int fallbackHeightDp) {
+        if (view == null || view.getParent() != overlay) return;
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) view.getLayoutParams();
+        int width = view.getWidth() > 0 ? view.getWidth() : dp(fallbackWidthDp);
+        int height = view.getHeight() > 0 ? view.getHeight() : dp(fallbackHeightDp);
+        params.gravity = Gravity.TOP | Gravity.LEFT;
+        params.leftMargin = HudControlLayout.leftPx(layout, group, overlay.getWidth(), width);
+        params.topMargin = HudControlLayout.topPx(layout, group, overlay.getHeight(), height);
+        params.rightMargin = 0;
+        params.bottomMargin = 0;
+        view.setLayoutParams(params);
+    }
+
+    private void showHudLayoutEditor() {
+        if (gameContainer == null || surfaceView == null || hudLayoutEditor != null) return;
+        final boolean leftHanded = getSharedPreferences("minefade_ui", MODE_PRIVATE)
+                .getBoolean("left_handed_controls", false);
+        final float[] current = HudControlLayout.load(this, leftHanded);
+        hudLayoutEditor = new HudControlLayoutEditor(this, current, leftHanded,
+                new HudControlLayoutEditor.Listener() {
+                    @Override public void onSave(float[] layout) {
+                        HudControlLayout.save(MainActivity.this, layout);
+                        if (surfaceView != null) surfaceView.setHudControlLayout(layout);
+                        applyFallbackHudLayout(layout);
+                        closeHudLayoutEditor();
+                        if (surfaceView != null && engineReady)
+                            surfaceView.dispatchFallbackAction(4, true);
+                        Toast.makeText(MainActivity.this,
+                                "Posiciones de controles guardadas.", Toast.LENGTH_SHORT).show();
+                    }
+
+                    @Override public void onClose() {
+                        closeHudLayoutEditor();
+                        if (surfaceView != null && engineReady)
+                            surfaceView.dispatchFallbackAction(4, true);
+                    }
+                });
+        gameContainer.addView(hudLayoutEditor,
+                new FrameLayout.LayoutParams(-1, -1));
+        hudLayoutEditor.bringToFront();
+        hudLayoutEditor.requestFocus();
+    }
+
+    private void closeHudLayoutEditor() {
+        if (hudLayoutEditor == null) return;
+        View old = hudLayoutEditor;
+        hudLayoutEditor = null;
+        if (old.getParent() instanceof android.view.ViewGroup)
+            ((android.view.ViewGroup) old.getParent()).removeView(old);
     }
 
     private void clearFallbackPointerStates() {
@@ -1268,6 +1396,7 @@ public final class MainActivity extends Activity {
     private void performFallbackClick(int tag) {
         if (surfaceView == null || !engineReady) return;
         if (tag == FALLBACK_TAG_MINIMAP) surfaceView.dispatchFallbackAction(11, true);
+        else if (tag == FALLBACK_TAG_CHAT) showCommandDialog();
         else if (tag == FALLBACK_TAG_INVENTORY) showFallbackInventoryDialog();
         else if (tag == FALLBACK_TAG_PAUSE) showFallbackPauseDialog();
         else if (tag == FALLBACK_TAG_PERSPECTIVE)
@@ -1624,10 +1753,12 @@ public final class MainActivity extends Activity {
         final boolean[] handled = {false};
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Minefade · Pausa")
-                .setItems(new CharSequence[]{"Reanudar", "Guardar y salir"}, (shown, which) -> {
+                .setItems(new CharSequence[]{"Reanudar", "Personalizar controles", "Guardar y salir"}, (shown, which) -> {
                     handled[0] = true;
                     if (which == 0) {
                         surfaceView.dispatchFallbackAction(4, true);
+                    } else if (which == 1) {
+                        showHudLayoutEditor();
                     } else {
                         surfaceView.dispatchFallbackAction(5, true);
                     }
@@ -2028,7 +2159,11 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (surfaceView != null) {
+        if (hudLayoutEditor != null) {
+            closeHudLayoutEditor();
+            if (surfaceView != null && engineReady)
+                surfaceView.dispatchFallbackAction(4, true);
+        } else if (surfaceView != null) {
             showHome();
         } else {
             super.onBackPressed();

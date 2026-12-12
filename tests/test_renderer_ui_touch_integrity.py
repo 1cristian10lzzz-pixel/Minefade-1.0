@@ -139,15 +139,33 @@ def test_non_owner_pointer_cannot_release_or_move_a_hud_button():
 
 
 def test_secondary_pointer_over_hud_button_is_consumed_not_sent_to_world():
-    owner = RML.index("mousePointerId_ >= 0 && mousePointerId_ != pointerId")
-    normal_press = RML.index("context_->ProcessMouseButtonDown", owner)
-    branch = RML[owner:normal_press]
-    assert "context_->GetElementAtPoint" in branch
-    assert 'hit->Closest("button")' in branch
-    assert 'Rml::Element* secondControl = secondHit != nullptr ? secondHit->Closest("button") : nullptr;' in branch
-    assert 'secondControl = secondHit->Closest("#minimap");' in branch
-    assert "return secondControl == nullptr;" in branch
-    # The handler returns false for HUD buttons (consumed) and true only\n    # for non-UI touches; it must not synthesize a normal mouse-down here.\n    assert "context_->ProcessMouseButtonDown" not in branch
+    start = RML.index("bool RmlUiRuntime::Touch(")
+    end = RML.index("\nvoid RmlUiRuntime::SetVitals(", start)
+    touch = RML[start:end]
+    owner = touch.index("directTouchCaptured_ && touchActionPointerId_ != pointerId")
+    next_control = touch.index("if (mousePointerId_ >= 0 && mousePointerId_ != pointerId)", owner)
+    branch = touch[owner:next_control]
+    assert "findControlAt(x, y)" in touch
+    assert "hasDirectAction(control)" in branch
+    assert "return false;" in branch
+    assert "touchActionPointerId_" in branch
+    assert "directTouchCaptured_" in branch
+    assert "if (directTouchCaptured_ && touchActionPointerId_ == pointerId)" in touch
+    assert "sameControl && callback_" in touch
+    assert "callback_(dispatchedAction);" in touch
+
+
+def test_primary_hud_actions_use_pointer_owned_release_and_preserve_hold_controls():
+    header = (CPP / "ui/RmlUiRuntime.h").read_text(encoding="utf-8")
+    assert "touchActionByElementId_" in header
+    assert "holdActionElementIds_" in header
+    assert "touchCapturedElementId_" in header
+    assert "directTouchCaptured_{false}" in header
+    assert 'touchActionByElementId_[elementId] = action;' in RML
+    assert "holdActionElementIds_.push_back(id);" in RML
+    assert "touchCapturedElementId_.clear();" in RML
+    assert "action == 3 || action == 1" in RML
+    assert "releasedNormally ? findControlAt(x, y) : nullptr" in RML
 
 
 
@@ -166,13 +184,13 @@ def test_direction_pad_does_not_capture_invisible_gaps_and_crouch_is_centre_cont
     assert 'HandleUiAction("crouch");' in touch
 
 
-def test_hotbar_resizes_and_left_handed_positions_update_live():
+def test_hotbar_resizes_and_user_positions_update_live():
     assert "void RmlUiRuntime::ApplyResponsiveLayout()" in RML
-    assert "const float computedSlotWidth = (availableWidthDp - fixedWidthDp) / kSlotCount" in RML
+    assert "const float computedSlotWidth = (availableWidthDp - kFixedQuickbarDp) / kSlotCount" in RML
     assert "constexpr float kVitalsRailDp = 76.0f" in RML
     assert "constexpr float kVitalsGapDp = 8.0f" in RML
     assert "surfaceWidthDp - 2.0f * kSafeMarginDp - kVitalsRailDp - kVitalsGapDp" in RML
-    assert "railStartDp = kSafeMarginDp + kVitalsRailDp + kVitalsGapDp" in RML
+    assert "quickbarRange = std::max(0.0f, availableWidthDp - barWidth)" in RML
     assert "std::clamp(computedSlotWidth, 16.0f, 30.0f)" in RML
     assert "constexpr float kSafeMarginDp = 10.0f" in RML
     assert "constexpr float kSlotCount = 9.0f" in RML
@@ -183,8 +201,11 @@ def test_hotbar_resizes_and_left_handed_positions_update_live():
     assert 'SetProperty("min-width", slotValue)' in RML
     assert 'SetProperty("max-width", slotValue)' in RML
     assert "void RmlUiRuntime::SetLeftHanded(bool enabled)" in RML
-    assert 'SetProperty("right", leftHanded_ ? "14dp" : "auto")' in RML
-    assert 'SetProperty("left", leftHanded_ ? "22dp" : "auto")' in RML
+    assert "positionX(0u, kPadSizeDp)" in RML
+    assert "positionX(1u, kJumpSizeDp)" in RML
+    assert "positionX(3u, kTopbarWidthDp)" in RML
+    assert "positionX(4u, kMinimapWidthDp)" in RML
+    assert "positionX(5u, kVitalsWidthDp)" in RML
     assert "final int slotWidthDp" in ACTIVITY
 
 
@@ -220,8 +241,9 @@ def test_transparent_triangles_are_sorted_across_chunk_boundaries():
 def test_android_hud_chat_is_not_duplicated_when_rmlui_is_live():
     assert "private TextView commandButton;" in ACTIVITY
     assert "commandButton.setVisibility(View.GONE)" in ACTIVITY
-    assert "commandButton.setVisibility(View.VISIBLE)" in ACTIVITY
-    assert "commandButton.setVisibility(View.GONE)" in ACTIVITY
+    assert 'statusButton("CHAT", false)' in ACTIVITY
+    assert "FALLBACK_TAG_CHAT" in ACTIVITY
+    assert "else if (tag == FALLBACK_TAG_CHAT) showCommandDialog();" in ACTIVITY
 
 
 def test_fallback_jump_and_crouch_match_main_hud_progression_behavior():
@@ -298,12 +320,6 @@ def test_first_person_viewmodel_uses_only_confirmed_gameplay_action_events():
     assert "actionLift = 0.07f * envelope" in render
 
 
-if __name__ == "__main__":
-    checks = [value for name, value in globals().items()
-              if name.startswith("test_") and callable(value)]
-    for check in checks:
-        check()
-    print(f"Minefade HUD/touch/GLES regressions passed ({len(checks)} checks).")
 
 
 def test_android_fallback_hud_and_inventory_are_bound_to_real_engine_state():
@@ -335,17 +351,14 @@ def test_android_fallback_hud_and_inventory_are_bound_to_real_engine_state():
     assert "fallbackTargetLabel" in ACTIVITY
 
 
-def test_safe_rml_document_routes_to_full_android_recovery_overlay():
+def test_rmlui_failure_activates_only_the_android_recovery_hud():
     header = (CPP / "ui/RmlUiRuntime.h").read_text(encoding="utf-8")
     runtime = (CPP / "ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
-    assert "bool usingSafeDocument_{false};" in header
-    assert "return ready_ && !usingSafeDocument_;" in header
-    assert "usingSafeDocument_ = true;" in runtime
-    assert "return !usingSafeDocument_;" in runtime
-    assert "if (!ready_ || context_ == nullptr || usingSafeDocument_) return;" in runtime
-    assert "if (!ready_ || context_ == nullptr || usingSafeDocument_) return true;" in runtime
-    assert "if (usingSafeDocument_) return false;" in runtime
-    assert "Se activaron los controles" not in ACTIVITY
+    assert "usingSafeDocument_" not in header + runtime
+    assert "kFallbackHud" not in runtime
+    assert "El HUD principal RmlUi no pudo cargarse" in runtime
+    assert "showFallbackTouchControls();" in ACTIVITY
+    assert 'statusButton("CHAT", false)' in ACTIVITY
     assert "HUD Android completo activado." in ACTIVITY
 
 
@@ -371,3 +384,11 @@ def test_inventory_supports_full_slot_move_merge_split_and_drop_actions():
     assert "inventory_.MoveOrMergeSlot(source, slot)" in ENGINE
     assert "inventory_.SplitStack(source, destination)" in ENGINE
     assert "inventory_.RemoveFromSlot(slot, 1u, &itemId)" in ENGINE
+
+
+if __name__ == "__main__":
+    checks = [value for name, value in globals().items()
+              if name.startswith("test_") and callable(value)]
+    for check in checks:
+        check()
+    print(f"Minefade HUD/touch/GLES regressions passed ({len(checks)} checks).")

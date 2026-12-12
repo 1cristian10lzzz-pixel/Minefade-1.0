@@ -17,6 +17,7 @@ public final class NativeBridge {
     public static native void nativeRender();
     public static native boolean nativeConsumeEngineFailure();
     public static native boolean nativeConsumeChatRequest();
+    public static native boolean nativeConsumeHudLayoutEditRequest();
     public static native void nativeTouch(int action, int pointerId, float x, float y);
     public static native boolean nativePause();
     public static native void nativeResume();
@@ -56,6 +57,7 @@ public final class NativeBridge {
     public static native void nativeSetShaderOptions(boolean lavaAnimations, boolean leafWind, float leafWindStrength);
     public static native void nativeSetInputOptions(float sensitivityX, float sensitivityY, float joystickDeadzone, boolean invertLookY, boolean leftHanded, int controlMode, boolean autoJump);
     public static native void nativeSetHudOptions(boolean showStats);
+    public static native void nativeSetHudControlLayout(float[] layout);
     public static native void nativeSetMinimapShape(int shape);
     public static native void nativeSetAnimationOptions(int quality, boolean enabled);
     public static native void nativeSetAvatarAppearance(int[] choices);

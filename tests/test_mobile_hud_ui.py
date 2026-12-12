@@ -54,7 +54,8 @@ def test_touch_capture_is_owned_until_release_and_actions_are_logged():
     assert "mousePointerId_ = pointerId;" in touch
     assert "context_->ProcessMouseButtonDown(0, 0);" in touch
     assert "context_->ProcessMouseButtonUp(0, 0);" in touch
-    assert "HUD touch captured: id=%s" in touch
+    assert "HUD touch captured directly: id=%s" in touch
+    assert "HUD touch captured by RmlUi: id=%s" in touch
     assert 'HUD click action: %s' in RML
     assert 'AttachAction("pause", "pause")' in RML
     assert 'AttachAction("resume", "resume")' in RML
@@ -93,7 +94,8 @@ def test_hud_is_compact_dark_and_uses_a_lighter_amber_hunger_bar():
     assert "width: 80dp; height: 80dp; gap: 1dp;" in RML
     assert "#topbar button {\n  min-width: 30dp; height: 30dp;" in RML
     assert "max-width: 30dp;" in RML
-    assert "new LinearLayout.LayoutParams(dp(32), dp(32))" in JAVA
+    assert "new LinearLayout.LayoutParams(dp(34), dp(32))" in JAVA
+    assert "new LinearLayout.LayoutParams(dp(38), dp(32))" in JAVA
     assert "#vitals-health-fill { background: #e53935; }" in RML
     assert "#vitals-hunger-fill { background: #e0b35c; }" in RML
     assert "#vitals-xp-fill { width: 0%; height: 6dp; background: #43a047;" in RML
