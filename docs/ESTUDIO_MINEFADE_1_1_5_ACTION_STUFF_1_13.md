@@ -121,3 +121,17 @@ Fase 3 — Estabilidad, rendimiento y APK: corregir fallos restantes de entrada/
 ## 9. Alcance y permisos
 
 Action Stuff es un pack de terceros de Oreville Studios. Los archivos se usan como entrada de trabajo para el APK solicitado. Antes de publicar o redistribuir recursos extraídos en un repositorio público, debe comprobarse que la licencia lo permite. El código del motor, la conversión y los recursos originales de Minefade pueden mantenerse en el repositorio sin publicar copias no autorizadas del pack.
+
+
+## 10. Evidencia histórica del fallo de entrada y corrección ya presente
+
+La revisión de los workflows anteriores encontró un fallo real y concreto en el arranque nativo:
+
+- El log de inicialización de RmlUi tenía un formato con dos marcadores %s, pero solo recibía un argumento.
+- El commit 004ca5685899eb9b4b0b94eff56b45f4820c755e eliminó el marcador sobrante.
+- El workflow #615 construyó el APK, ejecutó pruebas Python y Rust/C++, instaló Minefade en el emulador y alcanzó los registros Initial mesh upload complete, World ready y WORLD_ENTRY_READY.
+- Ese workflow no falló al entrar al mundo: falló después, durante la comprobación de interacción del botón de pausa, porque no apareció el evento HUD action received: pause.
+
+Por tanto, el defecto de formato de log que podía provocar un fallo nativo de inicialización ya está corregido en el código de la rama. La evidencia #615 confirma que el motor pudo crear y mostrar un mundo en el emulador. Falta validar de nuevo con el estado actual, superar la prueba de pausa/reanudación y probar la reentrada en un mundo guardado.
+
+Se añadió tests/test_native_startup_regressions.py para impedir que vuelva a introducirse el marcador de formato sobrante en el log de RmlUi.
