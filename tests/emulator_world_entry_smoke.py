@@ -261,23 +261,23 @@ def verify_pause_button_round_trip():
     x, y = pause_button_screen_point()
     logcat = adb("logcat", "-d", "-t", "12000", check=False)
     action_before = logcat.count("HUD action received: pause")
-    click_before = logcat.count("HUD click action: pause")
+    dispatch_before = logcat.count("HUD touch action dispatched: pause")
     adb("shell", "input", "tap", str(x), str(y))
     paused_log = wait_for_log_count("HUD action received: pause", action_before, "opening pause")
-    if paused_log.count("HUD click action: pause") <= click_before:
-        fail("Pause action reached the engine without a RmlUi click event.")
+    if paused_log.count("HUD touch action dispatched: pause") <= dispatch_before:
+        fail("Pause button did not complete the pointer-owned touch release on the same control.")
     if "HUD pause state: visible=1 paused=1" not in paused_log:
         fail("Pause button was tapped, but the engine did not enter the paused state.")
 
     action_before = paused_log.count("HUD action received: pause")
-    click_before = paused_log.count("HUD click action: pause")
+    dispatch_before = paused_log.count("HUD touch action dispatched: pause")
     adb("shell", "input", "tap", str(x), str(y))
     resumed_log = wait_for_log_count("HUD action received: pause", action_before, "resuming")
-    if resumed_log.count("HUD click action: pause") <= click_before:
-        fail("Second pause-button tap did not reach the RmlUi click listener.")
+    if resumed_log.count("HUD touch action dispatched: pause") <= dispatch_before:
+        fail("Second pause-button tap did not complete its pointer-owned release.")
     if "HUD pause state: visible=0 paused=0" not in resumed_log:
         fail("Second pause-button tap did not resume gameplay.")
-    return "PASS: pause button opened and closed the pause panel; gameplay resumed."
+    return "PASS: pointer-owned pause taps opened and closed the pause panel; gameplay resumed."
 
 
 def wait_for_menu(timeout: int = 45):
