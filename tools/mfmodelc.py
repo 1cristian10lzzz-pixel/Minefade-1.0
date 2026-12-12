@@ -177,6 +177,26 @@ def bedrock_box_uv_rects(cube: dict[str, Any]) -> dict[str, list[float]]:
     }
 
 
+def load_texture_image(path: Path) -> tuple[int, int, bytes]:
+    """Decode a user-supplied PNG/TGA into the RGBA byte layout used by MFModel."""
+    try:
+        from PIL import Image
+    except ImportError:
+        fail("PNG/TGA input requires Pillow (python -m pip install Pillow)")
+    try:
+        with Image.open(path) as image:
+            rgba_image = image.convert("RGBA")
+            width, height = rgba_image.size
+            if width <= 0 or height <= 0 or width > 1024 or height > 1024:
+                fail("texture image dimensions outside supported range")
+            rgba = rgba_image.tobytes()
+    except OSError as exc:
+        fail(f"cannot decode texture image {path}: {exc}")
+    if len(rgba) != width * height * 4:
+        fail("decoded texture byte count does not match dimensions")
+    return width, height, rgba
+
+
 def face_uvs(cube: dict[str, Any], width: int, height: int) -> tuple[tuple[float,float,float,float], ...]:
     rectangles = bedrock_box_uv_rects(cube)
     values=[]
@@ -523,7 +543,10 @@ def build_model(geometry: dict[str,Any], animations: dict[str,Any], controller: 
 def main() -> int:
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--geometry",type=Path,default=SHEEP/"sheep.geo.json")
-    parser.add_argument("--texture",type=Path,default=SHEEP/"sheep.texture.json")
+    parser.add_argument("--texture",type=Path,default=SHEEP/"sheep.texture.json",
+                        help="deterministic palette texture specification")
+    parser.add_argument("--texture-image",type=Path,
+                        help="optional PNG/TGA texture image to convert directly to RGBA")
     parser.add_argument("--animations",type=Path,default=SHEEP/"sheep.animations.json")
     parser.add_argument("--controller",type=Path,default=SHEEP/"sheep.controller.json")
     parser.add_argument("--entity",type=Path,default=SHEEP/"sheep.mfentity.json")
@@ -534,8 +557,11 @@ def main() -> int:
         entity=load_json(args.entity)
         if entity.get("identifier")!="minefade:sheep" or entity.get("legacy_kind")!=0:
             fail("sheep definition must preserve minefade:sheep / legacy_kind 0")
-        tex_spec=load_json(args.texture)
-        width,height,rgba,_=make_texture(tex_spec)
+        if args.texture_image is not None:
+            width,height,rgba=load_texture_image(args.texture_image)
+        else:
+            tex_spec=load_json(args.texture)
+            width,height,rgba,_=make_texture(tex_spec)
         geo=load_json(args.geometry)
         anim=load_json(args.animations)
         ctrl=load_json(args.controller)
