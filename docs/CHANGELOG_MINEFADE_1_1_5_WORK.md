@@ -94,3 +94,11 @@ El defecto de formato de log se corrigió en el commit 004ca5685899eb9b4b0b94eff
 ### Verificación pendiente
 - La compilación del APK y las pruebas completas deben validar estos cambios antes de distribuirlos.
 - No se considera completada la conversión del modelo/animaciones de oveja del pack hasta resolver las referencias de huesos/controladores y comprobar el resultado visual en Android.
+
+
+## 2026-12-12 — Fase 2: texturas reales para el compilador MFModel
+
+- `tools/mfmodelc.py` incorpora `--texture-image` para decodificar texturas PNG/TGA proporcionadas por el usuario directamente a RGBA, conservando dimensiones y transparencia. El modo de paleta determinista existente sigue siendo el predeterminado.
+- La lectura de imagen está limitada a 1024×1024 y falla de forma explícita si falta Pillow, si el archivo no se puede decodificar o si las dimensiones no son válidas.
+- Esto permite compilar una geometría Bedrock con su textura real hacia el recurso binario MFModel v1 ya utilizado por Minefade, sin añadir un importador al juego ni cambiar MFMod.
+- Pendiente: validar una conversión completa del modelo Action Stuff seleccionado, incluidos sus huesos, clips compatibles y resultado visual. Los recursos del tercero no se incorporan al repositorio público.
