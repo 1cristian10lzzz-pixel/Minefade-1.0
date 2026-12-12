@@ -35,3 +35,9 @@ El defecto de formato de log se corrigió en el commit 004ca5685899eb9b4b0b94eff
 ## 2026-12-12 — Selección de fuente de recursos
 
 - docs/ESTUDIO_MINEFADE_1_1_5_ACTION_STUFF_1_13.md: fijado SP2 Full Experience como fuente principal de sustitución; SP1 queda como referencia comparativa y SP0 como variante auxiliar. Se documentó que se integrarán todas las categorías compatibles, resolviendo referencias y evitando recursos huérfanos/duplicados.
+
+
+## 2026-12-12 — Ajuste de la prueba preventiva de RmlUi
+
+- tests/test_native_startup_regressions.py: corregida la comprobación para aceptar que la llamada C++ esté partida en varias líneas. La versión anterior del test exigía una sola línea y generó un falso negativo; no era un fallo del código RmlUi.
+- Se usa una expresión regular con espacios/saltos de línea permitidos y se mantiene la comprobación contra el marcador extra.
