@@ -63,3 +63,35 @@ La última compilación se sigue en GitHub Actions:
 https://github.com/1cristian10lzzz-pixel/Minefade-1.0/actions
 
 No se declara terminada ninguna aceptación que siga pendiente en este documento.
+
+
+---
+
+## Nuevo programa de mejora en tres fases — 2026-12-12
+
+Este programa es una planificación nueva y distinta de las fases técnicas anteriores descritas arriba. Su especificación completa está en `docs/ROADMAP_TRES_FASES_MEJORA_MINEFADE_1_0.md`.
+
+### Fase 1 nueva — base segura y contratos
+- [x] Crear hoja de ruta de las tres fases con criterios de aceptación.
+- [x] Mantener MFMod y MFShader existentes; no duplicar gestores ni formatos.
+- [x] Hacer que importar un perfil MFShader con el mismo ID reemplace la versión anterior mediante rename atómico tras validación.
+- [x] Revalidar el archivo MFShader en disco al activarlo y restringir su ruta canónica al directorio privado.
+- [x] Añadir prueba estática de contrato para límites, claves, reemplazo y revalidación.
+- [ ] Ejecutar y aprobar la suite Python completa en esta rama.
+- [ ] Aprobar pruebas Rust y C++.
+- [ ] Compilar APK Release y verificar package, versión y certificado.
+- [ ] Aprobar smoke test Android de instalación, entrada, pausa/reanudación, guardado y reentrada.
+- [ ] Descargar y verificar el APK producido por este commit.
+
+**Estado:** implementación de código y documentación realizada; aceptación de la fase 1 pendiente de CI y validación Android. No se marca completa todavía.
+
+### Fase 2 nueva — completar MFMod
+Planificada; no iniciada en esta rama.
+
+### Fase 3 nueva — shaders, iluminación y rendimiento
+Planificada; no iniciada en esta rama.
+
+### Rama de trabajo
+`work/three-phase-upgrade`
+
+La rama de mantenimiento `release/1.1.5-repository-refresh` no se modificó para evitar cancelar el workflow #653 que estaba ejecutándose. Cuando ambos flujos estén validados, se podrá integrar esta rama sin perder la ejecución de validación previa.
