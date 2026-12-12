@@ -147,25 +147,42 @@ def make_texture(texture_spec: dict[str, Any]) -> tuple[int, int, bytes, dict[st
     return width, height, bytes(pixels), regions
 
 
+def bedrock_box_uv_rects(cube: dict[str, Any]) -> dict[str, list[float]]:
+    """Expand Bedrock's two-number cuboid UV origin into its six-face net."""
+    raw = cube.get("uv", [0, 0])
+    if isinstance(raw, dict):
+        result: dict[str, list[float]] = {}
+        for face, value in raw.items():
+            if isinstance(value, dict):
+                uv = value.get("uv", [0, 0])
+                size = value.get("uv_size", [1, 1])
+                if not isinstance(uv, list) or not isinstance(size, list) or len(uv) != 2 or len(size) != 2:
+                    fail(f"invalid {face} UV object")
+                result[face] = [uv[0], uv[1], size[0], size[1]]
+            elif isinstance(value, list) and len(value) == 4:
+                result[face] = value
+        return result
+    if not isinstance(raw, list) or len(raw) != 2:
+        fail("Bedrock cuboid UV must be [u,v] or per-face object")
+    u, v = (finite_number(value, "cuboid UV origin") for value in raw)
+    size = vec3(cube.get("size"), "cuboid size")
+    dx, dy, dz = size
+    return {
+        "east":  [u, v + dz, dz, dy],
+        "west":  [u + dz + dx, v + dz, dz, dy],
+        "up":    [u + dz, v, dx, dz],
+        "down":  [u + dz + dx, v, dx, dz],
+        "south": [u + dz, v + dz, dx, dy],
+        "north": [u + dz + dz + dx, v + dz, dx, dy],
+    }
+
+
 def face_uvs(cube: dict[str, Any], width: int, height: int) -> tuple[tuple[float,float,float,float], ...]:
-    raw = cube.get("uv", [0,0])
+    rectangles = bedrock_box_uv_rects(cube)
     values=[]
     for face in FACE_ORDER:
-        rect = None
-        if isinstance(raw, dict):
-            rect = raw.get(face)
-        elif isinstance(raw, list) and len(raw) == 2:
-            # Bedrock single-origin UV subset: use a square based on the largest side.
-            u,v = int(raw[0]), int(raw[1])
-            side = max(1, min(16, int(max(cube.get("size", [1,1,1])))))
-            rect=[u,v,side,side]
-        if isinstance(rect, dict):
-            uv = rect.get("uv", [0,0])
-            size = rect.get("uv_size", [1,1])
-            if not isinstance(uv,list) or not isinstance(size,list) or len(uv)!=2 or len(size)!=2:
-                fail(f"invalid {face} UV object")
-            rect=[uv[0],uv[1],size[0],size[1]]
-        if not isinstance(rect,list) or len(rect)!=4:
+        rect = rectangles.get(face)
+        if not isinstance(rect, list) or len(rect) != 4:
             fail(f"cube UV is missing {face} rectangle")
         x,y,w,h=(finite_number(v, f"{face} UV") for v in rect)
         if w <= 0 or h <= 0 or x < 0 or y < 0 or x+w > width or y+h > height:
@@ -175,25 +192,19 @@ def face_uvs(cube: dict[str, Any], width: int, height: int) -> tuple[tuple[float
 
 
 def sample_face_colors(cube: dict[str, Any], rgba: bytes, width: int, height: int) -> bytes:
-    rects = []
-    raw = cube.get("uv", [0,0])
+    rects = bedrock_box_uv_rects(cube)
+    colors = []
     for face in FACE_ORDER:
-        rect = raw.get(face) if isinstance(raw,dict) else None
-        if isinstance(rect,dict):
-            uv=rect.get("uv",[0,0]); size=rect.get("uv_size",[1,1])
-            rect=[uv[0],uv[1],size[0],size[1]]
-        if rect is None and isinstance(raw,list) and len(raw)==2:
-            u,v=raw; side=max(1,min(16,int(max(cube.get("size",[1,1,1])))))
-            rect=[u,v,side,side]
-        if not isinstance(rect,list) or len(rect)!=4:
+        rect = rects.get(face)
+        if not isinstance(rect, list) or len(rect) != 4:
             fail(f"cube UV missing face '{face}'")
         x,y,w,h=(int(v) for v in rect)
         if x<0 or y<0 or w<=0 or h<=0 or x+w>width or y+h>height:
             fail(f"cube UV for face '{face}' outside texture")
         sx=min(width-1,x+w//2); sy=min(height-1,y+h//2)
         offset=(sy*width+sx)*4
-        rects.extend(rgba[offset:offset+4])
-    return bytes(rects)
+        colors.extend(rgba[offset:offset+4])
+    return bytes(colors)
 
 
 def add_string(table: bytearray, offsets: dict[str,int], value: str) -> int:
