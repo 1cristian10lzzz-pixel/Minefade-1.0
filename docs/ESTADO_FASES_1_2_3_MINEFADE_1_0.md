@@ -154,7 +154,7 @@ El renderer actual ya dispone de parte de la base visual; no equivale todavía a
 - [x] Añadir contrato analógico JNI para el HUD Android de recuperación.
 - [x] Reemplazar el D-pad de recuperación por un joystick circular y conservar la barra rápida.
 - [x] Actualizar pruebas estáticas para la nueva geometría y el despacho analógico.
-- [ ] Completar la unificación del ciclo de vida de punteros, pausa, cancelación y cambio de pantalla.
+- [ ] Completar pruebas de ciclo de vida para rotación, pérdida de foco, cancelación de Android y cambio de pantalla.
 - [ ] Ejecutar y aprobar Python, Rust/C++, compilación Android y smoke test de instalación/entrada/acciones/pausa/reanudación/guardado/reentrada.
 - [ ] Probar en un dispositivo físico y ajustar sensibilidad/ergonomía.
 
