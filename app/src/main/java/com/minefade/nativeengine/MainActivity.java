@@ -1735,10 +1735,12 @@ public final class MainActivity extends Activity {
         final boolean[] handled = {false};
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Minefade · Pausa")
-                .setItems(new CharSequence[]{"Reanudar", "Guardar y salir"}, (shown, which) -> {
+                .setItems(new CharSequence[]{"Reanudar", "Personalizar controles", "Guardar y salir"}, (shown, which) -> {
                     handled[0] = true;
                     if (which == 0) {
                         surfaceView.dispatchFallbackAction(4, true);
+                    } else if (which == 1) {
+                        showHudLayoutEditor();
                     } else {
                         surfaceView.dispatchFallbackAction(5, true);
                     }
@@ -2139,7 +2141,11 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (surfaceView != null) {
+        if (hudLayoutEditor != null) {
+            closeHudLayoutEditor();
+            if (surfaceView != null && engineReady)
+                surfaceView.dispatchFallbackAction(4, true);
+        } else if (surfaceView != null) {
             showHome();
         } else {
             super.onBackPressed();
