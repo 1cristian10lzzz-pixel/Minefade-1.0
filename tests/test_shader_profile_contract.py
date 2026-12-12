@@ -19,7 +19,7 @@ assert 'case "lava.animation"' in source
 assert 'case "leaves.wind"' in source
 assert 'case "leaves.strength"' in source
 assert "Float.isFinite(strength)" in source
-assert "no ejecuta código" in spec
+assert "No ejecuta código" in spec
 assert "no reemplaza directamente los programas nativos" in spec
 
 # Re-importing an existing ID must replace the profile only after the new
