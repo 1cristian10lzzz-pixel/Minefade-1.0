@@ -117,6 +117,7 @@ private:
     void HandleUiAction(const std::string& action);
     void CyclePerspective();
     void UpdateTouchMovement();
+    void ClearTouchInput();
     void SpawnFootstepParticles(BlockId surface, int intensity);
     void SpawnFluidEntryParticles(bool water, float impactSpeed);
     void AddProgressionXp(std::uint32_t amount);
