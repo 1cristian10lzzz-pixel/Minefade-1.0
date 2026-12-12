@@ -1175,8 +1175,7 @@ public final class MainActivity extends Activity {
                 return;
             applyFallbackGroup(overlay, fallbackPad, layout, HudControlLayout.MOVEMENT, 132, 132);
             applyFallbackGroup(overlay, fallbackJumpView, layout, HudControlLayout.JUMP, 48, 48);
-            applyFallbackGroup(overlay, fallbackQuickbarContainer, layout,
-                    HudControlLayout.QUICKBAR, 300, 44);
+            applyFallbackQuickbarGroup(overlay, fallbackQuickbarContainer, layout);
             applyFallbackGroup(overlay, fallbackTopbar, layout, HudControlLayout.TOPBAR, 250, 36);
             applyFallbackGroup(overlay, fallbackMinimapContainer, layout,
                     HudControlLayout.MINIMAP, 92, 142);
@@ -1184,6 +1183,25 @@ public final class MainActivity extends Activity {
         };
         if (overlay.getWidth() <= 0 || overlay.getHeight() <= 0) overlay.post(apply);
         else apply.run();
+    }
+
+    private void applyFallbackQuickbarGroup(FrameLayout overlay, View view, float[] layout) {
+        if (view == null || view.getParent() != overlay) return;
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) view.getLayoutParams();
+        int width = view.getWidth() > 0 ? view.getWidth() : dp(300);
+        int height = view.getHeight() > 0 ? view.getHeight() : dp(44);
+        int railStart = dp(94);
+        int rightSafeArea = dp(10);
+        int range = Math.max(0, overlay.getWidth() - railStart - rightSafeArea - width);
+        float horizontal = Math.max(0.0f, Math.min(1.0f,
+                layout[HudControlLayout.QUICKBAR * 2]));
+        params.gravity = Gravity.TOP | Gravity.LEFT;
+        params.leftMargin = railStart + Math.round(horizontal * range);
+        params.topMargin = HudControlLayout.topPx(layout, HudControlLayout.QUICKBAR,
+                overlay.getHeight(), height);
+        params.rightMargin = 0;
+        params.bottomMargin = 0;
+        view.setLayoutParams(params);
     }
 
     private void applyFallbackGroup(FrameLayout overlay, View view, float[] layout,
