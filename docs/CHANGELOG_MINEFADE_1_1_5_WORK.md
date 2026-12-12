@@ -1,4 +1,27 @@
-# Registro de cambios de Minefade 1.1.5 — sustitución de recursos
+# Registro de cambios
+
+## 2026-12-12 — Avance de las tres fases nuevas
+
+### Fase 1 — estabilidad y automatización
+- Corregida la prueba de pausa para calcular el punto desde la posición normalizada guardada del HUD, igual que la interfaz móvil real.
+- Actualizadas las expectativas del test de workflow para permitir PR dirigidas a ramas release sin eliminar la protección de main.
+- El workflow #670 encontró dos expectativas antiguas en los tests; ambas se actualizaron en la rama de mantenimiento. La nueva ejecución #677 debe confirmar el arreglo. No se considera validada todavía la instalación/entrada Android.
+
+### Fase 2 — biblioteca MFMod
+- Mejoradas las tarjetas de la biblioteca existente: ahora muestran versión e ID del paquete, además de una descripción acotada a dos líneas con truncado seguro.
+- Se mantiene el gestor MFMod actual, sus importadores, validación, dependencias, conflictos y registro nativo; no se crea otro sistema ni se ejecutan scripts de mods.
+- Añadida prueba de regresión para identidad y descripción de las tarjetas. La compatibilidad simultánea de varios paquetes reales en Android sigue pendiente.
+
+### Fase 3 — agua y reflejos ligeros
+- Añadido un término Fresnel tipo Schlick al brillo del agua: refuerza los ángulos rasantes y mejora la sensación de reflexión sin renderizado de pantalla ni lecturas adicionales de textura.
+- La intensidad está limitada y depende del nivel gráfico para controlar el coste en GPU móvil.
+- Añadida prueba estática de regresión. La validación GLSL en dispositivos ARM64 y las sombras dinámicas/luz local siguen pendientes.
+
+### Validación
+- No declarar terminada ninguna fase hasta que pasen las suites Python/Rust/C++, la compilación y el smoke test Android.
+- No hay APK final nuevo validado en este avance.
+
+ de Minefade 1.1.5 — sustitución de recursos
 
 ## 2026-12-12 — Revisión del enfoque y corrección de pruebas
 
@@ -110,3 +133,30 @@ El defecto de formato de log se corrigió en el commit 004ca5685899eb9b4b0b94eff
 - EntityVisualSystem ahora conserva si cada entidad declara textura, y selecciona el muestreo del atlas cuando existe; si no existe, mantiene el fallback de colores por cara MFModel v1.
 - Se limpia el estado adicional al descargar los modelos y se añade una prueba preventiva para ambos caminos.
 - Esto hace que las texturas RGBA/PNG/TGA convertidas a atlas puedan verse en modelos de mods; no cambia MFMod ni el formato binario.
+
+
+## 2026-12-12 — Nueva planificación de tres fases y endurecimiento MFShader
+
+### Cambios exactos
+- docs/ROADMAP_TRES_FASES_MEJORA_MINEFADE_1_0.md: creado el plan de tres fases para Minefade 1.0: (1) base segura y estabilidad, (2) completar MFMod existente, (3) shaders, iluminación y rendimiento gráfico. Incluye alcance y criterios de aceptación verificables.
+- app/src/main/java/com/minefade/nativeengine/ShaderPackManager.java: reimportar un perfil con el mismo ID ahora actualiza el archivo existente mediante rename atómico, después de validar el temporal; ya no devuelve silenciosamente la versión anterior.
+- ShaderPackManager.activate(): vuelve a leer y validar el perfil en disco al activarlo, comprueba que su ruta canónica permanezca dentro del directorio privado de shaders y rechaza archivos modificados, movidos o con ID distinto a la instantánea PackInfo.
+- tests/test_shader_profile_contract.py: añadidas comprobaciones preventivas de límites MFShader v1, claves admitidas, reemplazo atómico y revalidación al activar.
+
+### Alcance real
+- Se conserva MFShader v1 como perfil de datos del shader GLES integrado. Esta actualización no anuncia carga de GLSL arbitrario, PBR, sombras dinámicas ni iluminación global como funciones ya implementadas.
+- Se conserva MFMod como gestor único. La fase 2 queda planificada, no declarada completada.
+- La fase 3 queda planificada, no declarada completada.
+
+### Validación
+- La rama de trabajo tiene que superar el workflow completo de Python, Rust/C++, APK Release, firma y smoke test Android antes de aceptar la fase 1.
+- No se declara un APK final hasta que el artefacto validado se descargue y se compruebe.
+
+
+## 2026-12-12 — Auditoría MFMod/GLES y reparación de smoke test
+- tests/test_repository_workflow.py: la comprobación de ramas del workflow ahora permite ramas de validación adicionales sin perder la protección de main.
+- tests/emulator_world_entry_smoke.py: el toque de pausa se calcula con el contrato de layout HUD guardado (posición normalizada del topbar), evitando la coordenada fija que fallaba cuando el HUD se movía.
+- tests/test_minefade_upgrade_contracts.py: nuevas regresiones estáticas para la validación MFMod, el resolver de dependencias/orden de carga, límites de recursos, iluminación día/noche, agua, lava, viento y sombras de contacto.
+- La auditoría confirma que MFMod v1/v3 ya integra validador Rust, dependencias SemVer, conflictos, orden determinista y registro nativo de contenido. La fase 2 sigue abierta por UX de biblioteca, pruebas de varios paquetes y categorías de recursos pendientes.
+- La auditoría confirma que el renderer ya implementa iluminación hemisférica día/noche, niebla, ondas/brillo de agua, emisión de lava, viento de hojas y sombras de contacto. La fase 3 sigue abierta por sombras dinámicas del mundo, iluminación local propagada, PBR, reflejos y adaptación dinámica.
+- Validación Android: pendiente de un nuevo run completo. No se declara APK final.

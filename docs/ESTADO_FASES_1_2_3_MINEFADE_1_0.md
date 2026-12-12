@@ -1,7 +1,7 @@
 # Estado de las fases 1, 2 y 3 — Minefade 1.0
 
 Fecha de actualización: 2026-12-12
-Rama: `release/1.1.5-repository-refresh`
+Rama: `work/three-phase-upgrade`
 
 Este documento registra el estado real. Una fase solo se marca como terminada cuando su código, pruebas y validación Android correspondientes han pasado.
 
@@ -63,3 +63,80 @@ La última compilación se sigue en GitHub Actions:
 https://github.com/1cristian10lzzz-pixel/Minefade-1.0/actions
 
 No se declara terminada ninguna aceptación que siga pendiente en este documento.
+
+
+---
+
+## Nuevo programa de mejora en tres fases — 2026-12-12
+
+### Avance adicional del 12-12-2026
+
+**Fase 1**
+- [x] Corregida la prueba del botón de pausa para utilizar la posición normalizada persistida del HUD y los límites de la ventana Android.
+- [x] Corregida la expectativa del test del workflow para aceptar `main` y ramas `release/**` en pull_request.
+- [ ] Repetir suite completa y smoke Android. El workflow #670 falló por dos tests desactualizados; la corrección está enviada y #677 está pendiente de resultado.
+
+**Fase 2**
+- [x] Mejoradas las tarjetas de la biblioteca MFMod con versión, ID y descripción truncada.
+- [x] Añadida prueba de regresión de la biblioteca.
+- [ ] Probar dos o más mods reales juntos en Android y cerrar recursos/categorías que falten.
+
+**Fase 3**
+- [x] Añadido Fresnel de bajo coste al brillo del agua, limitado por calidad gráfica.
+- [x] Añadida prueba de regresión del shader.
+- [ ] Validar compilación GLSL en GPU ARM64; sombras dinámicas, luz local propagada, PBR y resolución dinámica siguen pendientes.
+
+
+
+Este programa es una planificación nueva y distinta de las fases técnicas anteriores descritas arriba. Su especificación completa está en `docs/ROADMAP_TRES_FASES_MEJORA_MINEFADE_1_0.md`.
+
+### Fase 1 nueva — base segura y contratos
+- [x] Crear hoja de ruta de las tres fases con criterios de aceptación.
+- [x] Mantener MFMod y MFShader existentes; no duplicar gestores ni formatos.
+- [x] Hacer que importar un perfil MFShader con el mismo ID reemplace la versión anterior mediante rename atómico tras validación.
+- [x] Revalidar el archivo MFShader en disco al activarlo y restringir su ruta canónica al directorio privado.
+- [x] Añadir prueba estática de contrato para límites, claves, reemplazo y revalidación.
+- [ ] Ejecutar y aprobar la suite Python completa en esta rama.
+- [ ] Aprobar pruebas Rust y C++.
+- [ ] Compilar APK Release y verificar package, versión y certificado.
+- [ ] Aprobar smoke test Android de instalación, entrada, pausa/reanudación, guardado y reentrada.
+- [ ] Descargar y verificar el APK producido por este commit.
+
+**Estado:** implementación de código y documentación realizada; aceptación de la fase 1 pendiente de CI y validación Android. No se marca completa todavía.
+
+### Fase 2 nueva — completar MFMod
+Planificada; no iniciada en esta rama.
+
+### Fase 3 nueva — shaders, iluminación y rendimiento
+Planificada; no iniciada en esta rama.
+
+### Rama de trabajo
+`work/three-phase-upgrade`
+
+La rama de mantenimiento `release/1.1.5-repository-refresh` no se modificó para evitar cancelar el workflow #653 que estaba ejecutándose. Cuando ambos flujos estén validados, se podrá integrar esta rama sin perder la ejecución de validación previa.
+
+
+### Auditoría adicional del runtime existente — fase 2
+La inspección del código de esta rama confirma que Minefade 1.0 ya contiene una parte importante de la integración MFMod. Esto es inventario verificado del código existente, no una afirmación de que toda la fase esté terminada:
+- [x] Importación/validación de paquetes MFMod v1/v3 y verificación de integridad instalada.
+- [x] Validación declarativa Rust de bloques, objetos, recetas, entidades, biomas, estructuras, eventos, recursos y overrides.
+- [x] Resolución determinista de dependencias SemVer, conflictos, ciclos y orden de carga, integrada en `ModContentRegistry`.
+- [x] Registro nativo de contenido, atlas de texturas, recetas, entidades y recursos de interfaz de mods.
+- [x] Pruebas de contrato nuevas que protegen validación, orden de carga y rutas acotadas.
+- [ ] Mejorar la biblioteca visual para mostrar autor, dependencias, compatibilidad y errores accionables.
+- [ ] Confirmar selección de mods por mundo y compatibilidad simultánea con dos o más paquetes reales en Android.
+- [ ] Cerrar la integración de audio, partículas, materiales y todos los controladores/modelos que aún falten.
+
+### Auditoría adicional del renderer existente — fase 3
+El renderer actual ya dispone de parte de la base visual; no equivale todavía a sombras dinámicas completas ni PBR:
+- [x] Ciclo día/noche y luz ambiental hemisférica con tonos de cielo y suelo.
+- [x] Niebla por distancia, ondas de agua, brillo especular limitado, emisión animada de lava y viento de hojas.
+- [x] Opción de sombras de contacto para jugador y entidades, además de LOD y distancia de renderizado.
+- [x] Pruebas de contrato nuevas para las rutas de iluminación y opciones GLES existentes.
+- [ ] Sombras dinámicas del mundo, luz local propagada de antorchas/fuego y aproximación de iluminación indirecta.
+- [ ] Materiales PBR completos, reflejos de agua y controles gráficos por niveles con fallback por GPU.
+- [ ] Resolución dinámica y mediciones sostenidas en varios teléfonos ARM64.
+
+### Corrección de la automatización Android
+- [x] La prueba de pausa ya calcula el toque desde la posición guardada del grupo HUD móvil, en vez de asumir que el botón está pegado al borde de la ventana.
+- [ ] Volver a ejecutar el smoke test completo para confirmar pausa, reanudación, guardado y reentrada.

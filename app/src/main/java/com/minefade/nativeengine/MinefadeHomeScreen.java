@@ -1293,7 +1293,14 @@ public final class MinefadeHomeScreen extends FrameLayout {
         TextView name = text(mod.name, 9, white, true);
         name.setMaxLines(2);
         labels.addView(name);
-        labels.addView(text("v" + mod.version, 8, muted, false));
+        labels.addView(text("v" + mod.version + " · " + mod.id, 7, muted, false));
+        TextView description = text(mod.description == null || mod.description.trim().isEmpty()
+                ? "Paquete de contenido" : mod.description.trim(), 7, 0xffc6d5dc, false);
+        description.setMaxLines(2);
+        description.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams descriptionParams = new LinearLayout.LayoutParams(-1, -2);
+        descriptionParams.topMargin = dp(2);
+        labels.addView(description, descriptionParams);
         top.addView(labels, new LinearLayout.LayoutParams(0, -1, 1f));
         LinearLayout bottom = row();
         card.addView(bottom, new LinearLayout.LayoutParams(-1, dp(25)));

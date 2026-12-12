@@ -22,6 +22,14 @@ def test_world_generation_workers_are_joined_before_pause_or_shutdown():
     assert shutdown.index("world_.CancelBackgroundWork()") < shutdown.index("SaveWorld()")
 
 
+
+def test_world_water_shader_adds_bounded_fresnel_edge_highlights():
+    engine = (CPP / "engine/Engine.cpp").read_text(encoding="utf-8")
+    assert "float waterFresnel = pow(1.0 - waterFacing, 5.0);" in engine
+    assert "waterFresnel * (0.035 + 0.055 * qualityFactor)" in engine
+    assert "min(0.45, waterSpecular" in engine
+    assert "screen-space pass or extra texture fetches" in engine
+
 def test_world_shader_uses_day_night_hemisphere_lighting():
     assert "nightSky" in ENGINE and "daySky" in ENGINE
     assert "nightGround" in ENGINE and "dayGround" in ENGINE
