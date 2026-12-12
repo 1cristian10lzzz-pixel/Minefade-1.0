@@ -1762,6 +1762,7 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
     constexpr float kPadSizeDp = 132.0f;
     constexpr float kActionClusterWidthDp = 112.0f;
     constexpr float kActionClusterHeightDp = 56.0f;
+    constexpr float kJumpSizeDp = 48.0f;
     constexpr float kQuickbarHeightDp = 44.0f;
     constexpr float kTopbarWidthDp = 340.0f;
     constexpr float kTopbarHeightDp = 38.0f;
