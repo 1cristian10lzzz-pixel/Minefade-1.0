@@ -251,10 +251,35 @@ def pause_button_screen_point():
             view_width <= 0 or view_height <= 0 or density <= 0):
         raise RuntimeError("Invalid emulator screenshot or app-window dimensions.")
 
-    # The pause button is the rightmost topbar button: centred 26dp from
-    # the app-window's right edge and 26dp below its top edge.
-    x = right - round(26.0 * density)
-    y = top + round(26.0 * density)
+    # The HUD topbar is a movable 340x38dp group. Its saved normalized
+    # position can differ from the screen edge, so derive the pause button
+    # from the same shared layout contract instead of guessing from the
+    # activity bounds.
+    layout = [0.02, 0.60, 0.91, 0.73, 0.34, 0.90,
+              0.98, 0.02, 0.98, 0.20, 0.02, 0.86]
+    saved_layout = adb(
+        "shell", "run-as", "com.minefade.nativeengine",
+        "cat", "shared_prefs/minefade_ui.xml", check=False,
+    )
+    try:
+        preferences = ET.fromstring(saved_layout)
+        for entry in preferences.findall("string"):
+            if entry.attrib.get("name") == "hud_control_layout_v1" and entry.text:
+                parsed = [float(value) for value in entry.text.split(",")]
+                if len(parsed) == 12 and all(0.0 <= value <= 1.0 for value in parsed):
+                    layout = parsed
+                break
+    except (ET.ParseError, ValueError):
+        pass
+
+    surface_width_dp = view_width / density
+    surface_height_dp = view_height / density
+    topbar_left_dp = layout[6] * max(0.0, surface_width_dp - 340.0)
+    topbar_top_dp = layout[7] * max(0.0, surface_height_dp - 38.0)
+    # Final HUD CSS: 340dp-wide topbar, 36dp high, 6dp from its top;
+    # the 32dp pause control is the final right-aligned action.
+    x = left + round((topbar_left_dp + 340.0 - 16.0) * density)
+    y = top + round((topbar_top_dp + 24.0) * density)
     if not (left <= x < right and top <= y < bottom):
         raise RuntimeError("Calculated pause-button coordinate is outside the app window.")
     return x, y
