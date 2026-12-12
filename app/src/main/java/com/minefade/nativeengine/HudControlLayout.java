@@ -23,13 +23,13 @@ public final class HudControlLayout {
     private static final String LAYOUT_KEY = "hud_control_layout_v1";
 
     private static final String[] GROUP_NAMES = {
-            "MOVIMIENTO", "SALTO", "BARRA RÁPIDA",
+            "JOYSTICK", "ACCIONES", "BARRA RÁPIDA",
             "CHAT · MAPA · INV · 3D · PAUSA", "MINIMAPA", "VIDA · HAMBRE · XP"
     };
 
     // Approximate logical group bounds used by the draggable editor (dp).
-    private static final int[] WIDTH_DP = {132, 48, 320, 340, 102, 82};
-    private static final int[] HEIGHT_DP = {132, 48, 44, 38, 128, 58};
+    private static final int[] WIDTH_DP = {132, 112, 320, 340, 102, 82};
+    private static final int[] HEIGHT_DP = {132, 56, 44, 38, 128, 58};
 
     private HudControlLayout() { }
 
