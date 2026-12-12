@@ -102,3 +102,11 @@ El defecto de formato de log se corrigió en el commit 004ca5685899eb9b4b0b94eff
 - La lectura de imagen está limitada a 1024×1024 y falla de forma explícita si falta Pillow, si el archivo no se puede decodificar o si las dimensiones no son válidas.
 - Esto permite compilar una geometría Bedrock con su textura real hacia el recurso binario MFModel v1 ya utilizado por Minefade, sin añadir un importador al juego ni cambiar MFMod.
 - Pendiente: validar una conversión completa del modelo Action Stuff seleccionado, incluidos sus huesos, clips compatibles y resultado visual. Los recursos del tercero no se incorporan al repositorio público.
+
+
+## 2026-12-12 — Fase 2: renderizado de texturas de entidades MFMod
+
+- Corregido un segundo fallo en EntityVisualSystem: el renderer cargaba el tile de textura de la entidad, pero siempre enviaba `modelTextureAvailable=false`, por lo que ignoraba la textura y usaba únicamente los colores por cara.
+- EntityVisualSystem ahora conserva si cada entidad declara textura, y selecciona el muestreo del atlas cuando existe; si no existe, mantiene el fallback de colores por cara MFModel v1.
+- Se limpia el estado adicional al descargar los modelos y se añade una prueba preventiva para ambos caminos.
+- Esto hace que las texturas RGBA/PNG/TGA convertidas a atlas puedan verse en modelos de mods; no cambia MFMod ni el formato binario.
