@@ -233,17 +233,15 @@ def pause_button_screen_point():
         raise RuntimeError("Android did not report display density.")
     density = int(match.group(1)) / 160.0
 
-    # ADB input taps use the Android window coordinate space. On some emulator
-    # images, screencap returns the physical buffer size (for example 1920x1080)
-    # while UIAutomator reports a smaller app window (for example 1794x1080).
-    # Using PNG dimensions sends the tap outside the GLSurfaceView. Use the
-    # actual app-window bounds from the same accessibility hierarchy as the
-    # other UI automation helpers instead.
+    # UIAutomator bounds and adb shell input tap use the same Android
+    # logical display coordinate space. screencap may expose a larger physical
+    # framebuffer (1920x1080 vs a 1794x1080 app window); do not scale the tap
+    # into framebuffer coordinates or it will miss the in-window control.
     accessibility_hierarchy = hierarchy()
     window_node = accessibility_hierarchy.find("node")
     if window_node is None:
         raise RuntimeError("Android accessibility hierarchy did not expose the app window.")
-    values = [int(part) for part in re.findall(r"-?\d+", window_node.attrib.get("bounds", ""))]
+    values = [int(part) for part in re.findall(r"-?\\d+", window_node.attrib.get("bounds", ""))]
     if len(values) != 4:
         raise RuntimeError("Android app-window node did not expose valid bounds.")
     left, top, right, bottom = values
@@ -255,22 +253,10 @@ def pause_button_screen_point():
 
     # The pause button is the rightmost topbar button: centred 26dp from
     # the app-window's right edge and 26dp below its top edge.
-    # UIAutomator reports app-window coordinates, while adb input uses the
-    # physical display coordinate space. Emulator screenshots can therefore
-    # be wider than the app window (for example 1920px vs 1794px). Convert
-    # the app-window point into physical screenshot/input coordinates before
-    # tapping; otherwise the test misses the pause button and reports a false
-    # HUD failure even though the world has loaded successfully.
-    scale_x = screenshot_width / float(view_width)
-    scale_y = screenshot_height / float(view_height)
-    window_x = right - round(26.0 * density)
-    window_y = top + round(26.0 * density)
-    if not (left <= window_x < right and top <= window_y < bottom):
+    x = right - round(26.0 * density)
+    y = top + round(26.0 * density)
+    if not (left <= x < right and top <= y < bottom):
         raise RuntimeError("Calculated pause-button coordinate is outside the app window.")
-    x = round(window_x * scale_x)
-    y = round(window_y * scale_y)
-    if not (0 <= x < screenshot_width and 0 <= y < screenshot_height):
-        raise RuntimeError("Scaled pause-button coordinate is outside the physical display.")
     return x, y
 
 
