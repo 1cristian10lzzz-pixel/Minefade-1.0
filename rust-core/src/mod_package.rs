@@ -1040,8 +1040,8 @@ mod installed_v3_integrity_tests {
         assert!(tampered.contains("SHA-256"), "unexpected error: {tampered}");
 
         std::fs::write(root.join("data/gameplay.mfmod"), &original).unwrap();
-        std::fs::create_dir_all(root.join("assets")).unwrap();
-        std::fs::write(root.join("assets/extra.json"), b"{}").unwrap();
+        std::fs::create_dir_all(root.join("assets/test")).unwrap();
+        std::fs::write(root.join("assets/test/extra.json"), b"{}").unwrap();
         let unexpected = verify_installed_v3_package(&root).unwrap_err();
         assert!(unexpected.contains("no declarado"), "unexpected error: {unexpected}");
 
