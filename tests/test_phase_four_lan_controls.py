@@ -41,12 +41,14 @@ def test_lan_protocol_checks_bounds_and_cleans_up():
 
 
 def test_touch_layout_has_one_directional_pad_and_hand_mirroring():
+    layout = (JAVA / "HudControlLayout.java").read_text(encoding="utf-8")
     assert '"minimap_shape"' in HOME
     assert 'settingChoice("Tipo de controles"' not in HOME
     assert "MovementVectorAt(float x, float y" in RML
     assert "controlMode_ = 0;" in RML
     assert "leftHanded_" in RML
-    assert "leftHanded ? Gravity.RIGHT : Gravity.LEFT" in MAIN
+    assert "HudControlLayout.defaults(leftHanded)" in layout or "HudControlLayout.defaults(leftHanded)" in MAIN
+    assert "leftHanded ? 0.82f : 0.02f" in layout
     assert "dispatchFallbackWorldTouch" in MAIN
     assert "ui_.MovementVectorAt(x, y, moveX, moveY)" in ENGINE
     assert "touches_" in ENGINE and "UpdateTouchMovement();" in ENGINE
@@ -55,5 +57,5 @@ def test_touch_layout_has_one_directional_pad_and_hand_mirroring():
 if __name__ == "__main__":
     test_local_menu_starts_real_nsd_discovery_and_join_flow()
     test_lan_protocol_checks_bounds_and_cleans_up()
-    test_touch_layout_has_modes_and_hand_mirroring()
+    test_touch_layout_has_one_directional_pad_and_hand_mirroring()
     print("Minefade phase-4 LAN/touch checks passed.")
