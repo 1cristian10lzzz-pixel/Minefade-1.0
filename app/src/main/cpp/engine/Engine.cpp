@@ -2787,11 +2787,18 @@ void Engine::UpdateTouchMovement() {
     float moveY = (fallbackMovementActive_ ? fallbackMovementY_ : 0.0f) +
                   (fallbackMovementButtons_[0] ? 1.0f : 0.0f) -
                   (fallbackMovementButtons_[1] ? 1.0f : 0.0f);
+    bool analogSprint = fallbackMovementActive_ &&
+        fallbackMovementY_ > 0.55f &&
+        std::sqrt(fallbackMovementX_ * fallbackMovementX_ +
+                  fallbackMovementY_ * fallbackMovementY_) >= 0.88f;
     for (const auto& entry : touches_) {
         const TouchState& touch = entry.second;
         if (!touch.movementPad) continue;
         moveX += touch.movementX;
         moveY += touch.movementY;
+        analogSprint = analogSprint || (touch.movementY > 0.55f &&
+            std::sqrt(touch.movementX * touch.movementX +
+                      touch.movementY * touch.movementY) >= 0.88f);
     }
     const float magnitude = std::sqrt(moveX * moveX + moveY * moveY);
     if (magnitude > 1.0f) {
@@ -2801,7 +2808,8 @@ void Engine::UpdateTouchMovement() {
     const float boundedX = std::clamp(moveX, -1.0f, 1.0f);
     const float boundedY = std::clamp(moveY, -1.0f, 1.0f);
     player_.SetMovement(boundedX, boundedY);
-    player_.SetSpeedMultiplier(modPlayerSpeed_ * (!crouching_ && sprintEnabled_ && boundedY > 0.12f ? 1.55f : 1.0f));
+    player_.SetSpeedMultiplier(modPlayerSpeed_ *
+        (!crouching_ && (sprintEnabled_ || analogSprint) && boundedY > 0.12f ? 1.55f : 1.0f));
 }
 
 void Engine::ClearTouchInput() {
