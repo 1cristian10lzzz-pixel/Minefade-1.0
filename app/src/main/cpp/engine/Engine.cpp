@@ -119,7 +119,7 @@ void main() {
     vLavaEmission = (lavaSurface && uLavaAnimations == 1)
         ? 0.10 + 0.12 * (0.5 + 0.5 * sin(uTime * 1.35 + position.x * 0.2 + position.z * 0.17))
         : 0.0;
-    float qualityFactor = clamp(uQuality * 0.5, 0.0, 1.0);
+
     float daylight = clamp(uDaylight, 0.0, 1.0);
     float skyExposure = clamp(normal.y * 0.5 + 0.5, 0.0, 1.0);
 
