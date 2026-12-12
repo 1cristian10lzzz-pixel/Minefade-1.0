@@ -1,7 +1,7 @@
 # Estado de las fases 1, 2 y 3 — Minefade 1.0
 
 Fecha de actualización: 2026-12-12
-Rama: `work/three-phase-upgrade`
+Rama: `feature/unified-touch-controls-three-phase`
 
 Este documento registra el estado real. Una fase solo se marca como terminada cuando su código, pruebas y validación Android correspondientes han pasado.
 
@@ -140,3 +140,42 @@ El renderer actual ya dispone de parte de la base visual; no equivale todavía a
 ### Corrección de la automatización Android
 - [x] La prueba de pausa ya calcula el toque desde la posición guardada del grupo HUD móvil, en vez de asumir que el botón está pegado al borde de la ventana.
 - [ ] Volver a ejecutar el smoke test completo para confirmar pausa, reanudación, guardado y reentrada.
+
+
+---
+
+## Nuevo programa — controles táctiles unificados y mejoras de juego (12-12-2026)
+
+### Fase 1 — controles y estabilidad: implementación inicial enviada a CI
+- [x] Crear una hoja de ruta nueva de tres fases para controles, jugabilidad/MFMod y renderer.
+- [x] Reemplazar el D-pad RmlUi de cuatro direcciones por un joystick radial analógico con zona muerta 16 %, magnitud progresiva y diagonales.
+- [x] Mantener el mismo puntero propietario durante el movimiento aunque el dedo salga del anillo visible.
+- [x] Agrupar salto y agacharse en un único grupo configurable.
+- [x] Añadir contrato analógico JNI para el HUD Android de recuperación.
+- [x] Reemplazar el D-pad de recuperación por un joystick circular y conservar la barra rápida.
+- [x] Actualizar pruebas estáticas para la nueva geometría y el despacho analógico.
+- [ ] Completar la unificación del ciclo de vida de punteros, pausa, cancelación y cambio de pantalla.
+- [ ] Ejecutar y aprobar Python, Rust/C++, compilación Android y smoke test de instalación/entrada/acciones/pausa/reanudación/guardado/reentrada.
+- [ ] Probar en un dispositivo físico y ajustar sensibilidad/ergonomía.
+
+**Estado:** primera implementación del joystick analógico y de la ruta de recuperación realizada; no se declara completada hasta CI y pruebas de uso real.
+
+### Fase 2 — jugabilidad y MFMod
+- [ ] Biblioteca visual con autor, dependencias, compatibilidad, conflictos y errores accionables.
+- [ ] Prueba Android con varios paquetes MFMod v3 activos en un mismo mundo.
+- [ ] Completar modelos/rigs, animaciones, sonidos, partículas, materiales y UI declarativos.
+- [ ] Mejorar minado, colocación, uso contextual, inventario, recetas y progresión.
+- [ ] Mejorar navegación y comportamiento de criaturas, generación de biomas/estructuras y guardado/carga.
+- [ ] Validar sincronización LAN y reconexión sin prometer persistencia que el protocolo aún no garantice.
+
+### Fase 3 — renderer y rendimiento
+- [ ] Sombras dinámicas del mundo y luces locales de antorchas/fuego/lava.
+- [ ] Aproximación de iluminación indirecta, agua y transparencia ordenada.
+- [ ] Materiales PBR selectivos y reflejos con fallback GLES.
+- [ ] Resolución dinámica, perfiles gráficos reales y límites térmicos.
+- [ ] Perfilar FPS p50/p95/p99, memoria y presupuestos CPU/GPU en ARM64.
+
+### CI del nuevo trabajo
+- Rama nueva: `feature/unified-touch-controls-three-phase`.
+- Base de trabajo: commit validado por Python/Rust/C++ de la rama anterior; la ejecución #690 había fallado solamente en la interacción de pausa, por lo que sigue siendo un bloqueo pendiente.
+- No hay APK final de esta revisión.
