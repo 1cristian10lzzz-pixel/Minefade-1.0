@@ -1889,8 +1889,8 @@ void RmlUiRuntime::UpdateAndRender() {
     context_->Render();
 }
 
-void RmlUiRuntime::SetControlMode(int mode) {
-    (void)mode;
+void RmlUiRuntime::SetControlMode(int) {
+    // Kept for native ABI compatibility. Minefade 1.1.5 exposes one D-pad scheme.
     controlMode_ = 0;
 }
 
