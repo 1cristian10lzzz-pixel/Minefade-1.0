@@ -1165,6 +1165,79 @@ public final class MainActivity extends Activity {
         mainHandler.post(fallbackHudRefresh);
     }
 
+    /** Apply the shared six-group layout to the Android recovery HUD. */
+    private void applyFallbackHudLayout(float[] requested) {
+        final FrameLayout overlay = fallbackOverlay;
+        if (overlay == null) return;
+        final float[] layout = HudControlLayout.sanitize(requested);
+        Runnable apply = () -> {
+            if (fallbackOverlay != overlay || overlay.getWidth() <= 0 || overlay.getHeight() <= 0)
+                return;
+            applyFallbackGroup(overlay, fallbackPad, layout, HudControlLayout.MOVEMENT, 144, 144);
+            applyFallbackGroup(overlay, fallbackJumpView, layout, HudControlLayout.JUMP, 58, 58);
+            applyFallbackGroup(overlay, fallbackQuickbarContainer, layout,
+                    HudControlLayout.QUICKBAR, 300, 44);
+            applyFallbackGroup(overlay, fallbackTopbar, layout, HudControlLayout.TOPBAR, 250, 36);
+            applyFallbackGroup(overlay, fallbackMinimapContainer, layout,
+                    HudControlLayout.MINIMAP, 92, 142);
+            applyFallbackGroup(overlay, fallbackVitalsContainer, layout, HudControlLayout.VITALS, 76, 58);
+        };
+        if (overlay.getWidth() <= 0 || overlay.getHeight() <= 0) overlay.post(apply);
+        else apply.run();
+    }
+
+    private void applyFallbackGroup(FrameLayout overlay, View view, float[] layout,
+                                    int group, int fallbackWidthDp, int fallbackHeightDp) {
+        if (view == null || view.getParent() != overlay) return;
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) view.getLayoutParams();
+        int width = view.getWidth() > 0 ? view.getWidth() : dp(fallbackWidthDp);
+        int height = view.getHeight() > 0 ? view.getHeight() : dp(fallbackHeightDp);
+        params.gravity = Gravity.TOP | Gravity.LEFT;
+        params.leftMargin = HudControlLayout.leftPx(layout, group, overlay.getWidth(), width);
+        params.topMargin = HudControlLayout.topPx(layout, group, overlay.getHeight(), height);
+        params.rightMargin = 0;
+        params.bottomMargin = 0;
+        view.setLayoutParams(params);
+    }
+
+    private void showHudLayoutEditor() {
+        if (gameContainer == null || surfaceView == null || hudLayoutEditor != null) return;
+        final boolean leftHanded = getSharedPreferences("minefade_ui", MODE_PRIVATE)
+                .getBoolean("left_handed_controls", false);
+        final float[] current = HudControlLayout.load(this, leftHanded);
+        hudLayoutEditor = new HudControlLayoutEditor(this, current, leftHanded,
+                new HudControlLayoutEditor.Listener() {
+                    @Override public void onSave(float[] layout) {
+                        HudControlLayout.save(MainActivity.this, layout);
+                        if (surfaceView != null) surfaceView.setHudControlLayout(layout);
+                        applyFallbackHudLayout(layout);
+                        closeHudLayoutEditor();
+                        if (surfaceView != null && engineReady)
+                            surfaceView.dispatchFallbackAction(4, true);
+                        Toast.makeText(MainActivity.this,
+                                "Posiciones de controles guardadas.", Toast.LENGTH_SHORT).show();
+                    }
+
+                    @Override public void onClose() {
+                        closeHudLayoutEditor();
+                        if (surfaceView != null && engineReady)
+                            surfaceView.dispatchFallbackAction(4, true);
+                    }
+                });
+        gameContainer.addView(hudLayoutEditor,
+                new FrameLayout.LayoutParams(-1, -1));
+        hudLayoutEditor.bringToFront();
+        hudLayoutEditor.requestFocus();
+    }
+
+    private void closeHudLayoutEditor() {
+        if (hudLayoutEditor == null) return;
+        View old = hudLayoutEditor;
+        hudLayoutEditor = null;
+        if (old.getParent() instanceof android.view.ViewGroup)
+            ((android.view.ViewGroup) old.getParent()).removeView(old);
+    }
+
     private void clearFallbackPointerStates() {
         if (surfaceView != null) {
             for (java.util.Map.Entry<Integer, FallbackPointerState> entry :
