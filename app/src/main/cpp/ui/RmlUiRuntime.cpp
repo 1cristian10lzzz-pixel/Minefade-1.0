@@ -184,7 +184,7 @@ button:active { background: #47789b; }
 #inventory-panel { z-index: 9; left: 50%; top: 50%; width: 94%; height: 88%; margin-left: -47%; margin-top: -44%; padding: 7dp; background: #20344aef; border: 2dp #a9c1d4aa; border-radius: 13dp; overflow: hidden; }
 .inventory-layout { width: 100%; height: 100%; display: flex; flex-direction: row; gap: 8dp; }
 .inventory-left, .inventory-right { width: 50%; height: 100%; overflow-y: auto; background: #263449ee; border: 1dp #a8bdce66; border-radius: 9dp; padding: 7dp; }
-.inventory-left { display: flex; flex-direction: column; }
+.inventory-left { min-width:0dp; display:flex; flex-direction:column; }
 .inventory-right { display: flex; flex-direction: column; }
 .inventory-heading { font-size: 12dp; color: #f2f7fb; padding: 3dp 4dp 7dp 4dp; border-bottom: 1dp #d9e9f044; }
 .inventory-equipment { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4dp; padding: 5dp 0dp; }
