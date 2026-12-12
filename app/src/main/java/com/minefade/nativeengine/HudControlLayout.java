@@ -35,8 +35,8 @@ public final class HudControlLayout {
 
     public static float[] defaults(boolean leftHanded) {
         return new float[] {
-                leftHanded ? 0.82f : 0.02f, 0.60f,   // four-way pad + crouch
-                leftHanded ? 0.02f : 0.91f, 0.73f,   // jump
+                leftHanded ? 0.82f : 0.02f, 0.60f,   // analog joystick
+                leftHanded ? 0.02f : 0.91f, 0.73f,   // action cluster
                 0.34f, 0.90f,                        // nine-slot quickbar
                 0.98f, 0.02f,                        // fps + top action row at the right edge
                 0.98f, 0.20f,                        // live minimap below the top action row
