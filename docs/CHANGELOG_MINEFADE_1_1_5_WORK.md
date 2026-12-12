@@ -128,3 +128,12 @@ El defecto de formato de log se corrigió en el commit 004ca5685899eb9b4b0b94eff
 ### Validación
 - La rama de trabajo tiene que superar el workflow completo de Python, Rust/C++, APK Release, firma y smoke test Android antes de aceptar la fase 1.
 - No se declara un APK final hasta que el artefacto validado se descargue y se compruebe.
+
+
+## 2026-12-12 — Auditoría MFMod/GLES y reparación de smoke test
+- tests/test_repository_workflow.py: la comprobación de ramas del workflow ahora permite ramas de validación adicionales sin perder la protección de main.
+- tests/emulator_world_entry_smoke.py: el toque de pausa se calcula con el contrato de layout HUD guardado (posición normalizada del topbar), evitando la coordenada fija que fallaba cuando el HUD se movía.
+- tests/test_minefade_upgrade_contracts.py: nuevas regresiones estáticas para la validación MFMod, el resolver de dependencias/orden de carga, límites de recursos, iluminación día/noche, agua, lava, viento y sombras de contacto.
+- La auditoría confirma que MFMod v1/v3 ya integra validador Rust, dependencias SemVer, conflictos, orden determinista y registro nativo de contenido. La fase 2 sigue abierta por UX de biblioteca, pruebas de varios paquetes y categorías de recursos pendientes.
+- La auditoría confirma que el renderer ya implementa iluminación hemisférica día/noche, niebla, ondas/brillo de agua, emisión de lava, viento de hojas y sombras de contacto. La fase 3 sigue abierta por sombras dinámicas del mundo, iluminación local propagada, PBR, reflejos y adaptación dinámica.
+- Validación Android: pendiente de un nuevo run completo. No se declara APK final.
