@@ -110,3 +110,21 @@ El defecto de formato de log se corrigió en el commit 004ca5685899eb9b4b0b94eff
 - EntityVisualSystem ahora conserva si cada entidad declara textura, y selecciona el muestreo del atlas cuando existe; si no existe, mantiene el fallback de colores por cara MFModel v1.
 - Se limpia el estado adicional al descargar los modelos y se añade una prueba preventiva para ambos caminos.
 - Esto hace que las texturas RGBA/PNG/TGA convertidas a atlas puedan verse en modelos de mods; no cambia MFMod ni el formato binario.
+
+
+## 2026-12-12 — Nueva planificación de tres fases y endurecimiento MFShader
+
+### Cambios exactos
+- docs/ROADMAP_TRES_FASES_MEJORA_MINEFADE_1_0.md: creado el plan de tres fases para Minefade 1.0: (1) base segura y estabilidad, (2) completar MFMod existente, (3) shaders, iluminación y rendimiento gráfico. Incluye alcance y criterios de aceptación verificables.
+- app/src/main/java/com/minefade/nativeengine/ShaderPackManager.java: reimportar un perfil con el mismo ID ahora actualiza el archivo existente mediante rename atómico, después de validar el temporal; ya no devuelve silenciosamente la versión anterior.
+- ShaderPackManager.activate(): vuelve a leer y validar el perfil en disco al activarlo, comprueba que su ruta canónica permanezca dentro del directorio privado de shaders y rechaza archivos modificados, movidos o con ID distinto a la instantánea PackInfo.
+- tests/test_shader_profile_contract.py: añadidas comprobaciones preventivas de límites MFShader v1, claves admitidas, reemplazo atómico y revalidación al activar.
+
+### Alcance real
+- Se conserva MFShader v1 como perfil de datos del shader GLES integrado. Esta actualización no anuncia carga de GLSL arbitrario, PBR, sombras dinámicas ni iluminación global como funciones ya implementadas.
+- Se conserva MFMod como gestor único. La fase 2 queda planificada, no declarada completada.
+- La fase 3 queda planificada, no declarada completada.
+
+### Validación
+- La rama de trabajo tiene que superar el workflow completo de Python, Rust/C++, APK Release, firma y smoke test Android antes de aceptar la fase 1.
+- No se declara un APK final hasta que el artefacto validado se descargue y se compruebe.
