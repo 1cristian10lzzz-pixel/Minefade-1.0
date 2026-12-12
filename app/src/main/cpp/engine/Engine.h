@@ -52,6 +52,9 @@ public:
     bool ConsumeChatRequest() noexcept {
         return chatRequested_.exchange(false, std::memory_order_acq_rel);
     }
+    bool ConsumeHudLayoutEditRequest() noexcept {
+        return hudLayoutEditRequested_.exchange(false, std::memory_order_acq_rel);
+    }
     void SetMinimapShape(int shape);
     std::uint32_t ConsumeSoundEvents();
     void SetMultiplayerMode(bool enabled, int playerSlot);
@@ -61,6 +64,7 @@ public:
     void SetParticleOptions(bool enabled, int quality);
     void SetInputOptions(float sensitivityX, float sensitivityY, float joystickDeadzone, bool invertLookY, bool leftHanded, int controlMode, bool autoJump);
     void SetHudOptions(bool showStats);
+    void SetHudControlLayout(const std::array<float, 12>& values);
     void SetAnimationOptions(int quality, bool enabled);
     void SetAvatarAppearance(const int* values, std::size_t count);
     void GetPlayerState(float output[6]) const;
@@ -402,8 +406,13 @@ private:
     float fps_{0.0f};
     std::atomic_bool exitRequested_{false};
     std::atomic_bool chatRequested_{false};
+    std::atomic_bool hudLayoutEditRequested_{false};
     std::atomic<std::uint32_t> soundEvents_{0};
     // Kept after GL cleanup so Java can show the exact native startup failure.
+    std::array<float, 12> hudControlLayout_{{
+        0.02f, 0.60f, 0.91f, 0.73f, 0.34f, 0.90f,
+        0.66f, 0.02f, 0.86f, 0.10f, 0.02f, 0.86f
+    }};
     std::string lastInitError_;
 };
 
