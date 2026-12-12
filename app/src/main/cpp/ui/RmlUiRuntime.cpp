@@ -1412,7 +1412,7 @@ bool RmlUiRuntime::Initialise(int width, int height, float displayDensity, Actio
     ready_ = true;
     ApplyResponsiveLayout();
     SetMinimapShape(minimapShape_);
-    __android_log_print(ANDROID_LOG_INFO, kTag, "RmlUi %s initialised with OpenGL ES backend%s",
+    __android_log_print(ANDROID_LOG_INFO, kTag, "RmlUi %s initialised with OpenGL ES backend",
                         Rml::GetVersion().c_str());
     return true;
 }
