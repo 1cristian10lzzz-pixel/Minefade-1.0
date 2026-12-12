@@ -1001,6 +1001,32 @@ mod installed_v3_integrity_tests {
     }
 
     #[test]
+    fn installed_v3_verifier_rejects_engine_ranges_that_exclude_115() {
+        let root = fresh_root();
+        install_v3_fixture(&root);
+        let manifest_path = root.join("manifest.json");
+        let manifest = std::fs::read_to_string(&manifest_path).unwrap()
+            .replace("\"engine_min\":\"1.1.5\"", "\"engine_min\":\"1.1.6\"");
+        std::fs::write(&manifest_path, manifest).unwrap();
+        let error = verify_installed_v3_package(&root).unwrap_err();
+        assert!(error.contains("no es compatible"), "unexpected error: {error}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn installed_v3_verifier_rejects_symlinked_enabled_marker() {
+        use std::os::unix::fs::symlink;
+        let root = fresh_root();
+        install_v3_fixture(&root);
+        std::fs::remove_file(root.join(".enabled")).unwrap();
+        symlink("manifest.json", root.join(".enabled")).unwrap();
+        let error = verify_installed_v3_package(&root).unwrap_err();
+        assert!(error.contains("marcador .enabled"), "unexpected error: {error}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn installed_v3_verifier_accepts_exact_tree_then_rejects_modified_or_extra_files() {
         let root = fresh_root();
         let original = install_v3_fixture(&root);
