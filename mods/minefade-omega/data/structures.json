@@ -61,5 +61,68 @@
         "block": "minefade_omega:glow_moss"
       }
     ]
+  },
+  {
+    "id": "minefade_omega:crystal_spire",
+    "chance": 0.012,
+    "replace_existing": false,
+    "blocks": [
+      {
+        "pos": [
+          0,
+          0,
+          0
+        ],
+        "block": "minefade_omega:aether_bricks"
+      },
+      {
+        "pos": [
+          0,
+          1,
+          0
+        ],
+        "block": "minefade_omega:aether_bricks"
+      },
+      {
+        "pos": [
+          0,
+          2,
+          0
+        ],
+        "block": "minefade_omega:luminous_crystal"
+      },
+      {
+        "pos": [
+          1,
+          0,
+          0
+        ],
+        "block": "minefade_omega:voidstone"
+      },
+      {
+        "pos": [
+          -1,
+          0,
+          0
+        ],
+        "block": "minefade_omega:voidstone"
+      },
+      {
+        "pos": [
+          0,
+          0,
+          1
+        ],
+        "block": "minefade_omega:voidstone"
+      },
+      {
+        "pos": [
+          0,
+          0,
+          -1
+        ],
+        "block": "minefade_omega:voidstone"
+      }
+    ]
   }
 ]

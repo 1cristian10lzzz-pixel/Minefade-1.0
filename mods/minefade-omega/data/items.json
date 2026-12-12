@@ -39,5 +39,32 @@
     "durability": 2200,
     "icon": "assets/textures/glow_moss.rgba",
     "stack_limit": 1
+  },
+  {
+    "id": "minefade_omega:aether_core",
+    "name": "Núcleo de aether",
+    "type": "item",
+    "icon": "assets/textures/luminous_crystal.rgba",
+    "stack_limit": 16
+  },
+  {
+    "id": "minefade_omega:omega_axe",
+    "name": "Hacha Omega",
+    "type": "tool",
+    "tool": "axe",
+    "damage": 7.5,
+    "durability": 1600,
+    "icon": "assets/textures/aether_bricks.rgba",
+    "stack_limit": 1
+  },
+  {
+    "id": "minefade_omega:omega_helmet",
+    "name": "Casco Omega",
+    "type": "armor",
+    "armor_slot": "helmet",
+    "protection": 4,
+    "durability": 900,
+    "icon": "assets/textures/voidstone.rgba",
+    "stack_limit": 1
   }
 ]

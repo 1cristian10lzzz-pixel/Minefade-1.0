@@ -12,5 +12,33 @@
     ],
     "surface": "minefade_omega:auric_stone",
     "filler": "minefade_omega:auric_stone"
+  },
+  {
+    "id": "minefade_omega:void_grove",
+    "name": "Arboleda del Vacío",
+    "temperature": [
+      -0.8,
+      -0.25
+    ],
+    "humidity": [
+      0.15,
+      0.55
+    ],
+    "surface": "minefade_omega:voidstone",
+    "filler": "minefade_omega:auric_stone"
+  },
+  {
+    "id": "minefade_omega:aether_peaks",
+    "name": "Cumbres de Aether",
+    "temperature": [
+      -0.65,
+      -0.1
+    ],
+    "humidity": [
+      0,
+      0.35
+    ],
+    "surface": "minefade_omega:luminous_crystal",
+    "filler": "minefade_omega:aether_bricks"
   }
 ]

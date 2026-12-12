@@ -78,5 +78,51 @@
       "side": "assets/textures/glow_moss.rgba",
       "bottom": "assets/textures/glow_moss.rgba"
     }
+  },
+  {
+    "id": "minefade_omega:aether_bricks",
+    "name": "Ladrillos de aether",
+    "shape": "cube",
+    "hardness": 3.5,
+    "tool": "pickaxe",
+    "stack_limit": 64,
+    "sound": "stone",
+    "textures": {
+      "top": "assets/textures/aether_bricks.rgba",
+      "side": "assets/textures/aether_bricks.rgba",
+      "bottom": "assets/textures/aether_bricks.rgba"
+    }
+  },
+  {
+    "id": "minefade_omega:luminous_crystal",
+    "name": "Cristal luminiscente",
+    "shape": "cube",
+    "hardness": 2.8,
+    "tool": "pickaxe",
+    "stack_limit": 64,
+    "sound": "stone",
+    "drop": "minefade_omega:crystal_shard",
+    "emissive": true,
+    "light_level": 12,
+    "textures": {
+      "top": "assets/textures/luminous_crystal.rgba",
+      "side": "assets/textures/luminous_crystal.rgba",
+      "bottom": "assets/textures/luminous_crystal.rgba"
+    }
+  },
+  {
+    "id": "minefade_omega:voidstone",
+    "name": "Piedra del vacío",
+    "shape": "cube",
+    "hardness": 5,
+    "tool": "pickaxe",
+    "stack_limit": 64,
+    "sound": "stone",
+    "drop": "minefade_omega:raw_aether",
+    "textures": {
+      "top": "assets/textures/voidstone.rgba",
+      "side": "assets/textures/voidstone.rgba",
+      "bottom": "assets/textures/voidstone.rgba"
+    }
   }
 ]
