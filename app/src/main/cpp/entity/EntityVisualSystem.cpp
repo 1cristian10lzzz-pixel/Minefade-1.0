@@ -152,9 +152,11 @@ bool EntityVisualSystem::LoadModEntityModel(int kind, const EntityDefinition& de
     EntityDefinition registered = definition;
     registered.legacyKind = kind;
     const std::uint16_t textureTile = registered.textureAtlasTile;
+    const bool textureAvailable = !registered.texturePath.empty();
     if (!registry_.Register(std::move(registered), error)) return false;
     modModels_.emplace(kind, std::move(candidate));
     modTextureTiles_[kind] = textureTile;
+    modTextureAvailable_[kind] = textureAvailable;
     error.clear();
     return true;
 }
@@ -168,6 +170,7 @@ void EntityVisualSystem::Clear() {
     sheepModel_={};
     modModels_.clear();
     modTextureTiles_.clear();
+    modTextureAvailable_.clear();
     registry_.Clear();
     sheepValidated_=false;
     sheepDiagnostic_.clear();
@@ -264,8 +267,11 @@ void EntityVisualSystem::AppendMesh(const std::vector<Entity>& entities,
         const auto found = modModels_.find(entity.kind);
         if (found != modModels_.end()) {
             const auto tile = modTextureTiles_.find(entity.kind);
+            const auto texture = modTextureAvailable_.find(entity.kind);
             if (tile != modTextureTiles_.end())
-                appendModel(modOutput, found->second, entity, false, tile->second);
+                appendModel(modOutput, found->second, entity,
+                            texture != modTextureAvailable_.end() && texture->second,
+                            tile->second);
         }
     }
 }
