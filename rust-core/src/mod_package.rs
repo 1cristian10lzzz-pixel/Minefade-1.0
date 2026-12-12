@@ -1006,7 +1006,8 @@ mod installed_v3_integrity_tests {
         install_v3_fixture(&root);
         let manifest_path = root.join("manifest.json");
         let manifest = std::fs::read_to_string(&manifest_path).unwrap()
-            .replace("\"engine_min\":\"1.1.5\"", "\"engine_min\":\"1.1.6\"");
+            .replace("\"engine_min\":\"1.1.5\"", "\"engine_min\":\"1.1.6\"")
+            .replace("\"engine_max\":\"1.1.5\"", "\"engine_max\":\"1.2.0\"");
         std::fs::write(&manifest_path, manifest).unwrap();
         let error = verify_installed_v3_package(&root).unwrap_err();
         assert!(error.contains("no es compatible"), "unexpected error: {error}");
@@ -1039,7 +1040,8 @@ mod installed_v3_integrity_tests {
         assert!(tampered.contains("SHA-256"), "unexpected error: {tampered}");
 
         std::fs::write(root.join("data/gameplay.mfmod"), &original).unwrap();
-        std::fs::write(root.join("assets-extra.txt"), b"not indexed").unwrap();
+        std::fs::create_dir_all(root.join("assets")).unwrap();
+        std::fs::write(root.join("assets/extra.json"), b"{}").unwrap();
         let unexpected = verify_installed_v3_package(&root).unwrap_err();
         assert!(unexpected.contains("no declarado"), "unexpected error: {unexpected}");
 
