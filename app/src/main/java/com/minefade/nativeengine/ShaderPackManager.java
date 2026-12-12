@@ -94,10 +94,18 @@ public final class ShaderPackManager {
             temporary.delete();
             return null;
         }
+        // Re-importing the same profile ID is an update, not a silent no-op.
+        // The validated temporary file replaces the old profile atomically so
+        // an interrupted import never leaves a partially written active pack.
         for (PackInfo existing : listPacks()) {
             if (existing.id.equalsIgnoreCase(validated.id)) {
-                temporary.delete();
-                return existing;
+                try {
+                    Os.rename(temporary.getAbsolutePath(), existing.file.getAbsolutePath());
+                    return read(existing.file);
+                } catch (Exception error) {
+                    temporary.delete();
+                    return null;
+                }
             }
         }
         try {
@@ -110,8 +118,20 @@ public final class ShaderPackManager {
     }
 
     public synchronized boolean activate(PackInfo pack, SharedPreferences preferences) {
-        if (pack == null || pack.file == null || !pack.file.isFile()) return false;
-        Map<String, String> values = pack.settings;
+        if (pack == null || pack.file == null || preferences == null) return false;
+        try {
+            // PackInfo is a snapshot. Re-read the file at activation time so a
+            // profile edited or replaced after listing cannot bypass validation.
+            File canonicalDirectory = shaderDirectory.getCanonicalFile();
+            File canonicalFile = pack.file.getCanonicalFile();
+            if (!canonicalDirectory.equals(canonicalFile.getParentFile())
+                    || !canonicalFile.isFile()) return false;
+        } catch (Exception invalidPath) {
+            return false;
+        }
+        PackInfo current = read(pack.file);
+        if (current == null || !current.id.equals(pack.id)) return false;
+        Map<String, String> values = current.settings;
         float strength;
         try {
             strength = Float.parseFloat(values.getOrDefault("leaves.strength", "0.04"));
@@ -119,7 +139,7 @@ public final class ShaderPackManager {
             return false;
         }
         preferences.edit()
-                .putString("shader_pack_active", pack.id)
+                .putString("shader_pack_active", current.id)
                 .putBoolean("water_waves", Boolean.parseBoolean(values.getOrDefault("water.waves", "true")))
                 .putBoolean("lava_animations", Boolean.parseBoolean(values.getOrDefault("lava.animation", "true")))
                 .putBoolean("leaf_wind", Boolean.parseBoolean(values.getOrDefault("leaves.wind", "true")))
