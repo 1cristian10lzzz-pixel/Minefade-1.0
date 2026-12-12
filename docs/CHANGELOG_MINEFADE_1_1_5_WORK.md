@@ -30,3 +30,8 @@ Rama: release/1.1.5-repository-refresh
 
 ### Evidencia
 El defecto de formato de log se corrigió en el commit 004ca5685899eb9b4b0b94eff56b45f4820c755e. El workflow #615 registró subida de malla inicial, World ready y WORLD_ENTRY_READY. No se considera todavía validada la reentrada a mundos guardados.
+
+
+## 2026-12-12 — Selección de fuente de recursos
+
+- docs/ESTUDIO_MINEFADE_1_1_5_ACTION_STUFF_1_13.md: fijado SP2 Full Experience como fuente principal de sustitución; SP1 queda como referencia comparativa y SP0 como variante auxiliar. Se documentó que se integrarán todas las categorías compatibles, resolviendo referencias y evitando recursos huérfanos/duplicados.
