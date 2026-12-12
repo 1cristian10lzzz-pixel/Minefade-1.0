@@ -74,3 +74,23 @@ El defecto de formato de log se corrigió en el commit 004ca5685899eb9b4b0b94eff
 ### Verificación pendiente
 - Ejecutar las pruebas Python/Rust/C++ y la compilación Android.
 - Validar visualmente una entidad MFMod sin textura en Android; no se considera validación visual completada por una prueba estática.
+
+
+## 2026-12-12 — Fase 2: adaptación de animaciones y geometría Bedrock al MFModel existente
+
+### Cambios exactos
+- tools/mfmodelc.py:
+  - convierte canales Bedrock con expresiones numéricas limitadas (`q.anim_time`, `Math.sin/cos/tan/abs/sqrt` y operaciones aritméticas) en keyframes deterministas a un máximo de 30 muestras por segundo;
+  - no evalúa Python, JavaScript, consultas de entidad ni código arbitrario; las expresiones no compatibles se rechazan;
+  - admite keyframes `pre/post`, interpolación `linear`, `step` y muestreo de `catmullrom`;
+  - convierte la UV de cubo Bedrock `[u,v]` en su red correcta de seis caras, en lugar de reutilizar un cuadrado para todas las caras.
+- tests/test_mfmodelc_animation_compat.py: añadidas pruebas para expresiones, rechazo de código, pre/post, Catmull-Rom, step y UV de seis caras.
+
+### Relación con Action Stuff 1.13
+- Estas mejoras cubren estructuras observadas en sus geometrías y animaciones (UV de cubo, expresiones trigonométricas y keyframes Catmull-Rom) y generan el formato binario MFModel v1 que el renderer actual ya entiende.
+- El conversor sigue siendo una herramienta de compilación de recursos; no crea un importador de mods ni modifica el formato MFMod.
+- No se copian texturas, modelos ni sonidos protegidos del pack al repositorio público. La sustitución final de recursos integrados requiere una base de redistribución autorizada y una compilación privada con los archivos fuente permitidos.
+
+### Verificación pendiente
+- La compilación del APK y las pruebas completas deben validar estos cambios antes de distribuirlos.
+- No se considera completada la conversión del modelo/animaciones de oveja del pack hasta resolver las referencias de huesos/controladores y comprobar el resultado visual en Android.
