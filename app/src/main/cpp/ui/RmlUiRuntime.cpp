@@ -981,6 +981,7 @@ button:active { background: #a77b48; }
       <div class="pause-main-actions">
         <button id="resume" class="pause-primary"><span class="pause-button-title">Volver al juego</span><span class="pause-button-note">Continuar tu aventura</span></button>
         <button id="pause-settings"><span class="pause-button-title">Ajustes</span><span class="pause-button-note">Gráficos y opciones rápidas</span></button>
+        <button id="hud-layout-open"><span class="pause-button-title">Personalizar controles</span><span class="pause-button-note">Mueve y coloca los botones a tu gusto</span></button>
         <button id="mod-ui-open"><span class="pause-button-title">Interfaces de mods</span><span class="pause-button-note">Abrir paneles disponibles</span></button>
         <button id="save-exit" class="pause-exit"><span class="pause-button-title">Guardar y salir</span><span class="pause-button-note">Guardar el mundo y volver al inicio</span></button>
       </div>
@@ -1384,6 +1385,7 @@ bool RmlUiRuntime::Initialise(int width, int height, float displayDensity, Actio
     AttachAction("craft-only-available", "craft-only-available");
     AttachAction("craft-favorites-only", "craft-favorites-only");
     AttachAction("pause-settings", "pause-settings");
+    AttachAction("hud-layout-open", "hud-layout-open");
     AttachAction("mod-ui-open", "mod-ui-open");
     AttachAction("mod-ui-back", "mod-ui-back");
     AttachAction("pause-settings-close", "pause-settings-close");
