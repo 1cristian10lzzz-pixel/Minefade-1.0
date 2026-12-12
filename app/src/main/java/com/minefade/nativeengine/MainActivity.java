@@ -1296,7 +1296,13 @@ public final class MainActivity extends Activity {
                 if (state.holdAction >= 0) surfaceView.dispatchFallbackAction(state.holdAction, false);
                 if (state.camera) surfaceView.dispatchFallbackTouch(3, entry.getKey(),
                         state.lastX, state.lastY);
+                if (state.joystick) surfaceView.dispatchFallbackMovement(0.0f, 0.0f, false);
             }
+        }
+        fallbackJoystickPointerId = -1;
+        if (fallbackJoystickKnob != null) {
+            fallbackJoystickKnob.setTranslationX(0.0f);
+            fallbackJoystickKnob.setTranslationY(0.0f);
         }
         fallbackPointers.clear();
     }
