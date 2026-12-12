@@ -2,7 +2,7 @@ name: Minefade 1.x Android validation and signed release
 
 on:
   push:
-    branches: [main, "release/**", "work/1.1.5-hud-controls-repair"]
+    branches: [main, "release/**", "work/1.1.5-hud-controls-repair", "work/three-phase-upgrade"]
   pull_request:
     branches: [main]
   workflow_dispatch:
