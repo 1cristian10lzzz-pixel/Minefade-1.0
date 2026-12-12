@@ -2804,6 +2804,15 @@ void Engine::UpdateTouchMovement() {
     player_.SetSpeedMultiplier(modPlayerSpeed_ * (!crouching_ && sprintEnabled_ && boundedY > 0.12f ? 1.55f : 1.0f));
 }
 
+void Engine::ClearTouchInput() {
+    touches_.clear();
+    fallbackMovementButtons_.fill(false);
+    fallbackMovementX_ = 0.0f;
+    fallbackMovementY_ = 0.0f;
+    fallbackMovementActive_ = false;
+    player_.SetMovement(0.0f, 0.0f);
+}
+
 void Engine::Touch(int action, int pointerId, float x, float y) {
     constexpr int kDown = 0;
     constexpr int kUp = 1;
@@ -3104,6 +3113,7 @@ void Engine::HandleUiAction(const std::string& action) {
         inventoryVisible_ = !inventoryVisible_;
         inventoryCursorSlot_ = -1;
         if (inventoryVisible_) {
+            ClearTouchInput();
             RefreshInventoryUi();
             RefreshCraftingUi();
         }
@@ -3127,6 +3137,7 @@ void Engine::HandleUiAction(const std::string& action) {
         ui_.SetPanelVisible("crafting-panel", false);
         paused_ = pauseVisible_;
     } else if (action == "crafting-open") {
+        ClearTouchInput();
         inventoryVisible_ = false;
         inventoryCursorSlot_ = -1;
         craftingVisible_ = true;
@@ -3271,11 +3282,12 @@ void Engine::HandleUiAction(const std::string& action) {
         ui_.SetChatMessage(animationsEnabled_ ? "Animaciones activadas." : "Animaciones desactivadas.");
         RebuildEntityMesh(); UploadEntityMesh();
     } else if (action == "hud-layout-open") {
+        ClearTouchInput();
         pauseVisible_ = true;
         paused_ = true;
-        player_.SetMovement(0.0f, 0.0f);
         hudLayoutEditRequested_.store(true, std::memory_order_release);
     } else if (action == "pause") {
+        if (!pauseVisible_) ClearTouchInput();
         pauseSettingsVisible_ = false;
         ui_.SetPanelVisible("pause-settings-panel", false);
         pauseVisible_ = !pauseVisible_;
@@ -5693,6 +5705,7 @@ bool Engine::SaveWorld() {
 
 bool Engine::Pause() {
     if (!ready_) return true;
+    ClearTouchInput();
     // Save and world transitions must not race a worker reading generation
     // settings from this VoxelWorld instance.
     world_.CancelBackgroundWork();
