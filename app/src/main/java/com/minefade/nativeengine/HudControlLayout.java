@@ -38,7 +38,7 @@ public final class HudControlLayout {
                 leftHanded ? 0.82f : 0.02f, 0.60f,   // four-way pad + crouch
                 leftHanded ? 0.02f : 0.91f, 0.73f,   // jump
                 0.34f, 0.90f,                        // nine-slot quickbar
-                0.66f, 0.02f,                        // fps + top action row
+                0.98f, 0.02f,                        // fps + top action row at the right edge
                 0.98f, 0.10f,                        // live minimap at the right edge
                 0.02f, 0.86f                         // health, hunger, xp
         };
