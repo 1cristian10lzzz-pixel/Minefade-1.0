@@ -17,6 +17,10 @@ jobs:
   validate-mfmod3:
     name: Build and validate Minefade Omega
     runs-on: ubuntu-latest
+    env:
+      # mfmod3.py imports tools.validate_mfmod; expose the repository root
+      # when Python starts the script from the tools/ directory.
+      PYTHONPATH: .
     steps:
       - name: Checkout Minefade 1.0
         uses: actions/checkout@v4
@@ -24,9 +28,23 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Verify exact Minefade engine version
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          source = Path("tools/mfmod3.py").read_text(encoding="utf-8")
+          match = re.search(r'^ENGINE_VERSION = "([0-9.]+)"', source, re.M)
+          if not match:
+              raise SystemExit("Could not determine the MFMod engine version")
+          version = match.group(1)
+          if version != "1.1.5":
+              raise SystemExit(f"Mod target is 1.1.5 but repository engine is {version}; update compatibility before packaging")
+          print(f"Minefade engine version confirmed: {version}")
+          PY
       - name: Build MFMod v3 package
         run: |
-          python3 tools/mfmod3.py create mods/minefade-omega dist/Minefade_Omega_1.0.0.mfmod3 --engine-min 1.1.5 --engine-max 1.1.99 --version 1.0.0 --description "Expansion de contenido Minefade Omega"
+          python3 tools/mfmod3.py create mods/minefade-omega dist/Minefade_Omega_1.0.0.mfmod3 --engine-min 1.1.5 --engine-max 1.1.99 --version 1.0.0 --description "Expansión de contenido Minefade Omega"
       - name: Validate package for Minefade 1.1.5
         run: |
           python3 tools/mfmod3.py validate dist/Minefade_Omega_1.0.0.mfmod3 --engine-version 1.1.5
@@ -39,3 +57,4 @@ jobs:
           name: Minefade-Omega-MFMod-v3
           path: dist/Minefade_Omega_1.0.0.mfmod3
           if-no-files-found: error
+          retention-days: 90
