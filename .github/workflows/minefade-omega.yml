@@ -1,0 +1,41 @@
+name: Minefade Omega MFMod v3 validation
+
+on:
+  push:
+    branches:
+      - mod/minefade-omega-phase1
+  pull_request:
+    paths:
+      - 'mods/minefade-omega/**'
+      - 'tools/mfmod3.py'
+      - '.github/workflows/minefade-omega.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate-mfmod3:
+    name: Build and validate Minefade Omega
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Minefade 1.0
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build MFMod v3 package
+        run: |
+          python3 tools/mfmod3.py create mods/minefade-omega dist/Minefade_Omega_1.0.0.mfmod3 --engine-min 1.1.5 --engine-max 1.1.99 --version 1.0.0 --description "Expansion de contenido Minefade Omega"
+      - name: Validate package for Minefade 1.1.5
+        run: |
+          python3 tools/mfmod3.py validate dist/Minefade_Omega_1.0.0.mfmod3 --engine-version 1.1.5
+      - name: Run MFMod v3 regression tests
+        run: |
+          python3 -m pytest -q tests/test_mfmod3.py
+      - name: Upload installable mod package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Minefade-Omega-MFMod-v3
+          path: dist/Minefade_Omega_1.0.0.mfmod3
+          if-no-files-found: error

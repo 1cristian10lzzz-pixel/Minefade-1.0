@@ -1,0 +1,43 @@
+[
+  {
+    "id": "minefade_omega:raw_aether",
+    "name": "Aether en bruto",
+    "type": "item",
+    "icon": "assets/textures/crystal_ore.rgba",
+    "stack_limit": 64
+  },
+  {
+    "id": "minefade_omega:aether_ingot",
+    "name": "Lingote de aether",
+    "type": "item",
+    "icon": "assets/textures/auric_stone.rgba",
+    "stack_limit": 64
+  },
+  {
+    "id": "minefade_omega:crystal_shard",
+    "name": "Fragmento de cristal",
+    "type": "item",
+    "icon": "assets/textures/deep_crystal_ore.rgba",
+    "stack_limit": 64
+  },
+  {
+    "id": "minefade_omega:omega_pickaxe",
+    "name": "Pico Omega",
+    "type": "tool",
+    "tool": "pickaxe",
+    "damage": 4.5,
+    "durability": 1800,
+    "icon": "assets/textures/obsidian_glass.rgba",
+    "stack_limit": 1
+  },
+  {
+    "id": "minefade_omega:omega_sword",
+    "name": "Espada Omega",
+    "type": "weapon",
+    "tool": "none",
+    "damage": 11,
+    "durability": 2200,
+    "icon": "assets/textures/glow_moss.rgba",
+    "stack_limit": 1
+  }
+]

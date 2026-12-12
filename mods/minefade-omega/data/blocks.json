@@ -1,0 +1,82 @@
+[
+  {
+    "id": "minefade_omega:auric_stone",
+    "name": "Piedra áurica",
+    "shape": "cube",
+    "hardness": 3.2,
+    "tool": "pickaxe",
+    "stack_limit": 64,
+    "sound": "stone",
+    "textures": {
+      "top": "assets/textures/auric_stone.rgba",
+      "side": "assets/textures/auric_stone.rgba",
+      "bottom": "assets/textures/auric_stone.rgba"
+    }
+  },
+  {
+    "id": "minefade_omega:crystal_ore",
+    "name": "Mena de cristal celeste",
+    "shape": "cube",
+    "hardness": 4,
+    "tool": "pickaxe",
+    "stack_limit": 64,
+    "sound": "stone",
+    "drop": "minefade_omega:raw_aether",
+    "textures": {
+      "top": "assets/textures/crystal_ore.rgba",
+      "side": "assets/textures/crystal_ore.rgba",
+      "bottom": "assets/textures/crystal_ore.rgba"
+    }
+  },
+  {
+    "id": "minefade_omega:deep_crystal_ore",
+    "name": "Mena de cristal abisal",
+    "shape": "cube",
+    "hardness": 5.2,
+    "tool": "pickaxe",
+    "stack_limit": 64,
+    "sound": "stone",
+    "drop": "minefade_omega:crystal_shard",
+    "textures": {
+      "top": "assets/textures/deep_crystal_ore.rgba",
+      "side": "assets/textures/deep_crystal_ore.rgba",
+      "bottom": "assets/textures/deep_crystal_ore.rgba"
+    }
+  },
+  {
+    "id": "minefade_omega:obsidian_glass",
+    "name": "Vidrio de obsidiana",
+    "shape": "cube",
+    "hardness": 6,
+    "tool": "pickaxe",
+    "stack_limit": 64,
+    "sound": "stone",
+    "transparent": true,
+    "collidable": true,
+    "emissive": true,
+    "light_level": 2,
+    "textures": {
+      "top": "assets/textures/obsidian_glass.rgba",
+      "side": "assets/textures/obsidian_glass.rgba",
+      "bottom": "assets/textures/obsidian_glass.rgba"
+    }
+  },
+  {
+    "id": "minefade_omega:glow_moss",
+    "name": "Musgo luminiscente",
+    "shape": "cross_plant",
+    "hardness": 0.2,
+    "tool": "shears",
+    "stack_limit": 64,
+    "sound": "grass",
+    "transparent": true,
+    "collidable": false,
+    "emissive": true,
+    "light_level": 7,
+    "textures": {
+      "top": "assets/textures/glow_moss.rgba",
+      "side": "assets/textures/glow_moss.rgba",
+      "bottom": "assets/textures/glow_moss.rgba"
+    }
+  }
+]
