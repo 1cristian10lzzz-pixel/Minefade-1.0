@@ -184,13 +184,13 @@ def test_direction_pad_does_not_capture_invisible_gaps_and_crouch_is_centre_cont
     assert 'HandleUiAction("crouch");' in touch
 
 
-def test_hotbar_resizes_and_left_handed_positions_update_live():
+def test_hotbar_resizes_and_user_positions_update_live():
     assert "void RmlUiRuntime::ApplyResponsiveLayout()" in RML
-    assert "const float computedSlotWidth = (availableWidthDp - fixedWidthDp) / kSlotCount" in RML
+    assert "const float computedSlotWidth = (availableWidthDp - kFixedQuickbarDp) / kSlotCount" in RML
     assert "constexpr float kVitalsRailDp = 76.0f" in RML
     assert "constexpr float kVitalsGapDp = 8.0f" in RML
     assert "surfaceWidthDp - 2.0f * kSafeMarginDp - kVitalsRailDp - kVitalsGapDp" in RML
-    assert "railStartDp = kSafeMarginDp + kVitalsRailDp + kVitalsGapDp" in RML
+    assert "quickbarRange = std::max(0.0f, availableWidthDp - barWidth)" in RML
     assert "std::clamp(computedSlotWidth, 16.0f, 30.0f)" in RML
     assert "constexpr float kSafeMarginDp = 10.0f" in RML
     assert "constexpr float kSlotCount = 9.0f" in RML
@@ -201,8 +201,11 @@ def test_hotbar_resizes_and_left_handed_positions_update_live():
     assert 'SetProperty("min-width", slotValue)' in RML
     assert 'SetProperty("max-width", slotValue)' in RML
     assert "void RmlUiRuntime::SetLeftHanded(bool enabled)" in RML
-    assert 'SetProperty("right", leftHanded_ ? "14dp" : "auto")' in RML
-    assert 'SetProperty("left", leftHanded_ ? "22dp" : "auto")' in RML
+    assert "positionX(0u, kPadSizeDp)" in RML
+    assert "positionX(1u, kJumpSizeDp)" in RML
+    assert "positionX(3u, kTopbarWidthDp)" in RML
+    assert "positionX(4u, kMinimapWidthDp)" in RML
+    assert "positionX(5u, kVitalsWidthDp)" in RML
     assert "final int slotWidthDp" in ACTIVITY
 
 
