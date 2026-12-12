@@ -1002,7 +1002,9 @@ mod installed_v3_integrity_tests {
         let original = install_v3_fixture(&root);
         assert!(verify_installed_v3_package(&root).is_ok());
 
-        std::fs::write(root.join("data/gameplay.mfmod"), b"id=changed\n").unwrap();
+        let mut tampered_bytes = original.clone();
+        tampered_bytes[0] = if tampered_bytes[0] == b'x' { b'y' } else { b'x' };
+        std::fs::write(root.join("data/gameplay.mfmod"), tampered_bytes).unwrap();
         let tampered = verify_installed_v3_package(&root).unwrap_err();
         assert!(tampered.contains("SHA-256"), "unexpected error: {tampered}");
 
