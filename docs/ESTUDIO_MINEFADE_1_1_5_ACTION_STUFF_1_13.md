@@ -135,3 +135,10 @@ La revisión de los workflows anteriores encontró un fallo real y concreto en e
 Por tanto, el defecto de formato de log que podía provocar un fallo nativo de inicialización ya está corregido en el código de la rama. La evidencia #615 confirma que el motor pudo crear y mostrar un mundo en el emulador. Falta validar de nuevo con el estado actual, superar la prueba de pausa/reanudación y probar la reentrada en un mundo guardado.
 
 Se añadió tests/test_native_startup_regressions.py para impedir que vuelva a introducirse el marcador de formato sobrante en el log de RmlUi.
+
+
+## 11. Perfil de recursos elegido para la sustitución
+
+La base visual principal será SP2 Full Experience, porque contiene el conjunto más completo de recursos del pack. SP1 Vanilla Experience se conservará como referencia comparativa para identificar qué elementos son animaciones/efectos añadidos sobre texturas de estilo vanilla. SP0 solo se usará cuando aporte variantes o comportamiento que no esté en SP2.
+
+La conversión cubrirá todas las categorías que tengan equivalente o que podamos implementar en Minefade: atlas y texturas, geometrías, animaciones, controladores, sonidos, partículas, materiales y elementos visuales de interfaz. Se resolverán primero las referencias usadas por entidades/bloques y después los recursos compartidos; no se copiarán indiscriminadamente archivos huérfanos o duplicados al APK.
