@@ -187,3 +187,9 @@ El defecto de formato de log se corrigió en el commit 004ca5685899eb9b4b0b94eff
 - Verificar joystick y acciones simultáneas con varios dedos, cancelación, pausa/reanudación y orientación en emulador.
 - Validar sensación, ergonomía y sensibilidad en un teléfono físico.
 - No se declara el rediseño terminado ni se publica un APK hasta completar estas pruebas.
+
+- Refinamiento posterior: el joystick muestra el desplazamiento real del mando, solo un dedo puede ser propietario del movimiento y los dedos secundarios no roban esa captura.
+- El sprint táctil se activa al empujar el joystick hacia el anillo exterior en dirección hacia delante.
+- `ClearTouchInput()` libera punteros, movimiento analógico y vista del joystick al pausar o abrir inventario, fabricación o editor HUD.
+- El grupo de acciones se refleja al lado opuesto en el diseño de mano izquierda.
+- La hoja de ruta añade medir latencia toque-a-pantalla, evaluar Swappy/Android Frame Pacing, ADPF/estado térmico y reducir overdraw/transparencias.
