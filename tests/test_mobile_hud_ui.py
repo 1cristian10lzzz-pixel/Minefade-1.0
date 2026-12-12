@@ -104,7 +104,7 @@ def test_hud_is_compact_dark_and_uses_a_lighter_amber_hunger_bar():
 def test_crouch_disables_auto_jump_and_sprint_with_analog_movement():
     assert "autoJump_ && !crouching_" in ENGINE
     movement = function_body(ENGINE, "void Engine::UpdateTouchMovement()", "void Engine::Touch(")
-    assert "!crouching_ && sprintEnabled_" in movement
+    assert "!crouching_ && analogSprint" in movement
     assert "fallbackMovementActive_ ? fallbackMovementX_ : 0.0f" in movement
     assert "bool analogSprint = fallbackMovementActive_" in movement
     assert "touch.movementY > 0.55f" in movement
