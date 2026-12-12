@@ -253,6 +253,9 @@ void Engine::FallbackAction(int action, bool pressed) {
         case 3:
             if (!paused_) {
                 fallbackMovementButtons_.fill(false);
+                fallbackMovementActive_ = false;
+                fallbackMovementX_ = 0.0f;
+                fallbackMovementY_ = 0.0f;
                 UpdateTouchMovement();
                 crouching_ = false;
                 player_.SetCrouching(false);
@@ -280,6 +283,22 @@ void Engine::FallbackAction(int action, bool pressed) {
         case 11: HandleUiAction("map-toggle"); break;
         default: break;
     }
+}
+
+void Engine::FallbackMovement(float moveX, float moveY, bool active) {
+    if (!ready_) return;
+    if (!active || !std::isfinite(moveX) || !std::isfinite(moveY)) {
+        fallbackMovementX_ = 0.0f;
+        fallbackMovementY_ = 0.0f;
+        fallbackMovementActive_ = false;
+    } else {
+        const float magnitude = std::sqrt(moveX * moveX + moveY * moveY);
+        const float scale = magnitude > 1.0f ? 1.0f / magnitude : 1.0f;
+        fallbackMovementX_ = std::clamp(moveX * scale, -1.0f, 1.0f);
+        fallbackMovementY_ = std::clamp(moveY * scale, -1.0f, 1.0f);
+        fallbackMovementActive_ = true;
+    }
+    UpdateTouchMovement();
 }
 
 void Engine::SetLastInitError(std::string message) { lastInitError_ = std::move(message); }
@@ -2762,9 +2781,11 @@ void Engine::Render() {
 }
 
 void Engine::UpdateTouchMovement() {
-    float moveX = (fallbackMovementButtons_[3] ? 1.0f : 0.0f) -
+    float moveX = (fallbackMovementActive_ ? fallbackMovementX_ : 0.0f) +
+                  (fallbackMovementButtons_[3] ? 1.0f : 0.0f) -
                   (fallbackMovementButtons_[2] ? 1.0f : 0.0f);
-    float moveY = (fallbackMovementButtons_[0] ? 1.0f : 0.0f) -
+    float moveY = (fallbackMovementActive_ ? fallbackMovementY_ : 0.0f) +
+                  (fallbackMovementButtons_[0] ? 1.0f : 0.0f) -
                   (fallbackMovementButtons_[1] ? 1.0f : 0.0f);
     for (const auto& entry : touches_) {
         const TouchState& touch = entry.second;
