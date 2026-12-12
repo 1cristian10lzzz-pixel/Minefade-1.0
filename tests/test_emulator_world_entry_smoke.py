@@ -47,7 +47,8 @@ def test_accessibility_hierarchy_exposes_world_ready_and_error_states():
 
 def test_pause_button_screen_point_uses_android_app_window_bounds(monkeypatch):
     # The framebuffer can be 1920px wide while Android exposes a 1794-unit
-    # app window. ADB taps must use the latter coordinate space.
+    # app window. ADB input uses the logical app-window coordinates, not the
+    # physical screencap buffer coordinates.
     png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 8 + struct.pack(">II", 1920, 1080)
 
     class Screenshot:
