@@ -1519,32 +1519,32 @@ void RmlUiRuntime::Resize(int width, int height) {
 }
 
 bool RmlUiRuntime::IsInMovementPad(float x, float y) const {
-    const float padSize = 132.0f * density_;
-    const float padMargin = 14.0f * density_;
-    const float padBottom = 54.0f * density_;
-    const float padLeft = leftHanded_
-        ? static_cast<float>(width_) - padMargin - padSize : padMargin;
-    const float padTop = static_cast<float>(height_) - padBottom - padSize;
-    return x >= padLeft && x <= padLeft + padSize &&
-           y >= padTop && y <= static_cast<float>(height_) - padBottom;
+    const float widthDp = static_cast<float>(width_) / density_;
+    const float heightDp = static_cast<float>(height_) / density_;
+    const float sizePx = 132.0f * density_;
+    const float left = std::clamp(hudControlLayout_[0], 0.0f, 1.0f) *
+        std::max(0.0f, widthDp - 132.0f) * density_;
+    const float top = std::clamp(hudControlLayout_[1], 0.0f, 1.0f) *
+        std::max(0.0f, heightDp - 132.0f) * density_;
+    return x >= left && x <= left + sizePx &&
+           y >= top && y <= top + sizePx;
 }
 
 bool RmlUiRuntime::MovementVectorAt(float x, float y, float& moveX, float& moveY) const {
     moveX = 0.0f;
     moveY = 0.0f;
+    const float widthDp = static_cast<float>(width_) / density_;
+    const float heightDp = static_cast<float>(height_) / density_;
     const float size = 132.0f * density_;
-    const float margin = 14.0f * density_;
-    const float bottom = 54.0f * density_;
-    const float left = leftHanded_ ? static_cast<float>(width_) - margin - size : margin;
-    const float top = static_cast<float>(height_) - bottom - size;
+    const float left = std::clamp(hudControlLayout_[0], 0.0f, 1.0f) *
+        std::max(0.0f, widthDp - 132.0f) * density_;
+    const float top = std::clamp(hudControlLayout_[1], 0.0f, 1.0f) *
+        std::max(0.0f, heightDp - 132.0f) * density_;
     const float button = 42.0f * density_;
     const float offset = 45.0f * density_;
-    const auto hit = [x,y,button](float l, float t) {
+    const auto hit = [x, y, button](float l, float t) {
         return x >= l && x <= l + button && y >= t && y <= t + button;
     };
-    // Only the four visible directional buttons capture movement. The gaps and
-    // centre are not a giant invisible joystick hitbox: they remain available
-    // for camera look or the dedicated crouch control.
     if (hit(left + offset, top + 2.0f * density_)) { moveY = 1.0f; return true; }
     if (hit(left + offset, top + size - button - 2.0f * density_)) { moveY = -1.0f; return true; }
     if (hit(left + 2.0f * density_, top + offset)) { moveX = -1.0f; return true; }
@@ -1553,11 +1553,12 @@ bool RmlUiRuntime::MovementVectorAt(float x, float y, float& moveX, float& moveY
 }
 
 bool RmlUiRuntime::CrouchButtonAt(float x, float y) const {
-    const float size = 132.0f * density_;
-    const float margin = 14.0f * density_;
-    const float bottom = 54.0f * density_;
-    const float left = leftHanded_ ? static_cast<float>(width_) - margin - size : margin;
-    const float top = static_cast<float>(height_) - bottom - size;
+    const float widthDp = static_cast<float>(width_) / density_;
+    const float heightDp = static_cast<float>(height_) / density_;
+    const float left = std::clamp(hudControlLayout_[0], 0.0f, 1.0f) *
+        std::max(0.0f, widthDp - 132.0f) * density_;
+    const float top = std::clamp(hudControlLayout_[1], 0.0f, 1.0f) *
+        std::max(0.0f, heightDp - 132.0f) * density_;
     const float startX = left + 45.0f * density_;
     const float startY = top + 45.0f * density_;
     const float button = 42.0f * density_;
