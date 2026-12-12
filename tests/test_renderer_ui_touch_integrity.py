@@ -207,7 +207,9 @@ def test_joystick_has_one_pointer_owner_visual_feedback_and_pause_cancellation()
     assert "ui_.SetMovementJoystick(moveX, moveY, true);" in ENGINE
     assert "ui_.SetMovementJoystick(0.0f, 0.0f, false);" in ENGINE
     clear = ENGINE[ENGINE.index("void Engine::ClearTouchInput()"):ENGINE.index("void Engine::Touch(int action")]
-    assert "touches_.clear();" in clear
+    assert "touches_.clear();" not in clear
+    assert "touch.uiHandled = true;" in clear
+    assert "touch.movementPad = false;" in clear
     assert "movementPointerId_ = -1;" in clear
     assert "fallbackMovementActive_ = false;" in clear
     pause = ENGINE[ENGINE.index("bool Engine::Pause()"):]
