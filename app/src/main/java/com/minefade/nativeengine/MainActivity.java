@@ -1365,7 +1365,9 @@ public final class MainActivity extends Activity {
                 if (state.holdAction >= 0) surfaceView.dispatchFallbackAction(state.holdAction, false);
                 if (state.camera) surfaceView.dispatchFallbackTouch(3, entry.getKey(),
                         state.lastX, state.lastY);
+                if (state.joystick) dispatchFallbackJoystick(0.0f, 0.0f, overlay, false);
             }
+            fallbackJoystickPointerId = -1;
             fallbackPointers.clear();
             return true;
         }
@@ -1378,6 +1380,8 @@ public final class MainActivity extends Activity {
                 state.lastY = event.getY(i);
                 if (state.camera)
                     surfaceView.dispatchFallbackTouch(2, pointerId, state.lastX, state.lastY);
+                if (state.joystick && pointerId == fallbackJoystickPointerId)
+                    dispatchFallbackJoystick(state.lastX, state.lastY, overlay, true);
             }
             return true;
         }
@@ -1392,7 +1396,13 @@ public final class MainActivity extends Activity {
             state.target = findFallbackTarget(overlay, x, y);
             if (state.target != null && state.target.getTag() instanceof Integer) {
                 int tag = (Integer) state.target.getTag();
-                if (tag >= 0) {
+                if (tag == FALLBACK_TAG_JOYSTICK) {
+                    if (fallbackJoystickPointerId < 0) {
+                        fallbackJoystickPointerId = pointerId;
+                        state.joystick = true;
+                        dispatchFallbackJoystick(x, y, overlay, true);
+                    }
+                } else if (tag >= 0) {
                     state.holdAction = tag;
                     surfaceView.dispatchFallbackAction(tag, true);
                 } else {
@@ -1412,7 +1422,10 @@ public final class MainActivity extends Activity {
             float y = event.getY(index);
             FallbackPointerState state = fallbackPointers.remove(pointerId);
             if (state == null) return true;
-            if (state.holdAction >= 0) {
+            if (state.joystick && pointerId == fallbackJoystickPointerId) {
+                dispatchFallbackJoystick(0.0f, 0.0f, overlay, false);
+                fallbackJoystickPointerId = -1;
+            } else if (state.holdAction >= 0) {
                 surfaceView.dispatchFallbackAction(state.holdAction, false);
             } else if (state.camera) {
                 surfaceView.dispatchFallbackTouch(1, pointerId, x, y);
@@ -1423,6 +1436,45 @@ public final class MainActivity extends Activity {
             return true;
         }
         return true;
+    }
+
+    private void dispatchFallbackJoystick(float x, float y, View overlay, boolean active) {
+        if (surfaceView == null || fallbackPad == null || !active) {
+            if (surfaceView != null) surfaceView.dispatchFallbackMovement(0.0f, 0.0f, false);
+            if (fallbackJoystickKnob != null) {
+                fallbackJoystickKnob.setTranslationX(0.0f);
+                fallbackJoystickKnob.setTranslationY(0.0f);
+            }
+            return;
+        }
+        final float density = getResources().getDisplayMetrics().density;
+        final float centerX = fallbackPad.getLeft() + dp(66);
+        final float centerY = fallbackPad.getTop() + dp(66);
+        final float dx = x - centerX;
+        final float dy = y - centerY;
+        final float radius = dp(52);
+        final float distance = (float) Math.sqrt(dx * dx + dy * dy);
+        final float deadZone = 0.16f;
+        float moveX = 0.0f;
+        float moveY = 0.0f;
+        float visualX = dx;
+        float visualY = dy;
+        if (distance > radius) {
+            final float scale = radius / distance;
+            visualX *= scale;
+            visualY *= scale;
+        }
+        if (active && distance > radius * deadZone) {
+            final float magnitude = Math.max(0.0f, Math.min(1.0f,
+                    (distance / radius - deadZone) / (1.0f - deadZone)));
+            moveX = dx / Math.max(distance, 0.0001f) * magnitude;
+            moveY = -dy / Math.max(distance, 0.0001f) * magnitude;
+        }
+        if (fallbackJoystickKnob != null) {
+            fallbackJoystickKnob.setTranslationX(visualX);
+            fallbackJoystickKnob.setTranslationY(visualY);
+        }
+        surfaceView.dispatchFallbackMovement(moveX, moveY, active);
     }
 
     private void performFallbackClick(int tag) {
