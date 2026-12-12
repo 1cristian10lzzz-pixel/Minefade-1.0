@@ -10,7 +10,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-ENGINE_VERSION = "2.4.0"  # Target the current Minefade Android engine
+ENGINE_VERSION = "1.1.5"  # Minefade 1.0 current Android engine
 MAX_ENTRIES = 256
 MAX_MANIFEST = 64 * 1024
 MAX_JSON = 1024 * 1024
