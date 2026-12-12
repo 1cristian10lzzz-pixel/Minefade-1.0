@@ -36,6 +36,7 @@ public:
     bool IsInMovementPad(float x, float y) const;
     bool MovementVectorAt(float x, float y, float& moveX, float& moveY) const;
     bool CrouchButtonAt(float x, float y) const;
+    void SetMovementJoystick(float moveX, float moveY, bool active);
     void UpdateAndRender();
     void SetStatus(const std::string& status);
     void SetVitals(float health, float hunger, int armorPieces, std::uint32_t level, float xpProgress);
