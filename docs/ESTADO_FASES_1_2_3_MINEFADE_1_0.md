@@ -69,6 +69,25 @@ No se declara terminada ninguna aceptación que siga pendiente en este documento
 
 ## Nuevo programa de mejora en tres fases — 2026-12-12
 
+### Avance adicional del 12-12-2026
+
+**Fase 1**
+- [x] Corregida la prueba del botón de pausa para utilizar la posición normalizada persistida del HUD y los límites de la ventana Android.
+- [x] Corregida la expectativa del test del workflow para aceptar `main` y ramas `release/**` en pull_request.
+- [ ] Repetir suite completa y smoke Android. El workflow #670 falló por dos tests desactualizados; la corrección está enviada y #677 está pendiente de resultado.
+
+**Fase 2**
+- [x] Mejoradas las tarjetas de la biblioteca MFMod con versión, ID y descripción truncada.
+- [x] Añadida prueba de regresión de la biblioteca.
+- [ ] Probar dos o más mods reales juntos en Android y cerrar recursos/categorías que falten.
+
+**Fase 3**
+- [x] Añadido Fresnel de bajo coste al brillo del agua, limitado por calidad gráfica.
+- [x] Añadida prueba de regresión del shader.
+- [ ] Validar compilación GLSL en GPU ARM64; sombras dinámicas, luz local propagada, PBR y resolución dinámica siguen pendientes.
+
+
+
 Este programa es una planificación nueva y distinta de las fases técnicas anteriores descritas arriba. Su especificación completa está en `docs/ROADMAP_TRES_FASES_MEJORA_MINEFADE_1_0.md`.
 
 ### Fase 1 nueva — base segura y contratos
