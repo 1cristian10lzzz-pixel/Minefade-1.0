@@ -85,6 +85,7 @@ def test_installed_mfmod_v3_is_reverified_by_rust_before_native_activation():
     assert "minefade_mod_verify_installed_v3" in rust_abi
     assert "minefade_mod_verify_installed_v3" in header
     start = registry.index("} else if (IsV3Manifest(manifest))")
-    branch = registry[start:registry.index("        }", start + 10)]
+    end = registry.index("packages.push_back(root);", start) + len("packages.push_back(root);")
+    branch = registry[start:end]
     assert "minefade_mod_verify_installed_v3" in branch
     assert branch.index("minefade_mod_verify_installed_v3") < branch.index("packages.push_back(root)")
