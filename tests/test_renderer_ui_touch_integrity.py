@@ -241,8 +241,9 @@ def test_transparent_triangles_are_sorted_across_chunk_boundaries():
 def test_android_hud_chat_is_not_duplicated_when_rmlui_is_live():
     assert "private TextView commandButton;" in ACTIVITY
     assert "commandButton.setVisibility(View.GONE)" in ACTIVITY
-    assert "commandButton.setVisibility(View.VISIBLE)" in ACTIVITY
-    assert "commandButton.setVisibility(View.GONE)" in ACTIVITY
+    assert 'statusButton("CHAT", false)' in ACTIVITY
+    assert "FALLBACK_TAG_CHAT" in ACTIVITY
+    assert "else if (tag == FALLBACK_TAG_CHAT) showCommandDialog();" in ACTIVITY
 
 
 def test_fallback_jump_and_crouch_match_main_hud_progression_behavior():
