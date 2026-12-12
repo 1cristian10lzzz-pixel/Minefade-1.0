@@ -278,18 +278,55 @@ def has_animation_expression(channel: Any) -> bool:
     return isinstance(channel, list) and any(isinstance(value, str) for value in channel)
 
 
+def _animation_keyframe(raw: Any) -> tuple[tuple[float,...], tuple[float,...], str]:
+    if isinstance(raw, list):
+        value = vec3(raw, "animation key")
+        return value, value, "linear"
+    if isinstance(raw, dict):
+        pre_raw = raw.get("pre", raw.get("post"))
+        post_raw = raw.get("post", raw.get("pre"))
+        if pre_raw is None or post_raw is None:
+            fail("animation keyframe object requires pre or post vector")
+        mode = str(raw.get("lerp_mode", "linear")).lower()
+        if mode not in ("linear", "catmullrom", "step"):
+            fail(f"unsupported animation interpolation mode: {mode}")
+        return vec3(pre_raw, "animation pre-key"), vec3(post_raw, "animation post-key"), mode
+    fail("animation keyframe must be a vector or pre/post object")
+
+
+def _catmull_rom(p0: float, p1: float, p2: float, p3: float, t: float) -> float:
+    t2, t3 = t * t, t * t * t
+    return 0.5 * ((2.0 * p1) + (-p0 + p2) * t +
+                  (2.0*p0 - 5.0*p1 + 4.0*p2 - p3) * t2 +
+                  (-p0 + 3.0*p1 - 3.0*p2 + p3) * t3)
+
+
 def sample_channel(channel: Any, time: float, default: tuple[float,...]) -> tuple[float,...]:
     if isinstance(channel, list) and len(channel) == 3:
         return tuple(evaluate_animation_value(value, time) for value in channel)
     if not isinstance(channel, dict) or not channel:
         return default
-    keys=sorted((float(k),vec3(v,"animation key")) for k,v in channel.items())
-    if time<=keys[0][0]: return keys[0][1]
-    if time>=keys[-1][0]: return keys[-1][1]
-    for (t0,v0),(t1,v1) in zip(keys,keys[1:]):
-        if t0<=time<=t1:
-            amount=(time-t0)/max(t1-t0,1e-6)
-            return tuple(a+(b-a)*amount for a,b in zip(v0,v1))
+    keys = sorted((float(key), *_animation_keyframe(value)) for key, value in channel.items())
+    for key_time, _pre, post, _mode in keys:
+        if abs(time - key_time) <= 1e-7:
+            return post
+    if time <= keys[0][0]:
+        return keys[0][2]
+    if time >= keys[-1][0]:
+        return keys[-1][2]
+    for index in range(len(keys) - 1):
+        t0, _pre0, post0, mode = keys[index]
+        t1, pre1, _post1, _next_mode = keys[index + 1]
+        if t0 < time < t1:
+            amount = (time - t0) / max(t1 - t0, 1e-6)
+            if mode == "step":
+                return post0
+            if mode == "catmullrom":
+                previous = keys[index - 1][2] if index > 0 else post0
+                following = keys[index + 2][1] if index + 2 < len(keys) else pre1
+                return tuple(_catmull_rom(previous[axis], post0[axis], pre1[axis],
+                                          following[axis], amount) for axis in range(3))
+            return tuple(a + (b - a) * amount for a, b in zip(post0, pre1))
     return default
 
 
@@ -377,6 +414,10 @@ def build_model(geometry: dict[str,Any], animations: dict[str,Any], controller: 
                 for channel in channels.values():
                     if isinstance(channel, dict):
                         key_times.extend(float(key) for key in channel.keys())
+                        if any(isinstance(value, dict) and
+                               str(value.get("lerp_mode", "")).lower() == "catmullrom"
+                               for value in channel.values()):
+                            expression_only = True
                     elif has_animation_expression(channel):
                         expression_only = True
             inferred = max(key_times, default=2.0 if expression_only else 0.0)
@@ -397,6 +438,10 @@ def build_model(geometry: dict[str,Any], animations: dict[str,Any], controller: 
                 if isinstance(source,dict):
                     channel_times.update(float(t) for t in source.keys())
                     has_channel = has_channel or bool(source)
+                    expression_channel = expression_channel or any(
+                        isinstance(value, dict) and str(value.get("lerp_mode", "")).lower() == "catmullrom"
+                        for value in source.values()
+                    )
                 elif isinstance(source,list) and len(source) == 3:
                     has_channel = True
                     expression_channel = expression_channel or has_animation_expression(source)
