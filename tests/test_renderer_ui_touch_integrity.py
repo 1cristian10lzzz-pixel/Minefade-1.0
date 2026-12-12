@@ -72,8 +72,12 @@ def test_fallback_controls_route_multiple_pointers_through_one_parent_dispatcher
     assert "surfaceView.dispatchFallbackTouch(3, entry.getKey()" in ACTIVITY
     assert "surfaceView.dispatchFallbackAction(tag, true)" in ACTIVITY
     assert "surfaceView.dispatchFallbackAction(state.holdAction, false)" in ACTIVITY
-    for direction, action in (("up", 6), ("down", 7), ("left", 8), ("right", 9)):
-        assert f"{direction}.setTag({action})" in ACTIVITY
+    assert "FALLBACK_TAG_JOYSTICK = -106" in ACTIVITY
+    assert "state.joystick = true;" in ACTIVITY
+    assert "dispatchFallbackJoystick(state.lastX, state.lastY, overlay, true)" in ACTIVITY
+    assert "surfaceView.dispatchFallbackMovement(moveX, moveY, active)" in ACTIVITY
+    assert "fallbackMovementViews" not in ACTIVITY
+    assert "up.setTag(6)" not in ACTIVITY and "right.setTag(9)" not in ACTIVITY
     assert "crouch.setTag(1)" in ACTIVITY
     assert "jump.setTag(0)" in ACTIVITY
     assert "attack.setTag(10)" not in ACTIVITY
@@ -169,17 +173,25 @@ def test_primary_hud_actions_use_pointer_owned_release_and_preserve_hold_control
 
 
 
-def test_direction_pad_does_not_capture_invisible_gaps_and_crouch_is_centre_control():
+def test_radial_joystick_has_deadzone_clamped_diagonals_and_separate_action_cluster():
     runtime = RML
-    start = runtime.index("bool RmlUiRuntime::MovementVectorAt(")
-    end = runtime.index("bool RmlUiRuntime::Touch(", start)
+    start = runtime.index("bool RmlUiRuntime::IsInMovementPad(")
+    end = runtime.index("bool RmlUiRuntime::CrouchButtonAt(", start)
     movement = runtime[start:end]
-    assert "if (!IsInMovementPad(x, y))" not in movement
-    assert "return false;" in movement
-    assert "bool RmlUiRuntime::CrouchButtonAt(" in movement
-    assert '#movement-pad #crouch' in hud_document()
-    assert '<button id="crouch">' in hud_document()
+    assert "radius * radius" in movement
+    assert "kDeadZone = 0.16f" in movement
+    assert "std::clamp((distance / radius - kDeadZone)" in movement
+    assert "moveX = std::clamp(dx * inverseDistance * magnitude" in movement
+    assert "moveY = std::clamp(-dy * inverseDistance * magnitude" in movement
+    assert 'id="joystick-ring"' in hud_document()
+    assert 'id="joystick-knob"' in hud_document()
+    assert "id=\"move-up\"" not in hud_document()
+    assert "id=\"move-down\"" not in hud_document()
+    assert '<button id="crouch"' in hud_document()
+    assert "kActionClusterWidthDp = 112.0f" in runtime
     touch = ENGINE[ENGINE.index("void Engine::Touch(int action"):ENGINE.index("void Engine::HandleUiAction")]
+    assert "ui_.IsInMovementPad(x, y)" in touch
+    assert "ui_.MovementVectorAt(x, y, moveX, moveY);" in touch
     assert "if (ui_.CrouchButtonAt(x, y))" in touch
     assert 'HandleUiAction("crouch");' in touch
 
@@ -202,7 +214,8 @@ def test_hotbar_resizes_and_user_positions_update_live():
     assert 'SetProperty("max-width", slotValue)' in RML
     assert "void RmlUiRuntime::SetLeftHanded(bool enabled)" in RML
     assert "positionX(0u, kPadSizeDp)" in RML
-    assert "positionX(1u, kJumpSizeDp)" in RML
+    assert "positionX(1u, kActionClusterWidthDp)" in RML
+    assert "actionLeft + 60.0f" in RML
     assert "positionX(3u, kTopbarWidthDp)" in RML
     assert "positionX(4u, kMinimapWidthDp)" in RML
     assert "positionX(5u, kVitalsWidthDp)" in RML
