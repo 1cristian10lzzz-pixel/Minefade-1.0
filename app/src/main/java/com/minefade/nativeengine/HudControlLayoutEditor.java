@@ -140,8 +140,22 @@ public final class HudControlLayoutEditor extends FrameLayout {
             if (view == null) continue;
             int width = dp(HudControlLayout.widthDp(group));
             int height = dp(HudControlLayout.heightDp(group));
-            int left = HudControlLayout.leftPx(values, group, getWidth(), width);
-            int top = HudControlLayout.topPx(values, group, getHeight(), height);
+            int left;
+            int top;
+            if (group == HudControlLayout.QUICKBAR) {
+                float widthDp = getWidth() / density;
+                float available = Math.max(0.0f, widthDp - 2.0f * 10.0f - 76.0f - 8.0f);
+                float slot = Math.max(16.0f, Math.min(30.0f,
+                        (available - (8.0f * 3.0f + 2.0f * 4.0f + 2.0f)) / 9.0f));
+                float barWidth = 9.0f * slot + (8.0f * 3.0f + 2.0f * 4.0f + 2.0f);
+                width = Math.round(barWidth * density);
+                float range = Math.max(0.0f, available - barWidth);
+                left = dp(94.0f + values[group * 2] * range);
+                top = HudControlLayout.topPx(values, group, getHeight(), height);
+            } else {
+                left = HudControlLayout.leftPx(values, group, getWidth(), width);
+                top = HudControlLayout.topPx(values, group, getHeight(), height);
+            }
             FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) view.getLayoutParams();
             params.width = width;
             params.height = height;
