@@ -1,0 +1,65 @@
+[
+  {
+    "id": "minefade_omega:ancient_omega_altar",
+    "chance": 0.025,
+    "replace_existing": false,
+    "blocks": [
+      {
+        "pos": [
+          0,
+          0,
+          0
+        ],
+        "block": "minefade_omega:auric_stone"
+      },
+      {
+        "pos": [
+          1,
+          0,
+          0
+        ],
+        "block": "minefade_omega:auric_stone"
+      },
+      {
+        "pos": [
+          -1,
+          0,
+          0
+        ],
+        "block": "minefade_omega:auric_stone"
+      },
+      {
+        "pos": [
+          0,
+          0,
+          1
+        ],
+        "block": "minefade_omega:auric_stone"
+      },
+      {
+        "pos": [
+          0,
+          0,
+          -1
+        ],
+        "block": "minefade_omega:auric_stone"
+      },
+      {
+        "pos": [
+          0,
+          1,
+          0
+        ],
+        "block": "minefade_omega:obsidian_glass"
+      },
+      {
+        "pos": [
+          0,
+          2,
+          0
+        ],
+        "block": "minefade_omega:glow_moss"
+      }
+    ]
+  }
+]

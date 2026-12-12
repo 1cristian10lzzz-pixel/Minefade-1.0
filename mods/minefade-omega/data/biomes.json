@@ -1,0 +1,16 @@
+[
+  {
+    "id": "minefade_omega:crystal_highlands",
+    "name": "Tierras Altas Cristalinas",
+    "temperature": [
+      -0.35,
+      0.15
+    ],
+    "humidity": [
+      0.25,
+      0.85
+    ],
+    "surface": "minefade_omega:auric_stone",
+    "filler": "minefade_omega:auric_stone"
+  }
+]

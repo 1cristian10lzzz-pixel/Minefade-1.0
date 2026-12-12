@@ -1,0 +1,24 @@
+# Minefade Omega — MFMod v3 gameplay entry
+id=minefade_omega
+name=Minefade Omega
+version=1.0
+enabled=false
+description=Expansion de contenido: materiales, bloques, herramientas y recetas Omega.
+player.speed=1.0
+player.jump=1.0
+player.crouch_speed=0.5
+entity.speed=1.0
+entity.passive_speed=1.0
+entity.hostile_speed=1.0
+entity.flee_radius=7.0
+entity.alert_radius=16.0
+entity.spawn_radius=3.5
+world.day_speed=1.0
+world.entity_cap=96
+world.spawn_interval=90
+world.spawn_distance=20
+world.passive_cap=36
+drops.pickup_radius=1.8
+drops.lifetime=360
+drops.quantity=1
+mining.speed=1.0
