@@ -5,6 +5,7 @@
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/FileInterface.h>
 #include <cstddef>
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -40,6 +41,7 @@ public:
     void SetVitals(float health, float hunger, int armorPieces, std::uint32_t level, float xpProgress);
     void SetLeftHanded(bool enabled);
     void SetControlMode(int mode);
+    void SetHudControlLayout(const std::array<float, 12>& values);
     void SetStatusVisible(bool visible) {
         showStats_ = visible;
         if (document_ != nullptr) {
@@ -76,7 +78,7 @@ public:
     void SetInventoryCatalogContents(const std::string& markup);
     void SetEquipmentContents(const std::string& markup);
     void SetPanelVisible(const char* elementId, bool visible);
-    bool IsReady() const { return ready_ && !usingSafeDocument_; }
+    bool IsReady() const { return ready_; }
     const std::string& LastError() const { return lastError_; }
 
 private:
@@ -170,7 +172,6 @@ private:
     bool mapExpanded_{false};
     bool minimapVisible_{true};
     int minimapPosition_{1};
-    bool usingSafeDocument_{false};
     bool rmlInitialised_{false};
     bool mouseCaptured_{false};
     int mousePointerId_{-1};
@@ -182,6 +183,10 @@ private:
     std::string lastRenderedMinimapCoordinates_;
     std::string lastRenderedWorldMapMarkup_;
     std::string lastRenderedWorldMapCoordinates_;
+    std::array<float, 12> hudControlLayout_{{
+        0.02f, 0.60f, 0.91f, 0.73f, 0.34f, 0.90f,
+        0.66f, 0.02f, 0.86f, 0.10f, 0.02f, 0.86f
+    }};
     std::string lastError_;
 };
 
