@@ -426,13 +426,11 @@ button:active { background: #a77b48; }
 }
 #vitals { background: transparent; border: 0dp transparent; box-shadow: none; }
 #quickbar { background: transparent; border: 0dp transparent; box-shadow: none; }
-#movement-pad .pad-arrow {
-  color: #fff4e3; background: #795a39dd; border: 1dp #d6b27e;
-  text-shadow: none;
-}
+#joystick-ring { background: #795a3944; border-color: #d6b27e; }
+#joystick-knob { background: #795a39dd; border-color: #f0d39a; }
 #jump { background: #a8783d; border-color: #f2d59a; color: #fff8e9; }
 #attack { background: #a45e48; border-color: #e6b59a; color: #fff4e8; }
-#movement-pad #crouch { background: #795a39; border-color: #d6b27e; color: #fff4e3; }
+#crouch { background: #795a39; border-color: #d6b27e; color: #fff4e3; }
 
 
 
