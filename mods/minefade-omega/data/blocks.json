@@ -120,9 +120,9 @@
     "sound": "stone",
     "drop": "minefade_omega:raw_aether",
     "textures": {
-      "top": "assets/textures/voidstone.rgba",
-      "side": "assets/textures/voidstone.rgba",
-      "bottom": "assets/textures/voidstone.rgba"
+      "top": "assets/textures/deep_crystal_ore.rgba",
+      "side": "assets/textures/deep_crystal_ore.rgba",
+      "bottom": "assets/textures/deep_crystal_ore.rgba"
     }
   }
 ]

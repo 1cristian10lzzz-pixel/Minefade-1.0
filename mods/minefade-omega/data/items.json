@@ -64,7 +64,7 @@
     "armor_slot": "helmet",
     "protection": 4,
     "durability": 900,
-    "icon": "assets/textures/voidstone.rgba",
+    "icon": "assets/textures/deep_crystal_ore.rgba",
     "stack_limit": 1
   }
 ]
