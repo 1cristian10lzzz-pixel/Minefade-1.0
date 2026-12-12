@@ -1365,7 +1365,7 @@ public final class MainActivity extends Activity {
                 if (state.holdAction >= 0) surfaceView.dispatchFallbackAction(state.holdAction, false);
                 if (state.camera) surfaceView.dispatchFallbackTouch(3, entry.getKey(),
                         state.lastX, state.lastY);
-                if (state.joystick) dispatchFallbackJoystick(0.0f, 0.0f, overlay, false);
+                if (state.joystick) dispatchFallbackJoystick(0.0f, 0.0f, false);
             }
             fallbackJoystickPointerId = -1;
             fallbackPointers.clear();
@@ -1381,7 +1381,7 @@ public final class MainActivity extends Activity {
                 if (state.camera)
                     surfaceView.dispatchFallbackTouch(2, pointerId, state.lastX, state.lastY);
                 if (state.joystick && pointerId == fallbackJoystickPointerId)
-                    dispatchFallbackJoystick(state.lastX, state.lastY, overlay, true);
+                    dispatchFallbackJoystick(state.lastX, state.lastY, true);
             }
             return true;
         }
@@ -1400,7 +1400,7 @@ public final class MainActivity extends Activity {
                     if (fallbackJoystickPointerId < 0) {
                         fallbackJoystickPointerId = pointerId;
                         state.joystick = true;
-                        dispatchFallbackJoystick(x, y, overlay, true);
+                        dispatchFallbackJoystick(x, y, true);
                     }
                 } else if (tag >= 0) {
                     state.holdAction = tag;
@@ -1438,7 +1438,7 @@ public final class MainActivity extends Activity {
         return true;
     }
 
-    private void dispatchFallbackJoystick(float x, float y, View overlay, boolean active) {
+    private void dispatchFallbackJoystick(float x, float y, boolean active) {
         if (surfaceView == null || fallbackPad == null || !active) {
             if (surfaceView != null) surfaceView.dispatchFallbackMovement(0.0f, 0.0f, false);
             if (fallbackJoystickKnob != null) {
@@ -1447,7 +1447,6 @@ public final class MainActivity extends Activity {
             }
             return;
         }
-        final float density = getResources().getDisplayMetrics().density;
         final float centerX = fallbackPad.getLeft() + dp(66);
         final float centerY = fallbackPad.getTop() + dp(66);
         final float dx = x - centerX;
