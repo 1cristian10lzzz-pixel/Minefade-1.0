@@ -2810,13 +2810,11 @@ void Engine::Touch(int action, int pointerId, float x, float y) {
         }
         float moveX = 0.0f;
         float moveY = 0.0f;
-        if (ui_.MovementVectorAt(x, y, moveX, moveY)) {
-            if (!crouching_ && moveY > 0.66f) {
-                const double tapAt = ElapsedSeconds();
-                if (lastForwardTapAt_ >= 0.0 && tapAt - lastForwardTapAt_ <= 0.32)
-                    sprintEnabled_ = !sprintEnabled_;
-                lastForwardTapAt_ = tapAt;
-            }
+        // Only a DOWN inside the circular left-thumb zone claims the joystick.
+        // Once claimed, the same pointer remains its owner even when it travels
+        // beyond the visible ring; the vector is clamped by the radial response.
+        if (ui_.IsInMovementPad(x, y) &&
+                ui_.MovementVectorAt(x, y, moveX, moveY)) {
             TouchState state;
             state.startX = state.lastX = x;
             state.startY = state.lastY = y;
@@ -2837,9 +2835,9 @@ void Engine::Touch(int action, int pointerId, float x, float y) {
         if (action == kMove) {
             float moveX = 0.0f;
             float moveY = 0.0f;
-            const bool inside = ui_.MovementVectorAt(x, y, moveX, moveY);
-            found->second.movementX = inside ? moveX : 0.0f;
-            found->second.movementY = inside ? moveY : 0.0f;
+            ui_.MovementVectorAt(x, y, moveX, moveY);
+            found->second.movementX = moveX;
+            found->second.movementY = moveY;
             found->second.lastX = x;
             found->second.lastY = y;
             UpdateTouchMovement();
