@@ -263,6 +263,37 @@ public final class SoundEffects {
     }
 
     private static boolean isPackageEnabled(File packageRoot) {
+        // Current MFMod packages use the root .enabled marker. The native
+        // registry treats this marker as authoritative; reading only the old
+        // gameplay key made sound overrides silently disappear after enabling
+        // a package from the Mods screen.
+        File marker = new File(packageRoot, ".enabled");
+        if (marker.exists()) {
+            try {
+                File canonicalRoot = packageRoot.getCanonicalFile();
+                File canonicalMarker = marker.getCanonicalFile();
+                File expectedMarker = new File(canonicalRoot, ".enabled");
+                if (!canonicalMarker.equals(expectedMarker.getCanonicalFile()) ||
+                        !marker.isFile() || marker.length() <= 0L || marker.length() > 8L) {
+                    return false;
+                }
+                try (InputStream input = new FileInputStream(marker);
+                     ByteArrayOutputStream bytes = new ByteArrayOutputStream(8)) {
+                    byte[] buffer = new byte[8];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) {
+                        if (bytes.size() + count > 8) return false;
+                        bytes.write(buffer, 0, count);
+                    }
+                    String state = new String(bytes.toByteArray(), StandardCharsets.UTF_8).trim();
+                    return "true".equals(state);
+                }
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
+        // Backward compatibility for pre-marker flat packages only.
         File gameplay = new File(new File(packageRoot, "data"), "gameplay.mfmod");
         if (!gameplay.isFile() || gameplay.length() > 32768L) return false;
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
