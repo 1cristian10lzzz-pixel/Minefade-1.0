@@ -106,6 +106,9 @@ def test_crouch_disables_auto_jump_and_sprint_with_analog_movement():
     movement = function_body(ENGINE, "void Engine::UpdateTouchMovement()", "void Engine::Touch(")
     assert "!crouching_ && sprintEnabled_" in movement
     assert "fallbackMovementActive_ ? fallbackMovementX_ : 0.0f" in movement
+    assert "bool analogSprint = fallbackMovementActive_" in movement
+    assert "touch.movementY > 0.55f" in movement
+    assert ">= 0.88f" in movement
     touch = function_body(ENGINE, "void Engine::Touch(int action", "void Engine::HandleUiAction(")
     assert "ui_.IsInMovementPad(x, y)" in touch
     assert "state.movementX = moveX;" in touch
