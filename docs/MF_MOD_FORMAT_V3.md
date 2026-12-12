@@ -72,7 +72,7 @@ Los recursos referenciados deben existir dentro del mismo paquete. El manifiesto
 Desde la raíz del repositorio:
 
 ```bash
-python3 tools/mfmod3.py create RUTA_DEL_MOD salida.mfmod3 --engine-min 2.4.0 --engine-max 2.4.99
+python3 tools/mfmod3.py create RUTA_DEL_MOD salida.mfmod3 --engine-min 1.1.5 --engine-max 1.1.99
 python3 tools/mfmod3.py validate salida.mfmod3
 python3 -m pytest -q tests/test_mfmod3.py
 ```
