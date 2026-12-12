@@ -4,6 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
+MOD_MANAGER = (ROOT / "app/src/main/java/com/minefade/nativeengine/ModManager.java").read_text(encoding="utf-8")
 MOD_VALIDATOR = (ROOT / "rust-core/src/mod_content.rs").read_text(encoding="utf-8")
 MOD_ORDER = (ROOT / "rust-core/src/mod_registry.rs").read_text(encoding="utf-8")
 ENGINE = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
@@ -11,7 +12,7 @@ SHADER_MANAGER = (ROOT / "app/src/main/java/com/minefade/nativeengine/ShaderPack
 
 
 def test_mfmod_content_is_validated_and_registered_in_dependency_order():
-    assert "minefade_mod_validate_content_v1" in REGISTRY
+    assert "NativeBridge.nativeValidateModContent(" in MOD_MANAGER
     assert "minefade_mod_resolve_v1" in REGISTRY
     assert "orderedPackages" in REGISTRY
     assert "packages = std::move(orderedPackages)" in REGISTRY
@@ -25,7 +26,8 @@ def test_mfmod_registry_keeps_resource_paths_and_references_bounded():
     assert "path.contains(\"..\")" in MOD_VALIDATOR
     assert "MAX_DEFINITIONS" in MOD_VALIDATOR
     assert "validate_resource_overrides" in MOD_VALIDATOR
-    assert "No ejecuta" not in MOD_VALIDATOR
+    assert "MAX_STRING" in MOD_VALIDATOR
+    assert "MAX_INPUT" in MOD_ORDER
 
 
 def test_gles_lighting_keeps_day_night_ambient_water_and_emission_paths():
