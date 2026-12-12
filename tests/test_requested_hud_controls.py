@@ -74,8 +74,9 @@ def test_quickbar_parent_is_transparent_and_jump_target_is_compact():
     assert 'quickbar->SetProperty("background-image", "none");' in layout
     assert 'quickbar->SetProperty("border", "0dp transparent");' in layout
     assert 'quickbar->SetProperty("box-shadow", "none");' in layout
-    assert 'jump->SetProperty("width", "48dp");' in layout
-    assert 'jump->SetProperty("height", "48dp");' in layout
+    assert "constexpr float kJumpSizeDp = 48.0f;" in layout
+    assert 'jump->SetProperty("width", std::to_string(kJumpSizeDp) + "dp");' in layout
+    assert 'jump->SetProperty("height", std::to_string(kJumpSizeDp) + "dp");' in layout
     assert 'minimap->SetProperty("background-color", "#211d1aee");' in layout
 
 
