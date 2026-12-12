@@ -47,7 +47,7 @@ def test_touch_layout_has_one_directional_pad_and_hand_mirroring():
     assert "MovementVectorAt(float x, float y" in RML
     assert "controlMode_ = 0;" in RML
     assert "leftHanded_" in RML
-    assert "HudControlLayout.defaults(leftHanded)" in layout or "HudControlLayout.defaults(leftHanded)" in MAIN
+    assert "float[] fallback = defaults(leftHanded);" in layout
     assert "leftHanded ? 0.82f : 0.02f" in layout
     assert "dispatchFallbackWorldTouch" in MAIN
     assert "ui_.MovementVectorAt(x, y, moveX, moveY)" in ENGINE
