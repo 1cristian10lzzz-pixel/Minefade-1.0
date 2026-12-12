@@ -41,3 +41,20 @@ El defecto de formato de log se corrigió en el commit 004ca5685899eb9b4b0b94eff
 
 - tests/test_native_startup_regressions.py: corregida la comprobación para aceptar que la llamada C++ esté partida en varias líneas. La versión anterior del test exigía una sola línea y generó un falso negativo; no era un fallo del código RmlUi.
 - Se usa una expresión regular con espacios/saltos de línea permitidos y se mantiene la comprobación contra el marcador extra.
+
+
+## 2026-12-12 — Fase 2: integración con el gestor de mods existente
+
+### Cambios exactos
+- app/src/main/java/com/minefade/nativeengine/SoundEffects.java: corregida la detección de mods activos para que lea el marcador `.enabled` en la raíz del paquete, que es el estado autoritativo que ya utilizan ModManager y el registro nativo. Se mantiene la lectura de `data/gameplay.mfmod` únicamente como compatibilidad con paquetes planos antiguos.
+- Se añade comprobación de ruta canónica y tamaño acotado del marcador; un marcador inválido o manipulado desactiva el override de sonido en lugar de cargarlo.
+- tests/test_mod_audio_enablement.py: añadida prueba preventiva para impedir que los sonidos de mods vuelvan a depender del antiguo campo `enabled` en gameplay.mfmod.
+
+### Alcance y compatibilidad
+- No se crea otro gestor ni un formato nuevo. Se conserva MFMod v1 como formato actual y se mantiene la compatibilidad de importación con los paquetes heredados.
+- Esta corrección hace que los overrides WAV/OGG ya admitidos por el gestor se activen y desactiven siguiendo el mismo estado que el motor y la interfaz.
+
+### Verificación pendiente
+- Ejecutar la suite Python/Rust/C++ y compilar el APK.
+- Probar en Android la activación, desactivación y recarga de sonidos de un paquete MFMod instalado.
+- La corrección no se declara terminada hasta que el workflow confirme los pasos anteriores.
