@@ -39,7 +39,10 @@ def test_every_static_hud_button_is_registered_once_or_by_slot_loop():
     registrations = re.findall(r'AttachAction\("([^"]+)",\s*"([^"]+)"\)', RML)
     registered_ids = [element_id for element_id, _ in registrations]
     assert len(registered_ids) == len(set(registered_ids)), "Duplicate native action registration"
-    missing = button_ids - set(registered_ids) - {f"slot-{index}" for index in range(9)}
+    directional_ids = {"move-up", "move-down", "move-left", "move-right"}
+    missing = button_ids - set(registered_ids) - {f"slot-{index}" for index in range(9)} - directional_ids
+    assert directional_ids <= button_ids
+    assert "MovementButtonAt(float x, float y) const" in RML
     assert not missing, f"Static HUD buttons lack native actions: {sorted(missing)}"
     assert "for (int slot = 0; slot < 9; ++slot)" in RML
     assert "AttachAction(id.c_str(), id.c_str());" in RML
