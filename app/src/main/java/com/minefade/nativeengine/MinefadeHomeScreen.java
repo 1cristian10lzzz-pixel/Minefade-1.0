@@ -1760,13 +1760,14 @@ public final class MinefadeHomeScreen extends FrameLayout {
                         "ui_sounds_enabled", true));
                 break;
             case "controls":
-                settingsHeading(content, "CONTROLES TÁCTILES", "Ajusta cada eje y la disposición de movimiento.");
+                settingsHeading(content, "CONTROLES TÁCTILES", "Ajusta la cámara, el joystick y la disposición de movimiento.");
                 int legacyTouch = preferences.getInt("touch_sensitivity", 100);
                 settingsCards.add(settingSlider("Sensibilidad horizontal", "Velocidad de giro de izquierda a derecha.",
                         "touch_sensitivity_x", 35, 150, legacyTouch, "%"));
                 settingsCards.add(settingSlider("Sensibilidad vertical", "Velocidad de giro de arriba abajo.",
                         "touch_sensitivity_y", 35, 150, legacyTouch, "%"));
-                // All worlds use the same four-direction D-pad.
+                settingsCards.add(settingSlider("Zona muerta del joystick", "Reduce movimientos involuntarios del pulgar; un valor bajo responde antes.",
+                        "joystick_deadzone", 5, 30, preferences.getInt("joystick_deadzone", 12), "%"));
                 settingsCards.add(settingSwitch("Salto automático", "Salta al avanzar contra obstáculos bajos si hay espacio libre.",
                         "auto_jump", true));
                 settingsCards.add(settingSwitch("Invertir eje vertical", "Invierte el movimiento arriba y abajo.",
