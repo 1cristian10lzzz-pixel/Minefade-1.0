@@ -181,14 +181,6 @@ Java_com_minefade_nativeengine_NativeBridge_nativeFallbackAction(JNIEnv*, jclass
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_minefade_nativeengine_NativeBridge_nativeFallbackMovement(JNIEnv*, jclass,
-                                                                    jfloat moveX, jfloat moveY,
-                                                                    jboolean active) {
-    minefade::GetEngine().FallbackMovement(static_cast<float>(moveX),
-        static_cast<float>(moveY), active == JNI_TRUE);
-}
-
-extern "C" JNIEXPORT void JNICALL
 Java_com_minefade_nativeengine_NativeBridge_nativeResize(JNIEnv*, jclass, jint width, jint height) {
     minefade::GetEngine().Resize(static_cast<int>(width), static_cast<int>(height));
 }
