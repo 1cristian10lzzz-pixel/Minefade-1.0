@@ -233,6 +233,7 @@ void Engine::FallbackAction(int action, bool pressed) {
         // Match the main RmlUi HUD: crouch is a toggle, not a hold-only control.
         if (!pressed) return;
         crouching_ = !crouching_;
+        if (crouching_) { sprintEnabled_ = false; lastForwardTapAt_ = -1.0; }
         player_.SetCrouching(crouching_);
         ui_.SetCrouchEnabled(crouching_);
         return;
@@ -1317,6 +1318,9 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     ready_ = true;
     paused_ = false;
     progressionWorldEntered_ = true;
+    fallbackMovementButtons_.fill(false);
+    sprintEnabled_ = false;
+    lastForwardTapAt_ = -1.0;
     thirdPerson_ = false;
     thirdPersonFront_ = false;
     ui_.SetPerspectiveEnabled(false);
@@ -3309,6 +3313,7 @@ void Engine::HandleUiAction(const std::string& action) {
         }
     } else if (action == "crouch") {
         crouching_ = !crouching_;
+        if (crouching_) { sprintEnabled_ = false; lastForwardTapAt_ = -1.0; }
         player_.SetCrouching(crouching_);
         ui_.SetCrouchEnabled(crouching_);
     } else if (action == "starter-chest-open") {
