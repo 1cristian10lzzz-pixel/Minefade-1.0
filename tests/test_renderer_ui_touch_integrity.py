@@ -74,7 +74,8 @@ def test_fallback_controls_route_multiple_pointers_through_one_parent_dispatcher
     assert "surfaceView.dispatchFallbackAction(state.holdAction, false)" in ACTIVITY
     assert "FALLBACK_TAG_JOYSTICK = -106" in ACTIVITY
     assert "state.joystick = true;" in ACTIVITY
-    assert "dispatchFallbackJoystick(state.lastX, state.lastY, overlay, true)" in ACTIVITY
+    assert "dispatchFallbackJoystick(state.lastX, state.lastY, true)" in ACTIVITY
+    assert "dispatchFallbackJoystick(state.lastX, state.lastY, overlay, true)" not in ACTIVITY
     assert "surfaceView.dispatchFallbackMovement(moveX, moveY, active)" in ACTIVITY
     clear_fallback = ACTIVITY[ACTIVITY.index("private void clearFallbackPointerStates()"):ACTIVITY.index("private ProgressBar fallbackProgressBar")]
     assert "state.joystick" in clear_fallback
