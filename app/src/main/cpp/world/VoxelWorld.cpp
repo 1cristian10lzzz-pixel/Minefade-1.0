@@ -95,7 +95,7 @@ std::array<float, 3> FaceShade(int face) {
 
 void AddFace(std::vector<WorldVertex>& out, const std::array<Vec3, 4>& p,
              const std::array<float, 3>& color, std::uint16_t tile,
-             float repeatU = 1.0f, float repeatV = 1.0f) {
+             float repeatU = 1.0f, float repeatV = 1.0f, float emissive = 0.0f) {
     const Vec3 normal = Normalize(Cross(Subtract(p[1], p[0]), Subtract(p[2], p[0])));
     const std::array<std::array<float,2>,4> uv{{
         {{0.0f,0.0f}},{{repeatU,0.0f}},{{repeatU,repeatV}},{{0.0f,repeatV}}
@@ -106,7 +106,7 @@ void AddFace(std::vector<WorldVertex>& out, const std::array<Vec3, 4>& p,
         const Vec3& v = p[index];
         out.push_back({v.x,v.y,v.z,normal.x,normal.y,normal.z,
                        color[0],color[1],color[2],uv[index][0],uv[index][1],
-                       static_cast<float>(tile)});
+                       static_cast<float>(tile), emissive});
     }
 }
 
@@ -1694,7 +1694,8 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                 (definition->flags & (BlockTransparent | BlockFluid)) == 0u;
             rustDefinitions.push_back(MfRenderBlockInfo{
                 rawId, static_cast<std::uint16_t>(opaqueCube ? 1u : 0u),
-                definition->tileTop, definition->tileSide, definition->tileBottom
+                definition->tileTop, definition->tileSide, definition->tileBottom,
+                definition->lightLevel, 0u
             });
         }
         MfRenderMeshBuffer rustMesh{};
@@ -1714,7 +1715,7 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
         }
         minefade_render_free_mesh(&rustMesh);
 
-        struct FaceCell { std::uint16_t tile{0}; bool visible{false}; };
+        struct FaceCell { std::uint16_t tile{0}; std::uint8_t lightLevel{0}; bool visible{false}; };
         const auto coordinates = [&](int face,int slice,int u,int v) {
             if (face<=1) return std::array<int,3>{{slice,u,v}};
             if (face<=3) return std::array<int,3>{{u,slice,v}};
@@ -1753,6 +1754,7 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                         if (ShouldHideFace(block,neighbor)) continue;
                         FaceCell& cell=mask[static_cast<std::size_t>(u*maskV+v)];
                         cell.tile=TileForFace(*def,face);
+                        cell.lightLevel=def->lightLevel;
                         cell.visible=true;
                     }
                 }
@@ -1762,10 +1764,11 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                         FaceCell& first=mask[static_cast<std::size_t>(u*maskV+v)];
                         if (!first.visible) continue;
                         const std::uint16_t tile=first.tile;
+                        const std::uint8_t lightLevel=first.lightLevel;
                         int width=1;
                         while (u+width<maskU) {
                             const FaceCell& next=mask[static_cast<std::size_t>((u+width)*maskV+v)];
-                            if (!next.visible || next.tile!=tile) break;
+                            if (!next.visible || next.tile!=tile || next.lightLevel!=lightLevel) break;
                             ++width;
                         }
                         int height=1;
@@ -1773,7 +1776,7 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                         while (v+height<maskV && canGrow) {
                             for (int du=0;du<width;++du) {
                                 const FaceCell& next=mask[static_cast<std::size_t>((u+du)*maskV+v+height)];
-                                if (!next.visible || next.tile!=tile) { canGrow=false; break; }
+                                if (!next.visible || next.tile!=tile || next.lightLevel!=lightLevel) { canGrow=false; break; }
                             }
                             if (canGrow) ++height;
                         }
@@ -1811,7 +1814,8 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                                       p1.y+axisV.y*static_cast<float>(height),
                                       p1.z+axisV.z*static_cast<float>(height)};
                         AddFace(result.opaque,{{p0,p1,p2,p3}},FaceShade(face),tile,
-                                static_cast<float>(width),static_cast<float>(height));
+                                static_cast<float>(width),static_cast<float>(height),
+                                static_cast<float>(lightLevel) / 15.0f);
                         for (int du=0;du<width;++du)
                             for (int dv=0;dv<height;++dv)
                                 mask[static_cast<std::size_t>((u+du)*maskV+v+dv)].visible=false;
