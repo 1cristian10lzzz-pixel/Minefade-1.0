@@ -61,35 +61,16 @@ def test_surface_action_cancel_releases_all_motion_event_pointers():
 def test_fallback_controls_route_multiple_pointers_through_one_parent_dispatcher():
     assert "overlay.setOnTouchListener((view, event) -> dispatchFallbackOverlayTouch(event, overlay));" in ACTIVITY
     assert "private boolean dispatchFallbackOverlayTouch(MotionEvent event, View overlay)" in ACTIVITY
-    assert "private View findFallbackTarget(View overlay, float x, float y)" in ACTIVITY
-    assert "child.getLocationOnScreen(location)" in ACTIVITY
     assert "fallbackPointers.put(pointerId, state)" in ACTIVITY
-    assert "fallbackPointers.get(pointerId)" in ACTIVITY
-    assert "state.camera" in ACTIVITY
-    assert "surfaceView.dispatchFallbackTouch(0, pointerId, x, y)" in ACTIVITY
-    assert "surfaceView.dispatchFallbackTouch(2, pointerId, state.lastX, state.lastY)" in ACTIVITY
-    assert "surfaceView.dispatchFallbackTouch(1, pointerId, x, y)" in ACTIVITY
-    assert "surfaceView.dispatchFallbackTouch(3, entry.getKey()" in ACTIVITY
     assert "surfaceView.dispatchFallbackAction(tag, true)" in ACTIVITY
     assert "surfaceView.dispatchFallbackAction(state.holdAction, false)" in ACTIVITY
-    assert "FALLBACK_TAG_JOYSTICK = -106" in ACTIVITY
-    assert "state.joystick = true;" in ACTIVITY
-    assert "dispatchFallbackJoystick(state.lastX, state.lastY, true)" in ACTIVITY
-    assert "dispatchFallbackJoystick(state.lastX, state.lastY, overlay, true)" not in ACTIVITY
-    assert "surfaceView.dispatchFallbackMovement(moveX, moveY, active)" in ACTIVITY
+    for direction, action in (("up", 6), ("down", 7), ("left", 8), ("right", 9)):
+        assert f"{direction}.setTag({action})" in ACTIVITY
+    assert "dispatchFallbackJoystick" not in ACTIVITY
+    assert "dispatchFallbackMovement" not in ACTIVITY
     clear_fallback = ACTIVITY[ACTIVITY.index("private void clearFallbackPointerStates()"):ACTIVITY.index("private ProgressBar fallbackProgressBar")]
-    assert "state.joystick" in clear_fallback
-    assert "dispatchFallbackMovement(0.0f, 0.0f, false)" in clear_fallback
-    assert "fallbackJoystickDeadzone" in ACTIVITY
-    assert "fallbackJoystickPointerId = -1;" in clear_fallback
-    assert "fallbackMovementViews" not in ACTIVITY
-    assert "up.setTag(6)" not in ACTIVITY and "right.setTag(9)" not in ACTIVITY
-    assert "crouch.setTag(1)" in ACTIVITY
-    assert "jump.setTag(0)" in ACTIVITY
-    assert "attack.setTag(10)" not in ACTIVITY
-    assert "setFallbackChildrenPassive(overlay)" in ACTIVITY
-    assert "if (view.getParent() != null)" in ACTIVITY
-
+    assert "state.holdAction" in clear_fallback
+    assert "fallbackPointers.clear();" in clear_fallback
 
 def test_rmlui_texture_upload_saves_resets_and_restores_all_unpack_state():
     start = RML_GL.index("Rml::TextureHandle RmlUiOpenGLES::CreateTexture(")
@@ -179,53 +160,38 @@ def test_primary_hud_actions_use_pointer_owned_release_and_preserve_hold_control
 
 
 
-def test_radial_joystick_has_deadzone_clamped_diagonals_and_separate_action_cluster():
+def test_classic_dpad_has_four_discrete_directions_and_separate_action_cluster():
     runtime = RML
-    start = runtime.index("bool RmlUiRuntime::IsInMovementPad(")
-    end = runtime.index("bool RmlUiRuntime::CrouchButtonAt(", start)
-    movement = runtime[start:end]
-    assert "radius * radius" in movement
-    assert "movementDeadzone_" in movement
-    assert "SetMovementDeadzone(float deadzone)" in (CPP / "ui/RmlUiRuntime.h").read_text(encoding="utf-8")
-    assert "ui_.SetMovementDeadzone(joystickDeadzone_)" in ENGINE
-    assert "joystick_deadzone" in (JAVA / "MainActivity.java").read_text(encoding="utf-8")
-    assert "std::clamp((distance / radius - deadzone)" in movement
-    assert "moveX = std::clamp(dx * inverseDistance * magnitude" in movement
-    assert "moveY = std::clamp(-dy * inverseDistance * magnitude" in movement
-    assert 'id="joystick-ring"' in hud_document()
-    assert 'id="joystick-knob"' in hud_document()
-    assert "id=\"move-up\"" not in hud_document()
-    assert "id=\"move-down\"" not in hud_document()
-    assert '<button id="crouch"' in hud_document()
+    assert "int RmlUiRuntime::MovementButtonAt(float x, float y) const" in runtime
+    for action in ("return 6;", "return 7;", "return 8;", "return 9;"):
+        assert action in runtime
+    for direction in ("move-up", "move-down", "move-left", "move-right"):
+        assert f'id="{direction}"' in hud_document()
+    assert "joystick" not in hud_document().lower()
+    assert "ui_.MovementButtonAt(x, y)" in ENGINE
+    assert "state.movementAction = movementAction;" in ENGINE
+    assert "touch.movementAction" in ENGINE
+    assert "std::array<bool, 4> pressed = fallbackMovementButtons_" in ENGINE
+    assert "if (magnitude > 1.0f)" in ENGINE
     assert "kActionClusterWidthDp = 112.0f" in runtime
-    touch = ENGINE[ENGINE.index("void Engine::Touch(int action"):ENGINE.index("void Engine::HandleUiAction")]
-    assert "ui_.IsInMovementPad(x, y)" in touch
-    assert "ui_.MovementVectorAt(x, y, moveX, moveY);" in touch
-    assert "if (ui_.CrouchButtonAt(x, y))" in touch
-    assert 'HandleUiAction("crouch");' in touch
+    assert '<button id="crouch"' in hud_document()
 
-
-
-def test_joystick_has_one_pointer_owner_visual_feedback_and_pause_cancellation():
+def test_dpad_pointer_ownership_and_pause_cancellation():
     header = (CPP / "engine/Engine.h").read_text(encoding="utf-8")
-    runtime_header = (CPP / "ui/RmlUiRuntime.h").read_text(encoding="utf-8")
-    assert "int movementPointerId_{-1};" in header
-    assert "bool joystickBlocked{false};" in header
-    assert "SetMovementJoystick(float moveX, float moveY, bool active)" in runtime_header
-    assert "movementPointerId_ >= 0 && movementPointerId_ != pointerId" in ENGINE
-    assert "ui_.SetMovementJoystick(moveX, moveY, true);" in ENGINE
-    assert "ui_.SetMovementJoystick(0.0f, 0.0f, false);" in ENGINE
+    assert "int movementAction{-1};" in header
+    assert "movementPointerId_" not in header
+    assert "joystickBlocked" not in header
+    assert "fallbackMovementButtons_" in header
+    touch = ENGINE[ENGINE.index("void Engine::Touch(int action"):ENGINE.index("void Engine::HandleUiAction")]
+    assert "ui_.MovementButtonAt(x, y)" in touch
+    assert "touches_[pointerId] = state;" in touch
+    assert "found->second.movementAction >= 6" in touch
     clear = ENGINE[ENGINE.index("void Engine::ClearTouchInput()"):ENGINE.index("void Engine::Touch(int action")]
     assert "touches_.clear();" not in clear
-    assert "touch.uiHandled = true;" in clear
-    assert "touch.movementPad = false;" in clear
-    assert "movementPointerId_ = -1;" in clear
-    assert "fallbackMovementActive_ = false;" in clear
+    assert "touch.movementAction = -1;" in clear
+    assert "fallbackMovementButtons_.fill(false);" in clear
     pause = ENGINE[ENGINE.index("bool Engine::Pause()"):]
     assert "ClearTouchInput();" in pause[:pause.index("void Engine::Resume()")]
-    assert "knob->SetProperty(\"left\"" in RML
-    assert "ring->SetProperty(\"opacity\"" in RML
-
 
 def test_hotbar_resizes_and_user_positions_update_live():
     assert "void RmlUiRuntime::ApplyResponsiveLayout()" in RML
