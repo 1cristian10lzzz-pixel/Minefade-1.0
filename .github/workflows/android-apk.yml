@@ -210,6 +210,13 @@ jobs:
             cp "$APK" dist/Minefade-1.1.5-validation.apk
             sha256sum dist/Minefade-1.1.5-validation.apk > dist/SHA256SUMS.txt
           fi
+          # Always provide one downloadable ZIP containing the exact APK built above.
+          if [[ "$BUILD_KIND" == "release" ]]; then
+            APK_FOR_ZIP="dist/Minefade-1.1.5-release.apk"
+          else
+            APK_FOR_ZIP="dist/Minefade-1.1.5-validation.apk"
+          fi
+          zip -j -9 dist/Minefade-1.1.5-APK.zip "$APK_FOR_ZIP" dist/SHA256SUMS.txt dist/signature-verification.txt dist/apk-badging.txt
 
       - name: Upload signed APK build candidate before emulator validation
         if: success() && startsWith(github.ref, 'refs/heads/release/')
@@ -285,6 +292,15 @@ jobs:
         with:
           name: Minefade-1.1.5-SIGNED-RELEASE
           path: dist/Minefade-1.1.5-release.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload APK inside ZIP package
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Minefade-1.1.5-APK-ZIP
+          path: dist/Minefade-1.1.5-APK.zip
           if-no-files-found: error
           retention-days: 90
 
