@@ -58,6 +58,7 @@ public final class MainActivity extends Activity {
     private View fallbackPad;
     private View fallbackJoystickKnob;
     private int fallbackJoystickPointerId = -1;
+    private float fallbackJoystickDeadzone = 0.12f;
     private View fallbackQuickbarContainer;
     private View fallbackTopbar;
     private View fallbackMinimapContainer;
@@ -892,8 +893,10 @@ public final class MainActivity extends Activity {
      */
     private void showFallbackTouchControls() {
         if (gameContainer == null || surfaceView == null || fallbackOverlay != null) return;
-        boolean leftHanded = getSharedPreferences("minefade_ui", MODE_PRIVATE)
-                .getBoolean("left_handed_controls", false);
+        android.content.SharedPreferences controlPreferences = getSharedPreferences("minefade_ui", MODE_PRIVATE);
+        boolean leftHanded = controlPreferences.getBoolean("left_handed_controls", false);
+        fallbackJoystickDeadzone = Math.max(0.05f, Math.min(0.30f,
+                controlPreferences.getInt("joystick_deadzone", 12) / 100.0f));
         fallbackPointers.clear();
         FrameLayout overlay = new FrameLayout(this);
         overlay.setClipChildren(false);
@@ -1459,7 +1462,7 @@ public final class MainActivity extends Activity {
         final float dy = y - centerY;
         final float radius = dp(52);
         final float distance = (float) Math.sqrt(dx * dx + dy * dy);
-        final float deadZone = 0.16f;
+        final float deadZone = fallbackJoystickDeadzone;
         float moveX = 0.0f;
         float moveY = 0.0f;
         float visualX = dx;
