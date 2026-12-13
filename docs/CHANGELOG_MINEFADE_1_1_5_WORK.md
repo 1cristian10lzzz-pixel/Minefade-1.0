@@ -11,6 +11,7 @@
 
 ### Fase 2 — MFMod y contenido
 - Se mantiene el runtime MFMod existente: verificación de paquetes, resolución Rust de dependencias SemVer, conflictos y orden de carga, registro de contenido y eventos declarativos.
+- El diagnóstico del administrador ahora muestra rango compatible de Minefade, dependencias, conflictos declarados y capacidades por paquete, además del estado activo/inactivo y errores de dependencias.
 - Se confirma que el sistema de bloques admite niveles de luz declarados por mods; esos niveles se transportan ahora al renderer.
 
 ### Fase 3 — iluminación emisiva
