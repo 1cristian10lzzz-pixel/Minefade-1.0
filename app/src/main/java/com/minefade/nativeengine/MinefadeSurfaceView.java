@@ -690,8 +690,8 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                     float legacyDeadzone = 0.12f;
                     boolean invertLookY = preferences.getBoolean("invert_look_y", false);
                     boolean leftHanded = preferences.getBoolean("left_handed_controls", false);
-                    // Compatibility value for older native builds; one analog joystick is the only movement scheme.
-                    final int unifiedJoystickControlMode = 0;
+                    // Compatibility value for older native builds; classic D-pad is the only movement scheme.
+                    final int classicDpadControlMode = 0;
                     notifyProgress("Opciones del mundo y controles preparados", 2, 3);
                     int minimapShape = Math.max(0, Math.min(1, preferences.getInt("minimap_shape", 0)));
                     NativeBridge.nativeSetMinimapShape(minimapShape);
@@ -708,8 +708,8 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                             preferences.getBoolean("lava_animations", true),
                             preferences.getBoolean("leaf_wind", true),
                             preferences.getInt("leaf_wind_strength", 4) / 100.0f);
-                    NativeBridge.nativeSetInputOptions(sensitivityX, sensitivityY, joystickDeadzone,
-                            invertLookY, leftHanded, unifiedJoystickControlMode,
+                    NativeBridge.nativeSetInputOptions(sensitivityX, sensitivityY, legacyDeadzone,
+                            invertLookY, leftHanded, classicDpadControlMode,
                             preferences.getBoolean("auto_jump", true));
                     NativeBridge.nativeSetHudOptions(showHudStats);
                     int animationQuality = Math.max(0, Math.min(2, preferences.getInt("animation_quality", 2)));
