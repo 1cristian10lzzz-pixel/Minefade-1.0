@@ -14,6 +14,7 @@ def test_one_persistent_six_group_layout_is_shared_by_both_hud_renderers():
     rml = (CPP / "ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
     for group in ("movement", "jump", "quickbar", "topbar", "minimap", "vitals"):
         assert group in layout.lower()
+    for group in ("joystick", "action cluster", "quickbar", "topbar", "minimap", "vitals"):
         assert group in editor.lower()
     assert "HudControlLayout.load" in activity
     assert "HudControlLayout.save" in activity
@@ -54,8 +55,9 @@ def test_legacy_control_mode_is_not_a_second_selectable_movement_system():
     engine = (CPP / "engine/Engine.cpp").read_text(encoding="utf-8")
     assert "controlMode = 0" not in activity
     assert "(void)mode;" not in runtime
-    assert "action >= 6 && action <= 9" in engine
-    assert "fallbackMovementButtons_" in engine
+    assert "action >= 6 && action <= 9" not in engine
+    assert "fallbackMovementButtons_" not in engine
+    assert "movementPointerId_{-1}" in (CPP / "engine/Engine.h").read_text(encoding="utf-8")
 
 
 def test_custom_layout_values_are_bounded_before_they_reach_the_renderers():
