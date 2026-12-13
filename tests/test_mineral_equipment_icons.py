@@ -52,3 +52,11 @@ def test_new_material_palettes_are_present_in_first_person_assets():
     for material in ARMOR_MATERIALS:
         keys = [f"minefade_{material}_{part}" for part in ARMOR_PARTS]
         assert all(key in GENERATOR.SYNTHETIC_ITEMS for key in keys)
+
+def test_stone_family_has_distinct_material_palettes():
+    keys = (
+        "granite", "diorite", "andesite", "tuff", "basalt",
+        "calcite", "blackstone", "cobblestone",
+    )
+    colors = [GENERATOR.palette(key, 1) for key in keys]
+    assert len(set(colors)) == len(keys)
