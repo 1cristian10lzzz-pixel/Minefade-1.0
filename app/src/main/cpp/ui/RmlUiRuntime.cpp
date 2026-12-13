@@ -428,8 +428,6 @@ button:active { background: #a77b48; }
 }
 #vitals { background: transparent; border: 0dp transparent; box-shadow: none; }
 #quickbar { background: transparent; border: 0dp transparent; box-shadow: none; }
-#joystick-ring { background: #795a3944; border-color: #d6b27e; }
-#joystick-knob { background: #795a39dd; border-color: #f0d39a; }
 #jump { background: #a8783d; border-color: #f2d59a; color: #fff8e9; }
 #attack { background: #a45e48; border-color: #e6b59a; color: #fff4e8; }
 #crouch { background: #795a39; border-color: #d6b27e; color: #fff4e3; }
@@ -868,8 +866,7 @@ button:active { background: #a77b48; }
 
 /* Larger touch targets with simple font-safe labels for Android system fonts. */
 #movement-pad { width: 132dp; height: 132dp; }
-#joystick-ring { left: 8dp; top: 8dp; width: 116dp; height: 116dp; border-radius: 58dp; }
-#joystick-knob { left: 44dp; top: 44dp; width: 44dp; height: 44dp; border-radius: 22dp; }
+#movement-pad .pad-arrow { width: 42dp; height: 42dp; border-radius: 9dp; font-size: 19dp; }
 #crouch { width: 48dp; height: 48dp; font-size: 12dp; font-weight: bold;
   color: #fff8ea; background: #5b4833; border: 2dp #ddbd8b; }
 #jump {
