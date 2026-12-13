@@ -1760,7 +1760,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
                         "ui_sounds_enabled", true));
                 break;
             case "controls":
-                settingsHeading(content, "CONTROLES TÁCTILES", "Ajusta la cámara, el joystick y la disposición de movimiento.");
+                settingsHeading(content, "CONTROLES TÁCTILES", "Ajusta la cámara, la cruceta y la disposición de movimiento.");
                 int legacyTouch = preferences.getInt("touch_sensitivity", 100);
                 settingsCards.add(settingSlider("Sensibilidad horizontal", "Velocidad de giro de izquierda a derecha.",
                         "touch_sensitivity_x", 35, 150, legacyTouch, "%"));
@@ -1770,7 +1770,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
                         "auto_jump", true));
                 settingsCards.add(settingSwitch("Invertir eje vertical", "Invierte el movimiento arriba y abajo.",
                         "invert_look_y", false));
-                settingsCards.add(settingSwitch("Controles para mano izquierda", "Mueve el joystick al lado derecho y refleja el salto.",
+                settingsCards.add(settingSwitch("Controles para mano izquierda", "Mueve la cruceta al lado derecho y refleja el salto.",
                         "left_handed_controls", false));
                 settingsCards.add(settingSwitch("Respuesta háptica", "Vibración breve al tocar elementos del menú.",
                         "menu_haptics", true));
