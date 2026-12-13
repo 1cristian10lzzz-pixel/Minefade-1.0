@@ -15,7 +15,8 @@ def test_one_persistent_six_group_layout_is_shared_by_both_hud_renderers():
     for group in ("movement", "jump", "quickbar", "topbar", "minimap", "vitals"):
         assert group in layout.lower()
     for group in ("cruceta", "acciones", "barra rápida", "minimapa", "vida"):
-        assert group in editor.lower()
+        assert group in layout.lower()
+    assert "HudControlLayout.groupName(group)" in editor
     assert "HudControlLayout.load" in activity
     assert "HudControlLayout.save" in activity
     assert "setHudControlLayout" in surface
