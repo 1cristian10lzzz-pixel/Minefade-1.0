@@ -80,6 +80,7 @@ def test_fallback_controls_route_multiple_pointers_through_one_parent_dispatcher
     clear_fallback = ACTIVITY[ACTIVITY.index("private void clearFallbackPointerStates()"):ACTIVITY.index("private ProgressBar fallbackProgressBar")]
     assert "state.joystick" in clear_fallback
     assert "dispatchFallbackMovement(0.0f, 0.0f, false)" in clear_fallback
+    assert "fallbackJoystickDeadzone" in ACTIVITY
     assert "fallbackJoystickPointerId = -1;" in clear_fallback
     assert "fallbackMovementViews" not in ACTIVITY
     assert "up.setTag(6)" not in ACTIVITY and "right.setTag(9)" not in ACTIVITY
@@ -184,7 +185,10 @@ def test_radial_joystick_has_deadzone_clamped_diagonals_and_separate_action_clus
     end = runtime.index("bool RmlUiRuntime::CrouchButtonAt(", start)
     movement = runtime[start:end]
     assert "radius * radius" in movement
-    assert "kDeadZone = 0.16f" in movement
+    assert "movementDeadzone_" in movement
+    assert "SetMovementDeadzone(float deadzone)" in (CPP / "ui/RmlUiRuntime.h").read_text(encoding="utf-8")
+    assert "ui_.SetMovementDeadzone(joystickDeadzone_)" in ENGINE
+    assert "joystick_deadzone" in (JAVA / "MainActivity.java").read_text(encoding="utf-8")
     assert "std::clamp((distance / radius - kDeadZone)" in movement
     assert "moveX = std::clamp(dx * inverseDistance * magnitude" in movement
     assert "moveY = std::clamp(-dy * inverseDistance * magnitude" in movement
