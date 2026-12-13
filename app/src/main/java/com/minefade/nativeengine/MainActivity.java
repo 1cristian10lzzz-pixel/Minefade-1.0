@@ -1010,13 +1010,6 @@ public final class MainActivity extends Activity {
         FrameLayout.LayoutParams padParams = new FrameLayout.LayoutParams(dp(132), dp(132),
                 Gravity.TOP | Gravity.LEFT);
         overlay.addView(pad, padParams);
-        final int[][] directions = {
-                {6, 45, 2, 42, 42, Gravity.TOP | Gravity.LEFT, "▲", "Avanzar"},
-                {7, 45, 88, 42, 42, Gravity.TOP | Gravity.LEFT, "▼", "Retroceder"},
-                {8, 2, 45, 42, 42, Gravity.TOP | Gravity.LEFT, "◀", "Mover a la izquierda"},
-                {9, 88, 45, 42, 42, Gravity.TOP | Gravity.LEFT, "▶", "Mover a la derecha"}
-        };
-        for (int[] unused : new int[0][0]) { /* no-op: keeps the HUD block Java-8 compatible */ }
         TextView up = statusButton("▲", true);
         up.setTag(6); up.setContentDescription("Avanzar"); up.setClickable(false);
         FrameLayout.LayoutParams upParams = new FrameLayout.LayoutParams(dp(42), dp(42),
