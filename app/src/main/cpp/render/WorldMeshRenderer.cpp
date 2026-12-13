@@ -112,6 +112,9 @@ bool WorldMeshRenderer::UploadPass(GLuint& vao, GLuint& vbo,
     glEnableVertexAttribArray(4);
     glVertexAttribPointer(4, 1, GL_FLOAT, GL_FALSE, sizeof(WorldVertex),
                           reinterpret_cast<const void*>(offsetof(WorldVertex, atlasTile)));
+    glEnableVertexAttribArray(5);
+    glVertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, sizeof(WorldVertex),
+                          reinterpret_cast<const void*>(offsetof(WorldVertex, emissive)));
 
     // RmlUi and the world renderer share one GLES context. Do not leak our VAO
     // or array-buffer binding into the next renderer pass.
