@@ -233,10 +233,11 @@ def pause_button_screen_point():
         raise RuntimeError("Android did not report display density.")
     density = int(match.group(1)) / 160.0
 
-    # UIAutomator bounds and adb shell input tap use the same Android
-    # logical display coordinate space. screencap may expose a larger physical
-    # framebuffer (1920x1080 vs a 1794x1080 app window); do not scale the tap
-    # into framebuffer coordinates or it will miss the in-window control.
+    # UIAutomator reports app-window coordinates, while adb shell input tap
+    # targets the physical display. On the CI Pixel 2 image, screencap is
+    # 1920x1080 but the app window is 1794x1080; failing to convert the
+    # coordinates shifts right-edge controls (including pause) out of reach.
+    # Convert the calculated logical point to the screenshot's physical space.
     accessibility_hierarchy = hierarchy()
     window_node = accessibility_hierarchy.find("node")
     if window_node is None:
@@ -279,10 +280,16 @@ def pause_button_screen_point():
     topbar_top_dp = layout[7] * max(0.0, surface_height_dp - 36.0)
     # MainActivity builds the pause view as the final 34x32dp child
     # of the 250x36dp topbar. Tap its center, in Android logical coordinates.
-    x = left + round((topbar_left_dp + 250.0 - 17.0) * density)
-    y = top + round((topbar_top_dp + 16.0) * density)
-    if not (left <= x < right and top <= y < bottom):
+    logical_x = left + round((topbar_left_dp + 250.0 - 17.0) * density)
+    logical_y = top + round((topbar_top_dp + 16.0) * density)
+    if not (left <= logical_x < right and top <= logical_y < bottom):
         raise RuntimeError("Calculated pause-button coordinate is outside the app window.")
+    x_scale = screenshot_width / view_width
+    y_scale = screenshot_height / view_height
+    x = round(logical_x * x_scale)
+    y = round(logical_y * y_scale)
+    if not (0 <= x < screenshot_width and 0 <= y < screenshot_height):
+        raise RuntimeError("Converted pause-button coordinate is outside the physical display.")
     return x, y
 
 
