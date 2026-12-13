@@ -142,7 +142,8 @@ void AppendBox(std::vector<WorldVertex>& out, float x0, float y0, float z0,
             shade = lava ? std::array<float,3>{-2.0f, 0.0f, 0.0f}
                          : std::array<float,3>{-1.0f, 0.0f, 0.0f};
         }
-        AddFace(out,points,shade,TileForFace(def,face));
+        AddFace(out,points,shade,TileForFace(def,face),1.0f,1.0f,
+                static_cast<float>(def.lightLevel) / 15.0f);
     }
 }
 
@@ -1706,6 +1707,8 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
             (rustMesh.length == 0u || rustMesh.vertices != nullptr)) {
             static_assert(sizeof(WorldVertex) == sizeof(MfRenderVertex),
                           "Rust/C++ mesh vertex ABI must stay identical");
+            static_assert(sizeof(MfRenderBlockInfo) == 12u,
+                          "Rust/C++ block light ABI must stay identical");
             result.opaque.resize(rustMesh.length);
             if (rustMesh.length != 0u) {
                 std::memcpy(result.opaque.data(), rustMesh.vertices,
