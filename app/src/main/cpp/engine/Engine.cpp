@@ -1296,6 +1296,7 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     ui_.SetModResourceRoots(ModContentRegistry::Instance().PackageRoots());
     ui_.SetStatusVisible(showHudStats_);
     ui_.SetLeftHanded(leftHandedControls_);
+    ui_.SetMovementDeadzone(joystickDeadzone_);
     ui_.SetControlMode(controlMode_);
     if (!ui_.Initialise(width_, height_, displayDensity,
                         [this](const std::string& action) { HandleUiAction(action); })) {
@@ -6193,7 +6194,9 @@ void Engine::SetInputOptions(float sensitivityX, float sensitivityY, float joyst
     lookSensitivityY_ = pendingLookSensitivityY_;
     invertLookY_ = pendingInvertLookY_;
     leftHandedControls_ = pendingLeftHandedControls_;
-    // Keep the legacy argument for old preferences; the visible scheme is now one D-pad.
+    joystickDeadzone_ = pendingJoystickDeadzone_;
+    ui_.SetMovementDeadzone(joystickDeadzone_);
+    // Keep the legacy argument for old preferences; movement is now one analog joystick.
     controlMode_ = 0;
     pendingAutoJump_ = autoJump;
     autoJump_ = autoJump;
