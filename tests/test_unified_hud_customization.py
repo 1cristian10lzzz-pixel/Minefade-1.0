@@ -21,6 +21,10 @@ def test_one_persistent_six_group_layout_is_shared_by_both_hud_renderers():
     assert "setHudControlLayout" in surface
     assert "SetHudControlLayout" in native
     assert "SetHudControlLayout" in rml
+    settings = (JAVA / "MinefadeHomeScreen.java").read_text(encoding="utf-8")
+    surface_view = (JAVA / "MinefadeSurfaceView.java").read_text(encoding="utf-8")
+    assert '"joystick_deadzone", 5, 30' in settings
+    assert 'getInt("joystick_deadzone", 12) / 100.0f' in surface_view
 
 
 def test_in_game_editor_has_save_cancel_reset_and_dragging():
