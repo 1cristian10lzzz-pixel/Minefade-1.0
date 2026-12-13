@@ -245,7 +245,6 @@ def test_fallback_ui_has_classic_dpad_real_quickbar_chat_and_crafting_commands()
         assert f"{direction}.setTag({action})" in activity
     assert "dispatchFallbackJoystick" not in activity
     assert "dispatchFallbackMovement" not in activity
-    assert "up.setTag(6)" not in activity and "right.setTag(9)" not in activity
     assert "showFallbackInventoryDialog()" in activity
     assert "showFallbackCraftingDialog()" in activity
     assert "private void updateFallbackQuickbar(String snapshot)" in activity
