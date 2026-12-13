@@ -172,10 +172,12 @@ button:active { background: #47789b; }
 .inventory-row { display: flex; align-items: center; gap: 7dp; color: #e0e8ed; font-size: 12dp; padding: 5dp 2dp; border-bottom: 1dp #43576a; }
 .inventory-icon { width: 19dp; height: 19dp; }
 #inventory, #pause, #perspective, #chat { width: 38dp; min-width: 38dp; height: 38dp; padding: 0dp; text-align: center; background: #142638cc; border: 1dp #d8e6ee77; border-radius: 11dp; }
-#movement-pad { position: absolute; z-index: 6; left: 14dp; bottom: 54dp; width: 132dp; height: 132dp; border-radius: 50%; background: transparent; border: none; pointer-events: none; }
-#joystick-ring { position: absolute; left: 8dp; top: 8dp; width: 116dp; height: 116dp; border-radius: 58dp; background: #1b385044; border: 2dp #d7e8ef88; }
-#joystick-ring:active { background: #795a3955; border-color: #f0d39a; }
-#joystick-knob { position: absolute; left: 44dp; top: 44dp; width: 44dp; height: 44dp; border-radius: 22dp; background: #795a39dd; border: 2dp #f0d39a; box-shadow: 0dp 2dp 6dp #07132199; }
+#movement-pad { position: absolute; z-index: 6; left: 14dp; bottom: 54dp; width: 132dp; height: 132dp; border-radius: 12dp; background: transparent; border: none; pointer-events: none; }
+.pad-arrow { position: absolute; width: 42dp; height: 42dp; display: flex; align-items: center; justify-content: center; text-align: center; color: #f5fbff; font-size: 21dp; font-weight: bold; text-shadow: 0dp 1dp 2dp #071321; border: 1dp #d7e8ef88; border-radius: 10dp; background: #1b3850dd; pointer-events: none; }
+#move-up { left: 45dp; top: 2dp; }
+#move-down { left: 45dp; bottom: 2dp; }
+#move-left { left: 2dp; top: 45dp; }
+#move-right { right: 2dp; top: 45dp; }
 #jump { position: absolute; z-index: 7; right: 22dp; bottom: 60dp; width: 52dp; height: 52dp; padding: 2dp; text-align: center; border-radius: 26dp; background: #2f6479f2; border: 2dp #d9e9a4ee; color: #ffffff; font-size: 20dp; }
 #crouch { position: absolute; z-index: 7; right: 82dp; bottom: 62dp; width: 48dp; height: 48dp; padding: 0dp; text-align: center; border-radius: 24dp; background: #20394cf0; border: 2dp #c3d8e8aa; color: #f5fbff; font-size: 14dp; }
 #attack { position: absolute; z-index: 7; right: 24dp; bottom: 126dp; width: 50dp; height: 50dp; padding: 1dp; text-align: center; border-radius: 25dp; background: #7d3d36ee; border: 2dp #f0c1a1cc; color: #fff7f0; font-size: 17dp; }
@@ -1510,65 +1512,25 @@ void RmlUiRuntime::Resize(int width, int height) {
     }
 }
 
-bool RmlUiRuntime::IsInMovementPad(float x, float y) const {
-    if (density_ <= 0.0f) return false;
+int RmlUiRuntime::MovementButtonAt(float x, float y) const {
+    if (density_ <= 0.0f) return -1;
     const float widthDp = static_cast<float>(width_) / density_;
     const float heightDp = static_cast<float>(height_) / density_;
+    constexpr float kPadWidthDp = 132.0f;
     const float left = std::clamp(hudControlLayout_[0], 0.0f, 1.0f) *
-        std::max(0.0f, widthDp - 132.0f) * density_;
+        std::max(0.0f, widthDp - kPadWidthDp) * density_;
     const float top = std::clamp(hudControlLayout_[1], 0.0f, 1.0f) *
-        std::max(0.0f, heightDp - 132.0f) * density_;
-    const float centerX = left + 66.0f * density_;
-    const float centerY = top + 66.0f * density_;
-    const float radius = 66.0f * density_;
-    const float dx = x - centerX;
-    const float dy = y - centerY;
-    return dx * dx + dy * dy <= radius * radius;
-}
-
-bool RmlUiRuntime::MovementVectorAt(float x, float y, float& moveX, float& moveY) const {
-    moveX = 0.0f;
-    moveY = 0.0f;
-    if (density_ <= 0.0f) return false;
-    const float widthDp = static_cast<float>(width_) / density_;
-    const float heightDp = static_cast<float>(height_) / density_;
-    const float left = std::clamp(hudControlLayout_[0], 0.0f, 1.0f) *
-        std::max(0.0f, widthDp - 132.0f) * density_;
-    const float top = std::clamp(hudControlLayout_[1], 0.0f, 1.0f) *
-        std::max(0.0f, heightDp - 132.0f) * density_;
-    constexpr float kRadiusDp = 52.0f;
-    const float deadzone = std::clamp(movementDeadzone_, 0.05f, 0.30f);
-    const float radius = kRadiusDp * density_;
-    const float dx = x - (left + 66.0f * density_);
-    const float dy = y - (top + 66.0f * density_);
-    const float distance = std::sqrt(dx * dx + dy * dy);
-    if (distance <= radius * deadzone) return true;
-    const float magnitude = std::clamp((distance / radius - deadzone) /
-        (1.0f - deadzone), 0.0f, 1.0f);
-    const float inverseDistance = 1.0f / std::max(distance, 0.0001f);
-    moveX = std::clamp(dx * inverseDistance * magnitude, -1.0f, 1.0f);
-    moveY = std::clamp(-dy * inverseDistance * magnitude, -1.0f, 1.0f);
-    return true;
-}
-
-void RmlUiRuntime::SetMovementDeadzone(float deadzone) {
-    movementDeadzone_ = std::clamp(std::isfinite(deadzone) ? deadzone : 0.12f, 0.05f, 0.30f);
-}
-
-void RmlUiRuntime::SetMovementJoystick(float moveX, float moveY, bool active) {
-    if (document_ == nullptr) return;
-    if (!std::isfinite(moveX)) moveX = 0.0f;
-    if (!std::isfinite(moveY)) moveY = 0.0f;
-    moveX = std::clamp(moveX, -1.0f, 1.0f);
-    moveY = std::clamp(moveY, -1.0f, 1.0f);
-    constexpr float kCenterOffsetDp = 44.0f;
-    constexpr float kTravelDp = 30.0f;
-    if (Rml::Element* knob = document_->GetElementById("joystick-knob")) {
-        knob->SetProperty("left", std::to_string(kCenterOffsetDp + moveX * kTravelDp) + "dp");
-        knob->SetProperty("top", std::to_string(kCenterOffsetDp - moveY * kTravelDp) + "dp");
-    }
-    if (Rml::Element* ring = document_->GetElementById("joystick-ring"))
-        ring->SetProperty("opacity", active ? "0.96" : "0.52");
+        std::max(0.0f, heightDp - kPadWidthDp) * density_;
+    const float localX = (x - left) / density_;
+    const float localY = (y - top) / density_;
+    const auto inside = [](float px, float py, float l, float t) {
+        return px >= l && px <= l + 42.0f && py >= t && py <= t + 42.0f;
+    };
+    if (inside(localX, localY, 45.0f, 2.0f)) return 6;
+    if (inside(localX, localY, 45.0f, 88.0f)) return 7;
+    if (inside(localX, localY, 2.0f, 45.0f)) return 8;
+    if (inside(localX, localY, 88.0f, 45.0f)) return 9;
+    return -1;
 }
 
 bool RmlUiRuntime::CrouchButtonAt(float x, float y) const {
