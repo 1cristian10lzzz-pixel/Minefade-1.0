@@ -30,7 +30,6 @@ public:
     std::string LastInitError() const;
     bool IsUiReady() const;
     void FallbackAction(int action, bool pressed);
-    void FallbackMovement(float moveX, float moveY, bool active);
     void SetLastInitError(std::string message);
     void Shutdown(bool saveWorld = true);
     void Resize(int width, int height);
@@ -91,10 +90,7 @@ private:
         double startedAt{0.0};
         bool uiHandled{false};
         bool joystick{false};
-        bool movementPad{false};
-        bool joystickBlocked{false};
-        float movementX{0.0f};
-        float movementY{0.0f};
+        int movementAction{-1};
         bool moved{false};
         bool mining{false};
     };
@@ -268,10 +264,10 @@ private:
     float rainClock_{0.0f};
     bool thirdPerson_{false};
     bool thirdPersonFront_{false};
-    float fallbackMovementX_{0.0f};
-    float fallbackMovementY_{0.0f};
-    bool fallbackMovementActive_{false};
+    std::array<bool, 4> fallbackMovementButtons_{{false, false, false, false}};
     bool crouching_{false};
+    bool sprintEnabled_{false};
+    double lastForwardTapAt_{-1.0};
     bool eatHeld_{false};
     bool eatHoldConsumed_{false};
     bool ignoreEatClick_{false};
@@ -370,7 +366,6 @@ private:
     std::vector<float> remotePlayers_;
     std::vector<int> pendingBlockEdits_;
     std::unordered_map<int, TouchState> touches_;
-    int movementPointerId_{-1};
     int miningPointerId_{-1};
     Vec3 miningBlock_{};
     BlockId miningBlockType_{BlockId::Air};
