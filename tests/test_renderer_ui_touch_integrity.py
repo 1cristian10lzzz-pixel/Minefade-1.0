@@ -189,7 +189,7 @@ def test_radial_joystick_has_deadzone_clamped_diagonals_and_separate_action_clus
     assert "SetMovementDeadzone(float deadzone)" in (CPP / "ui/RmlUiRuntime.h").read_text(encoding="utf-8")
     assert "ui_.SetMovementDeadzone(joystickDeadzone_)" in ENGINE
     assert "joystick_deadzone" in (JAVA / "MainActivity.java").read_text(encoding="utf-8")
-    assert "std::clamp((distance / radius - kDeadZone)" in movement
+    assert "std::clamp((distance / radius - deadzone)" in movement
     assert "moveX = std::clamp(dx * inverseDistance * magnitude" in movement
     assert "moveY = std::clamp(-dy * inverseDistance * magnitude" in movement
     assert 'id="joystick-ring"' in hud_document()
