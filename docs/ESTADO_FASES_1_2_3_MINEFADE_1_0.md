@@ -200,6 +200,7 @@ La rama conserva e integra el runtime MFMod existente: validación Rust, integri
 
 - [x] Mantener el resolver Rust y el registro nativo existentes; no crear un gestor duplicado.
 - [x] Mantener el soporte de niveles de luz declarados por bloques MFMod.
+- [x] Ampliar el diagnóstico de la biblioteca para mostrar rango compatible de Minefade, dependencias, conflictos declarados y capacidades por paquete.
 - [ ] Validar dos o más paquetes reales compatibles juntos en Android y en mundos separados.
 - [ ] Completar mejoras de biblioteca visual, diagnóstico accionable, recursos de audio/partículas/materiales y comportamiento pendiente de criaturas.
 - [ ] Ejecutar pruebas de regresión y smoke de guardado/carga con contenido modificado.
