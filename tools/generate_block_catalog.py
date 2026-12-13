@@ -677,6 +677,15 @@ def palette(key: str, face: int) -> tuple[int,int,int]:
         if color in k and any(x in k for x in ['wool','stained','glazed','carpet','banner','concrete','shulker']):
             return rgb
     if 'deepslate' in k: return (65,69,77) if face != FACE_TOP else (76,79,88)
+    # Separate the common stone family by mineral composition, not one gray fallback.
+    if 'granite' in k: return (145,91,78) if face != FACE_TOP else (166,111,94)
+    if 'diorite' in k: return (191,190,177) if face != FACE_TOP else (215,213,199)
+    if 'andesite' in k: return (112,119,124) if face != FACE_TOP else (132,139,143)
+    if 'tuff' in k: return (105,112,91) if face != FACE_TOP else (127,132,106)
+    if 'basalt' in k: return (61,67,74) if face != FACE_TOP else (78,84,90)
+    if 'calcite' in k: return (211,207,190) if face != FACE_TOP else (232,227,210)
+    if 'blackstone' in k: return (45,44,53) if face != FACE_TOP else (62,60,69)
+    if 'cobblestone' in k or 'cobble' in k: return (103,108,113) if face != FACE_TOP else (125,130,134)
     if 'pink_petals' in k: return (214,121,157)
     if 'cherry_sapling' in k: return (86,143,63)
     if 'cherry_leaves' in k: return (197,117,143)
@@ -1008,7 +1017,45 @@ def make_tile(key: str, face: int, block_idx: int) -> bytes:
                 n += int(brushed * 8)
                 if y in (1, 2, 13, 14): n += 13
                 if x in (0, 15): n -= 9
-            elif 'stone' in k or 'cobble' in k or 'rock' in k or 'andesite' in k or 'granite' in k or 'diorite' in k:
+            elif 'granite' in k:
+                grain = math.sin(x * 0.83 + y * 0.31 + block_idx) * math.cos(y * 0.57)
+                n += int(grain * 15)
+                if (x * 7 + y * 11 + block_idx) % 13 < 3: n -= 18
+                elif (x * 3 + y * 5 + block_idx) % 17 == 0: n += 24
+            elif 'diorite' in k:
+                speckle = (x * 13 + y * 17 + block_idx * 5) % 23
+                n += 28 if speckle < 3 else (-25 if speckle in (8, 9) else 0)
+                if (x + 2 * y + block_idx) % 19 == 0: n += 15
+            elif 'andesite' in k:
+                strata = math.sin((y * 0.78 + x * 0.16 + block_idx) * 1.4)
+                n += int(strata * 11)
+                if y % 5 == 0: n -= 13
+                if (x * 11 + y * 3 + block_idx) % 29 == 0: n += 20
+            elif 'tuff' in k:
+                pores = (x * 11 + y * 7 + block_idx * 3) % 27
+                n += 19 if pores < 4 else (-17 if pores > 23 else 0)
+                if (x // 3 + y // 4 + block_idx) % 5 == 0: n -= 8
+            elif 'basalt' in k:
+                ridge = math.sin((x * 0.42 + block_idx * 0.13) * 2.1)
+                n += int(ridge * 14)
+                if x % 5 in (0, 1): n -= 14
+                if (x * 7 + y * 13 + block_idx) % 31 == 0: n += 21
+            elif 'calcite' in k:
+                chalk = math.sin((y * 0.55 + x * 0.12 + block_idx) * 1.7)
+                n += int(chalk * 8)
+                if y % 6 in (0, 1): n += 12
+                if (x * 3 + y * 5 + block_idx) % 23 == 0: n -= 13
+            elif 'cobblestone' in k or 'cobble' in k:
+                cell_x, cell_y = x // 4, y // 4
+                seam = (x % 4 == 0) or (y % 4 == 0)
+                facet = (cell_x * 7 + cell_y * 11 + block_idx) % 9
+                n += 18 if facet in (0, 1, 5) else (-12 if facet == 7 else 0)
+                if seam: n -= 25
+            elif 'stonebrick' in k:
+                row = y // 4
+                if y % 4 == 0 or (x + (4 if row % 2 else 0)) % 8 == 0: n -= 30
+                elif (x * 5 + y * 3 + block_idx) % 17 == 0: n += 13
+            elif 'stone' in k or 'rock' in k:
                 cell_x, cell_y = x // 4, y // 4
                 facet = (cell_x * 7 + cell_y * 11 + block_idx) % 9
                 if facet in (0, 1): n -= 21
