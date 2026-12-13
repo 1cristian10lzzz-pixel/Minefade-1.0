@@ -54,6 +54,7 @@ layout(location=1) in vec3 aNormal;
 layout(location=2) in vec3 aColor;
 layout(location=3) in vec2 aTexCoord;
 layout(location=4) in float aAtlasTile;
+layout(location=5) in float aEmissive;
 uniform mat4 uMvp;
 uniform vec3 uLightDirection;
 uniform float uDaylight;
@@ -70,6 +71,7 @@ flat out highp int vAtlasTile;
 out highp float vFogDistanceSquared;
 out mediump float vWaterGlint;
 out mediump float vLavaEmission;
+out mediump float vEmissive;
 void main() {
     vec3 position = aPosition;
     float fluidCode = aColor.r;
@@ -150,6 +152,7 @@ void main() {
     vColor = material * illumination;
     vTexCoord = aTexCoord;
     vAtlasTile = int(aAtlasTile + 0.5);
+    vEmissive = clamp(aEmissive, 0.0, 1.0);
 }
 )";
 
@@ -161,6 +164,7 @@ flat in highp int vAtlasTile;
 in highp float vFogDistanceSquared;
 in mediump float vWaterGlint;
 in mediump float vLavaEmission;
+in mediump float vEmissive;
 uniform sampler2D uBlockAtlas;
 uniform int uUseAtlas;
 uniform sampler2D uEntityTexture;
@@ -188,6 +192,8 @@ void main() {
     // lava keeps a small animated emissive contribution even in dark caves.
     litColor += vec3(0.48, 0.73, 1.0) * vWaterGlint * 0.32;
     litColor += vec3(1.0, 0.24, 0.045) * vLavaEmission;
+    // Torch, glowstone, sea lantern and MFMod emissive blocks stay visible in caves.
+    litColor += texel.rgb * vEmissive * 0.78;
     highp float fogNearSquared = uFogNear * uFogNear;
     highp float fogFarSquared = uFogFar * uFogFar;
     highp float fog = smoothstep(fogNearSquared, fogFarSquared, max(vFogDistanceSquared, 0.0));
