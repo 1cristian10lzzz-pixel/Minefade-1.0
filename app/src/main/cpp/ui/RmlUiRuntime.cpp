@@ -894,8 +894,11 @@ button:active { background: #a77b48; }
 </div>
 <div id="minimap"><div id="minimap-title">MAPA</div><div id="minimap-grid"></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></div><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><button id="world-map-close">Cerrar mapa</button></div>
 <div id="crosshair"><div id="crosshair-v"></div><div id="crosshair-h"></div><div id="crosshair-center"></div></div>
-<div id="movement-pad" aria-label="Control analógico de movimiento">
-  <div id="joystick-ring"><div id="joystick-knob"></div></div>
+<div id="movement-pad" aria-label="Cruceta de movimiento">
+  <button class="pad-arrow" id="move-up" aria-label="Avanzar">▲</button>
+  <button class="pad-arrow" id="move-down" aria-label="Retroceder">▼</button>
+  <button class="pad-arrow" id="move-left" aria-label="Mover a la izquierda">◀</button>
+  <button class="pad-arrow" id="move-right" aria-label="Mover a la derecha">▶</button>
 </div>
 <button id="crouch" aria-label="Agacharse">C</button>
 <div id="hint"></div>
