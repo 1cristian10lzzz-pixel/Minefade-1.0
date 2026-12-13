@@ -40,22 +40,22 @@ def test_lan_protocol_checks_bounds_and_cleans_up():
     assert "io.shutdownNow();" in LAN
 
 
-def test_touch_layout_uses_one_radial_joystick_and_shared_action_contract():
+def test_touch_layout_has_one_directional_pad_and_hand_mirroring():
     layout = (JAVA / "HudControlLayout.java").read_text(encoding="utf-8")
     assert '"minimap_shape"' in HOME
     assert 'settingChoice("Tipo de controles"' not in HOME
-    assert "MovementVectorAt(float x, float y" in RML
-    assert "movementDeadzone_" in RML
-    assert "SetMovementDeadzone(float deadzone)" in (CPP / "ui/RmlUiRuntime.h").read_text(encoding="utf-8")
-    assert "IsInMovementPad(x, y)" in ENGINE
-    assert "controlMode_ = 0;" in RML
+    assert "MovementButtonAt(float x, float y) const" in RML
+    assert "return 6;" in RML and "return 9;" in RML
+    assert "MovementButtonAt(x, y)" in ENGINE
+    assert "controlMode_ = 0;" in ENGINE
     assert "leftHanded_" in RML
-    assert '"JOYSTICK", "ACCIONES"' in layout
+    assert '"CRUCETA", "ACCIONES"' in layout
     assert "float[] fallback = defaults(leftHanded);" in layout
     assert "leftHanded ? 0.82f : 0.02f" in layout
-    assert "dispatchFallbackJoystick" in MAIN
-    assert "nativeFallbackMovement" in BRIDGE
-    assert "FallbackMovement(float moveX, float moveY, bool active)" in ENGINE
+    assert "up.setTag(6)" in MAIN and "right.setTag(9)" in MAIN
+    assert "dispatchFallbackJoystick" not in MAIN
+    assert "nativeFallbackMovement" not in BRIDGE
+    assert "FallbackMovement(float moveX, float moveY, bool active)" not in ENGINE
     assert "touches_" in ENGINE and "UpdateTouchMovement();" in ENGINE
 
 
