@@ -235,8 +235,6 @@ private:
     bool autoJump_{true};
     bool pendingAutoJump_{true};
     float autoJumpCooldown_{0.0f};
-    float joystickDeadzone_{0.12f};
-    float pendingJoystickDeadzone_{0.12f};
     bool showHudStats_{true};
     bool pendingShowHudStats_{true};
     int minimapShape_{0};
