@@ -102,6 +102,8 @@ typedef struct MfRenderBlockInfo {
     uint16_t tile_top;
     uint16_t tile_side;
     uint16_t tile_bottom;
+    uint8_t light_level;
+    uint8_t reserved;
 } MfRenderBlockInfo;
 
 typedef struct MfRenderVertex {
@@ -109,6 +111,7 @@ typedef struct MfRenderVertex {
     float nx, ny, nz;
     float r, g, b;
     float u, v, atlas_tile;
+    float emissive;
 } MfRenderVertex;
 
 typedef struct MfRenderMeshBuffer {
