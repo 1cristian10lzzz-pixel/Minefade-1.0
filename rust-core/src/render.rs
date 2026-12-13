@@ -621,6 +621,7 @@ mod tests {
         set_halo(&mut halo, 0, 0, 0, 1);
         let definitions = [MfRenderBlockInfo {
             id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9,
+            light_level: 0, reserved: 0,
         }];
         let mut output = MfRenderMeshBuffer::default();
         let status = unsafe {
