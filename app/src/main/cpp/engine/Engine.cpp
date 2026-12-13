@@ -251,9 +251,9 @@ void Engine::FallbackAction(int action, bool pressed) {
         case 2: CyclePerspective(); break;
         case 3:
             if (!paused_) {
-                fallbackMovementActive_ = false;
-                fallbackMovementX_ = 0.0f;
-                fallbackMovementY_ = 0.0f;
+                fallbackMovementButtons_.fill(false);
+                sprintEnabled_ = false;
+                lastForwardTapAt_ = -1.0;
                 UpdateTouchMovement();
                 crouching_ = false;
                 player_.SetCrouching(false);
@@ -6140,17 +6140,16 @@ void Engine::SetParticleOptions(bool enabled, int quality) {
     if (!surfaceParticlesEnabled_) surfaceParticles_.clear();
 }
 
-void Engine::SetInputOptions(float sensitivityX, float sensitivityY, float joystickDeadzone, bool invertLookY, bool leftHanded, int controlMode, bool autoJump) {
+void Engine::SetInputOptions(float sensitivityX, float sensitivityY, float legacyDeadzone, bool invertLookY, bool leftHanded, int controlMode, bool autoJump) {
     pendingLookSensitivityX_ = std::clamp(sensitivityX, 0.35f, 1.50f);
     pendingLookSensitivityY_ = std::clamp(sensitivityY, 0.35f, 1.50f);
-    pendingJoystickDeadzone_ = std::clamp(joystickDeadzone, 0.05f, 0.30f);
     pendingInvertLookY_ = invertLookY;
     pendingLeftHandedControls_ = leftHanded;
     lookSensitivityX_ = pendingLookSensitivityX_;
     lookSensitivityY_ = pendingLookSensitivityY_;
     invertLookY_ = pendingInvertLookY_;
     leftHandedControls_ = pendingLeftHandedControls_;
-    // The legacy deadzone argument is retained for preference compatibility; the D-pad ignores it.
+    (void)legacyDeadzone; // retained in the JNI signature for older app builds.
     controlMode_ = 0;
     pendingAutoJump_ = autoJump;
     autoJump_ = autoJump;
