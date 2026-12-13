@@ -687,7 +687,7 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                     int legacySensitivity = preferences.getInt("touch_sensitivity", 100);
                     float sensitivityX = preferences.getInt("touch_sensitivity_x", legacySensitivity) / 100.0f;
                     float sensitivityY = preferences.getInt("touch_sensitivity_y", legacySensitivity) / 100.0f;
-                    float joystickDeadzone = preferences.getInt("joystick_deadzone", 12) / 100.0f;
+                    float legacyDeadzone = 0.12f;
                     boolean invertLookY = preferences.getBoolean("invert_look_y", false);
                     boolean leftHanded = preferences.getBoolean("left_handed_controls", false);
                     // Compatibility value for older native builds; one analog joystick is the only movement scheme.
