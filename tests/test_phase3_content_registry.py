@@ -48,3 +48,16 @@ def test_phase3_block_break_events_are_data_only_and_runtime_dispatched():
     assert 'GetString(action, "type") != "drop_item"' in registry
     assert "BlockBreakEvents(brokenType)" in engine
     assert '{"events", "data/events.json"}' in manager
+
+
+def test_mod_diagnostics_show_engine_compatibility_dependencies_and_conflicts():
+    manager = (ROOT / "app/src/main/java/com/minefade/nativeengine/ModManager.java").read_text(encoding="utf-8")
+    report = manager[manager.index("public synchronized String dependencyReport()"):
+                     manager.index("private void recordDiagnostic", manager.index("public synchronized String dependencyReport()"))]
+    assert 'manifest.optString("engine_min"' in report
+    assert 'manifest.optString("engine_max"' in report
+    assert 'manifest.optJSONArray("dependencies")' in report
+    assert 'manifest.optJSONArray("conflicts")' in report
+    assert "Compatibilidad Minefade:" in report
+    assert "Dependencias:" in report
+    assert "Conflictos declarados:" in report
