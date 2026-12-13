@@ -118,6 +118,8 @@ pub struct MfRenderBlockInfo {
     pub tile_top: u16,
     pub tile_side: u16,
     pub tile_bottom: u16,
+    pub light_level: u8,
+    pub reserved: u8,
 }
 
 #[repr(C)]
@@ -127,6 +129,7 @@ pub struct MfRenderVertex {
     pub nx: f32, pub ny: f32, pub nz: f32,
     pub r: f32, pub g: f32, pub b: f32,
     pub u: f32, pub v: f32, pub atlas_tile: f32,
+    pub emissive: f32,
 }
 
 #[repr(C)]
@@ -151,7 +154,8 @@ fn mesh_face_shade(face: usize) -> [f32; 3] {
 }
 
 fn mesh_add_face(out: &mut Vec<MfRenderVertex>, p: [[f32; 3]; 4],
-                 color: [f32; 3], tile: u16, repeat_u: f32, repeat_v: f32) {
+                 color: [f32; 3], tile: u16, repeat_u: f32, repeat_v: f32,
+                 emissive: f32) {
     let ab = [p[1][0]-p[0][0], p[1][1]-p[0][1], p[1][2]-p[0][2]];
     let ac = [p[2][0]-p[0][0], p[2][1]-p[0][1], p[2][2]-p[0][2]];
     let cross = [ab[1]*ac[2]-ab[2]*ac[1], ab[2]*ac[0]-ab[0]*ac[2], ab[0]*ac[1]-ab[1]*ac[0]];
@@ -163,13 +167,13 @@ fn mesh_add_face(out: &mut Vec<MfRenderVertex>, p: [[f32; 3]; 4],
         out.push(MfRenderVertex {
             x:v[0],y:v[1],z:v[2], nx:normal[0],ny:normal[1],nz:normal[2],
             r:color[0],g:color[1],b:color[2],u:uv[index][0],v:uv[index][1],
-            atlas_tile:tile as f32,
+            atlas_tile:tile as f32, emissive,
         });
     }
 }
 
 #[derive(Clone, Copy, Default)]
-struct MeshFaceCell { tile: u16, visible: bool }
+struct MeshFaceCell { tile: u16, light_level: u8, visible: bool }
 
 fn build_opaque_chunk_mesh(halo: &[u16], definitions: &[MfRenderBlockInfo],
                            chunk_x: i32, chunk_z: i32) -> Vec<MfRenderVertex> {
@@ -186,6 +190,9 @@ fn build_opaque_chunk_mesh(halo: &[u16], definitions: &[MfRenderBlockInfo],
     };
     let opaque_cube = |id: u16| -> bool {
         lookup.get(&id).map(|v| v.flags & 1 != 0).unwrap_or(false)
+    };
+    let light_for = |id: u16| -> u8 {
+        lookup.get(&id).map(|v| v.light_level.min(15)).unwrap_or(0)
     };
     let tile_for = |id: u16, face: usize| -> u16 {
         lookup.get(&id).map(|v| match face {
@@ -217,7 +224,9 @@ fn build_opaque_chunk_mesh(halo: &[u16], definitions: &[MfRenderBlockInfo],
                     if block == 0 || !opaque_cube(block) { continue; }
                     let neighbor = block_at(x + offsets[face][0], y + offsets[face][1], z + offsets[face][2]);
                     if opaque_cube(neighbor) { continue; }
-                    mask[u * mask_v + v] = MeshFaceCell { tile: tile_for(block, face), visible: true };
+                    mask[u * mask_v + v] = MeshFaceCell {
+                        tile: tile_for(block, face), light_level: light_for(block), visible: true,
+                    };
                 }
             }
             for u in 0..mask_u {
@@ -225,17 +234,18 @@ fn build_opaque_chunk_mesh(halo: &[u16], definitions: &[MfRenderBlockInfo],
                     let index = u * mask_v + v;
                     if !mask[index].visible { continue; }
                     let tile = mask[index].tile;
+                    let light_level = mask[index].light_level;
                     let mut width = 1usize;
                     while u + width < mask_u {
                         let next = mask[(u + width) * mask_v + v];
-                        if !next.visible || next.tile != tile { break; }
+                        if !next.visible || next.tile != tile || next.light_level != light_level { break; }
                         width += 1;
                     }
                     let mut height = 1usize;
                     'grow: while v + height < mask_v {
                         for du in 0..width {
                             let next = mask[(u + du) * mask_v + v + height];
-                            if !next.visible || next.tile != tile { break 'grow; }
+                            if !next.visible || next.tile != tile || next.light_level != light_level { break 'grow; }
                         }
                         height += 1;
                     }
@@ -263,7 +273,7 @@ fn build_opaque_chunk_mesh(halo: &[u16], definitions: &[MfRenderBlockInfo],
                               p1[1]+axis_v[1] as f32*height as f32,
                               p1[2]+axis_v[2] as f32*height as f32];
                     mesh_add_face(&mut output, [p0,p1,p2,p3], mesh_face_shade(face),
-                                  tile, width as f32, height as f32);
+                                  tile, width as f32, height as f32, light_level as f32 / 15.0);
                     for du in 0..width {
                         for dv in 0..height {
                             mask[(u+du)*mask_v+v+dv].visible = false;
@@ -333,7 +343,7 @@ mod tests {
     fn rust_mesher_emits_six_faces_for_one_opaque_cube() {
         let mut halo = empty_halo();
         set_halo(&mut halo, 0, 0, 0, 1);
-        let defs = [MfRenderBlockInfo { id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9 }];
+        let defs = [MfRenderBlockInfo { id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9, light_level: 0, reserved: 0 }];
         let mesh = build_opaque_chunk_mesh(&halo, &defs, 0, 0);
         assert_eq!(mesh.len(), 36);
         assert!(mesh.iter().all(|vertex| vertex.atlas_tile == 7.0
@@ -345,7 +355,7 @@ mod tests {
         let mut halo = empty_halo();
         set_halo(&mut halo, 0, 0, 0, 1);
         set_halo(&mut halo, 1, 0, 0, 1);
-        let defs = [MfRenderBlockInfo { id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9 }];
+        let defs = [MfRenderBlockInfo { id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9, light_level: 0, reserved: 0 }];
         let mesh = build_opaque_chunk_mesh(&halo, &defs, 0, 0);
         assert_eq!(mesh.len(), 36, "two adjacent cubes should collapse to six greedy quads");
     }
@@ -356,8 +366,8 @@ mod tests {
         set_halo(&mut halo, 0, 0, 0, 1);
         set_halo(&mut halo, -1, 0, 0, 2);
         let defs = [
-            MfRenderBlockInfo { id: 1, flags: 1, tile_top: 1, tile_side: 1, tile_bottom: 1 },
-            MfRenderBlockInfo { id: 2, flags: 1, tile_top: 2, tile_side: 2, tile_bottom: 2 },
+            MfRenderBlockInfo { id: 1, flags: 1, tile_top: 1, tile_side: 1, tile_bottom: 1, light_level: 0, reserved: 0 },
+            MfRenderBlockInfo { id: 2, flags: 1, tile_top: 2, tile_side: 2, tile_bottom: 2, light_level: 0, reserved: 0 },
         ];
         let mesh = build_opaque_chunk_mesh(&halo, &defs, 0, 0);
         assert_eq!(mesh.len(), 30, "opaque neighbor in halo hides the shared chunk-edge face");
