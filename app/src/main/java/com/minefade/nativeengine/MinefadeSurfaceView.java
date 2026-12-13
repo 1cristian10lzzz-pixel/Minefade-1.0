@@ -239,16 +239,6 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
         });
     }
 
-    /** Send normalized analog movement from the unified Android recovery control. */
-    public void dispatchFallbackMovement(float moveX, float moveY, boolean active) {
-        if (!nativeReady) return;
-        final float safeX = Float.isFinite(moveX) ? Math.max(-1.0f, Math.min(1.0f, moveX)) : 0.0f;
-        final float safeY = Float.isFinite(moveY) ? Math.max(-1.0f, Math.min(1.0f, moveY)) : 0.0f;
-        queueEvent(() -> {
-            if (nativeReady) NativeBridge.nativeFallbackMovement(safeX, safeY, active);
-        });
-    }
-
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (!nativeReady) return true;
