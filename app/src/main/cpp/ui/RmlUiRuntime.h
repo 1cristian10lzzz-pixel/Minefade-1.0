@@ -33,11 +33,8 @@ public:
     void CloseModDocument();
     void SetModUiDocuments(const std::vector<std::string>& labels);
     bool Touch(int action, int pointerId, float x, float y);
-    bool IsInMovementPad(float x, float y) const;
-    bool MovementVectorAt(float x, float y, float& moveX, float& moveY) const;
+    int MovementButtonAt(float x, float y) const;
     bool CrouchButtonAt(float x, float y) const;
-    void SetMovementJoystick(float moveX, float moveY, bool active);
-    void SetMovementDeadzone(float deadzone);
     void UpdateAndRender();
     void SetStatus(const std::string& status);
     void SetVitals(float health, float hunger, int armorPieces, std::uint32_t level, float xpProgress);
@@ -170,7 +167,6 @@ private:
     int width_{1};
     int height_{1};
     float density_{1.0f};
-    float movementDeadzone_{0.12f};
     bool ready_{false};
     bool mapExpanded_{false};
     bool minimapVisible_{true};
