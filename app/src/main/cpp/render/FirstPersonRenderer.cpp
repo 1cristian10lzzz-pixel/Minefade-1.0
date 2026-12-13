@@ -111,6 +111,15 @@ bool FirstPersonRenderer::Build(
                    {0.082f, 0.068f, 0.045f}, skin);
     AppendSolidBox(armVertices_, {side * 0.365f, -0.175f, -0.925f},
                    {0.032f, 0.060f, 0.040f}, skin);
+    // Sleeve cuff and knuckle pads add a readable layered grip in first person.
+    const std::array<float, 3> cuff{ sleeve[0] * 0.78f, sleeve[1] * 0.78f, sleeve[2] * 0.78f };
+    AppendSolidBox(armVertices_, {side * 0.445f, -0.365f, -0.835f},
+                   {0.139f, 0.035f, 0.128f}, cuff);
+    for (int finger = 0; finger < 4; ++finger) {
+        const float fingerX = side * (0.215f + static_cast<float>(finger) * 0.038f);
+        AppendSolidBox(armVertices_, {fingerX, -0.077f, -0.993f},
+                       {0.015f, 0.018f, 0.020f}, skin);
+    }
     for (int finger = 0; finger < 4; ++finger) {
         const float fingerX = side * (0.215f + static_cast<float>(finger) * 0.038f);
         AppendSolidBox(armVertices_, {fingerX, -0.105f, -0.985f},
@@ -133,6 +142,10 @@ bool FirstPersonRenderer::Build(
             else if (key.find("_gold_") != std::string_view::npos) material = {0.95f,0.73f,0.22f};
             else if (key.find("_diamond_") != std::string_view::npos) material = {0.18f,0.76f,0.85f};
             else if (key.find("_emerald_") != std::string_view::npos) material = {0.13f,0.72f,0.38f};
+            else if (key.find("_coal_") != std::string_view::npos) material = {0.24f,0.26f,0.29f};
+            else if (key.find("_amethyst_") != std::string_view::npos) material = {0.62f,0.34f,0.84f};
+            else if (key.find("_quartz_") != std::string_view::npos) material = {0.88f,0.84f,0.75f};
+            else if (key.find("_netherite_") != std::string_view::npos) material = {0.31f,0.29f,0.30f};
 
             const auto handle = [&]() {
                 AppendSolidBox(heldColorVertices_,
@@ -179,6 +192,18 @@ bool FirstPersonRenderer::Build(
                                {0.55f,0.36f,0.20f});
                 AppendSolidBox(heldColorVertices_, {held.x,held.y + 0.035f,held.z},
                                {0.012f,0.18f,0.014f}, {0.68f,0.49f,0.29f});
+            } else if (key.find("_nugget") != std::string_view::npos ||
+                       key.find("_fragment") != std::string_view::npos ||
+                       key.find("_shard") != std::string_view::npos ||
+                       key.find("_crystal") != std::string_view::npos ||
+                       key.find("_scrap") != std::string_view::npos) {
+                // Mineral drops are small held meshes with a faceted, non-cubic silhouette.
+                AppendSolidBox(heldColorVertices_, held, {0.050f,0.032f,0.020f}, material);
+                AppendSolidBox(heldColorVertices_, {held.x - side * 0.026f, held.y + 0.018f, held.z},
+                               {0.024f,0.020f,0.021f}, material);
+                AppendSolidBox(heldColorVertices_, {held.x + side * 0.018f, held.y - 0.010f, held.z - 0.006f},
+                               {0.018f,0.014f,0.018f}, {std::min(1.0f,material[0]+0.18f),
+                               std::min(1.0f,material[1]+0.18f),std::min(1.0f,material[2]+0.18f)});
             } else if (key.find("helmet") != std::string_view::npos ||
                        key.find("chestplate") != std::string_view::npos ||
                        key.find("leggings") != std::string_view::npos ||
