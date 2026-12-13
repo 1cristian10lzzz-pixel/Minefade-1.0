@@ -102,7 +102,7 @@ synthetic_item_keys = [
 all_catalog_keys = source_keys + synthetic_item_keys
 block_count = len(all_catalog_keys)
 assert len(blocks) == block_count == catalog["count"]
-assert block_count == 414
+assert block_count == 439
 assert [block["key"] for block in blocks] == all_catalog_keys
 assert [block["key"] for block in blocks[:len(source_keys)]] == source_keys
 for item in blocks[len(source_keys):]:
@@ -136,14 +136,14 @@ expected_height = ((block_count * 3 + 31) // 32) * 18
 expected_bytes = 576 * expected_height * 4
 assert atlas_meta["pixel_format"] == "RGBA8"
 assert atlas_meta["width"] == 576
-assert atlas_meta["height"] == expected_height == 702
+assert atlas_meta["height"] == expected_height == 756
 assert atlas_meta["tile_size"] == 16
 assert atlas_meta["cell_size"] == 18
 assert atlas_meta["columns"] == 32
-assert atlas_meta["rows"] == expected_height // 18 == 39
+assert atlas_meta["rows"] == expected_height // 18 == 42
 assert atlas_meta["padding"] == 1
-assert atlas_meta["tile_count"] == block_count * 3 == 1242
-assert atlas_meta["byte_count"] == expected_bytes == 1_617_408
+assert atlas_meta["tile_count"] == block_count * 3 == 1317
+assert atlas_meta["byte_count"] == expected_bytes == 1_741_824
 assert atlas_meta["sampling"] == "NEAREST"
 assert len(rgba) == atlas_meta["byte_count"]
 assert re.fullmatch(r"[0-9a-f]{64}", atlas_meta["sha256"])
@@ -153,14 +153,14 @@ assert hashlib.sha256(rgba).hexdigest() == atlas_meta["sha256"]
 manifest_header = (ROOT / "app/src/main/cpp/blocks/BlockAtlasManifest.h").read_text(encoding="utf-8")
 for name, value in {
     "kBlockAtlasWidth": 576,
-    "kBlockAtlasHeight": 702,
+    "kBlockAtlasHeight": 756,
     "kBlockAtlasTileSize": 16,
     "kBlockAtlasCellSize": 18,
     "kBlockAtlasColumns": 32,
-    "kBlockAtlasRows": 39,
+    "kBlockAtlasRows": 42,
     "kBlockAtlasPadding": 1,
-    "kBlockAtlasTileCount": 1242,
-    "kBlockAtlasByteCount": 1_617_408,
+    "kBlockAtlasTileCount": 1317,
+    "kBlockAtlasByteCount": 1_741_824,
 }.items():
     assert re.search(rf"{name} = {value}u;", manifest_header)
 
