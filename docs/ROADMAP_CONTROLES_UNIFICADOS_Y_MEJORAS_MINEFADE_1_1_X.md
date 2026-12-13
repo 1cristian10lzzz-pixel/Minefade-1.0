@@ -6,7 +6,7 @@ Rama de trabajo: `feature/unified-touch-controls-three-phase`
 
 ## Objetivo principal
 
-Sustituir el esquema táctil actual por un único sistema de entrada móvil coherente. No mantener dos implementaciones de controles que se comporten distinto entre el HUD RmlUi y el HUD Android de recuperación. Ambos deben compartir el mismo contrato de acciones, propiedad de punteros, zonas y disposición.
+Sustituir el esquema táctil actual por un único sistema de entrada móvil coherente basado en controles clásicos. No mantener dos implementaciones que se comporten distinto entre el HUD RmlUi y el HUD Android de recuperación. Ambos deben compartir el mismo contrato de acciones, propiedad de punteros, zonas y disposición.
 
 La única pieza visual que se conserva sin rediseño es la barra rápida de nueve espacios: misma apariencia, iconos, cantidades, durabilidad, selección y fondo transparente. Se puede corregir su adaptación a pantallas pequeñas, pero no cambiar su identidad visual.
 
@@ -29,12 +29,12 @@ La única pieza visual que se conserva sin rediseño es la barra rápida de nuev
 
 ### Distribución y ergonomía
 
-- Movimiento analógico circular bajo el pulgar izquierdo, con zona muerta calibrable, magnitud progresiva, diagonales normalizadas y retorno inmediato a cero.
-- El joystick tiene un solo puntero propietario; al empujar el anillo exterior hacia delante se activa la carrera, sin necesitar doble toque.
+- Cruceta clásica de cuatro botones (arriba, abajo, izquierda y derecha) bajo el pulgar izquierdo. Mantener pulsado mueve; dos direcciones simultáneas producen diagonales normalizadas.
+- Cada dedo conserva la dirección que inició hasta UP/CANCEL. Un segundo dedo puede mantener otra dirección para caminar en diagonal sin liberar la primera.
 - Cámara con deslizamiento directo en la zona derecha, sin joystick derecho obligatorio.
 - Acciones primarias agrupadas en una zona compacta derecha y con objetivos táctiles amplios; acciones contextuales solo cuando estén disponibles.
 - Gestos de toque, pulsación larga y doble toque configurables cuando no provoquen acciones accidentales.
-- Ajuste de mano izquierda, escala, opacidad, sensibilidad horizontal/vertical, inversión vertical y zona muerta.
+- Ajuste de mano izquierda, escala, opacidad, sensibilidad horizontal/vertical e inversión vertical. No mostrar ajustes de joystick ni zona muerta.
 - Indicador de pulsación visible incluso cuando el dedo cubre el control; vibración breve opcional y regulable.
 - Evitar zonas de gestos del sistema Android, recortes, barras del sistema y solapamiento con la barra rápida.
 
@@ -48,17 +48,17 @@ La única pieza visual que se conserva sin rediseño es la barra rápida de nuev
 
 ## Fase 1 — Controles unificados y base estable
 
-1. Crear el nuevo router táctil y retirar el D-pad fijo como mecanismo principal.
-2. Sustituir movimiento discreto por joystick analógico radial con zona muerta y curvas configurables.
+1. Crear el router táctil único y restaurar la cruceta clásica de cuatro botones como control principal.
+2. Implementar pulsación mantenida, diagonales normalizadas y sprint por doble toque rápido hacia delante; eliminar por completo el joystick.
 3. Unificar el contrato de entrada entre RmlUi, Android de recuperación y motor.
 4. Rediseñar salto, agacharse, minar/atacar y usar/colocar con acciones contextuales.
 5. Mantener la barra rápida visualmente idéntica y protegerla con pruebas de regresión.
 6. Rehacer el editor de controles para posicionar grupos reales, previsualizar, guardar, cancelar y restablecer sin solapamientos.
 7. Corregir la ruta de pausa/reanudación y garantizar cancelación de todos los punteros.
-8. Añadir pruebas automatizadas de geometría, propiedad de punteros, diagonales, zona muerta, multitáctil y ciclo de vida.
+8. Añadir pruebas automatizadas de geometría de la cruceta, propiedad independiente de punteros, diagonales, doble toque de sprint, multitáctil y ciclo de vida.
 9. Validar en CI: Python, Rust, C++, APK, paquete, certificado, instalación, entrada al mundo, acciones, pausa, reanudación, guardado y reentrada.
 
-Criterio de aceptación: un solo esquema de control activo, misma semántica en HUD principal y recuperación, cero acciones atascadas en pruebas de punteros y smoke Android completo aprobado.
+Criterio de aceptación: cruceta clásica en HUD principal y recuperación, misma semántica de botones, diagonales multitáctiles, cero acciones atascadas y smoke Android completo aprobado.
 
 ## Fase 2 — Jugabilidad, mundo y MFMod
 
@@ -107,3 +107,11 @@ Criterio de aceptación: GLSL válido en GPU objetivo, fallback funcional, estab
 - No marcar una fase completa por pruebas estáticas solamente.
 - No llamar APK final a un candidato; validar firma, package, versionCode/versionName, SHA-256, instalación y smoke Android.
 - Registrar cada cambio, prueba, fallo y artefacto en el changelog y el documento de estado.
+
+## Decisión actualizada — 2026-12-13: controles clásicos
+La propuesta de joystick analógico queda descartada por preferencia del usuario. La implementación vigente vuelve a la cruceta de cuatro botones. Se mantienen cámara por deslizamiento derecho, salto/agacharse, mano izquierda, editor HUD y barra rápida original. Las referencias al joystick anteriores son historial y no diseño vigente.
+
+## Avance de implementación de fases 2 y 3 — 2026-12-13
+- Fase 2: el repositorio ya dispone de MFMod v1/v3, validación Rust de contenido, verificación de integridad, resolución SemVer de dependencias, conflictos y orden de carga, registro de bloques/recetas/entidades/biomas/estructuras y eventos declarativos. También existen supervivencia, inventario/durabilidad, combate y compatibilidad LAN con fingerprint de contenido. Queda pendiente probar varios paquetes reales juntos en Android y completar la biblioteca visual, recursos y comportamiento que falten.
+- Fase 3: se conserva el renderer GLES actual con iluminación hemisférica día/noche, niebla, Fresnel de agua, emisión animada de lava, viento, culling, LOD, greedy meshing Rust y presupuestos de subida GPU. Se está extendiendo el formato de vértice para transportar la intensidad de luz de cada bloque emisivo (incluidos bloques MFMod) al shader. Esto ilumina la propia superficie emisiva; todavía no equivale a propagación de luz a bloques vecinos ni a sombras dinámicas completas.
+- No se declara completa ninguna fase por tener solo código o pruebas estáticas. La aceptación exige suites Python/Rust/C++, APK Release firmado y smoke test Android.
