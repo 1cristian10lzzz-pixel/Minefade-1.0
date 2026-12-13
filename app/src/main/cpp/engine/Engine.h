@@ -89,7 +89,6 @@ private:
         float lastY{0.0f};
         double startedAt{0.0};
         bool uiHandled{false};
-        bool joystick{false};
         int movementAction{-1};
         bool moved{false};
         bool mining{false};
