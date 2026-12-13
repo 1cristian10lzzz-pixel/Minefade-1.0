@@ -1537,18 +1537,22 @@ bool RmlUiRuntime::MovementVectorAt(float x, float y, float& moveX, float& moveY
     const float top = std::clamp(hudControlLayout_[1], 0.0f, 1.0f) *
         std::max(0.0f, heightDp - 132.0f) * density_;
     constexpr float kRadiusDp = 52.0f;
-    constexpr float kDeadZone = 0.16f;
+    const float deadzone = std::clamp(movementDeadzone_, 0.05f, 0.30f);
     const float radius = kRadiusDp * density_;
     const float dx = x - (left + 66.0f * density_);
     const float dy = y - (top + 66.0f * density_);
     const float distance = std::sqrt(dx * dx + dy * dy);
-    if (distance <= radius * kDeadZone) return true;
-    const float magnitude = std::clamp((distance / radius - kDeadZone) /
-        (1.0f - kDeadZone), 0.0f, 1.0f);
+    if (distance <= radius * deadzone) return true;
+    const float magnitude = std::clamp((distance / radius - deadzone) /
+        (1.0f - deadzone), 0.0f, 1.0f);
     const float inverseDistance = 1.0f / std::max(distance, 0.0001f);
     moveX = std::clamp(dx * inverseDistance * magnitude, -1.0f, 1.0f);
     moveY = std::clamp(-dy * inverseDistance * magnitude, -1.0f, 1.0f);
     return true;
+}
+
+void RmlUiRuntime::SetMovementDeadzone(float deadzone) {
+    movementDeadzone_ = std::clamp(std::isfinite(deadzone) ? deadzone : 0.12f, 0.05f, 0.30f);
 }
 
 void RmlUiRuntime::SetMovementJoystick(float moveX, float moveY, bool active) {
