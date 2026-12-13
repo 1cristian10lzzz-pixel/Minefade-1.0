@@ -212,6 +212,18 @@ void Engine::FallbackAction(int action, bool pressed) {
     if (!ready_) return;
     // 0 jump, 1 crouch, 2 perspective cycle, 3 pause, 4 resume, 5 save/exit.
     // 6..9 are held D-pad directions: forward, backward, left, right.
+    if (action >= 6 && action <= 9) {
+        if (action == 6 && pressed && !crouching_) {
+            const double tapAt = ElapsedSeconds();
+            if (lastForwardTapAt_ >= 0.0 && tapAt - lastForwardTapAt_ <= 0.32)
+                sprintEnabled_ = !sprintEnabled_;
+            lastForwardTapAt_ = tapAt;
+        }
+        fallbackMovementButtons_[static_cast<std::size_t>(action - 6)] = pressed;
+        if (!pressed && action == 6) lastForwardTapAt_ = -1.0;
+        UpdateTouchMovement();
+        return;
+    }
     if (action == 1) {
         // Match the main RmlUi HUD: crouch is a toggle, not a hold-only control.
         if (!pressed) return;
@@ -270,22 +282,6 @@ void Engine::FallbackAction(int action, bool pressed) {
         case 11: HandleUiAction("map-toggle"); break;
         default: break;
     }
-}
-
-void Engine::FallbackMovement(float moveX, float moveY, bool active) {
-    if (!ready_) return;
-    if (!active || !std::isfinite(moveX) || !std::isfinite(moveY)) {
-        fallbackMovementX_ = 0.0f;
-        fallbackMovementY_ = 0.0f;
-        fallbackMovementActive_ = false;
-    } else {
-        const float magnitude = std::sqrt(moveX * moveX + moveY * moveY);
-        const float scale = magnitude > 1.0f ? 1.0f / magnitude : 1.0f;
-        fallbackMovementX_ = std::clamp(moveX * scale, -1.0f, 1.0f);
-        fallbackMovementY_ = std::clamp(moveY * scale, -1.0f, 1.0f);
-        fallbackMovementActive_ = true;
-    }
-    UpdateTouchMovement();
 }
 
 void Engine::SetLastInitError(std::string message) { lastInitError_ = std::move(message); }
@@ -2768,31 +2764,23 @@ void Engine::Render() {
 }
 
 void Engine::UpdateTouchMovement() {
-    float moveX = fallbackMovementActive_ ? fallbackMovementX_ : 0.0f;
-    float moveY = fallbackMovementActive_ ? fallbackMovementY_ : 0.0f;
-    bool analogSprint = fallbackMovementActive_ &&
-        fallbackMovementY_ > 0.55f &&
-        std::sqrt(fallbackMovementX_ * fallbackMovementX_ +
-                  fallbackMovementY_ * fallbackMovementY_) >= 0.88f;
+    std::array<bool, 4> pressed = fallbackMovementButtons_;
     for (const auto& entry : touches_) {
-        const TouchState& touch = entry.second;
-        if (!touch.movementPad) continue;
-        moveX += touch.movementX;
-        moveY += touch.movementY;
-        analogSprint = analogSprint || (touch.movementY > 0.55f &&
-            std::sqrt(touch.movementX * touch.movementX +
-                      touch.movementY * touch.movementY) >= 0.88f);
+        const int action = entry.second.movementAction;
+        if (action >= 6 && action <= 9)
+            pressed[static_cast<std::size_t>(action - 6)] = true;
     }
+    float moveX = (pressed[3] ? 1.0f : 0.0f) - (pressed[2] ? 1.0f : 0.0f);
+    float moveY = (pressed[0] ? 1.0f : 0.0f) - (pressed[1] ? 1.0f : 0.0f);
     const float magnitude = std::sqrt(moveX * moveX + moveY * moveY);
     if (magnitude > 1.0f) {
         moveX /= magnitude;
         moveY /= magnitude;
     }
-    const float boundedX = std::clamp(moveX, -1.0f, 1.0f);
-    const float boundedY = std::clamp(moveY, -1.0f, 1.0f);
-    player_.SetMovement(boundedX, boundedY);
+    player_.SetMovement(std::clamp(moveX, -1.0f, 1.0f),
+                        std::clamp(moveY, -1.0f, 1.0f));
     player_.SetSpeedMultiplier(modPlayerSpeed_ *
-        (!crouching_ && analogSprint && boundedY > 0.12f ? 1.55f : 1.0f));
+        (!crouching_ && sprintEnabled_ && moveY > 0.12f ? 1.55f : 1.0f));
 }
 
 void Engine::ClearTouchInput() {
@@ -2803,16 +2791,12 @@ void Engine::ClearTouchInput() {
     for (auto& entry : touches_) {
         TouchState& touch = entry.second;
         touch.uiHandled = true;
-        touch.movementPad = false;
+        touch.movementAction = -1;
         touch.mining = false;
-        touch.movementX = 0.0f;
-        touch.movementY = 0.0f;
     }
-    movementPointerId_ = -1;
-    ui_.SetMovementJoystick(0.0f, 0.0f, false);
-    fallbackMovementX_ = 0.0f;
-    fallbackMovementY_ = 0.0f;
-    fallbackMovementActive_ = false;
+    fallbackMovementButtons_.fill(false);
+    sprintEnabled_ = false;
+    lastForwardTapAt_ = -1.0;
     player_.SetMovement(0.0f, 0.0f);
 }
 
@@ -2829,6 +2813,23 @@ void Engine::Touch(int action, int pointerId, float x, float y) {
     }
 
     if (action == kDown) {
+        const int movementAction = ui_.MovementButtonAt(x, y);
+        if (movementAction >= 6 && movementAction <= 9) {
+            TouchState state;
+            state.startX = state.lastX = x;
+            state.startY = state.lastY = y;
+            state.startedAt = ElapsedSeconds();
+            state.movementAction = movementAction;
+            if (movementAction == 6 && !crouching_) {
+                const double tapAt = ElapsedSeconds();
+                if (lastForwardTapAt_ >= 0.0 && tapAt - lastForwardTapAt_ <= 0.32)
+                    sprintEnabled_ = !sprintEnabled_;
+                lastForwardTapAt_ = tapAt;
+            }
+            touches_[pointerId] = state;
+            UpdateTouchMovement();
+            return;
+        }
         if (ui_.CrouchButtonAt(x, y)) {
             // The centre crouch button has its own pointer route. It must still
             // respond while another finger owns the camera or a movement key.
@@ -2841,58 +2842,15 @@ void Engine::Touch(int action, int pointerId, float x, float y) {
             touches_[pointerId] = state;
             return;
         }
-        float moveX = 0.0f;
-        float moveY = 0.0f;
-        // Only a DOWN inside the circular left-thumb zone claims the joystick.
-        // Once claimed, the same pointer remains its owner even when it travels
-        // beyond the visible ring; the vector is clamped by the radial response.
-        if (ui_.IsInMovementPad(x, y)) {
-            TouchState state;
-            state.startX = state.lastX = x;
-            state.startY = state.lastY = y;
-            state.startedAt = ElapsedSeconds();
-            if (movementPointerId_ >= 0 && movementPointerId_ != pointerId) {
-                state.joystickBlocked = true;
-                touches_[pointerId] = state;
-                return;
-            }
-            if (ui_.MovementVectorAt(x, y, moveX, moveY)) {
-                movementPointerId_ = pointerId;
-                state.movementPad = true;
-                state.movementX = moveX;
-                state.movementY = moveY;
-                state.moved = true;
-                touches_[pointerId] = state;
-                ui_.SetMovementJoystick(moveX, moveY, true);
-                UpdateTouchMovement();
-                return;
-            }
-        }
     }
 
     auto found = touches_.find(pointerId);
     if (action != kDown && found == touches_.end()) return;
-    if (action != kDown && found != touches_.end() && found->second.joystickBlocked) {
-        if (action == kUp || action == kCancel) touches_.erase(found);
-        return;
-    }
-    if (action != kDown && found != touches_.end() && found->second.movementPad) {
-        if (action == kMove) {
-            float moveX = 0.0f;
-            float moveY = 0.0f;
-            ui_.MovementVectorAt(x, y, moveX, moveY);
-            found->second.movementX = moveX;
-            found->second.movementY = moveY;
-            found->second.lastX = x;
-            found->second.lastY = y;
-            ui_.SetMovementJoystick(moveX, moveY, true);
-            UpdateTouchMovement();
-        } else if (action == kUp || action == kCancel) {
+    if (action != kDown && found != touches_.end() &&
+            found->second.movementAction >= 6 && found->second.movementAction <= 9) {
+        if (action == kUp || action == kCancel) {
+            if (found->second.movementAction == 6) lastForwardTapAt_ = -1.0;
             touches_.erase(found);
-            if (movementPointerId_ == pointerId) {
-                movementPointerId_ = -1;
-                ui_.SetMovementJoystick(0.0f, 0.0f, false);
-            }
             UpdateTouchMovement();
         }
         return;
@@ -6194,9 +6152,7 @@ void Engine::SetInputOptions(float sensitivityX, float sensitivityY, float joyst
     lookSensitivityY_ = pendingLookSensitivityY_;
     invertLookY_ = pendingInvertLookY_;
     leftHandedControls_ = pendingLeftHandedControls_;
-    joystickDeadzone_ = pendingJoystickDeadzone_;
-    ui_.SetMovementDeadzone(joystickDeadzone_);
-    // Keep the legacy argument for old preferences; movement is now one analog joystick.
+    // The legacy deadzone argument is retained for preference compatibility; the D-pad ignores it.
     controlMode_ = 0;
     pendingAutoJump_ = autoJump;
     autoJump_ = autoJump;
