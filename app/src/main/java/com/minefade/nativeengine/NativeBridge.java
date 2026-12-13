@@ -13,7 +13,6 @@ public final class NativeBridge {
     public static native String nativeGetLastInitError();
     public static native boolean nativeIsUiReady();
     public static native void nativeFallbackAction(int action, boolean pressed);
-    public static native void nativeFallbackMovement(float moveX, float moveY, boolean active);
     public static native void nativeResize(int width, int height);
     public static native void nativeRender();
     public static native boolean nativeConsumeEngineFailure();
