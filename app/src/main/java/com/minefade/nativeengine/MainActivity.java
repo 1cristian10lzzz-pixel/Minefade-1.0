@@ -56,9 +56,6 @@ public final class MainActivity extends Activity {
     private FrameLayout gameContainer;
     private FrameLayout fallbackOverlay;
     private View fallbackPad;
-    private View fallbackJoystickKnob;
-    private int fallbackJoystickPointerId = -1;
-    private float fallbackJoystickDeadzone = 0.12f;
     private View fallbackQuickbarContainer;
     private View fallbackTopbar;
     private View fallbackMinimapContainer;
@@ -111,7 +108,6 @@ public final class MainActivity extends Activity {
         int clickTag = 0;
         View target;
         boolean camera;
-        boolean joystick;
         float lastX;
         float lastY;
     }
@@ -121,7 +117,6 @@ public final class MainActivity extends Activity {
     private static final int FALLBACK_TAG_PERSPECTIVE = -103;
     private static final int FALLBACK_TAG_MINIMAP = -104;
     private static final int FALLBACK_TAG_CHAT = -105;
-    private static final int FALLBACK_TAG_JOYSTICK = -106;
     private static final int FALLBACK_TAG_QUICKBAR_BASE = -200;
 
     private String previousExitDiagnostic;
@@ -893,10 +888,8 @@ public final class MainActivity extends Activity {
      */
     private void showFallbackTouchControls() {
         if (gameContainer == null || surfaceView == null || fallbackOverlay != null) return;
-        android.content.SharedPreferences controlPreferences = getSharedPreferences("minefade_ui", MODE_PRIVATE);
-        boolean leftHanded = controlPreferences.getBoolean("left_handed_controls", false);
-        fallbackJoystickDeadzone = Math.max(0.05f, Math.min(0.30f,
-                controlPreferences.getInt("joystick_deadzone", 12) / 100.0f));
+        boolean leftHanded = getSharedPreferences("minefade_ui", MODE_PRIVATE)
+                .getBoolean("left_handed_controls", false);
         fallbackPointers.clear();
         FrameLayout overlay = new FrameLayout(this);
         overlay.setClipChildren(false);
@@ -1010,35 +1003,40 @@ public final class MainActivity extends Activity {
                 Gravity.TOP | Gravity.LEFT);
         overlay.addView(vitals, vitalsParams);
 
-        // One radial analog joystick replaces the four-direction D-pad.
-        // The overlay owns the pointer and streams a normalized vector to the GL thread.
+        // Classic four-button D-pad. Each direction is a held action (6..9),
+        // so diagonal movement remains possible with two simultaneous fingers.
         FrameLayout pad = new FrameLayout(this);
         fallbackPad = pad;
         FrameLayout.LayoutParams padParams = new FrameLayout.LayoutParams(dp(132), dp(132),
                 Gravity.TOP | Gravity.LEFT);
         overlay.addView(pad, padParams);
-        View ring = new View(this);
-        ring.setTag(FALLBACK_TAG_JOYSTICK);
-        ring.setBackground(new GradientDrawable() {{
-            setColor(0x55795a39);
-            setCornerRadius(dp(58));
-            setStroke(dp(2), 0xffd6b27e);
-        }});
-        ring.setContentDescription("Joystick analógico de movimiento");
-        ring.setClickable(false);
-        ring.setFocusable(false);
-        pad.addView(ring, new FrameLayout.LayoutParams(dp(116), dp(116),
-                Gravity.CENTER));
-        View knob = new View(this);
-        knob.setBackground(new GradientDrawable() {{
-            setColor(0xff795a39);
-            setCornerRadius(dp(22));
-            setStroke(dp(2), 0xfff0d39a);
-        }});
-        knob.setClickable(false);
-        knob.setFocusable(false);
-        fallbackJoystickKnob = knob;
-        pad.addView(knob, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER));
+        final int[][] directions = {
+                {6, 45, 2, 42, 42, Gravity.TOP | Gravity.LEFT, "▲", "Avanzar"},
+                {7, 45, 88, 42, 42, Gravity.TOP | Gravity.LEFT, "▼", "Retroceder"},
+                {8, 2, 45, 42, 42, Gravity.TOP | Gravity.LEFT, "◀", "Mover a la izquierda"},
+                {9, 88, 45, 42, 42, Gravity.TOP | Gravity.LEFT, "▶", "Mover a la derecha"}
+        };
+        for (int[] unused : new int[0][0]) { /* no-op: keeps the HUD block Java-8 compatible */ }
+        TextView up = statusButton("▲", true);
+        up.setTag(6); up.setContentDescription("Avanzar"); up.setClickable(false);
+        FrameLayout.LayoutParams upParams = new FrameLayout.LayoutParams(dp(42), dp(42),
+                Gravity.TOP | Gravity.LEFT); upParams.leftMargin = dp(45); upParams.topMargin = dp(2);
+        pad.addView(up, upParams);
+        TextView down = statusButton("▼", true);
+        down.setTag(7); down.setContentDescription("Retroceder"); down.setClickable(false);
+        FrameLayout.LayoutParams downParams = new FrameLayout.LayoutParams(dp(42), dp(42),
+                Gravity.TOP | Gravity.LEFT); downParams.leftMargin = dp(45); downParams.topMargin = dp(88);
+        pad.addView(down, downParams);
+        TextView left = statusButton("◀", true);
+        left.setTag(8); left.setContentDescription("Mover a la izquierda"); left.setClickable(false);
+        FrameLayout.LayoutParams leftParams = new FrameLayout.LayoutParams(dp(42), dp(42),
+                Gravity.TOP | Gravity.LEFT); leftParams.leftMargin = dp(2); leftParams.topMargin = dp(45);
+        pad.addView(left, leftParams);
+        TextView right = statusButton("▶", true);
+        right.setTag(9); right.setContentDescription("Mover a la derecha"); right.setClickable(false);
+        FrameLayout.LayoutParams rightParams = new FrameLayout.LayoutParams(dp(42), dp(42),
+                Gravity.TOP | Gravity.LEFT); rightParams.leftMargin = dp(88); rightParams.topMargin = dp(45);
+        pad.addView(right, rightParams);
 
         TextView crouch = statusButton("C", true);
         crouch.setTextSize(14);
@@ -1299,13 +1297,7 @@ public final class MainActivity extends Activity {
                 if (state.holdAction >= 0) surfaceView.dispatchFallbackAction(state.holdAction, false);
                 if (state.camera) surfaceView.dispatchFallbackTouch(3, entry.getKey(),
                         state.lastX, state.lastY);
-                if (state.joystick) surfaceView.dispatchFallbackMovement(0.0f, 0.0f, false);
             }
-        }
-        fallbackJoystickPointerId = -1;
-        if (fallbackJoystickKnob != null) {
-            fallbackJoystickKnob.setTranslationX(0.0f);
-            fallbackJoystickKnob.setTranslationY(0.0f);
         }
         fallbackPointers.clear();
     }
@@ -1374,9 +1366,7 @@ public final class MainActivity extends Activity {
                 if (state.holdAction >= 0) surfaceView.dispatchFallbackAction(state.holdAction, false);
                 if (state.camera) surfaceView.dispatchFallbackTouch(3, entry.getKey(),
                         state.lastX, state.lastY);
-                if (state.joystick) dispatchFallbackJoystick(0.0f, 0.0f, false);
             }
-            fallbackJoystickPointerId = -1;
             fallbackPointers.clear();
             return true;
         }
@@ -1389,8 +1379,6 @@ public final class MainActivity extends Activity {
                 state.lastY = event.getY(i);
                 if (state.camera)
                     surfaceView.dispatchFallbackTouch(2, pointerId, state.lastX, state.lastY);
-                if (state.joystick && pointerId == fallbackJoystickPointerId)
-                    dispatchFallbackJoystick(state.lastX, state.lastY, true);
             }
             return true;
         }
@@ -1405,13 +1393,7 @@ public final class MainActivity extends Activity {
             state.target = findFallbackTarget(overlay, x, y);
             if (state.target != null && state.target.getTag() instanceof Integer) {
                 int tag = (Integer) state.target.getTag();
-                if (tag == FALLBACK_TAG_JOYSTICK) {
-                    if (fallbackJoystickPointerId < 0) {
-                        fallbackJoystickPointerId = pointerId;
-                        state.joystick = true;
-                        dispatchFallbackJoystick(x, y, true);
-                    }
-                } else if (tag >= 0) {
+                if (tag >= 0) {
                     state.holdAction = tag;
                     surfaceView.dispatchFallbackAction(tag, true);
                 } else {
@@ -1431,10 +1413,7 @@ public final class MainActivity extends Activity {
             float y = event.getY(index);
             FallbackPointerState state = fallbackPointers.remove(pointerId);
             if (state == null) return true;
-            if (state.joystick && pointerId == fallbackJoystickPointerId) {
-                dispatchFallbackJoystick(0.0f, 0.0f, overlay, false);
-                fallbackJoystickPointerId = -1;
-            } else if (state.holdAction >= 0) {
+            if (state.holdAction >= 0) {
                 surfaceView.dispatchFallbackAction(state.holdAction, false);
             } else if (state.camera) {
                 surfaceView.dispatchFallbackTouch(1, pointerId, x, y);
@@ -1445,44 +1424,6 @@ public final class MainActivity extends Activity {
             return true;
         }
         return true;
-    }
-
-    private void dispatchFallbackJoystick(float x, float y, boolean active) {
-        if (surfaceView == null || fallbackPad == null || !active) {
-            if (surfaceView != null) surfaceView.dispatchFallbackMovement(0.0f, 0.0f, false);
-            if (fallbackJoystickKnob != null) {
-                fallbackJoystickKnob.setTranslationX(0.0f);
-                fallbackJoystickKnob.setTranslationY(0.0f);
-            }
-            return;
-        }
-        final float centerX = fallbackPad.getLeft() + dp(66);
-        final float centerY = fallbackPad.getTop() + dp(66);
-        final float dx = x - centerX;
-        final float dy = y - centerY;
-        final float radius = dp(52);
-        final float distance = (float) Math.sqrt(dx * dx + dy * dy);
-        final float deadZone = fallbackJoystickDeadzone;
-        float moveX = 0.0f;
-        float moveY = 0.0f;
-        float visualX = dx;
-        float visualY = dy;
-        if (distance > radius) {
-            final float scale = radius / distance;
-            visualX *= scale;
-            visualY *= scale;
-        }
-        if (active && distance > radius * deadZone) {
-            final float magnitude = Math.max(0.0f, Math.min(1.0f,
-                    (distance / radius - deadZone) / (1.0f - deadZone)));
-            moveX = dx / Math.max(distance, 0.0001f) * magnitude;
-            moveY = -dy / Math.max(distance, 0.0001f) * magnitude;
-        }
-        if (fallbackJoystickKnob != null) {
-            fallbackJoystickKnob.setTranslationX(visualX);
-            fallbackJoystickKnob.setTranslationY(visualY);
-        }
-        surfaceView.dispatchFallbackMovement(moveX, moveY, active);
     }
 
     private void performFallbackClick(int tag) {
