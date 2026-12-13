@@ -367,7 +367,32 @@ SYNTHETIC_ITEMS = {
     'minefade_diamond': {
         'minefade_item': True,
         'name_es': "Diamante"
-    }
+    },
+    'minefade_coal_helmet': {'minefade_item': True, 'name_es': "Casco de carbón"},
+    'minefade_coal_chestplate': {'minefade_item': True, 'name_es': "Pechera de carbón"},
+    'minefade_coal_leggings': {'minefade_item': True, 'name_es': "Grebas de carbón"},
+    'minefade_coal_boots': {'minefade_item': True, 'name_es': "Botas de carbón"},
+    'minefade_amethyst_helmet': {'minefade_item': True, 'name_es': "Casco de amatista"},
+    'minefade_amethyst_chestplate': {'minefade_item': True, 'name_es': "Pechera de amatista"},
+    'minefade_amethyst_leggings': {'minefade_item': True, 'name_es': "Grebas de amatista"},
+    'minefade_amethyst_boots': {'minefade_item': True, 'name_es': "Botas de amatista"},
+    'minefade_quartz_helmet': {'minefade_item': True, 'name_es': "Casco de cuarzo"},
+    'minefade_quartz_chestplate': {'minefade_item': True, 'name_es': "Pechera de cuarzo"},
+    'minefade_quartz_leggings': {'minefade_item': True, 'name_es': "Grebas de cuarzo"},
+    'minefade_quartz_boots': {'minefade_item': True, 'name_es': "Botas de cuarzo"},
+    'minefade_netherite_helmet': {'minefade_item': True, 'name_es': "Casco de netherita"},
+    'minefade_netherite_chestplate': {'minefade_item': True, 'name_es': "Pechera de netherita"},
+    'minefade_netherite_leggings': {'minefade_item': True, 'name_es': "Grebas de netherita"},
+    'minefade_netherite_boots': {'minefade_item': True, 'name_es': "Botas de netherita"},
+    'minefade_coal_fragment': {'minefade_item': True, 'name_es': "Fragmento de carbón"},
+    'minefade_copper_nugget': {'minefade_item': True, 'name_es': "Pepita de cobre"},
+    'minefade_iron_nugget': {'minefade_item': True, 'name_es': "Pepita de hierro"},
+    'minefade_gold_nugget': {'minefade_item': True, 'name_es': "Pepita de oro"},
+    'minefade_diamond_shard': {'minefade_item': True, 'name_es': "Fragmento de diamante"},
+    'minefade_emerald_shard': {'minefade_item': True, 'name_es': "Fragmento de esmeralda"},
+    'minefade_amethyst_shard': {'minefade_item': True, 'name_es': "Fragmento de amatista"},
+    'minefade_quartz_crystal': {'minefade_item': True, 'name_es': "Cristal de cuarzo"},
+    'minefade_netherite_scrap': {'minefade_item': True, 'name_es': "Chatarra de netherita"}
 }
 
 ES = {
@@ -544,7 +569,7 @@ def display_name(key: str) -> str:
 def classify(key: str, block: dict) -> tuple[str,int,float,str,int,int]:
     k = key.lower()
     if block.get('minefade_item') is True:
-        stack = 64 if key in {'minefade_stick','minefade_copper_ingot','minefade_iron_ingot',
+        stack = 64 if key.endswith(('_nugget','_fragment','_shard','_crystal','_scrap')) or key in {'minefade_stick','minefade_copper_ingot','minefade_iron_ingot',
             'minefade_gold_ingot','minefade_raw_copper','minefade_raw_iron','minefade_raw_gold',
             'minefade_emerald','minefade_diamond'} else 1
         return 'None', 0, -1.0, 'None', 0, stack, 0, '', '', '', ''
@@ -837,16 +862,22 @@ def make_tile(key: str, face: int, block_idx: int) -> bytes:
             'wooden': (154, 103, 55), 'stone': (132, 137, 142),
             'copper': (190, 112, 72), 'iron': (190, 198, 204),
             'gold': (245, 194, 55), 'diamond': (75, 218, 226),
-            'emerald': (54, 190, 105), '': (177, 130, 78),
+            'emerald': (54, 190, 105), 'coal': (58, 62, 68), 'amethyst': (157, 98, 210), 'quartz': (224, 216, 198), 'netherite': (78, 70, 72), '': (177, 130, 78),
         }
-        material = next((m for m in ('wooden','stone','copper','iron','gold','diamond','emerald') if key.startswith('minefade_'+m+'_')), '')
+        material = next((m for m in ('wooden','stone','copper','iron','gold','diamond','emerald','coal','amethyst','quartz','netherite') if key.startswith('minefade_'+m+'_')), '')
         base = material_colors[material]
         light = tuple(min(255,c+35) for c in base)
         pixels = []
         for y in range(TILE):
             for x in range(TILE):
                 rgba = (0,0,0,0)
-                if key.endswith(('_ingot','_emerald','_diamond','_raw_copper','_raw_iron','_raw_gold')):
+                if key.endswith(('_nugget','_fragment','_shard','_crystal','_scrap')):
+                    # Loose mineral pieces are compact, faceted sprites, never cubes.
+                    if 5 <= y <= 10 and 5 <= x <= 10 and abs(x-8) + abs(y-8) <= 5:
+                        rgba = (*(light if (x+y)%3 == 0 else base), 255)
+                    elif 6 <= y <= 9 and 6 <= x <= 9 and (x+y)%2 == 0:
+                        rgba = (*base, 255)
+                elif key.endswith(('_ingot','_emerald','_diamond','_raw_copper','_raw_iron','_raw_gold')):
                     if 3 <= y <= 11 and 2 <= x <= 13 and abs(y-7)+abs(x-8)<=9:
                         rgba = (*(light if (x+y)%4==0 else base),255)
                 elif key.endswith('_helmet'):
