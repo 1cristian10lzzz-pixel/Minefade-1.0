@@ -11,7 +11,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /** In-game drag editor for the six shared HUD layout groups:
- * joystick, action cluster, quickbar, topbar, minimap and vitals. */
+ * D-pad, action cluster, quickbar, topbar, minimap and vitals. */
 public final class HudControlLayoutEditor extends FrameLayout {
     public interface Listener {
         void onSave(float[] layout);
