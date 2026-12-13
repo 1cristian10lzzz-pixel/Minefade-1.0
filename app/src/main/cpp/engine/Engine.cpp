@@ -220,7 +220,6 @@ void Engine::FallbackAction(int action, bool pressed) {
             lastForwardTapAt_ = tapAt;
         }
         fallbackMovementButtons_[static_cast<std::size_t>(action - 6)] = pressed;
-        if (!pressed && action == 6) lastForwardTapAt_ = -1.0;
         UpdateTouchMovement();
         return;
     }
@@ -2849,7 +2848,6 @@ void Engine::Touch(int action, int pointerId, float x, float y) {
     if (action != kDown && found != touches_.end() &&
             found->second.movementAction >= 6 && found->second.movementAction <= 9) {
         if (action == kUp || action == kCancel) {
-            if (found->second.movementAction == 6) lastForwardTapAt_ = -1.0;
             touches_.erase(found);
             UpdateTouchMovement();
         }
