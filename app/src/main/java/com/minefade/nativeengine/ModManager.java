@@ -1778,6 +1778,36 @@ public final class ModManager {
             if (manifestFile != null && manifestFile.isFile()) {
                 try {
                     JSONObject manifest = new JSONObject(new String(readBoundedFile(manifestFile, 65536), StandardCharsets.UTF_8));
+                    String engineMin = manifest.optString("engine_min", "");
+                    String engineMax = manifest.optString("engine_max", "");
+                    if (!engineMin.isEmpty() || !engineMax.isEmpty()) {
+                        report.append("  Compatibilidad Minefade: ")
+                                .append(engineMin.isEmpty() ? "?" : engineMin)
+                                .append(" — ")
+                                .append(engineMax.isEmpty() ? "?" : engineMax)
+                                .append("\n");
+                    }
+                    JSONArray dependencies = manifest.optJSONArray("dependencies");
+                    if (dependencies != null && dependencies.length() > 0) {
+                        report.append("  Dependencias: ");
+                        for (int i = 0; i < dependencies.length(); i++) {
+                            if (i > 0) report.append(", ");
+                            JSONObject dependency = dependencies.optJSONObject(i);
+                            if (dependency == null) report.append("entrada inválida");
+                            else report.append(dependency.optString("id", "?"))
+                                    .append(" ").append(dependency.optString("version", "*"));
+                        }
+                        report.append("\n");
+                    }
+                    JSONArray conflicts = manifest.optJSONArray("conflicts");
+                    if (conflicts != null && conflicts.length() > 0) {
+                        report.append("  Conflictos declarados: ");
+                        for (int i = 0; i < conflicts.length(); i++) {
+                            if (i > 0) report.append(", ");
+                            report.append(conflicts.optString(i, "?"));
+                        }
+                        report.append("\n");
+                    }
                     JSONArray capabilities = manifest.optJSONArray("capabilities");
                     report.append("  Recursos: ");
                     if (capabilities == null || capabilities.length() == 0) report.append("sin declarar");
