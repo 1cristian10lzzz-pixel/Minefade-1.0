@@ -115,3 +115,6 @@ def test_crouch_disables_auto_jump_and_sprint_with_classic_dpad():
     fallback = function_body(ENGINE, "void Engine::FallbackAction(", "void Engine::SetLastInitError(")
     assert "action >= 6 && action <= 9" in fallback
     assert "fallbackMovementButtons_[static_cast<std::size_t>(action - 6)] = pressed" in fallback
+    assert "if (crouching_) { sprintEnabled_ = false; lastForwardTapAt_ = -1.0; }" in fallback
+    crouch_action = ENGINE[ENGINE.index('} else if (action == "crouch")'):ENGINE.index('} else if (action == "starter-chest-open")')]
+    assert "if (crouching_) { sprintEnabled_ = false; lastForwardTapAt_ = -1.0; }" in crouch_action
