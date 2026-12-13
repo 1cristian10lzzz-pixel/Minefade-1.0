@@ -1,5 +1,30 @@
 # Registro de cambios
 
+## 2026-12-13 — Cruceta clásica y avances de fases 2/3
+
+### Controles táctiles
+- Se descarta el joystick analógico por preferencia del usuario y se recuperan cuatro botones clásicos: arriba, abajo, izquierda y derecha.
+- El HUD RmlUi y el HUD Android de recuperación usan las mismas acciones 6–9 del motor.
+- El motor mantiene cada dirección por ID de puntero hasta UP/CANCEL; dos dedos pueden combinar direcciones para caminar en diagonal.
+- Se mantiene sprint por doble toque rápido hacia delante, salto/agacharse separados y cámara por deslizamiento en la zona derecha.
+- Se elimina el JNI de movimiento analógico y el ajuste de zona muerta. La barra rápida mantiene su aspecto.
+
+### Fase 2 — MFMod y contenido
+- Se mantiene el runtime MFMod existente: verificación de paquetes, resolución Rust de dependencias SemVer, conflictos y orden de carga, registro de contenido y eventos declarativos.
+- Se confirma que el sistema de bloques admite niveles de luz declarados por mods; esos niveles se transportan ahora al renderer.
+
+### Fase 3 — iluminación emisiva
+- Se amplía el ABI Rust/C++ de malla con light_level en los metadatos de bloque y emissive en cada vértice.
+- El mesher greedy Rust separa caras con niveles emisivos distintos para no fusionar superficies con distinta luz.
+- La ruta C++ de respaldo también propaga la emisión en cubos y geometrías no cúbicas.
+- El renderer GLES añade atributo de vértice y contribución emisiva en el fragment shader para antorchas, glowstone, linternas marinas, faros, bloques MFMod y otros bloques con lightLevel.
+- Corregidos niveles de luz de calabaza iluminada y magma.
+- Esto ilumina la superficie emisiva; no es todavía propagación de luz a los bloques vecinos ni sombras dinámicas.
+
+### Validación
+- Las modificaciones están enviadas a la rama de trabajo, pero falta ejecutar el nuevo workflow completo, pasar Python/Rust/C++, compilar APK Release, verificar firma y completar instalación/arranque en emulador.
+- No hay APK final nuevo validado en este avance.
+
 ## 2026-12-12 — Avance de las tres fases nuevas
 
 ### Fase 1 — estabilidad y automatización
