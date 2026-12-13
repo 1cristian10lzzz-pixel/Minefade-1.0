@@ -101,17 +101,17 @@ def test_hud_is_compact_dark_and_uses_a_lighter_amber_hunger_bar():
     assert "#vitals-xp-fill { width: 0%; height: 6dp; background: #43a047;" in RML
 
 
-def test_crouch_disables_auto_jump_and_sprint_with_analog_movement():
+def test_crouch_disables_auto_jump_and_sprint_with_classic_dpad():
     assert "autoJump_ && !crouching_" in ENGINE
     movement = function_body(ENGINE, "void Engine::UpdateTouchMovement()", "void Engine::Touch(")
-    assert "!crouching_ && analogSprint" in movement
-    assert "fallbackMovementActive_ ? fallbackMovementX_ : 0.0f" in movement
-    assert "bool analogSprint = fallbackMovementActive_" in movement
-    assert "touch.movementY > 0.55f" in movement
-    assert ">= 0.88f" in movement
+    assert "!crouching_ && sprintEnabled_" in movement
+    assert "std::array<bool, 4> pressed = fallbackMovementButtons_" in movement
+    assert "touch.movementAction" in movement
+    assert "pressed[0]" in movement and "pressed[3]" in movement
+    assert "if (magnitude > 1.0f)" in movement
     touch = function_body(ENGINE, "void Engine::Touch(int action", "void Engine::HandleUiAction(")
-    assert "ui_.IsInMovementPad(x, y)" in touch
-    assert "state.movementX = moveX;" in touch
-    fallback = function_body(ENGINE, "void Engine::FallbackMovement(", "void Engine::SetLastInitError(")
-    assert "std::isfinite(moveX)" in fallback
-    assert "std::clamp(moveX * scale, -1.0f, 1.0f)" in fallback
+    assert "ui_.MovementButtonAt(x, y)" in touch
+    assert "state.movementAction = movementAction;" in touch
+    fallback = function_body(ENGINE, "void Engine::FallbackAction(", "void Engine::SetLastInitError(")
+    assert "action >= 6 && action <= 9" in fallback
+    assert "fallbackMovementButtons_[static_cast<std::size_t>(action - 6)] = pressed" in fallback
