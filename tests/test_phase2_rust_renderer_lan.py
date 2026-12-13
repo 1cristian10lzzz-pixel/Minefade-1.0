@@ -54,3 +54,29 @@ def test_phase2_chunk_generation_drops_results_from_old_streaming_windows():
     assert "job.requestEpoch = generationRequestEpoch_" in world
     assert "requestEpoch == generationRequestEpoch_" in world
     assert "Old-window results are consumed and dropped" in world
+
+def test_phase3_emissive_block_lighting_flows_from_content_to_mobile_shader():
+    abi = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
+    rust = (ROOT / "rust-core/src/render.rs").read_text(encoding="utf-8")
+    world_h = (ROOT / "app/src/main/cpp/world/VoxelWorld.h").read_text(encoding="utf-8")
+    world = (ROOT / "app/src/main/cpp/world/VoxelWorld.cpp").read_text(encoding="utf-8")
+    registry = (ROOT / "app/src/main/cpp/blocks/BlockRegistry.cpp").read_text(encoding="utf-8")
+    gpu = (ROOT / "app/src/main/cpp/render/WorldMeshRenderer.cpp").read_text(encoding="utf-8")
+    engine = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
+
+    assert "uint8_t light_level;" in abi and "uint8_t reserved;" in abi
+    assert "float emissive;" in abi and "pub emissive: f32" in rust
+    assert "pub light_level: u8" in rust
+    assert "light_for(block)" in rust and "light_level as f32 / 15.0" in rust
+    assert "next.light_level != light_level" in rust
+    assert "rust_mesher_preserves_emissive_light_levels_without_merging_different_levels" in rust
+    assert "float emissive{0.0f};" in world_h
+    assert "definition->lightLevel, 0u" in world
+    assert "static_assert(sizeof(MfRenderBlockInfo) == 12u" in world
+    assert "static_cast<float>(lightLevel) / 15.0f" in world
+    assert "offsetof(WorldVertex, emissive)" in gpu
+    assert "layout(location=5) in float aEmissive;" in engine
+    assert "vEmissive = clamp(aEmissive, 0.0, 1.0);" in engine
+    assert "litColor += texel.rgb * vEmissive * 0.78;" in engine
+    assert 'BlockId::Glowstone' in registry and 'BlockId::SeaLantern' in registry
+    assert 'BlockId::Torch' in registry and 'BlockId::LitRedstoneLamp' in registry
