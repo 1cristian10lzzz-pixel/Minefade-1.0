@@ -179,3 +179,39 @@ El renderer actual ya dispone de parte de la base visual; no equivale todavía a
 - Rama nueva: `feature/unified-touch-controls-three-phase`.
 - Base de trabajo: commit validado por Python/Rust/C++ de la rama anterior; la ejecución #690 había fallado solamente en la interacción de pausa, por lo que sigue siendo un bloqueo pendiente.
 - No hay APK final de esta revisión.
+
+---
+
+## Actualización vigente — 2026-12-13
+
+### Cambio de controles solicitado
+El joystick analógico queda descartado. La implementación actual de la rama vuelve a la cruceta clásica de cuatro botones: arriba, abajo, izquierda y derecha. Se admiten dos dedos simultáneos para diagonales; salto y agacharse siguen en el grupo de acciones. Cámara por deslizamiento derecho. La barra rápida conserva su aspecto.
+
+- [x] Sustituir la zona circular de joystick por cuatro botones direccionales en RmlUi.
+- [x] Sustituir el control de recuperación Android por la misma cruceta y los mismos IDs de acción.
+- [x] Reutilizar el router de punteros del motor; mantener cada dirección hasta UP/CANCEL.
+- [x] Normalizar diagonales y limpiar movimiento al pausar o perder foco.
+- [x] Retirar el JNI de movimiento analógico y el ajuste de zona muerta.
+- [ ] Ejecutar suite completa y compilar APK.
+- [ ] Instalar, abrir y probar el HUD en emulador y dispositivo físico.
+
+### Fase 2 — avance real de contenido y mods
+La rama conserva e integra el runtime MFMod existente: validación Rust, integridad de paquetes, dependencias SemVer, conflictos, orden de carga determinista, registro de contenido y eventos declarativos. El juego ya contiene bloques, recetas, biomas, estructuras, entidades, inventario con durabilidad, supervivencia y combate.
+
+- [x] Mantener el resolver Rust y el registro nativo existentes; no crear un gestor duplicado.
+- [x] Mantener el soporte de niveles de luz declarados por bloques MFMod.
+- [ ] Validar dos o más paquetes reales compatibles juntos en Android y en mundos separados.
+- [ ] Completar mejoras de biblioteca visual, diagnóstico accionable, recursos de audio/partículas/materiales y comportamiento pendiente de criaturas.
+- [ ] Ejecutar pruebas de regresión y smoke de guardado/carga con contenido modificado.
+
+### Fase 3 — renderer e iluminación
+- [x] Mantener iluminación hemisférica día/noche, niebla, Fresnel de agua, animación emisiva de lava, viento, LOD, culling y presupuestos de upload GPU.
+- [x] Extender el ABI Rust/C++ de malla para transportar light_level por bloque y emissive por vértice.
+- [x] Pasar el nivel de emisión de bloques vanilla y MFMod al greedy mesher Rust y a la ruta C++ de respaldo.
+- [x] Añadir atributo GLES de emisión y suma de color emisivo en el fragment shader.
+- [x] Añadir niveles de luz a calabaza iluminada y magma.
+- [ ] Validar el nuevo ABI, shader y rendimiento en CI/ARM64.
+- [ ] Implementar propagación de luz local a bloques vecinos, sombras dinámicas, resolución dinámica y materiales PBR; no están terminados en esta actualización.
+
+### Verificación y entrega
+La última ejecución conocida anterior fue 49060720978. Los commits posteriores han cambiado controles, ABI del renderer y pruebas; por tanto, hace falta una ejecución nueva. No hay APK nuevo validado ni se debe anunciar como instalable hasta superar compilación, firma, instalación y arranque.
