@@ -149,19 +149,19 @@ void AppendBox(std::vector<WorldVertex>& out, float x0, float y0, float z0,
 
 void AppendCrossPlant(std::vector<WorldVertex>& out, float x, float y, float z,
                       const BlockDefinition& def) {
-    const auto appendDouble = [&out,tile=def.tileSide](Vec3 a,Vec3 b,Vec3 c,Vec3 d) {
+    const auto appendDouble = [&out,tile=def.tileSide,emissive=static_cast<float>(def.lightLevel)/15.0f](Vec3 a,Vec3 b,Vec3 c,Vec3 d) {
         const Vec3 n=Normalize(Cross(Subtract(b,a),Subtract(c,a)));
         const std::array<Vec3,4> p{{a,b,c,d}};
         const std::array<std::array<float,2>,4> uv{{{{0,0}},{{1,0}},{{1,1}},{{0,1}}}};
         constexpr int order[6]={0,1,2,0,2,3};
         for (int i:order) {
             const auto j=static_cast<std::size_t>(i); const auto& q=p[j];
-            out.push_back({q.x,q.y,q.z,n.x,n.y,n.z,1,1,1,uv[j][0],uv[j][1],static_cast<float>(tile)});
+            out.push_back({q.x,q.y,q.z,n.x,n.y,n.z,1,1,1,uv[j][0],uv[j][1],static_cast<float>(tile),emissive});
         }
         constexpr int backOrder[6]={0,2,1,0,3,2};
         for (int i:backOrder) {
             const auto j=static_cast<std::size_t>(i); const auto& q=p[j];
-            out.push_back({q.x,q.y,q.z,-n.x,-n.y,-n.z,1,1,1,uv[j][0],uv[j][1],static_cast<float>(tile)});
+            out.push_back({q.x,q.y,q.z,-n.x,-n.y,-n.z,1,1,1,uv[j][0],uv[j][1],static_cast<float>(tile),emissive});
         }
     };
     const float a=0.12f,b=0.88f;
