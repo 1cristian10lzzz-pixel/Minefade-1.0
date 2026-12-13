@@ -886,7 +886,6 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     lookSensitivityY_ = pendingLookSensitivityY_;
     invertLookY_ = pendingInvertLookY_;
     leftHandedControls_ = pendingLeftHandedControls_;
-    joystickDeadzone_ = pendingJoystickDeadzone_;
     autoJump_ = pendingAutoJump_;
     autoJumpCooldown_ = 0.0f;
     showHudStats_ = pendingShowHudStats_;
@@ -1291,7 +1290,6 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     ui_.SetModResourceRoots(ModContentRegistry::Instance().PackageRoots());
     ui_.SetStatusVisible(showHudStats_);
     ui_.SetLeftHanded(leftHandedControls_);
-    ui_.SetMovementDeadzone(joystickDeadzone_);
     ui_.SetControlMode(controlMode_);
     if (!ui_.Initialise(width_, height_, displayDensity,
                         [this](const std::string& action) { HandleUiAction(action); })) {
@@ -4486,7 +4484,7 @@ void Engine::SetTargetBlock(const std::string& name, float progress) {
 void Engine::UpdateMining(float deltaSeconds) {
     auto active = std::find_if(touches_.begin(), touches_.end(), [](const auto& entry) {
         const TouchState& state = entry.second;
-        return state.mining && !state.moved && !state.uiHandled && !state.joystick;
+        return state.mining && !state.moved && !state.uiHandled;
     });
 
     if (active == touches_.end()) {
