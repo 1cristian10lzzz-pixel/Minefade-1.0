@@ -35,6 +35,8 @@ struct WorldVertex {
     float u, v;
     // Atlas tile index; UVs are local and may repeat across greedy-merged faces.
     float atlasTile{0.0f};
+    // Normalized block light emission, carried to the GLES fragment shader.
+    float emissive{0.0f};
 };
 
 struct FrustumPlane { float x{0.0f}, y{0.0f}, z{0.0f}, d{0.0f}; };
