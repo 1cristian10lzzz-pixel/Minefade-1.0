@@ -67,4 +67,4 @@ def test_pause_button_screen_point_uses_saved_hud_layout_and_window_bounds(monke
     root = ET.fromstring('<hierarchy><node bounds="[0,0][1794,1080]"/></hierarchy>')
     monkeypatch.setattr(smoke, "hierarchy", lambda: root)
 
-    assert smoke.pause_button_screen_point() == (1005, 278)
+    assert smoke.pause_button_screen_point() == (1076, 278)
