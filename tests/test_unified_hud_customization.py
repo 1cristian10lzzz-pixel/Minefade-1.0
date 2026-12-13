@@ -14,7 +14,7 @@ def test_one_persistent_six_group_layout_is_shared_by_both_hud_renderers():
     rml = (CPP / "ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
     for group in ("movement", "jump", "quickbar", "topbar", "minimap", "vitals"):
         assert group in layout.lower()
-    for group in ("joystick", "action cluster", "quickbar", "topbar", "minimap", "vitals"):
+    for group in ("cruceta", "acciones", "barra rápida", "minimapa", "vida"):
         assert group in editor.lower()
     assert "HudControlLayout.load" in activity
     assert "HudControlLayout.save" in activity
@@ -23,8 +23,8 @@ def test_one_persistent_six_group_layout_is_shared_by_both_hud_renderers():
     assert "SetHudControlLayout" in rml
     settings = (JAVA / "MinefadeHomeScreen.java").read_text(encoding="utf-8")
     surface_view = (JAVA / "MinefadeSurfaceView.java").read_text(encoding="utf-8")
-    assert '"joystick_deadzone", 5, 30' in settings
-    assert 'getInt("joystick_deadzone", 12) / 100.0f' in surface_view
+    assert "joystick_deadzone" not in settings
+    assert "joystick_deadzone" not in surface_view
 
 
 def test_in_game_editor_has_save_cancel_reset_and_dragging():
@@ -61,7 +61,7 @@ def test_legacy_control_mode_is_not_a_second_selectable_movement_system():
     assert "(void)mode;" not in runtime
     assert "action >= 6 && action <= 9" not in engine
     assert "fallbackMovementButtons_" not in engine
-    assert "movementPointerId_{-1}" in (CPP / "engine/Engine.h").read_text(encoding="utf-8")
+    assert "movementAction{-1}" in (CPP / "engine/Engine.h").read_text(encoding="utf-8")
 
 
 def test_custom_layout_values_are_bounded_before_they_reach_the_renderers():
