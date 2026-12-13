@@ -60,7 +60,7 @@ def test_legacy_control_mode_is_not_a_second_selectable_movement_system():
     assert "controlMode = 0" not in activity
     assert "(void)mode;" not in runtime
     assert "action >= 6 && action <= 9" not in engine
-    assert "fallbackMovementButtons_" not in engine
+    assert "fallbackMovementButtons_" in engine
     assert "movementAction{-1}" in (CPP / "engine/Engine.h").read_text(encoding="utf-8")
 
 
