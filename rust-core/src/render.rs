@@ -351,6 +351,22 @@ mod tests {
     }
 
     #[test]
+    fn rust_mesher_preserves_emissive_light_levels_without_merging_different_levels() {
+        let mut halo = empty_halo();
+        set_halo(&mut halo, 0, 0, 0, 1);
+        set_halo(&mut halo, 1, 0, 0, 2);
+        let defs = [
+            MfRenderBlockInfo { id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9, light_level: 15, reserved: 0 },
+            MfRenderBlockInfo { id: 2, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9, light_level: 0, reserved: 0 },
+        ];
+        let mesh = build_opaque_chunk_mesh(&halo, &defs, 0, 0);
+        assert!(mesh.iter().any(|vertex| (vertex.emissive - 1.0).abs() < 0.0001));
+        assert!(mesh.iter().any(|vertex| vertex.emissive == 0.0));
+        assert_eq!(core::mem::size_of::<MfRenderVertex>(), 52);
+        assert_eq!(core::mem::size_of::<MfRenderBlockInfo>(), 12);
+    }
+
+    #[test]
     fn rust_mesher_merges_adjacent_cubes_and_hides_shared_faces() {
         let mut halo = empty_halo();
         set_halo(&mut halo, 0, 0, 0, 1);
@@ -460,7 +476,7 @@ mod tests {
                 }
             }
         }
-        let defs = [MfRenderBlockInfo { id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9 }];
+        let defs = [MfRenderBlockInfo { id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9, light_level: 0, reserved: 0 }];
         let mesh = build_opaque_chunk_mesh(&halo, &defs, 0, 0);
         let expected = face_oracle(&halo, &[1]);
         assert_eq!(emitted_unit_faces(&mesh), expected);
@@ -492,8 +508,8 @@ mod tests {
             }
         }
         let defs = [
-            MfRenderBlockInfo { id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9 },
-            MfRenderBlockInfo { id: 2, flags: 1, tile_top: 17, tile_side: 18, tile_bottom: 19 },
+            MfRenderBlockInfo { id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9, light_level: 0, reserved: 0 },
+            MfRenderBlockInfo { id: 2, flags: 1, tile_top: 17, tile_side: 18, tile_bottom: 19, light_level: 0, reserved: 0 },
         ];
         let mesh = build_opaque_chunk_mesh(&halo, &defs, 0, 0);
         let expected = face_oracle(&halo, &[1, 2]);
@@ -511,7 +527,7 @@ mod tests {
             }
         }
         set_halo(&mut halo, 5, 11, 5, 0);
-        let defs = [MfRenderBlockInfo { id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9 }];
+        let defs = [MfRenderBlockInfo { id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9, light_level: 0, reserved: 0 }];
         let mesh = build_opaque_chunk_mesh(&halo, &defs, 0, 0);
         let expected = face_oracle(&halo, &[1]);
         assert_eq!(emitted_unit_faces(&mesh), expected);
