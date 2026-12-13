@@ -45,7 +45,8 @@ def test_touch_layout_uses_one_radial_joystick_and_shared_action_contract():
     assert '"minimap_shape"' in HOME
     assert 'settingChoice("Tipo de controles"' not in HOME
     assert "MovementVectorAt(float x, float y" in RML
-    assert "kDeadZone = 0.16f" in RML
+    assert "movementDeadzone_" in RML
+    assert "SetMovementDeadzone(float deadzone)" in (CPP / "ui/RmlUiRuntime.h").read_text(encoding="utf-8")
     assert "IsInMovementPad(x, y)" in ENGINE
     assert "controlMode_ = 0;" in RML
     assert "leftHanded_" in RML
