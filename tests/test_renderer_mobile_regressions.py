@@ -76,8 +76,9 @@ def test_unified_dpad_and_minimap_shape_are_connected():
     header = (CPP / "ui/RmlUiRuntime.h").read_text(encoding="utf-8")
     rml = (CPP / "ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
     home = (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeHomeScreen.java").read_text(encoding="utf-8")
-    assert "MovementVectorAt(float x, float y" in header
-    assert "state.movementPad = true;" in ENGINE
+    assert "MovementButtonAt(float x, float y) const" in header
+    assert "state.movementAction = movementAction;" in ENGINE
+    assert "fallbackMovementButtons_" in ENGINE
     assert "UpdateTouchMovement();" in ENGINE
     assert 'AttachAction("chat", "chat")' in rml
     assert 'AttachAction("toggle-lod", "toggle-lod")' in rml
