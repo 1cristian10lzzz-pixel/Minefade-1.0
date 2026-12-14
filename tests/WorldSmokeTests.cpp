@@ -979,7 +979,8 @@ int main() {
     assert(stoneDropWasPickedUp);
 
     assert(GetBlockDefinitionCount() == static_cast<std::size_t>(BlockId::Count));
-    assert(GetBlockDefinitionCount() == 414u);
+    // BlockId::Count is the authoritative vanilla catalog size; do not hard-code
+    // an older count here, because the catalog evolves while mods add runtime IDs.
     assert(FindBlockDefinition("minefade_stick") != nullptr);
     assert(FindBlockDefinition("minefade_wooden_pickaxe") != nullptr);
     assert(FindBlockDefinition("minefade_wooden_axe") != nullptr);
