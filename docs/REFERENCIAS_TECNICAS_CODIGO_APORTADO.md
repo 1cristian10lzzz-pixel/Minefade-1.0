@@ -1,6 +1,6 @@
 # Estudio de las referencias técnicas aportadas para Minefade
 
-**Archivo analizado:** \`codigo.zip\` (17 archivos ZIP internos)  
+**Archivo analizado:** `codigo.zip` (17 archivos ZIP internos)  
 **Objetivo:** extraer técnicas de arquitectura, renderer, LOD y optimización que puedan adaptarse al motor Android de Minefade.  
 **Regla:** usar las referencias como estudio técnico; no copiar código ni recursos sin comprobar licencia, atribución, compatibilidad y obligaciones de distribución.
 
@@ -73,7 +73,7 @@ La prioridad no es perseguir el máximo efecto gráfico. Es evitar caras incorre
 
 ## 5. Archivo Action Stuff 1.13.mcpack
 
-El archivo aportado es un paquete de recursos de Minecraft Bedrock con \`format_version: 3\`, \`min_engine_version: 1.26.40\`, capacidad PBR y tres subpacks. No es un módulo del motor nativo Minefade ni un paquete Java para la línea Android 1.x. No debe copiarse directamente al runtime Minefade. Su compatibilidad y cualquier reutilización de recursos deben tratarse por separado y respetar la documentación de compatibilidad y los derechos del autor.
+El archivo aportado es un paquete de recursos de Minecraft Bedrock con `format_version: 3`, `min_engine_version: 1.26.40`, capacidad PBR y tres subpacks. No es un módulo del motor nativo Minefade ni un paquete Java para la línea Android 1.x. No debe copiarse directamente al runtime Minefade. Su compatibilidad y cualquier reutilización de recursos deben tratarse por separado y respetar la documentación de compatibilidad y los derechos del autor.
 
 ## 6. Decisión
 
