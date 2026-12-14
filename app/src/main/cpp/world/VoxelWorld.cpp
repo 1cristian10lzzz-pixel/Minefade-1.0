@@ -356,7 +356,7 @@ std::size_t VoxelWorld::Index(int x,int y,int z) {
 VoxelWorld::Biome VoxelWorld::GetBiome(int x, int z) const {
     MfTerrainColumn sample{};
     if (minefade_terrain_sample_column(seed_, x, z, generationVersion_, flatWorld_ ? 1u : 0u, &sample) == 0u ||
-        sample.biome > static_cast<std::uint8_t>(Biome::DesertLakes)) {
+        sample.biome > static_cast<std::uint8_t>(Biome::AlpineGrove)) {
         return Biome::Plains;
     }
     return static_cast<Biome>(sample.biome);
@@ -584,25 +584,30 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         const bool treeCell=(cellHash%9u)==0u&&(x%7==3)&&(z%7==3);
         const bool forestBiome=biome==Biome::Forest||biome==Biome::Plains||biome==Biome::Swamp||
             biome==Biome::Taiga||biome==Biome::BirchForest||biome==Biome::DarkForest||
-            biome==Biome::Jungle||biome==Biome::CherryGrove||biome==Biome::MangroveSwamp;
-        const int trunkHeight=(biome==Biome::Jungle?7:4)+static_cast<int>((cellHash>>9u)%3u);
+            biome==Biome::Jungle||biome==Biome::CherryGrove||biome==Biome::MangroveSwamp||
+            biome==Biome::RedwoodForest||biome==Biome::AutumnForest||biome==Biome::AlpineGrove;
+        const int trunkHeight=(biome==Biome::Jungle?7:(biome==Biome::RedwoodForest?10:(biome==Biome::AlpineGrove?5:4)))+static_cast<int>((cellHash>>9u)%3u);
         if(treeCell&&forestBiome&&height+trunkHeight+2<kWorldHeight) {
             const bool cherry=biome==Biome::CherryGrove;
             const bool mangrove=biome==Biome::MangroveSwamp;
+            const bool autumn=biome==Biome::AutumnForest;
+            const bool alpine=biome==Biome::AlpineGrove;
             const BlockId trunk=cherry?BlockId::CherryLog:(mangrove?BlockId::MangroveLog:BlockId::Log);
             const BlockId leaves=cherry?BlockId::CherryLeaves:(mangrove?BlockId::MangroveLeaves:
-                ((biome==Biome::Taiga||biome==Biome::DarkForest)?BlockId::Leaves2:BlockId::Leaves));
+                ((autumn||alpine||biome==Biome::Taiga||biome==Biome::DarkForest)?BlockId::Leaves2:BlockId::Leaves));
             for(int dy=1;dy<=trunkHeight;++dy)chunk.blocks[Index(x,height+dy,z)]=trunk;
-            const int crownRadius=biome==Biome::Jungle?3:2;
-            for(int dy=trunkHeight-1;dy<=trunkHeight+2;++dy)
-                for(int dz=-crownRadius;dz<=crownRadius;++dz)for(int dx=-crownRadius;dx<=crownRadius;++dx) {
+            const int crownRadius=biome==Biome::Jungle?3:(biome==Biome::RedwoodForest?1:2);
+            for(int dy=trunkHeight-2;dy<=trunkHeight+2;++dy) {
+                const int layerRadius=biome==Biome::RedwoodForest?1+std::max(0,trunkHeight+2-dy)/4:(alpine&&dy>=trunkHeight?1:crownRadius);
+                for(int dz=-layerRadius;dz<=layerRadius;++dz)for(int dx=-layerRadius;dx<=layerRadius;++dx) {
                     const int radius=std::abs(dx)+std::abs(dz)+(dy==trunkHeight+2?1:0);
-                    if(radius>crownRadius*2)continue;
+                    if(radius>layerRadius*2)continue;
                     const int lx=x+dx,lz=z+dz;
                     if(lx>=0&&lx<kChunkSize&&lz>=0&&lz<kChunkSize&&
                        chunk.blocks[Index(lx,height+dy,lz)]==BlockId::Air)
                         chunk.blocks[Index(lx,height+dy,lz)]=leaves;
                 }
+            }
             if(mangrove&&height>kSeaLevel-1) {
                 for(int dx=-1;dx<=1;++dx)for(int dz=-1;dz<=1;++dz)
                     if((dx==0)!=(dz==0)) {
