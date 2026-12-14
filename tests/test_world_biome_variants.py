@@ -61,13 +61,15 @@ def test_fps_visibility_toggle_and_wordmark_are_present():
     assert 'text("EXPLORA' not in HOME
 
 
-def test_versioned_world_generators_preserve_v1_and_enable_v2_for_new_worlds():
+def test_versioned_world_generators_preserve_v1_v2_and_enable_v3_for_new_worlds():
     assert "fn sample_column_v1(" in TERRAIN
     assert "fn sample_column_v2(" in TERRAIN
+    assert "fn sample_column_v3(" in TERRAIN
+    assert "if generation_version >= 6 { sample_column_v3" in TERRAIN
     assert "fn sample_column_for_version" in TERRAIN
     assert "if generation_version >= 5" in TERRAIN
     assert "sample_column_v1(seed, x, z, flat)" in TERRAIN
-    assert "kCurrentGenerationVersion = 5u" in WORLD_H
+    assert "kCurrentGenerationVersion = 6u" in WORLD_H
     assert "loadedGenerationVersion > kCurrentGenerationVersion" in WORLD_CPP
     assert "generationVersion_ = loadedGenerationVersion" in WORLD_CPP
     assert "unified_generation_v1_is_deterministic_bounded_and_version_independent" in TERRAIN
@@ -76,7 +78,7 @@ def test_versioned_world_generators_preserve_v1_and_enable_v2_for_new_worlds():
     smoke = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
     assert "legacyV3Loaded.Load(v3Path" in smoke
     assert "oldV4Loaded.Load(oldV4Path" in smoke
-    assert "static_assert(VoxelWorld::kCurrentGenerationVersion == 5u)" in smoke
+    assert "static_assert(VoxelWorld::kCurrentGenerationVersion == 6u)" in smoke
 
 
 def test_unified_v1_keeps_seeded_biome_landmarks_without_generator_dispatch():
