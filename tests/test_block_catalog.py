@@ -124,16 +124,65 @@ synthetic_item_keys = [
     "minefade_quartz_crystal",
     "minefade_netherite_scrap",
 ]
-all_catalog_keys = source_keys + synthetic_item_keys
+phase2_wood_keys = [
+    "redwood_log",
+    "redwood_stripped_log",
+    "redwood_planks",
+    "redwood_leaves",
+    "redwood_sapling",
+    "redwood_stairs",
+    "redwood_slab",
+    "redwood_fence",
+    "redwood_fence_gate",
+    "redwood_door",
+    "redwood_trapdoor",
+    "redwood_button",
+    "redwood_pressure_plate",
+    "redwood_standing_sign",
+    "redwood_wall_sign",
+    "autumn_log",
+    "autumn_stripped_log",
+    "autumn_planks",
+    "autumn_leaves",
+    "autumn_sapling",
+    "autumn_stairs",
+    "autumn_slab",
+    "autumn_fence",
+    "autumn_fence_gate",
+    "autumn_door",
+    "autumn_trapdoor",
+    "autumn_button",
+    "autumn_pressure_plate",
+    "autumn_standing_sign",
+    "autumn_wall_sign",
+    "alpine_log",
+    "alpine_stripped_log",
+    "alpine_planks",
+    "alpine_leaves",
+    "alpine_sapling",
+    "alpine_stairs",
+    "alpine_slab",
+    "alpine_fence",
+    "alpine_fence_gate",
+    "alpine_door",
+    "alpine_trapdoor",
+    "alpine_button",
+    "alpine_pressure_plate",
+    "alpine_standing_sign",
+    "alpine_wall_sign",
+]
+all_catalog_keys = source_keys + synthetic_item_keys + phase2_wood_keys
 block_count = len(all_catalog_keys)
 assert len(blocks) == block_count == catalog["count"]
-assert block_count == 439
+assert block_count == 484
 assert [block["key"] for block in blocks] == all_catalog_keys
 assert [block["key"] for block in blocks[:len(source_keys)]] == source_keys
-for item in blocks[len(source_keys):]:
+for item in blocks[len(source_keys):len(source_keys) + len(synthetic_item_keys)]:
     assert item["kind"] == "item"
     assert item["shape"] == "None"
     assert item["flags"] == 0
+for item in blocks[-len(phase2_wood_keys):]:
+    assert item["kind"] == "block"
 assert [block["id"] for block in blocks] == list(range(block_count))
 
 all_tiles: set[int] = set()
@@ -161,14 +210,14 @@ expected_height = ((block_count * 3 + 31) // 32) * 18
 expected_bytes = 576 * expected_height * 4
 assert atlas_meta["pixel_format"] == "RGBA8"
 assert atlas_meta["width"] == 576
-assert atlas_meta["height"] == expected_height == 756
+assert atlas_meta["height"] == expected_height == 828
 assert atlas_meta["tile_size"] == 16
 assert atlas_meta["cell_size"] == 18
 assert atlas_meta["columns"] == 32
-assert atlas_meta["rows"] == expected_height // 18 == 42
+assert atlas_meta["rows"] == expected_height // 18 == 46
 assert atlas_meta["padding"] == 1
-assert atlas_meta["tile_count"] == block_count * 3 == 1317
-assert atlas_meta["byte_count"] == expected_bytes == 1_741_824
+assert atlas_meta["tile_count"] == block_count * 3 == 1452
+assert atlas_meta["byte_count"] == expected_bytes == 1_907_712
 assert atlas_meta["sampling"] == "NEAREST"
 assert len(rgba) == atlas_meta["byte_count"]
 assert re.fullmatch(r"[0-9a-f]{64}", atlas_meta["sha256"])
@@ -178,14 +227,14 @@ assert hashlib.sha256(rgba).hexdigest() == atlas_meta["sha256"]
 manifest_header = (ROOT / "app/src/main/cpp/blocks/BlockAtlasManifest.h").read_text(encoding="utf-8")
 for name, value in {
     "kBlockAtlasWidth": 576,
-    "kBlockAtlasHeight": 756,
+    "kBlockAtlasHeight": 828,
     "kBlockAtlasTileSize": 16,
     "kBlockAtlasCellSize": 18,
     "kBlockAtlasColumns": 32,
-    "kBlockAtlasRows": 42,
+    "kBlockAtlasRows": 46,
     "kBlockAtlasPadding": 1,
-    "kBlockAtlasTileCount": 1317,
-    "kBlockAtlasByteCount": 1_741_824,
+    "kBlockAtlasTileCount": 1452,
+    "kBlockAtlasByteCount": 1_907_712,
 }.items():
     assert re.search(rf"{name} = {value}u;", manifest_header)
 
