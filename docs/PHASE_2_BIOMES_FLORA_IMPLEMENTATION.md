@@ -7,6 +7,7 @@
 - Added distinct deterministic tree silhouettes: tall narrow redwoods, broader autumn canopies and compact alpine crowns. The native C++ fallback follows the same new biome IDs.
 - Added three biome-specific grass blocks with their own green turf/soil textures and connected them to the Rust terrain surface stage.
 - Added three complete wood families with dedicated logs, stripped logs, planks, leaves, saplings, stairs, slabs, fences, fence gates, doors, trapdoors, buttons, pressure plates and signs.
+- Added crafting recipes for planks and the full set of buildable wood pieces, with ingredient validation and crafting-table requirements.
 - Reworked the procedural grass atlas: green turf on the top face, brown soil on the side and a separate green cap.
 - Reworked leaf textures with irregular clusters, darker canopy pockets and thin vein highlights.
 - Added deterministic flower-specific sprite patterns and species-keyed 3D flower silhouettes. Tall and clustered flower families receive different stem heights, bloom widths and extra bloom layers.
@@ -25,7 +26,7 @@
 ## Still outstanding before Phase 2 can be approved
 
 1. Connect biome-specific tint maps to the terrain renderer for vegetation that shares a base texture.
-2. Add and validate crafting recipes and sapling growth for the three new wood families.
+2. Add sapling growth rules and validate natural growth, drops and replanting for the three new wood families.
 3. Replace the remaining generic cross-plant fallback for non-flower plants and validate every flower variant against its source registry entry.
 4. Add in-game visual regression captures for all 35 biome IDs, tree canopy silhouettes, flower placement, chunk boundaries and negative coordinates.
 5. Run the complete GitHub Actions workflow: deterministic atlas generation, Python tests, Rust unit tests, native C++ smoke tests, Android build, install, launch, world entry and save/reload checks.
