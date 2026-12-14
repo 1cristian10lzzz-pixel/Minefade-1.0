@@ -1519,6 +1519,7 @@ void Engine::RebuildEntityMesh() {
     if (thirdPerson_) {
         firstPersonRenderer_.Clear();
         firstPersonItemId_ = 0xffffu;
+        player_.SetEquippedArmor(inventory_.equippedArmor);
         player_.AppendMesh(entityMesh_);
     } else {
         const std::uint16_t selected = inventory_.SelectedItemId();
