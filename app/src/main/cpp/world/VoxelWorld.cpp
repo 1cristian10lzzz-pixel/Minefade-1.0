@@ -663,9 +663,13 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
             const bool mangrove=biome==Biome::MangroveSwamp;
             const bool autumn=biome==Biome::AutumnForest;
             const bool alpine=biome==Biome::AlpineGrove;
-            const BlockId trunk=cherry?BlockId::CherryLog:(mangrove?BlockId::MangroveLog:BlockId::Log);
+            const BlockId trunk=cherry?BlockId::CherryLog:(mangrove?BlockId::MangroveLog:
+                (biome==Biome::RedwoodForest?BlockId::RedwoodLog:
+                 (autumn?BlockId::AutumnLog:(alpine?BlockId::AlpineLog:BlockId::Log))));
             const BlockId leaves=cherry?BlockId::CherryLeaves:(mangrove?BlockId::MangroveLeaves:
-                ((autumn||alpine||biome==Biome::Taiga||biome==Biome::DarkForest)?BlockId::Leaves2:BlockId::Leaves));
+                (biome==Biome::RedwoodForest?BlockId::RedwoodLeaves:
+                 (autumn?BlockId::AutumnLeaves:(alpine?BlockId::AlpineLeaves:
+                 ((biome==Biome::Taiga||biome==Biome::DarkForest)?BlockId::Leaves2:BlockId::Leaves)))));
             for(int dy=1;dy<=trunkHeight;++dy)chunk.blocks[Index(x,height+dy,z)]=trunk;
             const int crownRadius=biome==Biome::Jungle?3:(biome==Biome::RedwoodForest?1:2);
             for(int dy=trunkHeight-2;dy<=trunkHeight+2;++dy) {
