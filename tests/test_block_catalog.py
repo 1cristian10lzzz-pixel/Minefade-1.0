@@ -171,10 +171,11 @@ phase2_wood_keys = [
     "alpine_standing_sign",
     "alpine_wall_sign",
 ]
-all_catalog_keys = source_keys + synthetic_item_keys + phase2_wood_keys
+phase2_grass_keys = ["redwood_grass", "autumn_grass", "alpine_grass"]
+all_catalog_keys = source_keys + synthetic_item_keys + phase2_wood_keys + phase2_grass_keys
 block_count = len(all_catalog_keys)
 assert len(blocks) == block_count == catalog["count"]
-assert block_count == 484
+assert block_count == 487
 assert [block["key"] for block in blocks] == all_catalog_keys
 assert [block["key"] for block in blocks[:len(source_keys)]] == source_keys
 for item in blocks[len(source_keys):len(source_keys) + len(synthetic_item_keys)]:
@@ -216,7 +217,7 @@ assert atlas_meta["cell_size"] == 18
 assert atlas_meta["columns"] == 32
 assert atlas_meta["rows"] == expected_height // 18 == 46
 assert atlas_meta["padding"] == 1
-assert atlas_meta["tile_count"] == block_count * 3 == 1452
+assert atlas_meta["tile_count"] == block_count * 3 == 1461
 assert atlas_meta["byte_count"] == expected_bytes == 1_907_712
 assert atlas_meta["sampling"] == "NEAREST"
 assert len(rgba) == atlas_meta["byte_count"]
@@ -259,6 +260,8 @@ by_key = {block["key"]: block for block in blocks}
 assert by_key["minefade_stick"]["id"] == 342
 assert by_key["minefade_netherite_scrap"]["id"] == 438
 for expected_id, key in enumerate(phase2_wood_keys, start=439):
+    assert by_key[key]["id"] == expected_id
+for expected_id, key in enumerate(phase2_grass_keys, start=484):
     assert by_key[key]["id"] == expected_id
 
 # Modern mineral additions are appended after the original 284 IDs so saved
