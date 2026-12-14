@@ -50,6 +50,7 @@ out mediump vec3 vColor;
 out mediump vec2 vTexCoord;
 flat out highp int vAtlasTile;
 out mediump float vFogDistanceSquared;
+out mediump float vFluidCode;
 void main() {
     vec3 position = aPosition;
     float fluidCode = aColor.r;
@@ -84,16 +85,21 @@ void main() {
     float diffuse = max(dot(normal, normalize(-uLightDirection)), 0.0);
     float qualityFactor = clamp(uQuality * 0.5, 0.0, 1.0);
     float skyExposure = clamp(normal.y * 0.5 + 0.5, 0.0, 1.0);
-    float ambientBase = mix(0.23, 0.32, qualityFactor);
-    float hemisphereFill = mix(0.88, 1.08, skyExposure);
-    float directLight = diffuse * (0.12 + 0.58 * uDaylight);
-    float illumination = clamp(ambientBase * hemisphereFill + directLight, 0.20, 1.12);
+    float daylight = clamp(uDaylight, 0.0, 1.0);
+    float sunStrength = smoothstep(0.02, 0.38, daylight);
+    float ambientBase = mix(0.115, 0.305, sunStrength);
+    float hemisphereFill = mix(0.72, 1.08, skyExposure);
+    float directLight = diffuse * (0.035 + 0.67 * sunStrength);
+    float nightFill = (1.0 - sunStrength) * mix(0.055, 0.105, qualityFactor);
+    float illumination = clamp(ambientBase * hemisphereFill + directLight + nightFill,
+                              0.105, 1.12);
     vec3 material = aColor;
     if (fluidCode < -1.5) material = vec3(1.0, 0.43, 0.16);
     else if (fluidCode < -0.5) material = vec3(0.36, 0.72, 0.91);
     vColor = material * illumination;
     vTexCoord = aTexCoord;
     vAtlasTile = int(aAtlasTile + 0.5);
+    vFluidCode = fluidCode;
 }
 )";
 
@@ -103,6 +109,7 @@ in mediump vec3 vColor;
 in mediump vec2 vTexCoord;
 flat in highp int vAtlasTile;
 in mediump float vFogDistanceSquared;
+in mediump float vFluidCode;
 uniform sampler2D uBlockAtlas;
 uniform int uUseAtlas;
 uniform sampler2D uEntityTexture;
@@ -110,6 +117,8 @@ uniform int uUseEntityTexture;
 uniform vec3 uFogColor;
 uniform float uFogNear;
 uniform float uFogFar;
+uniform float uTime;
+uniform float uDaylight;
 out vec4 outColor;
 vec2 AtlasUv(vec2 localUv, int tile) {
     vec2 atlasSize = vec2(textureSize(uBlockAtlas, 0));
@@ -126,6 +135,17 @@ void main() {
         ? texture(uEntityTexture, vTexCoord)
         : ((uUseAtlas == 1) ? texture(uBlockAtlas, AtlasUv(vTexCoord, vAtlasTile)) : vec4(1.0));
     vec3 litColor = texel.rgb * vColor;
+    // Layered animated highlights add readable surface motion without a
+    // screen-space reflection buffer or expensive mobile post-processing.
+    if (vFluidCode < -0.5 && vFluidCode > -1.5) {
+        float rippleA = sin(vTexCoord.x * 24.0 + uTime * 1.15);
+        float rippleB = cos(vTexCoord.y * 19.0 - uTime * 0.86);
+        float ripple = rippleA * rippleB;
+        float crest = smoothstep(0.48, 0.94, ripple);
+        float sunGlint = (0.10 + 0.42 * clamp(uDaylight, 0.0, 1.0)) * crest;
+        litColor = mix(litColor, vec3(0.035, 0.22, 0.34), 0.16);
+        litColor += vec3(0.17, 0.31, 0.38) * sunGlint;
+    }
     float fogNearSquared = uFogNear * uFogNear;
     float fogFarSquared = uFogFar * uFogFar;
     float fog = smoothstep(fogNearSquared, fogFarSquared, max(vFogDistanceSquared, 0.0));
