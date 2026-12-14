@@ -661,6 +661,36 @@ PHASE2_WOOD_BLOCKS = {
   }
 }
 
+PHASE2_BIOME_GRASS_BLOCKS = {
+  'redwood_grass': {
+    'name_es': 'Hierba de secuoya',
+    'textures': {
+      'up': 'redwood_grass_top',
+      'down': 'dirt',
+      'side': 'redwood_grass_side'
+    },
+    'sound': 'grass'
+  },
+  'autumn_grass': {
+    'name_es': 'Hierba otoñal',
+    'textures': {
+      'up': 'autumn_grass_top',
+      'down': 'dirt',
+      'side': 'autumn_grass_side'
+    },
+    'sound': 'grass'
+  },
+  'alpine_grass': {
+    'name_es': 'Hierba alpina',
+    'textures': {
+      'up': 'alpine_grass_top',
+      'down': 'dirt',
+      'side': 'alpine_grass_side'
+    },
+    'sound': 'grass'
+  }
+}
+
 ES = {
 'air':'Aire','stone':'Piedra','grass':'Hierba','dirt':'Tierra','cobblestone':'Roca','planks':'Tablones',
 'sapling':'Brote','bedrock':'Piedra base','flowing_water':'Agua en movimiento','water':'Agua',
@@ -942,6 +972,10 @@ def palette(key: str, face: int) -> tuple[int,int,int]:
     for color, rgb in COLOR_NAMES.items():
         if color in k and any(x in k for x in ['wool','stained','glazed','carpet','banner','concrete','shulker']):
             return rgb
+    if ('flower' in k or 'petals' in k) and face == FACE_BOTTOM: return (65, 128, 53)
+    if 'redwood_grass' in k: return (62,125,53) if face != FACE_TOP else (79,151,62)
+    if 'autumn_grass' in k: return (117,133,48) if face != FACE_TOP else (153,160,61)
+    if 'alpine_grass' in k: return (84,139,126) if face != FACE_TOP else (112,164,145)
     if 'redwood_leaves' in k: return (53,112,61) if face != FACE_TOP else (69,139,72)
     if 'autumn_leaves' in k: return (183,91,42) if face != FACE_TOP else (218,133,54)
     if 'alpine_leaves' in k: return (72,128,119) if face != FACE_TOP else (97,153,139)
@@ -1189,8 +1223,8 @@ def make_tile(key: str, face: int, block_idx: int) -> bytes:
     base = palette(key, face)
     # Grass blocks must read as living turf, not as a dirt tile. Side faces
     # retain a soil body with a distinct green cap; top faces use dense blades.
-    if key == 'grass':
-        base = (76, 145, 53) if face == FACE_TOP else ((127, 88, 54) if face == FACE_SIDE else (119, 78, 49))
+    if key == 'grass' or key.endswith('_grass'):
+        base = base if face == FACE_TOP else ((127, 88, 54) if face == FACE_SIDE else (119, 78, 49))
     seed = int.from_bytes(hashlib.sha256(f'{key}:{face}:{block_idx}'.encode()).digest()[:8], 'big')
     rng = random.Random(seed)
     k = key.lower()
@@ -1385,15 +1419,15 @@ def make_tile(key: str, face: int, block_idx: int) -> bytes:
             elif 'redstone' in k:
                 if (x * 5 + y * 13 + block_idx) % 13 < 3: n += 32
 
-            if key == 'grass' and face == FACE_TOP:
+            if (key == 'grass' or key.endswith('_grass')) and face == FACE_TOP:
                 blade = math.sin(x * 1.73 + math.cos(y * 0.91) * 1.4) + math.cos(y * 1.41 + x * 0.23)
                 if blade > 0.48: n += 23
                 elif blade < -0.72: n -= 13
                 if (x * 5 + y * 7) % 17 == 0: n += 18
-            if key == 'grass' and face == FACE_SIDE and y < 3:
+            if (key == 'grass' or key.endswith('_grass')) and face == FACE_SIDE and y < 3:
                 r, g, b = (73, 143, 51)
                 n += 12 if (x * 3 + y * 5) % 7 < 3 else 0
-            if key == 'grass' and face == FACE_BOTTOM:
+            if (key == 'grass' or key.endswith('_grass')) and face == FACE_BOTTOM:
                 r, g, b = (119, 78, 49)
 
             a = 255
@@ -1463,6 +1497,7 @@ def main():
     entries=[(k,v) for k,v in raw.items() if k!='format_version']
     entries.extend(SYNTHETIC_ITEMS.items())
     entries.extend(PHASE2_WOOD_BLOCKS.items())
+    entries.extend(PHASE2_BIOME_GRASS_BLOCKS.items())
     if not entries or entries[0][0]!='air': raise SystemExit('Expected air to be block ID 0')
     ROWS=(len(entries)*3 + COLS - 1)//COLS
     HEIGHT=ROWS*CELL
