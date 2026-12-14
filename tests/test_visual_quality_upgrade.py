@@ -33,3 +33,12 @@ def test_legacy_armor_items_resolve_material_protection():
     for material in ("_coal_", "_amethyst_", "_quartz_", "_netherite_"):
         assert material in ENGINE
     assert "armor->armorProtection" in ENGINE
+
+def test_equipped_armor_is_visible_on_third_person_avatar():
+    player_header = (ROOT / "app/src/main/cpp/game/Player.h").read_text(encoding="utf-8")
+    player_source = (ROOT / "app/src/main/cpp/game/Player.cpp").read_text(encoding="utf-8")
+    assert "equippedArmorItems" in player_header
+    assert "SetEquippedArmor" in player_header
+    assert "ArmorItemColor" in player_source
+    assert "Actual equipped gear is drawn" in player_source
+    assert "player_.SetEquippedArmor(inventory_.equippedArmor)" in ENGINE
