@@ -569,6 +569,7 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
                         ICE_SPIKES => 212,
                         SNOW | SNOWY_PLAINS | SNOWY_TAIGA => 98,
                         MOUNTAINS if height > 69 => 98,
+                        ALPINE_GROVE if height > 62 && column.temperature < -0.25 => 98,
                         STONY_PEAKS if height > 63 => 1,
                         _ => 2,
                     };
