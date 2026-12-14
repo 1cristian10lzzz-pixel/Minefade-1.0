@@ -574,6 +574,7 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
                             | DEEP_FROZEN_OCEAN | DESERT_LAKES => 12,
                         REDWOOD_FOREST => REDWOOD_GRASS,
                         AUTUMN_FOREST => AUTUMN_GRASS,
+                        ALPINE_GROVE if height > 62 && column.temperature < -0.25 => 98,
                         ALPINE_GROVE => ALPINE_GRASS,
                         RIVER => 13,
                         BADLANDS => 210,
@@ -582,7 +583,6 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
                         ICE_SPIKES => 212,
                         SNOW | SNOWY_PLAINS | SNOWY_TAIGA => 98,
                         MOUNTAINS if height > 69 => 98,
-                        ALPINE_GROVE if height > 62 && column.temperature < -0.25 => 98,
                         STONY_PEAKS if height > 63 => 1,
                         _ => 2,
                     };
