@@ -20,12 +20,15 @@
 
 ## Still outstanding before Phase 2 can be approved
 
-1. Add dedicated block IDs and complete wood families for the new tree species (logs, stripped logs, planks, leaves, saplings, stairs, slabs, fences, gates, doors, buttons, pressure plates and signs). This must be appended to the block-module manifest and catalog without shifting existing IDs.
-2. Add biome-specific grass and foliage tint maps to the terrain renderer; the current atlas has improved base textures, but biome tinting is not yet connected to the world shader.
-3. Replace the remaining generic cross-plant fallback for non-flower plants and validate every flower variant against its source registry entry.
-4. Add in-game visual regression captures for all 35 biome IDs, tree canopy silhouettes, flower placement, chunk boundaries and negative coordinates.
-5. Run the complete GitHub Actions workflow: deterministic atlas generation, Python tests, Rust unit tests, native C++ smoke tests, Android build, install, launch, world entry and save/reload checks.
-6. Generate and inspect the updated atlas preview and compare it with the previous committed atlas before approving the APK.
+1. Add biome-specific grass and foliage tint maps to the terrain renderer; the improved atlas now has distinct tree-family colors, but biome tinting is not yet connected to the world shader.
+2. Replace the remaining generic cross-plant fallback for non-flower plants and validate every flower variant against its source registry entry.
+3. Add in-game visual regression captures for all 35 biome IDs, tree canopy silhouettes, flower placement, chunk boundaries and negative coordinates.
+4. Run the complete GitHub Actions workflow: deterministic atlas generation, Python tests, Rust unit tests, native C++ smoke tests, Android build, install, launch, world entry and save/reload checks.
+5. Generate and inspect the updated atlas preview and compare it with the previous committed atlas before approving the APK.
+
+## Appended wood families
+
+The generator appends 45 new blocks after all 342 legacy source blocks and 97 existing synthetic items, preserving their numeric IDs. The new block IDs occupy 439–483 and include, for each of Redwood, Autumn and Alpine: log, stripped log, planks, leaves, sapling, stairs, slab, fence, fence gate, door, trapdoor, button, pressure plate, standing sign and wall sign.
 
 ## Release gate
 
