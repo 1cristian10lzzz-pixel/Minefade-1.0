@@ -31,6 +31,12 @@ using namespace minefade;
 
 int main() {
     static_assert(VoxelWorld::kCurrentGenerationVersion == 6u);
+    static_assert(static_cast<std::uint16_t>(BlockId::RedwoodLog) == 439u);
+    static_assert(static_cast<std::uint16_t>(BlockId::RedwoodLeaves) == 442u);
+    static_assert(static_cast<std::uint16_t>(BlockId::AutumnLog) == 454u);
+    static_assert(static_cast<std::uint16_t>(BlockId::AutumnLeaves) == 457u);
+    static_assert(static_cast<std::uint16_t>(BlockId::AlpineLog) == 469u);
+    static_assert(static_cast<std::uint16_t>(BlockId::AlpineLeaves) == 472u);
     // The C++ world generator consumes the same Rust ABI that Android links.
     static_assert(sizeof(MfTerrainColumn) == 16u);
     static_assert(sizeof(MfTerrainNoiseColumn) == 1540u);
