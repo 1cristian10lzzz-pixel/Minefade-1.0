@@ -160,3 +160,15 @@ def test_phase2_flower_variants_have_species_specific_meshes():
     assert "const std::uint32_t petalStyle = species % 4u" in WORLD_CPP
     assert "const bool clustered" in WORLD_CPP
     assert "const bool tall" in WORLD_CPP
+
+
+def test_new_tree_species_use_their_own_appended_wood_block_ids():
+    assert "const REDWOOD_LOG: u16 = 439;" in TERRAIN
+    assert "const REDWOOD_LEAVES: u16 = 442;" in TERRAIN
+    assert "const AUTUMN_LOG: u16 = 454;" in TERRAIN
+    assert "const AUTUMN_LEAVES: u16 = 457;" in TERRAIN
+    assert "const ALPINE_LOG: u16 = 469;" in TERRAIN
+    assert "const ALPINE_LEAVES: u16 = 472;" in TERRAIN
+    assert "BlockId::RedwoodLog" in WORLD_CPP
+    assert "BlockId::AutumnLog" in WORLD_CPP
+    assert "BlockId::AlpineLog" in WORLD_CPP
