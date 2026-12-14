@@ -16,6 +16,7 @@
 #include <set>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <unordered_set>
 #include <utility>
 
@@ -154,6 +155,51 @@ void main() {
 )";
 
 Vec3 Add(const Vec3& a, const Vec3& b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+
+// Older Minefade 1.0 catalog entries predate explicit armorProtection values.
+// Resolve their protection from the item material and equipment slot so that
+// every existing and future mineral set has real, deterministic protection.
+unsigned int ResolveArmorProtection(const BlockDefinition* armor) {
+    if (armor == nullptr) return 0u;
+    if (armor->armorProtection > 0u) return armor->armorProtection;
+    const std::string_view key(armor->key);
+    std::size_t slot = armor->armorSlot;
+    if (slot >= 4u) {
+        if (key.find("_helmet") != std::string_view::npos) slot = 0u;
+        else if (key.find("_chestplate") != std::string_view::npos) slot = 1u;
+        else if (key.find("_leggings") != std::string_view::npos) slot = 2u;
+        else if (key.find("_boots") != std::string_view::npos) slot = 3u;
+        else return 0u;
+    }
+    const std::array<std::array<unsigned int, 4>, 11> tiers{{
+        {{1u,3u,2u,1u}}, // wood
+        {{1u,3u,2u,1u}}, // stone
+        {{1u,3u,2u,1u}}, // coal
+        {{2u,4u,3u,1u}}, // copper
+        {{2u,6u,5u,2u}}, // iron
+        {{2u,5u,3u,1u}}, // gold
+        {{3u,8u,6u,3u}}, // diamond
+        {{3u,7u,6u,3u}}, // emerald
+        {{2u,5u,4u,2u}}, // amethyst
+        {{2u,5u,4u,2u}}, // quartz
+        {{3u,8u,6u,3u}}  // netherite
+    }};
+    const auto contains = [&key](std::string_view token) {
+        return key.find(token) != std::string_view::npos;
+    };
+    std::size_t tier = 0u;
+    if (contains("_stone_")) tier = 1u;
+    else if (contains("_coal_")) tier = 2u;
+    else if (contains("_copper_")) tier = 3u;
+    else if (contains("_iron_")) tier = 4u;
+    else if (contains("_gold_")) tier = 5u;
+    else if (contains("_diamond_")) tier = 6u;
+    else if (contains("_emerald_")) tier = 7u;
+    else if (contains("_amethyst_")) tier = 8u;
+    else if (contains("_quartz_")) tier = 9u;
+    else if (contains("_netherite_")) tier = 10u;
+    return tiers[tier][slot];
+}
 
 } // namespace
 
@@ -1720,7 +1766,7 @@ void Engine::Render() {
                     ++armorPieces;
                     const BlockDefinition* armor =
                         GetBlockDefinition(static_cast<BlockId>(item));
-                    if (armor != nullptr) modArmorProtection += armor->armorProtection;
+                    modArmorProtection += ResolveArmorProtection(armor);
                 }
                 const float armorFactor = modArmorProtection > 0u
                     ? std::max(0.25f, 1.0f -
