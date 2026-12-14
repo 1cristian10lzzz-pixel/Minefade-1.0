@@ -26,6 +26,7 @@ public:
     std::uint8_t animationQuality{2};
     bool animationsEnabled{true};
     std::array<int, 6> appearance{{0,0,0,0,0,0}};
+    std::array<std::uint16_t, 4> equippedArmorItems{}; // helmet, chestplate, leggings, boots
     bool contactShadows{true};
     float actionAmount{0.0f};
     std::uint8_t actionKind{0};
@@ -40,6 +41,7 @@ public:
     void SetSpeedMultiplier(float multiplier) { speedMultiplier = multiplier; }
     void SetJumpMultiplier(float multiplier);
     void SetAppearance(const std::array<int, 6>& appearance);
+    void SetEquippedArmor(const std::array<std::uint16_t, 4>& items) { equippedArmorItems = items; }
     std::array<float, 3> FirstPersonSkinColor() const;
     std::array<float, 3> FirstPersonSleeveColor() const;
     void SetAnimationOptions(std::uint8_t quality, bool enabled);
