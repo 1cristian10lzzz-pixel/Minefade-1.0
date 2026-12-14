@@ -41,7 +41,7 @@ def test_android_version_and_release_documentation_match():
     assert "versionCode = 40" in GRADLE
     assert 'versionName = "1.0.2"' in GRADLE
     assert "versionCode = 40" in BUILD_DOC
-    assert "versionName = 1.0.1" in BUILD_DOC
+    assert "versionName = 1.0.2" in BUILD_DOC
     assert "versionCode: 40" in WORKFLOW
     assert "versionName: 1.0.2" in WORKFLOW
 
