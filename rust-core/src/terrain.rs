@@ -162,6 +162,13 @@ const DESERT_LAKES: u8 = 31;
 const REDWOOD_FOREST: u8 = 32;
 const AUTUMN_FOREST: u8 = 33;
 const ALPINE_GROVE: u8 = 34;
+// Appended block IDs begin after the legacy catalog and synthetic item range.
+const REDWOOD_LOG: u16 = 439;
+const REDWOOD_LEAVES: u16 = 442;
+const AUTUMN_LOG: u16 = 454;
+const AUTUMN_LEAVES: u16 = 457;
+const ALPINE_LOG: u16 = 469;
+const ALPINE_LEAVES: u16 = 472;
 
 fn sample_column_v1(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
     if flat {
@@ -725,9 +732,13 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation(
                 if height + trunk_height + 2 < WORLD_HEIGHT as i32 {
                     let cherry = biome == CHERRY_GROVE;
                     let mangrove = biome == MANGROVE_SWAMP;
-                    let trunk: u16 = if cherry { 306 } else if mangrove { 314 } else { 17 };
+                    let trunk: u16 = if cherry { 306 } else if mangrove { 314 }
+                        else if redwood { REDWOOD_LOG } else if autumn { AUTUMN_LOG }
+                        else if alpine { ALPINE_LOG } else { 17 };
                     let leaves: u16 = if cherry { 309 } else if mangrove { 317 }
-                        else if autumn || alpine || biome == TAIGA || biome == DARK_FOREST
+                        else if redwood { REDWOOD_LEAVES } else if autumn { AUTUMN_LEAVES }
+                        else if alpine { ALPINE_LEAVES }
+                        else if biome == TAIGA || biome == DARK_FOREST
                             || biome == OLD_GROWTH_PINE_TAIGA || biome == SNOWY_TAIGA { 202 } else { 24 };
                     for dy in 1..=trunk_height {
                         blocks[voxel_index(x, (height + dy) as usize, z)] = trunk;
