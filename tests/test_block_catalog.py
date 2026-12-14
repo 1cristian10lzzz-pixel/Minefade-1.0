@@ -234,7 +234,7 @@ for name, value in {
     "kBlockAtlasColumns": 32,
     "kBlockAtlasRows": 46,
     "kBlockAtlasPadding": 1,
-    "kBlockAtlasTileCount": 1452,
+    "kBlockAtlasTileCount": 1461,
     "kBlockAtlasByteCount": 1_907_712,
 }.items():
     assert re.search(rf"{name} = {value}u;", manifest_header)
