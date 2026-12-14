@@ -255,6 +255,11 @@ assert png[:8] == b"\x89PNG\r\n\x1a\n"
 assert struct.unpack(">II", png[16:24]) == (576, expected_height)
 
 by_key = {block["key"]: block for block in blocks}
+# The old 342 source blocks and 97 synthetic items retain their IDs.
+assert by_key["minefade_stick"]["id"] == 342
+assert by_key["minefade_netherite_scrap"]["id"] == 438
+for expected_id, key in enumerate(phase2_wood_keys, start=439):
+    assert by_key[key]["id"] == expected_id
 
 # Modern mineral additions are appended after the original 284 IDs so saved
 # worlds keep their historical block indices.
