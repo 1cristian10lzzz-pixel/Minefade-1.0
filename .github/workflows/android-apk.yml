@@ -224,6 +224,23 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # Publish the already-built APK before emulator checks. GitHub stores each
+      # Actions artifact as a downloadable ZIP, so an emulator-only failure must
+      # never hide the APK from the user.
+      - name: Upload APK ZIP before emulator validation
+        if: success() && !startsWith(github.ref, 'refs/heads/release/')
+        uses: actions/upload-artifact@v7
+        with:
+          name: Minefade-1.1.5-APK-VALIDATION-ZIP
+          path: |
+            dist/Minefade-1.1.5-validation.apk
+            dist/SHA256SUMS.txt
+            dist/signature-verification.txt
+            dist/apk-badging.txt
+            dist/build-type.txt
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Build x86_64 emulator smoke APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug -PminefadeEmulator=true
 
@@ -295,19 +312,6 @@ jobs:
           name: Minefade-1.1.5-NATIVE-SYMBOLS
           path: app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip
           if-no-files-found: warn
-          retention-days: 90
-
-      - name: Upload validated installable APK
-        if: success() && !startsWith(github.ref, 'refs/heads/release/')
-        uses: actions/upload-artifact@v7
-        with:
-          name: Minefade-1.1.5-VALIDATED-APK
-          path: |
-            dist/Minefade-1.1.5-validation.apk
-            dist/SHA256SUMS.txt
-            dist/signature-verification.txt
-            dist/apk-badging.txt
-          if-no-files-found: error
           retention-days: 90
 
       - name: Upload emulator diagnostics
