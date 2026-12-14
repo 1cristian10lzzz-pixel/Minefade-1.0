@@ -169,6 +169,9 @@ const AUTUMN_LOG: u16 = 454;
 const AUTUMN_LEAVES: u16 = 457;
 const ALPINE_LOG: u16 = 469;
 const ALPINE_LEAVES: u16 = 472;
+const REDWOOD_GRASS: u16 = 484;
+const AUTUMN_GRASS: u16 = 485;
+const ALPINE_GRASS: u16 = 486;
 
 fn sample_column_v1(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
     if flat {
@@ -569,6 +572,9 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
                         DESERT | OCEAN | BEACH | WARM_OCEAN | LUKEWARM_OCEAN
                             | COLD_OCEAN | DEEP_OCEAN | DEEP_COLD_OCEAN
                             | DEEP_FROZEN_OCEAN | DESERT_LAKES => 12,
+                        REDWOOD_FOREST => REDWOOD_GRASS,
+                        AUTUMN_FOREST => AUTUMN_GRASS,
+                        ALPINE_GROVE => ALPINE_GRASS,
                         RIVER => 13,
                         BADLANDS => 210,
                         MUSHROOM_FIELDS => 137,
