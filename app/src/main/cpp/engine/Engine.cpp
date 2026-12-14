@@ -3492,6 +3492,47 @@ bool Engine::CraftRecipe(const std::string& recipe) {
         else if (inventory_.CountItem(log2) > 0u) addIngredient(log2, 1u);
         else { ui_.SetChatMessage("Necesitas un tronco para fabricar tablones."); return false; }
         outputId = findId("planks"); outputAmount = 4u;
+    } else if (recipe.rfind("redwood_", 0u) == 0u ||
+               recipe.rfind("autumn_", 0u) == 0u ||
+               recipe.rfind("alpine_", 0u) == 0u) {
+        const std::size_t split = recipe.find('_');
+        const std::string family = recipe.substr(0u, split);
+        const std::string part = recipe.substr(split + 1u);
+        const std::uint16_t planks = findId(family + "_planks");
+        if (part == "planks") {
+            const std::uint16_t log = findId(family + "_log");
+            const std::uint16_t stripped = findId(family + "_stripped_log");
+            if (inventory_.CountItem(log) > 0u) addIngredient(log, 1u);
+            else if (inventory_.CountItem(stripped) > 0u) addIngredient(stripped, 1u);
+            else return false;
+            outputAmount = 4u;
+        } else if (part == "stairs") {
+            if (!addIngredient(planks, 6u)) return false;
+            outputAmount = 4u; needsTable = true;
+        } else if (part == "slab") {
+            if (!addIngredient(planks, 3u)) return false;
+            outputAmount = 6u; needsTable = true;
+        } else if (part == "fence") {
+            if (!addIngredient(planks, 4u) || !addIngredient(findId("minefade_stick"), 2u)) return false;
+            outputAmount = 3u; needsTable = true;
+        } else if (part == "fence_gate") {
+            if (!addIngredient(planks, 2u) || !addIngredient(findId("minefade_stick"), 4u)) return false;
+            needsTable = true;
+        } else if (part == "door") {
+            if (!addIngredient(planks, 6u)) return false;
+            outputAmount = 3u; needsTable = true;
+        } else if (part == "trapdoor") {
+            if (!addIngredient(planks, 6u)) return false;
+            outputAmount = 2u; needsTable = true;
+        } else if (part == "button") {
+            if (!addIngredient(planks, 1u)) return false;
+        } else if (part == "pressure_plate") {
+            if (!addIngredient(planks, 2u)) return false;
+        } else if (part == "standing_sign" || part == "wall_sign") {
+            if (!addIngredient(planks, 6u) || !addIngredient(findId("minefade_stick"), 1u)) return false;
+            outputAmount = 3u; needsTable = true;
+        } else return false;
+        outputId = findId(recipe);
     } else if (recipe == "sticks") {
         addIngredient(findId("planks"), 2u);
         outputId = findId("minefade_stick"); outputAmount = 4u;
@@ -4922,7 +4963,29 @@ void Engine::RefreshCraftingUi() {
             else if (log2 > 0u && inventory_.CountItem(log2) > 0u) ingredients.emplace_back(log2, 1u);
             else if (log > 0u) ingredients.emplace_back(log, 1u);
             else if (log2 > 0u) ingredients.emplace_back(log2, 1u);
-        } else if (recipe == "sticks") add("planks", 2u);
+        } else if (recipe.rfind("redwood_", 0u) == 0u ||
+                   recipe.rfind("autumn_", 0u) == 0u ||
+                   recipe.rfind("alpine_", 0u) == 0u) {
+            const std::size_t split = recipe.find('_');
+            const std::string family = recipe.substr(0u, split);
+            const std::string part = recipe.substr(split + 1u);
+            if (part == "planks") {
+                const std::uint16_t log = findId(family + "_log");
+                const std::uint16_t stripped = findId(family + "_stripped_log");
+                if (log > 0u && inventory_.CountItem(log) > 0u) ingredients.emplace_back(log, 1u);
+                else if (stripped > 0u && inventory_.CountItem(stripped) > 0u) ingredients.emplace_back(stripped, 1u);
+                else if (log > 0u) ingredients.emplace_back(log, 1u);
+            } else if (part == "stairs") add(family + "_planks", 6u);
+            else if (part == "slab") add(family + "_planks", 3u);
+            else if (part == "fence") { add(family + "_planks", 4u); add("minefade_stick", 2u); }
+            else if (part == "fence_gate") { add(family + "_planks", 2u); add("minefade_stick", 4u); }
+            else if (part == "door" || part == "trapdoor") add(family + "_planks", 6u);
+            else if (part == "button") add(family + "_planks", 1u);
+            else if (part == "pressure_plate") add(family + "_planks", 2u);
+            else if (part == "standing_sign" || part == "wall_sign") {
+                add(family + "_planks", 6u); add("minefade_stick", 1u);
+            }
+        } else if (recipe == "sticks")
         else if (recipe == "table") add("planks", 4u);
         else if (recipe == "torch") { add("coal_ore", 1u); add("minefade_stick", 1u); }
         else if (recipe == "chest") add("planks", 8u);
@@ -5040,6 +5103,17 @@ void Engine::RefreshCraftingUi() {
             recipe.find("_stairs") != std::string::npos) return 4u;
         if (recipe == "rail") return 16u;
         if (recipe == "iron_bars" || recipe == "glass_pane") return 16u;
+        const std::size_t split = recipe.find('_');
+        if (split != std::string::npos) {
+            const std::string family = recipe.substr(0u, split);
+            const std::string part = recipe.substr(split + 1u);
+            if (family == "redwood" || family == "autumn" || family == "alpine") {
+                if (part == "planks" || part == "stairs") return 4u;
+                if (part == "slab") return 6u;
+                if (part == "fence" || part == "door" || part == "standing_sign" || part == "wall_sign") return 3u;
+                if (part == "trapdoor") return 2u;
+            }
+        }
         return 1u;
     };
     const auto hasRequiredStation = [&](const std::string& recipe) {
@@ -5055,6 +5129,14 @@ void Engine::RefreshCraftingUi() {
         if (recipe == "stone_slab" || recipe == "stone_brick_stairs" ||
             recipe == "brick_stairs" || recipe == "nether_brick_stairs" ||
             recipe == "sandstone_stairs") return HasNearbyStonecutter();
+        const std::size_t split = recipe.find('_');
+        if (split != std::string::npos) {
+            const std::string family = recipe.substr(0u, split);
+            const std::string part = recipe.substr(split + 1u);
+            if ((family == "redwood" || family == "autumn" || family == "alpine") &&
+                part != "planks" && part != "button" && part != "pressure_plate")
+                return HasNearbyCraftingTable();
+        }
         return true;
     };
     const auto addRecipe = [&](const std::string& recipe, const std::string& label) {
@@ -5137,6 +5219,24 @@ void Engine::RefreshCraftingUi() {
     addRecipe("wooden_slab", "Losa de madera");
     addRecipe("oak_stairs", "Escaleras de madera");
     addRecipe("stone_stairs", "Escaleras de piedra");
+    const std::array<std::pair<const char*, const char*>, 3> phase2Wood{{
+        {"redwood", "Secuoya"}, {"autumn", "Otoñal"}, {"alpine", "Alpino"}
+    }};
+    for (const auto& family : phase2Wood) {
+        const std::string prefix = family.first;
+        const std::string label = family.second;
+        addRecipe(prefix + "_planks", "Tronco de " + label + " → Tablones");
+        addRecipe(prefix + "_stairs", "Escaleras de " + label);
+        addRecipe(prefix + "_slab", "Losa de " + label);
+        addRecipe(prefix + "_fence", "Valla de " + label);
+        addRecipe(prefix + "_fence_gate", "Puerta de valla de " + label);
+        addRecipe(prefix + "_door", "Puerta de " + label);
+        addRecipe(prefix + "_trapdoor", "Trampilla de " + label);
+        addRecipe(prefix + "_button", "Botón de " + label);
+        addRecipe(prefix + "_pressure_plate", "Placa de presión de " + label);
+        addRecipe(prefix + "_standing_sign", "Cartel de " + label);
+        addRecipe(prefix + "_wall_sign", "Cartel de pared de " + label);
+    }
 
     recipeCategory = 3;
     if (craftingFilter_ == 0 || craftingFilter_ == 3)
