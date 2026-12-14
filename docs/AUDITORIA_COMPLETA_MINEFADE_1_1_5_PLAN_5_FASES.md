@@ -1,33 +1,33 @@
 # Auditoría integral de Minefade 1.1.5 y plan maestro de cinco fases
 
 **Fecha:** 14-12-2026  
-**Repositorio principal:** \`1cristian10lzzz-pixel/Minefade-1.0\`  
-**Base elegida:** \`release/1.1.5-repository-refresh\`  
-**Commit base:** \`083a32f15866d4d4d05435c7b8d0523852a2b3b9\`  
-**Versión Android:** \`1.1.5\`, \`versionCode 54\`, \`applicationId com.minefade.nativeengine\`  
+**Repositorio principal:** `1cristian10lzzz-pixel/Minefade-1.0`  
+**Base elegida:** `release/1.1.5-repository-refresh`  
+**Commit base:** `083a32f15866d4d4d05435c7b8d0523852a2b3b9`  
+**Versión Android:** `1.1.5`, `versionCode 54`, `applicationId com.minefade.nativeengine`  
 **Estado:** auditoría estática de repositorio, lectura de código y revisión de CI. No equivale a certificación en teléfono físico.
 
 ## 1. Decisión de base y protección del contenido
 
-Se toma la línea 1.1.5 como referencia de trabajo porque es la versión Android más avanzada identificada en el repositorio y coincide con el paquete de validación aportado. No se usa \`main\` como base inmediata: el análisis de GitHub muestra que \`release/1.1.5-repository-refresh\` está 521 commits por delante y 8 por detrás de \`main\`, con historial divergente. Reemplazar \`main\` directamente podría mezclar o descartar cambios de dos líneas históricas.
+Se toma la línea 1.1.5 como referencia de trabajo porque es la versión Android más avanzada identificada en el repositorio y coincide con el paquete de validación aportado. No se usa `main` como base inmediata: el análisis de GitHub muestra que `release/1.1.5-repository-refresh` está 521 commits por delante y 8 por detrás de `main`, con historial divergente. Reemplazar `main` directamente podría mezclar o descartar cambios de dos líneas históricas.
 
-La rama de trabajo de esta auditoría parte exactamente del commit indicado arriba. No modifica \`main\`, no borra ramas anteriores y no fusiona PRs pendientes automáticamente.
+La rama de trabajo de esta auditoría parte exactamente del commit indicado arriba. No modifica `main`, no borra ramas anteriores y no fusiona PRs pendientes automáticamente.
 
 ### Evidencia del APK aportado
 
-- Paquete: \`com.minefade.nativeengine\`.
-- Versión: \`1.1.5\`, código 54.
+- Paquete: `com.minefade.nativeengine`.
+- Versión: `1.1.5`, código 54.
 - Firma: certificado Android Debug.
-- Tipo declarado en el ZIP: \`debug-validation-only\`.
-- SHA-256 del APK: \`2396c505cdd455d942bb129d4ab056d7d7e86d6170a9703ae3eb41a69c154af8\`.
+- Tipo declarado en el ZIP: `debug-validation-only`.
+- SHA-256 del APK: `2396c505cdd455d942bb129d4ab056d7d7e86d6170a9703ae3eb41a69c154af8`.
 
 Este APK sirve como candidato de validación y no como Release distribuible. No debe presentarse como actualización de producción ni prometerse que se instala encima de una versión firmada de producción: el certificado debug es distinto del certificado persistente de Release.
 
 ### Ramas y revisiones que se deben conservar
 
-- \`feature/phase-2-biomes-flora\`, PR #15: incluye generación V6, tres biomas y 48 bloques añadidos; no está fusionada.
-- \`feature/unified-touch-controls-three-phase\`, PR #13: revisión separada de controles y cambios de renderer; no está fusionada.
-- El PR #15 tiene como base \`work/three-phase-upgrade\`, que no es la rama 1.1.5 de referencia. La comparación con la base elegida muestra 4 commits de diferencia en sentido contrario. Antes de integrar, hay que reconciliar ambas líneas y volver a ejecutar CI. No se deben copiar commits a ciegas ni reescribir IDs de bloques.
+- `feature/phase-2-biomes-flora`, PR #15: incluye generación V6, tres biomas y 48 bloques añadidos; no está fusionada.
+- `feature/unified-touch-controls-three-phase`, PR #13: revisión separada de controles y cambios de renderer; no está fusionada.
+- El PR #15 tiene como base `work/three-phase-upgrade`, que no es la rama 1.1.5 de referencia. La comparación con la base elegida muestra 4 commits de diferencia en sentido contrario. Antes de integrar, hay que reconciliar ambas líneas y volver a ejecutar CI. No se deben copiar commits a ciegas ni reescribir IDs de bloques.
 
 ## 2. Resultado ejecutivo
 
@@ -67,8 +67,8 @@ La meta recomendada no es borrar Java antes de tiempo. Se deben migrar primero l
 
 ### 3.2 Renderer y caras de bloques
 
-- \`rust-core/src/render.rs\` contiene un mesher greedy opaco y un test de comparación contra un oráculo de caras.
-- \`VoxelWorld.cpp\` invoca \`minefade_render_build_opaque_mesh\`; conserva una ruta C++ de respaldo.
+- `rust-core/src/render.rs` contiene un mesher greedy opaco y un test de comparación contra un oráculo de caras.
+- `VoxelWorld.cpp` invoca `minefade_render_build_opaque_mesh`; conserva una ruta C++ de respaldo.
 - La clasificación de caras en C++ solo oculta una cara completa cuando el vecino es un cubo opaco completo. Esto evita que una losa, escalera, valla o forma parcial oculte indebidamente una cara.
 - La ruta transparente sigue necesitando tratamiento específico en C++ y el renderer GLES ordena triángulos dentro de un presupuesto; al excederlo utiliza un orden de respaldo por chunk. Esto puede dejar artefactos en superficies transparentes que se cruzan.
 - El renderer guarda y limita buffers GPU, prioriza chunks cercanos y conserva revisiones para no publicar resultados obsoletos.
@@ -85,9 +85,9 @@ La revisión PR #15 añade Redwood Forest, Autumn Forest y Alpine Grove, generac
 
 ### 3.4 Prueba Android más reciente
 
-En GitHub Actions, la ejecución #845 del commit \`c42762ee9eb1862c0ec0907d9968e6957aca109b\` terminó con fallo en la prueba de interacción de pausa. Pasaron la regeneración determinista, las pruebas Python, Rust/C++, la compilación del APK de validación, la verificación de paquete/versión/firma y la instalación/arranque del emulador. El smoke test de inicio pasó y los logs registraron \`WORLD_ENTRY_READY\` y \`World ready\`. La prueba de mundo falló después al intentar abrir pausa: faltó el registro \`HUD action received: pause\`.
+En GitHub Actions, la ejecución #845 del commit `c42762ee9eb1862c0ec0907d9968e6957aca109b` terminó con fallo en la prueba de interacción de pausa. Pasaron la regeneración determinista, las pruebas Python, Rust/C++, la compilación del APK de validación, la verificación de paquete/versión/firma y la instalación/arranque del emulador. El smoke test de inicio pasó y los logs registraron `WORLD_ENTRY_READY` y `World ready`. La prueba de mundo falló después al intentar abrir pausa: faltó el registro `HUD action received: pause`.
 
-Conclusión: el motor sí llegó a crear y mostrar un mundo en esa ejecución; el pipeline no certificó la interacción de pausa. Hay que reparar el test o la ruta táctil real y repetir la prueba completa. No se declara una Release válida por haber compilado o llegado a \`WORLD_ENTRY_READY\`.
+Conclusión: el motor sí llegó a crear y mostrar un mundo en esa ejecución; el pipeline no certificó la interacción de pausa. Hay que reparar el test o la ruta táctil real y repetir la prueba completa. No se declara una Release válida por haber compilado o llegado a `WORLD_ENTRY_READY`.
 
 ## 4. Plan maestro de cinco fases
 
