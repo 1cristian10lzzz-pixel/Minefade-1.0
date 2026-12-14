@@ -152,3 +152,11 @@ def test_phase2_catalog_produces_distinct_grass_foliage_and_flower_patterns():
     assert "Grass blocks must read as living turf" in generator
     assert "Organic, layered canopy texture" in generator
     assert "Every flower key gets its own deterministic petal silhouette" in generator
+
+
+def test_phase2_flower_variants_have_species_specific_meshes():
+    assert "void AppendCrossPlant(" in WORLD_CPP
+    assert "const bool flower = key.find(\"flower\")" in WORLD_CPP
+    assert "const std::uint32_t petalStyle = species % 4u" in WORLD_CPP
+    assert "const bool clustered" in WORLD_CPP
+    assert "const bool tall" in WORLD_CPP
