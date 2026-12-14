@@ -158,6 +158,10 @@ const DEEP_OCEAN: u8 = 28;
 const DEEP_COLD_OCEAN: u8 = 29;
 const DEEP_FROZEN_OCEAN: u8 = 30;
 const DESERT_LAKES: u8 = 31;
+// Appended biome IDs: never renumber the original 0..31 save-format values.
+const REDWOOD_FOREST: u8 = 32;
+const AUTUMN_FOREST: u8 = 33;
+const ALPINE_GROVE: u8 = 34;
 
 fn sample_column_v1(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
     if flat {
@@ -375,8 +379,31 @@ fn sample_column_v2(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
     }
 }
 
+/// Version 3 adds climate-selected forest sub-biomes while preserving V1/V2
+/// sampling exactly for existing worlds. It changes only newly generated V6 worlds.
+fn sample_column_v3(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
+    let mut column = sample_column_v2(seed, x, z, flat);
+    if flat { return column; }
+    let original = column.biome;
+    let forest = matches!(original, FOREST | BIRCH_FOREST | DARK_FOREST);
+    let alpine_candidate = matches!(original, MOUNTAINS | STONY_PEAKS | TAIGA);
+    if forest && column.temperature < -0.05 && column.humidity > 0.35 {
+        column.biome = REDWOOD_FOREST;
+        column.height = (column.height + 2).clamp(5, WORLD_HEIGHT as i32 - 7);
+    } else if forest && column.temperature > 0.05 && column.temperature < 0.42
+        && column.humidity > 0.10 && column.humidity < 0.46 {
+        column.biome = AUTUMN_FOREST;
+        column.height = (column.height + 1).clamp(5, WORLD_HEIGHT as i32 - 7);
+    } else if alpine_candidate && column.temperature < 0.0 && column.humidity > -0.15 {
+        column.biome = ALPINE_GROVE;
+        column.height = (column.height + 3).clamp(5, WORLD_HEIGHT as i32 - 7);
+    }
+    column
+}
+
 fn sample_column_for_version(seed: u32, x: i32, z: i32, flat: bool, generation_version: u32) -> MfTerrainColumn {
-    if generation_version >= 5 { sample_column_v2(seed, x, z, flat) }
+    if generation_version >= 6 { sample_column_v3(seed, x, z, flat) }
+    else if generation_version >= 5 { sample_column_v2(seed, x, z, flat) }
     else { sample_column_v1(seed, x, z, flat) }
 }
 
@@ -682,11 +709,16 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation(
                 biome, FOREST | PLAINS | SWAMP | TAIGA | BIRCH_FOREST
                     | DARK_FOREST | JUNGLE | CHERRY_GROVE | MANGROVE_SWAMP
                     | OLD_GROWTH_PINE_TAIGA | SNOWY_TAIGA | SAVANNA_PLATEAU | WINDSWEPT_SAVANNA
+                    | REDWOOD_FOREST | AUTUMN_FOREST | ALPINE_GROVE
             );
 
             if tree_cell && forest_biome {
-                let trunk_height = (if biome == JUNGLE { 7 } else if biome == OLD_GROWTH_PINE_TAIGA { 6 } else { 4 })
-                    + ((cell_hash >> 9) % 3) as i32;
+                let redwood = biome == REDWOOD_FOREST;
+                let autumn = biome == AUTUMN_FOREST;
+                let alpine = biome == ALPINE_GROVE;
+                let trunk_height = (if biome == JUNGLE { 7 } else if biome == OLD_GROWTH_PINE_TAIGA { 6 }
+                    else if redwood { 10 } else if alpine { 5 } else { 4 })
+                    + ((cell_hash >> 9) % if redwood { 4 } else { 3 }) as i32;
                 // The crown extends two blocks above the trunk; check its real
                 // maximum rather than the old, too-small height+9 estimate.
                 if height + trunk_height + 2 < WORLD_HEIGHT as i32 {
@@ -694,17 +726,23 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation(
                     let mangrove = biome == MANGROVE_SWAMP;
                     let trunk: u16 = if cherry { 306 } else if mangrove { 314 } else { 17 };
                     let leaves: u16 = if cherry { 309 } else if mangrove { 317 }
-                        else if biome == TAIGA || biome == DARK_FOREST || biome == OLD_GROWTH_PINE_TAIGA || biome == SNOWY_TAIGA { 202 } else { 24 };
+                        else if autumn || alpine || biome == TAIGA || biome == DARK_FOREST
+                            || biome == OLD_GROWTH_PINE_TAIGA || biome == SNOWY_TAIGA { 202 } else { 24 };
                     for dy in 1..=trunk_height {
                         blocks[voxel_index(x, (height + dy) as usize, z)] = trunk;
                     }
-                    let crown_radius: i32 = if biome == JUNGLE { 3 } else { 2 };
-                    for dy in (trunk_height - 1)..=(trunk_height + 2) {
-                        for dz in -crown_radius..=crown_radius {
-                            for dx in -crown_radius..=crown_radius {
+                    let crown_radius: i32 = if biome == JUNGLE { 3 } else if redwood { 1 } else { 2 };
+                    for dy in (trunk_height - 2)..=(trunk_height + 2) {
+                        let layer_radius = if redwood {
+                            1 + ((trunk_height + 2 - dy).max(0) / 4)
+                        } else if alpine {
+                            if dy >= trunk_height { 1 } else { 2 }
+                        } else { crown_radius };
+                        for dz in -layer_radius..=layer_radius {
+                            for dx in -layer_radius..=layer_radius {
                                 let radius = dx.abs() + dz.abs()
                                     + if dy == trunk_height + 2 { 1 } else { 0 };
-                                if radius > crown_radius * 2 { continue; }
+                                if radius > layer_radius * 2 { continue; }
                                 let lx = x as i32 + dx;
                                 let lz = z as i32 + dz;
                                 let ly = height + dy;
