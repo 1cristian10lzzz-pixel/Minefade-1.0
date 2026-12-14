@@ -37,6 +37,9 @@ int main() {
     static_assert(static_cast<std::uint16_t>(BlockId::AutumnLeaves) == 457u);
     static_assert(static_cast<std::uint16_t>(BlockId::AlpineLog) == 469u);
     static_assert(static_cast<std::uint16_t>(BlockId::AlpineLeaves) == 472u);
+    static_assert(static_cast<std::uint16_t>(BlockId::RedwoodGrass) == 484u);
+    static_assert(static_cast<std::uint16_t>(BlockId::AutumnGrass) == 485u);
+    static_assert(static_cast<std::uint16_t>(BlockId::AlpineGrass) == 486u);
     // The C++ world generator consumes the same Rust ABI that Android links.
     static_assert(sizeof(MfTerrainColumn) == 16u);
     static_assert(sizeof(MfTerrainNoiseColumn) == 1540u);
