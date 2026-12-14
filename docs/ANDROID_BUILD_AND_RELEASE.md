@@ -2,7 +2,7 @@
 
 ## Compilación remota automática
 
-No necesitas computadora ni Android Studio para generar el APK. El repositorio usa GitHub Actions para ejecutar la compilación en servidores de GitHub.
+No necesitas computadora ni Android Studio para generar el APK. El repositorio Minefade 1.0 usa GitHub Actions para ejecutar la compilación en servidores de GitHub.
 
 El flujo está en `.github/workflows/android-apk.yml` y se ejecuta:
 - En cada pull request dirigido a `main` (pruebas y APK de validación antes de integrar).
@@ -18,11 +18,11 @@ Cada compilación correcta publica un artefacto APK descargable en el resumen de
 
 ## Cómo descargarlo desde Android
 
-1. Abre el repositorio Minefade 2.0 en GitHub.
+1. Abre el repositorio **Minefade 1.0** en GitHub.
 2. Entra en la pestaña **Actions**.
-3. Abre la ejecución más reciente llamada **Minefade Android APK**.
+3. Abre la ejecución más reciente llamada **Minefade 1.x Android validation and signed release**.
 4. Baja hasta **Artifacts**.
-5. Descarga `Minefade-2.0-APK-...` y abre el APK desde el gestor de descargas.
+5. Descarga el artefacto APK de Minefade 1.0 y abre el APK desde el gestor de descargas.
 
 Si la ejecución está fallida, el APK no se publica. Abre los logs de la ejecución para ver el primer error real.
 
