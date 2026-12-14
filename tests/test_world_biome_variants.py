@@ -15,6 +15,10 @@ def test_biome_variants_are_appended_without_reordering_legacy_ids():
     assert "const STONY_PEAKS: u8 = 19;" in TERRAIN
     assert "const SAVANNA_PLATEAU: u8 = 20;" in TERRAIN
     assert "const DESERT_LAKES: u8 = 31;" in TERRAIN
+    assert "const REDWOOD_FOREST: u8 = 32;" in TERRAIN
+    assert "const AUTUMN_FOREST: u8 = 33;" in TERRAIN
+    assert "const ALPINE_GROVE: u8 = 34;" in TERRAIN
+    assert "RedwoodForest, AutumnForest, AlpineGrove" in WORLD_H
     assert "SavannaPlateau, WindsweptSavanna" in WORLD_H
     assert "Biome::DesertLakes" in WORLD_CPP
 
@@ -130,3 +134,21 @@ def test_minimap_has_heading_biome_colours_and_persistent_per_world_options():
     assert "SaveMinimapPreferences()" in ENGINE
     assert "SetMinimapPosition(minimapPosition_)" in ENGINE
 
+
+
+def test_phase2_forest_subbiomes_are_versioned_and_keep_legacy_generators():
+    assert "fn sample_column_v1(" in TERRAIN
+    assert "fn sample_column_v2(" in TERRAIN
+    assert "fn sample_column_v3(" in TERRAIN
+    assert "if generation_version >= 6 { sample_column_v3" in TERRAIN
+    assert "else if generation_version >= 5 { sample_column_v2" in TERRAIN
+    assert "REDWOOD_FOREST" in TERRAIN and "AUTUMN_FOREST" in TERRAIN and "ALPINE_GROVE" in TERRAIN
+    assert "layer_radius = if redwood" in TERRAIN
+    assert "let alpine = biome == ALPINE_GROVE" in TERRAIN
+
+
+def test_phase2_catalog_produces_distinct_grass_foliage_and_flower_patterns():
+    generator = (ROOT / "tools/generate_block_catalog.py").read_text(encoding="utf-8")
+    assert "Grass blocks must read as living turf" in generator
+    assert "Organic, layered canopy texture" in generator
+    assert "Every flower key gets its own deterministic petal silhouette" in generator
