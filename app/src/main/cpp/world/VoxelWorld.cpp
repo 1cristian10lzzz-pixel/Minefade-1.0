@@ -148,7 +148,7 @@ void AppendBox(std::vector<WorldVertex>& out, float x0, float y0, float z0,
 
 void AppendCrossPlant(std::vector<WorldVertex>& out, float x, float y, float z,
                       const BlockDefinition& def) {
-    const auto appendDouble = [&out,tile=def.tileSide](Vec3 a,Vec3 b,Vec3 c,Vec3 d) {
+    const auto appendDouble = [&out](Vec3 a, Vec3 b, Vec3 c, Vec3 d, std::uint16_t tile) {
         const Vec3 n=Normalize(Cross(Subtract(b,a),Subtract(c,a)));
         const std::array<Vec3,4> p{{a,b,c,d}};
         const std::array<std::array<float,2>,4> uv{{{{0,0}},{{1,0}},{{1,1}},{{0,1}}}};
@@ -163,9 +163,80 @@ void AppendCrossPlant(std::vector<WorldVertex>& out, float x, float y, float z,
             out.push_back({q.x,q.y,q.z,-n.x,-n.y,-n.z,1,1,1,uv[j][0],uv[j][1],static_cast<float>(tile)});
         }
     };
+    const std::string_view key = def.key != nullptr ? std::string_view(def.key) : std::string_view{};
+    const bool flower = key.find("flower") != std::string_view::npos ||
+                        key.find("petal") != std::string_view::npos;
+    if (flower) {
+        // Stable key hash selects a species silhouette. Flowers are no longer
+        // rendered as two identical full-height planes: each registry variant
+        // receives its own stem height, bloom size, petal count and cluster layout.
+        std::uint32_t species = 2166136261u;
+        for (const unsigned char ch : key) {
+            species ^= static_cast<std::uint32_t>(ch);
+            species *= 16777619u;
+        }
+        const bool tall = key.find("sunflower") != std::string_view::npos ||
+                          key.find("lilac") != std::string_view::npos ||
+                          key.find("rose_bush") != std::string_view::npos ||
+                          key.find("peony") != std::string_view::npos ||
+                          key.find("double_plant") != std::string_view::npos;
+        const bool clustered = key.find("pink_petals") != std::string_view::npos ||
+                               key.find("allium") != std::string_view::npos ||
+                               key.find("lilac") != std::string_view::npos ||
+                               key.find("peony") != std::string_view::npos;
+        const float stemTop = tall ? 0.92f : 0.68f;
+        const float bloomY = tall ? 0.63f : 0.39f;
+        const float halfWidth = 0.035f + static_cast<float>((species >> 5u) % 3u) * 0.008f;
+        // Thin crossed stems use the bottom atlas tile, while petals use the side tile.
+        appendDouble({x+0.5f-halfWidth,y,z+0.5f-halfWidth},
+                     {x+0.5f-halfWidth,y+stemTop,z+0.5f-halfWidth},
+                     {x+0.5f+halfWidth,y+stemTop,z+0.5f+halfWidth},
+                     {x+0.5f+halfWidth,y,z+0.5f+halfWidth}, def.tileBottom);
+        appendDouble({x+0.5f-halfWidth,y,z+0.5f+halfWidth},
+                     {x+0.5f-halfWidth,y+stemTop,z+0.5f+halfWidth},
+                     {x+0.5f+halfWidth,y+stemTop,z+0.5f-halfWidth},
+                     {x+0.5f+halfWidth,y,z+0.5f-halfWidth}, def.tileBottom);
+        const float bloomWidth = 0.19f + static_cast<float>((species >> 9u) % 4u) * 0.035f;
+        const float bloomHeight = 0.20f + static_cast<float>((species >> 13u) % 3u) * 0.045f;
+        const float bloomTop = std::min(0.99f, bloomY + bloomHeight);
+        appendDouble({x+0.5f-bloomWidth,y+bloomY,z+0.5f-bloomWidth*0.28f},
+                     {x+0.5f-bloomWidth,y+bloomTop,z+0.5f-bloomWidth*0.28f},
+                     {x+0.5f+bloomWidth,y+bloomTop,z+0.5f+bloomWidth*0.28f},
+                     {x+0.5f+bloomWidth,y+bloomY,z+0.5f+bloomWidth*0.28f}, def.tileSide);
+        appendDouble({x+0.5f-bloomWidth*0.28f,y+bloomY,z+0.5f+bloomWidth},
+                     {x+0.5f-bloomWidth*0.28f,y+bloomTop,z+0.5f+bloomWidth},
+                     {x+0.5f+bloomWidth*0.28f,y+bloomTop,z+0.5f-bloomWidth},
+                     {x+0.5f+bloomWidth*0.28f,y+bloomY,z+0.5f-bloomWidth}, def.tileSide);
+        const std::uint32_t petalStyle = species % 4u;
+        if (petalStyle == 1u || petalStyle == 3u) {
+            const float extra = bloomWidth * 0.68f;
+            appendDouble({x+0.5f-extra,y+bloomY+0.035f,z+0.5f-extra},
+                         {x+0.5f-extra,y+bloomTop-0.015f,z+0.5f-extra},
+                         {x+0.5f+extra,y+bloomTop-0.015f,z+0.5f+extra},
+                         {x+0.5f+extra,y+bloomY+0.035f,z+0.5f+extra}, def.tileSide);
+        }
+        if (clustered) {
+            const float offset = 0.18f + static_cast<float>((species >> 17u) % 5u) * 0.018f;
+            for (const float sign : {-1.0f, 1.0f}) {
+                const float cx = x + 0.5f + sign * offset;
+                appendDouble({cx-0.11f,y+bloomY+0.08f,z+0.39f},
+                             {cx-0.11f,y+bloomTop,z+0.39f},
+                             {cx+0.11f,y+bloomTop,z+0.61f},
+                             {cx+0.11f,y+bloomY+0.08f,z+0.61f}, def.tileSide);
+            }
+        }
+        if (tall) {
+            const float secondY = 0.27f;
+            appendDouble({x+0.36f,y+secondY,z+0.36f},
+                         {x+0.36f,y+secondY+0.17f,z+0.36f},
+                         {x+0.64f,y+secondY+0.17f,z+0.64f},
+                         {x+0.64f,y+secondY,z+0.64f}, def.tileSide);
+        }
+        return;
+    }
     const float a=0.12f,b=0.88f;
-    appendDouble({x+a,y,z+a},{x+a,y+0.9f,z+a},{x+b,y+0.9f,z+b},{x+b,y,z+b});
-    appendDouble({x+b,y,z+a},{x+b,y+0.9f,z+a},{x+a,y+0.9f,z+b},{x+a,y,z+b});
+    appendDouble({x+a,y,z+a},{x+a,y+0.9f,z+a},{x+b,y+0.9f,z+b},{x+b,y,z+b},def.tileSide);
+    appendDouble({x+b,y,z+a},{x+b,y+0.9f,z+a},{x+a,y+0.9f,z+b},{x+a,y,z+b},def.tileSide);
 }
 
 template <typename GetBlock>
