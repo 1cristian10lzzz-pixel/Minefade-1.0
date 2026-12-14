@@ -19,12 +19,12 @@ CATALOG = json.loads(
 def test_every_catalogued_block_has_a_valid_side_icon_tile():
     blocks = CATALOG["blocks"]
     by_id = {block["id"]: block for block in blocks}
-    assert len(blocks) == 439
-    for block_id in (0, 305, 306, 413, 414, 438):
+    assert len(blocks) == 487
+    for block_id in (0, 305, 306, 413, 414, 438, 439, 442, 454, 457, 469, 472, 484, 485, 486):
         definition = by_id[block_id]
         tile = definition["atlas"]["side"]
         assert 0 <= tile < len(blocks) * 3
-    assert 439 not in by_id
+    assert 487 not in by_id
 
 
 def test_uri_parser_rejects_invalid_ids_without_a_stale_fixed_limit():
