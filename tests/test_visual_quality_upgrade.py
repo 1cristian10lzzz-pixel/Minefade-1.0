@@ -27,3 +27,9 @@ def test_world_shader_has_daylight_aware_ambient_and_water_surface_glints():
     assert "vFluidCode" in ENGINE
     assert "sunGlint" in ENGINE
     assert "rippleA" in ENGINE
+
+def test_legacy_armor_items_resolve_material_protection():
+    assert "ResolveArmorProtection" in ENGINE
+    for material in ("_coal_", "_amethyst_", "_quartz_", "_netherite_"):
+        assert material in ENGINE
+    assert "armor->armorProtection" in ENGINE
