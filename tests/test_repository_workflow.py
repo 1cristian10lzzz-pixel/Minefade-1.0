@@ -49,6 +49,6 @@ def test_android_version_and_release_documentation_match():
 if __name__ == "__main__":
     test_pull_requests_build_and_generated_assets_are_verified()
     test_write_permission_is_isolated_to_signed_release_job()
-    test_release_uses_persistent_signing_key_and_android_version()
+    test_release_uses_persistent_signing_key_and_production_apk()
     test_android_version_and_release_documentation_match()
     print("Minefade repository workflow checks passed.")
