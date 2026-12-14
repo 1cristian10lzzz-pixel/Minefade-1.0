@@ -395,6 +395,272 @@ SYNTHETIC_ITEMS = {
     'minefade_netherite_scrap': {'minefade_item': True, 'name_es': "Chatarra de netherita"}
 }
 
+# Phase 2 wood families are appended after the legacy blocks AND synthetic items.
+# This deliberately preserves every pre-existing numeric block/item ID.
+PHASE2_WOOD_BLOCKS = {
+  'redwood_log': {
+    'name_es': 'Secuoya: tronco',
+    'textures': {
+      'up': 'redwood_log_top',
+      'down': 'redwood_log_top',
+      'side': 'redwood_log_side'
+    },
+    'sound': 'wood'
+  },
+  'redwood_stripped_log': {
+    'name_es': 'Secuoya: tronco descortezado',
+    'textures': {
+      'up': 'redwood_stripped_log_top',
+      'down': 'redwood_stripped_log_top',
+      'side': 'redwood_stripped_log_side'
+    },
+    'sound': 'wood'
+  },
+  'redwood_planks': {
+    'name_es': 'Secuoya: tablones',
+    'textures': 'redwood_planks',
+    'sound': 'wood'
+  },
+  'redwood_leaves': {
+    'name_es': 'Secuoya: hojas',
+    'textures': 'redwood_leaves',
+    'sound': 'wood'
+  },
+  'redwood_sapling': {
+    'name_es': 'Secuoya: brote',
+    'textures': 'redwood_sapling',
+    'sound': 'wood'
+  },
+  'redwood_stairs': {
+    'name_es': 'Secuoya: escaleras',
+    'textures': 'redwood_planks',
+    'sound': 'wood'
+  },
+  'redwood_slab': {
+    'name_es': 'Secuoya: losa',
+    'textures': 'redwood_planks',
+    'sound': 'wood'
+  },
+  'redwood_fence': {
+    'name_es': 'Secuoya: valla',
+    'textures': 'redwood_planks',
+    'sound': 'wood'
+  },
+  'redwood_fence_gate': {
+    'name_es': 'Secuoya: puerta de valla',
+    'textures': 'redwood_planks',
+    'sound': 'wood'
+  },
+  'redwood_door': {
+    'name_es': 'Secuoya: puerta',
+    'textures': {
+      'up': 'redwood_door',
+      'down': 'redwood_door',
+      'side': 'redwood_door'
+    },
+    'sound': 'wood'
+  },
+  'redwood_trapdoor': {
+    'name_es': 'Secuoya: trampilla',
+    'textures': 'redwood_trapdoor',
+    'sound': 'wood'
+  },
+  'redwood_button': {
+    'name_es': 'Secuoya: botón',
+    'textures': 'redwood_planks',
+    'sound': 'wood'
+  },
+  'redwood_pressure_plate': {
+    'name_es': 'Secuoya: placa de presión',
+    'textures': 'redwood_planks',
+    'sound': 'wood'
+  },
+  'redwood_standing_sign': {
+    'name_es': 'Secuoya: cartel',
+    'textures': 'redwood_sign',
+    'sound': 'wood'
+  },
+  'redwood_wall_sign': {
+    'name_es': 'Secuoya: cartel de pared',
+    'textures': 'redwood_sign',
+    'sound': 'wood'
+  },
+  'autumn_log': {
+    'name_es': 'Otoñal: tronco',
+    'textures': {
+      'up': 'autumn_log_top',
+      'down': 'autumn_log_top',
+      'side': 'autumn_log_side'
+    },
+    'sound': 'wood'
+  },
+  'autumn_stripped_log': {
+    'name_es': 'Otoñal: tronco descortezado',
+    'textures': {
+      'up': 'autumn_stripped_log_top',
+      'down': 'autumn_stripped_log_top',
+      'side': 'autumn_stripped_log_side'
+    },
+    'sound': 'wood'
+  },
+  'autumn_planks': {
+    'name_es': 'Otoñal: tablones',
+    'textures': 'autumn_planks',
+    'sound': 'wood'
+  },
+  'autumn_leaves': {
+    'name_es': 'Otoñal: hojas',
+    'textures': 'autumn_leaves',
+    'sound': 'wood'
+  },
+  'autumn_sapling': {
+    'name_es': 'Otoñal: brote',
+    'textures': 'autumn_sapling',
+    'sound': 'wood'
+  },
+  'autumn_stairs': {
+    'name_es': 'Otoñal: escaleras',
+    'textures': 'autumn_planks',
+    'sound': 'wood'
+  },
+  'autumn_slab': {
+    'name_es': 'Otoñal: losa',
+    'textures': 'autumn_planks',
+    'sound': 'wood'
+  },
+  'autumn_fence': {
+    'name_es': 'Otoñal: valla',
+    'textures': 'autumn_planks',
+    'sound': 'wood'
+  },
+  'autumn_fence_gate': {
+    'name_es': 'Otoñal: puerta de valla',
+    'textures': 'autumn_planks',
+    'sound': 'wood'
+  },
+  'autumn_door': {
+    'name_es': 'Otoñal: puerta',
+    'textures': {
+      'up': 'autumn_door',
+      'down': 'autumn_door',
+      'side': 'autumn_door'
+    },
+    'sound': 'wood'
+  },
+  'autumn_trapdoor': {
+    'name_es': 'Otoñal: trampilla',
+    'textures': 'autumn_trapdoor',
+    'sound': 'wood'
+  },
+  'autumn_button': {
+    'name_es': 'Otoñal: botón',
+    'textures': 'autumn_planks',
+    'sound': 'wood'
+  },
+  'autumn_pressure_plate': {
+    'name_es': 'Otoñal: placa de presión',
+    'textures': 'autumn_planks',
+    'sound': 'wood'
+  },
+  'autumn_standing_sign': {
+    'name_es': 'Otoñal: cartel',
+    'textures': 'autumn_sign',
+    'sound': 'wood'
+  },
+  'autumn_wall_sign': {
+    'name_es': 'Otoñal: cartel de pared',
+    'textures': 'autumn_sign',
+    'sound': 'wood'
+  },
+  'alpine_log': {
+    'name_es': 'Alpino: tronco',
+    'textures': {
+      'up': 'alpine_log_top',
+      'down': 'alpine_log_top',
+      'side': 'alpine_log_side'
+    },
+    'sound': 'wood'
+  },
+  'alpine_stripped_log': {
+    'name_es': 'Alpino: tronco descortezado',
+    'textures': {
+      'up': 'alpine_stripped_log_top',
+      'down': 'alpine_stripped_log_top',
+      'side': 'alpine_stripped_log_side'
+    },
+    'sound': 'wood'
+  },
+  'alpine_planks': {
+    'name_es': 'Alpino: tablones',
+    'textures': 'alpine_planks',
+    'sound': 'wood'
+  },
+  'alpine_leaves': {
+    'name_es': 'Alpino: hojas',
+    'textures': 'alpine_leaves',
+    'sound': 'wood'
+  },
+  'alpine_sapling': {
+    'name_es': 'Alpino: brote',
+    'textures': 'alpine_sapling',
+    'sound': 'wood'
+  },
+  'alpine_stairs': {
+    'name_es': 'Alpino: escaleras',
+    'textures': 'alpine_planks',
+    'sound': 'wood'
+  },
+  'alpine_slab': {
+    'name_es': 'Alpino: losa',
+    'textures': 'alpine_planks',
+    'sound': 'wood'
+  },
+  'alpine_fence': {
+    'name_es': 'Alpino: valla',
+    'textures': 'alpine_planks',
+    'sound': 'wood'
+  },
+  'alpine_fence_gate': {
+    'name_es': 'Alpino: puerta de valla',
+    'textures': 'alpine_planks',
+    'sound': 'wood'
+  },
+  'alpine_door': {
+    'name_es': 'Alpino: puerta',
+    'textures': {
+      'up': 'alpine_door',
+      'down': 'alpine_door',
+      'side': 'alpine_door'
+    },
+    'sound': 'wood'
+  },
+  'alpine_trapdoor': {
+    'name_es': 'Alpino: trampilla',
+    'textures': 'alpine_trapdoor',
+    'sound': 'wood'
+  },
+  'alpine_button': {
+    'name_es': 'Alpino: botón',
+    'textures': 'alpine_planks',
+    'sound': 'wood'
+  },
+  'alpine_pressure_plate': {
+    'name_es': 'Alpino: placa de presión',
+    'textures': 'alpine_planks',
+    'sound': 'wood'
+  },
+  'alpine_standing_sign': {
+    'name_es': 'Alpino: cartel',
+    'textures': 'alpine_sign',
+    'sound': 'wood'
+  },
+  'alpine_wall_sign': {
+    'name_es': 'Alpino: cartel de pared',
+    'textures': 'alpine_sign',
+    'sound': 'wood'
+  }
+}
+
 ES = {
 'air':'Aire','stone':'Piedra','grass':'Hierba','dirt':'Tierra','cobblestone':'Roca','planks':'Tablones',
 'sapling':'Brote','bedrock':'Piedra base','flowing_water':'Agua en movimiento','water':'Agua',
@@ -676,6 +942,12 @@ def palette(key: str, face: int) -> tuple[int,int,int]:
     for color, rgb in COLOR_NAMES.items():
         if color in k and any(x in k for x in ['wool','stained','glazed','carpet','banner','concrete','shulker']):
             return rgb
+    if 'redwood_leaves' in k: return (53,112,61) if face != FACE_TOP else (69,139,72)
+    if 'autumn_leaves' in k: return (183,91,42) if face != FACE_TOP else (218,133,54)
+    if 'alpine_leaves' in k: return (72,128,119) if face != FACE_TOP else (97,153,139)
+    if 'redwood' in k: return (105,61,42) if face != FACE_TOP else (137,83,54)
+    if 'autumn' in k: return (145,91,49) if face != FACE_TOP else (181,120,62)
+    if 'alpine' in k: return (117,103,79) if face != FACE_TOP else (153,139,107)
     if 'deepslate' in k: return (65,69,77) if face != FACE_TOP else (76,79,88)
     # Separate the common stone family by mineral composition, not one gray fallback.
     if 'granite' in k: return (145,91,78) if face != FACE_TOP else (166,111,94)
@@ -1190,6 +1462,7 @@ def main():
     raw=load_block_sources()
     entries=[(k,v) for k,v in raw.items() if k!='format_version']
     entries.extend(SYNTHETIC_ITEMS.items())
+    entries.extend(PHASE2_WOOD_BLOCKS.items())
     if not entries or entries[0][0]!='air': raise SystemExit('Expected air to be block ID 0')
     ROWS=(len(entries)*3 + COLS - 1)//COLS
     HEIGHT=ROWS*CELL
