@@ -4,17 +4,17 @@ Repositorio principal y exclusivo de la línea **Minefade 1.x**. La base de desa
 
 ## Estado actual
 
-- Versión Android de referencia: **1.1.5** (\`versionCode 54\`).
-- \`applicationId\`: \`com.minefade.nativeengine\`.
+- Versión Android de referencia: **1.1.5** (`versionCode 54`).
+- `applicationId`: `com.minefade.nativeengine`.
 - Motor: Android + C++20/OpenGL ES 3 + núcleo Rust integrado por C ABI.
 - Sistema de mods: MFMod v1/v3, validación de paquetes y registro nativo de contenido.
-- Rama de referencia: \`release/1.1.5-repository-refresh\`.
+- Rama de referencia: `release/1.1.5-repository-refresh`.
 - Auditoría y plan maestro: [Auditoría completa y plan de cinco fases](docs/AUDITORIA_COMPLETA_MINEFADE_1_1_5_PLAN_5_FASES.md).
 - Estudio de referencias aportadas: [Referencias técnicas y licencias](docs/REFERENCIAS_TECNICAS_CODIGO_APORTADO.md).
 
 ## Base de trabajo y continuidad
 
-La rama \`main\` y la línea \`release/1.1.5-repository-refresh\` tienen historial divergente. No usar \`main\` como base de las mejoras 1.1.5 hasta reconciliar el historial. La rama \`work/1.1.5-complete-audit-five-phases\` parte del commit \`083a32f15866d4d4d05435c7b8d0523852a2b3b9\` y añade la auditoría, sin modificar \`main\` ni eliminar ramas existentes.
+La rama `main` y la línea `release/1.1.5-repository-refresh` tienen historial divergente. No usar `main` como base de las mejoras 1.1.5 hasta reconciliar el historial. La rama `work/1.1.5-complete-audit-five-phases` parte del commit `083a32f15866d4d4d05435c7b8d0523852a2b3b9` y añade la auditoría, sin modificar `main` ni eliminar ramas existentes.
 
 Las revisiones de biomas V6 y controles táctiles siguen siendo ramas/PR separados. No se fusionan automáticamente: primero deben reconciliarse con la base 1.1.5 y volver a pasar CI.
 
@@ -22,9 +22,9 @@ Las revisiones de biomas V6 y controles táctiles siguen siendo ramas/PR separad
 
 El flujo oficial es [android-apk.yml](.github/workflows/android-apk.yml). Ejecuta generación determinista de recursos, pruebas Python, Rust y C++, compilación Android, verificación de paquete/firma y pruebas de arranque/entrada al mundo en emulador.
 
-La ejecución #845 del PR de biomas pasó la compilación, las pruebas Python/Rust/C++ y el arranque del emulador; llegó a \`WORLD_ENTRY_READY\`, pero falló al comprobar la acción táctil de pausa. Por tanto, no se declara validada la interacción completa ni se publica como Release estable.
+La ejecución #845 del PR de biomas pasó la compilación, las pruebas Python/Rust/C++ y el arranque del emulador; llegó a `WORLD_ENTRY_READY`, pero falló al comprobar la acción táctil de pausa. Por tanto, no se declara validada la interacción completa ni se publica como Release estable.
 
-El APK de validación 1.1.5 aportado está firmado con certificado Android Debug y está marcado \`debug-validation-only\`. Es un candidato de pruebas, no un APK Release distribuible ni una actualización garantizada sobre instalaciones firmadas de producción.
+El APK de validación 1.1.5 aportado está firmado con certificado Android Debug y está marcado `debug-validation-only`. Es un candidato de pruebas, no un APK Release distribuible ni una actualización garantizada sobre instalaciones firmadas de producción.
 
 ## Reglas del repositorio
 
@@ -34,8 +34,8 @@ El APK de validación 1.1.5 aportado está firmado con certificado Android Debug
 - No retirar una implementación Java/C++ hasta que su sustituto Rust pase pruebas equivalentes e integración Android.
 - No guardar claves privadas, contraseñas ni secretos de publicación en Git.
 - Mantener una única canalización Android oficial.
-- Conservar el mismo \`applicationId\` y certificado de firma para actualizaciones instalables.
-- Incrementar \`versionCode\` en cada APK nuevo; no reutilizar códigos publicados.
+- Conservar el mismo `applicationId` y certificado de firma para actualizaciones instalables.
+- Incrementar `versionCode` en cada APK nuevo; no reutilizar códigos publicados.
 - Toda modificación de generación de mundo debe conservar versiones anteriores o tener migración explícita.
 
 ## Plan de trabajo
