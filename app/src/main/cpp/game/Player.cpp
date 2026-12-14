@@ -45,12 +45,34 @@ std::uint16_t MaxToolDurability(const BlockDefinition* definition) {
         key.find("_hoe") == std::string_view::npos) return 0u;
     if (key.find("_wooden_") != std::string_view::npos) return 60u;
     if (key.find("_stone_") != std::string_view::npos) return 132u;
+    if (key.find("_coal_") != std::string_view::npos) return 90u;
     if (key.find("_copper_") != std::string_view::npos) return 181u;
     if (key.find("_iron_") != std::string_view::npos) return 251u;
     if (key.find("_gold_") != std::string_view::npos) return 33u;
+    if (key.find("_quartz_") != std::string_view::npos) return 210u;
+    if (key.find("_amethyst_") != std::string_view::npos) return 520u;
     if (key.find("_diamond_") != std::string_view::npos) return 1562u;
     if (key.find("_emerald_") != std::string_view::npos) return 1900u;
+    if (key.find("_netherite_") != std::string_view::npos) return 2031u;
     return 60u;
+}
+
+std::array<float, 3> ArmorItemColor(std::uint16_t itemId) {
+    const BlockDefinition* definition = GetBlockDefinition(static_cast<BlockId>(itemId));
+    if (definition == nullptr) return {0.55f,0.58f,0.62f};
+    const std::string_view key(definition->key);
+    if (key.find("_coal_") != std::string_view::npos) return {0.24f,0.27f,0.31f};
+    if (key.find("_stone_") != std::string_view::npos) return {0.53f,0.57f,0.62f};
+    if (key.find("_copper_") != std::string_view::npos) return {0.78f,0.43f,0.27f};
+    if (key.find("_iron_") != std::string_view::npos) return {0.76f,0.81f,0.85f};
+    if (key.find("_gold_") != std::string_view::npos) return {0.94f,0.72f,0.22f};
+    if (key.find("_diamond_") != std::string_view::npos) return {0.20f,0.75f,0.83f};
+    if (key.find("_emerald_") != std::string_view::npos) return {0.13f,0.68f,0.36f};
+    if (key.find("_amethyst_") != std::string_view::npos) return {0.62f,0.34f,0.84f};
+    if (key.find("_quartz_") != std::string_view::npos) return {0.87f,0.83f,0.74f};
+    if (key.find("_netherite_") != std::string_view::npos) return {0.34f,0.31f,0.36f};
+    if (key.find("_wooden_") != std::string_view::npos) return {0.54f,0.34f,0.19f};
+    return {0.55f,0.58f,0.62f};
 }
 
 Vec3 CrossPlayer(const Vec3& a, const Vec3& b) {
@@ -380,6 +402,39 @@ void Player::AppendMesh(std::vector<WorldVertex>& output) const {
         AppendPlayerBox(output,anchor,yaw,{0.0f,1.08f,0.205f},{0.30f,0.25f,0.045f},armour);
         AppendPlayerBox(output,anchor,yaw,{-0.43f,1.34f,0.0f},{0.17f,0.12f,0.18f},armour);
         AppendPlayerBox(output,anchor,yaw,{0.43f,1.34f,0.0f},{0.17f,0.12f,0.18f},armour);
+    }
+    // Actual equipped gear is drawn over the customizable adventurer outfit.
+    // Each slot gets its own silhouette and material color instead of one
+    // generic armor tint for every helmet, chestplate, leggings and boots.
+    for (std::size_t slot = 0; slot < equippedArmorItems.size(); ++slot) {
+        const std::uint16_t itemId = equippedArmorItems[slot];
+        if (itemId == 0u) continue;
+        const auto color = ArmorItemColor(itemId);
+        const std::array<float,3> edge{color[0] * 0.52f, color[1] * 0.52f, color[2] * 0.52f};
+        const std::array<float,3> highlight{
+            std::min(1.0f, color[0] * 1.16f + 0.04f),
+            std::min(1.0f, color[1] * 1.16f + 0.04f),
+            std::min(1.0f, color[2] * 1.16f + 0.04f)};
+        if (slot == 0u) {
+            AppendPlayerBox(output,anchor,yaw,{0.0f,1.84f,0.0f},{0.255f,0.105f,0.245f},color);
+            AppendPlayerBox(output,anchor,yaw,{0.0f,1.75f,0.232f},{0.245f,0.035f,0.030f},edge);
+            AppendPlayerBox(output,anchor,yaw,{0.0f,1.92f,-0.035f},{0.20f,0.025f,0.18f},highlight);
+        } else if (slot == 1u) {
+            AppendPlayerBox(output,anchor,yaw,{0.0f,1.10f,0.205f},{0.305f,0.285f,0.052f},color);
+            AppendPlayerBox(output,anchor,yaw,{-0.43f,1.34f,0.0f},{0.165f,0.13f,0.18f},color);
+            AppendPlayerBox(output,anchor,yaw,{0.43f,1.34f,0.0f},{0.165f,0.13f,0.18f},color);
+            AppendPlayerBox(output,anchor,yaw,{0.0f,1.11f,0.263f},{0.055f,0.16f,0.012f},highlight);
+            AppendPlayerBox(output,anchor,yaw,{0.0f,0.83f,0.205f},{0.22f,0.035f,0.035f},edge);
+        } else if (slot == 2u) {
+            AppendPlayerBox(output,anchor,yaw,{-0.17f,0.45f,0.145f},{0.145f,0.29f,0.035f},color);
+            AppendPlayerBox(output,anchor,yaw,{0.17f,0.45f,0.145f},{0.145f,0.29f,0.035f},color);
+            AppendPlayerBox(output,anchor,yaw,{0.0f,0.72f,0.12f},{0.29f,0.035f,0.035f},edge);
+        } else if (slot == 3u) {
+            AppendPlayerBox(output,anchor,yaw,{-0.17f,0.12f,0.205f},{0.155f,0.09f,0.045f},color);
+            AppendPlayerBox(output,anchor,yaw,{0.17f,0.12f,0.205f},{0.155f,0.09f,0.045f},color);
+            AppendPlayerBox(output,anchor,yaw,{-0.17f,0.055f,0.205f},{0.15f,0.018f,0.045f},edge);
+            AppendPlayerBox(output,anchor,yaw,{0.17f,0.055f,0.205f},{0.15f,0.018f,0.045f},edge);
+        }
     }
     if(accessory==1) {
         AppendPlayerBox(output,anchor,yaw,{-0.34f,1.42f,0.0f},{0.20f,0.12f,0.22f},trim);
