@@ -37,10 +37,10 @@ def test_minimap_has_transparent_dark_panel_and_fixed_top_right_position():
     assert "2.5dp" in css
 
 
-def test_attack_control_exists_and_has_a_native_action():
+def test_attack_remains_screen_tap_action_without_extra_button():
     markup = hud_document()
-    assert '<button id="attack">◎</button>' in markup
-    assert 'AttachAction("attack", "attack")' in RML
+    assert 'id="attack"' not in markup
+    assert 'action == "attack"' in ENGINE
 
 
 def test_all_primary_gameplay_buttons_keep_native_action_routes():
