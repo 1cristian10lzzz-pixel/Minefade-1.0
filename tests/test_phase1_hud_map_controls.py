@@ -37,6 +37,7 @@ def test_minimap_has_transparent_dark_panel_and_fixed_top_right_position():
     assert "2.5dp" in css
 
 
+# Melee combat is intentionally triggered by touching the world, not a dedicated HUD button.
 def test_attack_remains_screen_tap_action_without_extra_button():
     markup = hud_document()
     assert 'id="attack"' not in markup
