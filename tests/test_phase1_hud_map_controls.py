@@ -14,7 +14,7 @@ def hud_document():
 def test_minimap_is_the_map_button_and_old_separate_button_is_removed():
     markup = hud_document()
     assert '<button id="minimap" type="button"' in markup
-    assert 'id="map-open"' not in markup
+    assert 'id="map-open"' not in RML
     assert 'AttachAction("minimap", "map-toggle")' in RML
     assert 'AttachAction("map-open", "map-toggle")' not in RML
 
