@@ -220,18 +220,13 @@ bool WorldMeshRenderer::Sync(const std::vector<ChunkMeshView>& chunkViews,
                         staged.opaqueCapacityBytes, staged.opaqueCount);
             ReleasePass(staged.transparentVao, staged.transparentVbo,
                         staged.transparentCapacityBytes, staged.transparentCount);
-            // Do not keep drawing the previous revision when its replacement
-            // failed. That would make removed blocks reappear as stale GPU faces.
-            // The next Sync call will retry because no resident revision remains.
-            const auto stale = chunks_.find(key);
-            if (stale != chunks_.end()) {
-                GpuChunk& previous = stale->second;
-                ReleasePass(previous.opaqueVao, previous.opaqueVbo,
-                            previous.opaqueCapacityBytes, previous.opaqueCount);
-                ReleasePass(previous.transparentVao, previous.transparentVbo,
-                            previous.transparentCapacityBytes, previous.transparentCount);
-                chunks_.erase(stale);
-            }
+            // Keep the last complete opaque+transparent pair visible while the
+            // replacement is retried. Removing the resident pair on a transient
+            // driver upload error creates a blank hole in the world and can make
+            // a healthy chunk disappear until the next successful allocation.
+            // Its revision remains older than view.revision, so the next Sync()
+            // retries this exact replacement. New chunks with no resident pair
+            // remain hidden until both staged layers upload successfully.
             success = false;
             continue;
         }
