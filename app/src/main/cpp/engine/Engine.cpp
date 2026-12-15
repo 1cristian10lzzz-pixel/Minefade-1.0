@@ -1851,20 +1851,26 @@ void Engine::Render() {
             const int centerZ = static_cast<int>(std::floor(player_.position.z));
             const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
             std::string mapMarkup;
-            mapMarkup.reserve(7u * 7u * 40u);
-            for (int dz = -3; dz <= 3; ++dz) {
-                for (int dx = -3; dx <= 3; ++dx) {
+            // One tile per world block in a 32 x 32 window, with the player
+            // fixed at the centre. This samples surface heights only.
+            constexpr int kMinimapSide = 32;
+            constexpr int kMinimapHalf = kMinimapSide / 2;
+            mapMarkup.reserve(static_cast<std::size_t>(kMinimapSide * kMinimapSide) * 40u);
+            for (int row = 0; row < kMinimapSide; ++row) {
+                const int dz = row - kMinimapHalf;
+                for (int column = 0; column < kMinimapSide; ++column) {
+                    const int dx = column - kMinimapHalf;
                     if (dx == 0 && dz == 0) {
-                        mapMarkup += "<div class=\"map-tile map-player\">▲</div>";
+                        mapMarkup += "<div class=\\"map-tile map-player\\">▲</div>";
                         continue;
                     }
-                    const int height = world_.GetSurfaceHeight(centerX + dx * 3, centerZ + dz * 3);
+                    const int height = world_.GetSurfaceHeight(centerX + dx, centerZ + dz);
                     const char* terrainClass = height <= VoxelWorld::kSeaLevel ? "map-water"
                         : (height >= centerHeight + 4 ? "map-high"
                         : (height <= centerHeight - 4 ? "map-low" : "map-mid"));
-                    mapMarkup += "<div class=\"map-tile ";
+                    mapMarkup += "<div class=\\"map-tile ";
                     mapMarkup += terrainClass;
-                    mapMarkup += "\"></div>";
+                    mapMarkup += "\\"></div>";
                 }
             }
             ui_.SetMinimap(mapMarkup, "X " + std::to_string(centerX) +
