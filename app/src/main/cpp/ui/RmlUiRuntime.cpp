@@ -737,6 +737,39 @@ button:active { background: #a77b48; }
 #minimap { background: #e0c9a2; border: 2dp #8a6842; border-radius: 0dp; }
 #minimap-title, #minimap-coords { color: #4b341e; }
 
+
+/* Phase 1: compact, touchable minimap with no opaque white/cream card. */
+#minimap {
+  position: absolute; z-index: 9; top: 54dp; right: 10dp; left: auto;
+  width: 104dp; min-width: 104dp; height: auto; padding: 5dp;
+  display: flex; flex-direction: column; align-items: center; gap: 2dp;
+  background: rgba(18, 24, 29, 0.78); border: 1dp #b99a70aa;
+  border-radius: 8dp; box-shadow: 0dp 2dp 8dp #00000066;
+  color: #f3e6d2; pointer-events: auto;
+}
+#minimap:active { background: rgba(34, 43, 48, 0.92); }
+#minimap-title { width: 100%; margin: 0dp; color: #f1dfc4; text-align: center; }
+#minimap-grid {
+  width: 92dp; height: 92dp; flex: none; display: flex;
+  flex-direction: row; flex-wrap: wrap; align-content: flex-start;
+  gap: 0.35dp; padding: 0dp; overflow: hidden;
+  background: transparent; border: 0dp transparent; border-radius: 3dp;
+}
+#minimap-grid .map-tile { width: 2.5dp; height: 2.5dp; flex: none; border-radius: 0dp; }
+#minimap-grid .map-player { width: 3dp; height: 3dp; background: #ffe18a; border: 0.5dp #fff7dc; }
+#minimap-north { right: 3dp; top: 3dp; background: #342b22dd; color: #fff1d8; }
+#minimap-coords { margin-top: 1dp; color: #ead9bd; font-size: 7dp; }
+#world-map-panel {
+  background: rgba(16, 22, 28, 0.96); border: 2dp #b99a70;
+  border-radius: 10dp; color: #f3e6d2;
+}
+#world-map-title, #world-map-coords { color: #f1dfc4; }
+#world-map-grid {
+  width: 180dp; height: 180dp; flex: none; gap: 0.25dp;
+  background: transparent; border: 1dp #b99a7066;
+}
+#world-map-grid .map-tile { width: 5.3dp; height: 5.3dp; flex: none; }
+#world-map-grid .map-player { width: 6dp; height: 6dp; background: #ffe18a; }
 </style>
 </head>
 <body>
@@ -744,13 +777,13 @@ button:active { background: #a77b48; }
   <div class="actions">
     <div id="stats">FPS -- · Chunks --</div>
     <button id="starter-chest-open">COFRE</button>
-    <button id="chat">✉</button><button id="map-open">MAPA</button>
+    <button id="chat">✉</button>
     <button id="inventory">▦</button>
     <button id="perspective">◉</button>
     <button id="pause">Ⅱ</button>
   </div>
 </div>
-<div id="minimap"><div id="minimap-title">MAPA</div><div id="minimap-grid"></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></div><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><button id="world-map-close">Cerrar mapa</button></div>
+<button id="minimap" type="button" aria-label="Abrir mapa"><div id="minimap-title">MAPA</div><div id="minimap-grid"></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></button><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><button id="world-map-close">Cerrar mapa</button></div>
 <div id="crosshair"><div id="crosshair-v"></div><div id="crosshair-h"></div><div id="crosshair-center"></div></div>
 <div id="movement-pad">
   <div id="move-up" class="pad-arrow">↑</div><div id="move-down" class="pad-arrow">↓</div>
@@ -1204,17 +1237,50 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
 .pad-arrow { background: #795a39dd; border-color: #d6b27e; color: #fff4e3; }
 #jump { background: #a8783d; border-color: #f2d59a; }
 #attack { background: #a45e48; border-color: #e6b59a; }
+
+/* Phase 1: compact, touchable minimap with no opaque white/cream card. */
+#minimap {
+  position: absolute; z-index: 9; top: 54dp; right: 10dp; left: auto;
+  width: 104dp; min-width: 104dp; height: auto; padding: 5dp;
+  display: flex; flex-direction: column; align-items: center; gap: 2dp;
+  background: rgba(18, 24, 29, 0.78); border: 1dp #b99a70aa;
+  border-radius: 8dp; box-shadow: 0dp 2dp 8dp #00000066;
+  color: #f3e6d2; pointer-events: auto;
+}
+#minimap:active { background: rgba(34, 43, 48, 0.92); }
+#minimap-title { width: 100%; margin: 0dp; color: #f1dfc4; text-align: center; }
+#minimap-grid {
+  width: 92dp; height: 92dp; flex: none; display: flex;
+  flex-direction: row; flex-wrap: wrap; align-content: flex-start;
+  gap: 0.35dp; padding: 0dp; overflow: hidden;
+  background: transparent; border: 0dp transparent; border-radius: 3dp;
+}
+#minimap-grid .map-tile { width: 2.5dp; height: 2.5dp; flex: none; border-radius: 0dp; }
+#minimap-grid .map-player { width: 3dp; height: 3dp; background: #ffe18a; border: 0.5dp #fff7dc; }
+#minimap-north { right: 3dp; top: 3dp; background: #342b22dd; color: #fff1d8; }
+#minimap-coords { margin-top: 1dp; color: #ead9bd; font-size: 7dp; }
+#world-map-panel {
+  background: rgba(16, 22, 28, 0.96); border: 2dp #b99a70;
+  border-radius: 10dp; color: #f3e6d2;
+}
+#world-map-title, #world-map-coords { color: #f1dfc4; }
+#world-map-grid {
+  width: 180dp; height: 180dp; flex: none; gap: 0.25dp;
+  background: transparent; border: 1dp #b99a7066;
+}
+#world-map-grid .map-tile { width: 5.3dp; height: 5.3dp; flex: none; }
+#world-map-grid .map-player { width: 6dp; height: 6dp; background: #ffe18a; }
 </style>
 </head>
 <body>
 <div id="topbar">
 <div id="stats"></div>
-<button id="chat">✉</button><button id="map-open">MAPA</button>
+<button id="chat">✉</button>
 <button id="inventory">▦</button>
 <button id="perspective">◉</button>
 <button id="pause">Ⅱ</button>
 </div>
-<div id="minimap"><div id="minimap-title">MAPA</div><div id="minimap-grid"></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></div><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><button id="world-map-close">Cerrar mapa</button></div>
+<button id="minimap" type="button" aria-label="Abrir mapa"><div id="minimap-title">MAPA</div><div id="minimap-grid"></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></button><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><button id="world-map-close">Cerrar mapa</button></div>
 <div id="crosshair"><div id="crosshair-v"></div><div id="crosshair-h"></div><div id="crosshair-center"></div></div>
 <div id="vitals"><div id="vitals-health" class="vital-bar"><span class="heart-on">♥</span><div class="vital-track"><div id="vitals-health-fill" class="vital-fill"></div></div></div><div id="vitals-hunger" class="vital-bar"><span class="food-on">◆</span><div class="vital-track"><div id="vitals-hunger-fill" class="vital-fill"></div></div></div><div id="vitals-armor" class="vital-group"></div><div id="vitals-level">NV 1</div><div id="vitals-xp"><div id="vitals-xp-fill"></div></div></div>
 <div id="movement-pad"><div id="move-up" class="pad-arrow">↑</div><div id="move-down" class="pad-arrow">↓</div><div id="move-left" class="pad-arrow">←</div><div id="move-right" class="pad-arrow">→</div><button id="crouch">▣</button></div>
@@ -1260,7 +1326,7 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
     }
 
     AttachAction("chat", "chat");
-    AttachAction("map-open", "map-toggle");
+    AttachAction("minimap", "map-toggle");
     AttachAction("world-map-close", "map-close");
     AttachAction("respawn", "respawn");
     AttachAction("death-exit", "save-exit");

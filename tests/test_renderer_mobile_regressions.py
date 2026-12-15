@@ -33,6 +33,16 @@ def test_gpu_mesh_is_swapped_only_after_both_layers_upload():
     assert "existing->second = staged;" in RENDERER
     failure_branch = RENDERER.split("if (!opaqueOk || !transparentOk)", 1)[1].split("staged.revision", 1)[0]
     assert "gpu.opaqueCount = 0" not in failure_branch
+    assert "Keep the last complete opaque+transparent pair visible" in failure_branch
+    assert "chunks_.erase(stale)" not in failure_branch
+    assert "ReleasePass(previous.opaqueVao" not in failure_branch
+    # A failed staged update must leave the resident revision untouched. Since
+    # the revision is not advanced, the next Sync pass naturally retries it.
+    sync_body = RENDERER.split("bool WorldMeshRenderer::Sync(", 1)[1].split(
+        "bool WorldMeshRenderer::IsVisible(", 1)[0]
+    assert "existing->second.revision == view.revision" in sync_body
+    assert "existing->second = staged;" in sync_body
+    assert sync_body.index("if (!opaqueOk || !transparentOk)") < sync_body.index("existing->second = staged;")
     assert "GL_DYNAMIC_DRAW" in RENDERER
     assert "staged.minY = view.minY;" in RENDERER
     assert "staged.maxY = view.maxY;" in RENDERER
