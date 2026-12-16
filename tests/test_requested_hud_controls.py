@@ -81,6 +81,9 @@ def test_quickbar_parent_is_transparent_and_jump_target_is_compact():
     assert '"chat", "minimap", "inventory"' in layout
     assert 'applyAbsolute(document_->GetElementById("minimap")' in layout
     assert 'positionX(4u, kMinimapWidthDp)' not in layout
+    for control in ("starter-chest-open", "chat", "minimap", "inventory", "perspective",
+                    "pause", "jump", "crouch", "attack", "resume", "save", "save-exit"):
+        assert f'"{control}"' in layout
 
 
 def test_android_fallback_topbar_has_working_chat_and_map_actions():
