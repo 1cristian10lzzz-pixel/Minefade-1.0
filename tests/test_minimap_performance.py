@@ -40,7 +40,9 @@ def test_minimap_cache_invalidates_on_block_and_chunk_revision_changes():
 def test_full_map_has_more_cells_than_minimap_and_does_not_repaint_hidden_dom():
     assert "constexpr int radius = 6;" in ENGINE
     assert "constexpr int step = 4;" in ENGINE
-    assert "constexpr int radius = 3;" in ENGINE
+    assert "constexpr int radius = 16;" in ENGINE
+    assert "constexpr int step = 1;" in ENGINE
+    assert "constexpr int size = 32;" in ENGINE
     assert "SetWorldMap(markup, coordinates)" in ENGINE
     assert "SetWorldMapCoordinates(coordinates)" in ENGINE
     assert "gridMarkup != lastRenderedMinimapMarkup_" in RML
