@@ -92,7 +92,7 @@ public:
     static constexpr int kWorldHeight = 96;
     static constexpr int kSeaLevel = 34;
     // V1 is retained for existing saves; V2 is selected for newly created worlds.
-    static constexpr std::uint32_t kCurrentGenerationVersion = 5u;
+    static constexpr std::uint32_t kCurrentGenerationVersion = 6u;
     static constexpr std::size_t kChunkVolume =
         static_cast<std::size_t>(kChunkSize * kWorldHeight * kChunkSize);
 
@@ -194,7 +194,8 @@ private:
         MushroomFields, IceSpikes, MangroveSwamp, StonyPeaks,
         SavannaPlateau, WindsweptSavanna, OldGrowthPineTaiga, SnowyTaiga,
         SnowyPlains, WarmOcean, LukewarmOcean, ColdOcean, DeepOcean,
-        DeepColdOcean, DeepFrozenOcean, DesertLakes
+        DeepColdOcean, DeepFrozenOcean, DesertLakes,
+        RedwoodForest, AutumnForest, AlpineGrove
     };
 
     static int FloorDiv(int value, int divisor);
