@@ -988,7 +988,13 @@ int main() {
     assert(stoneDropWasPickedUp);
 
     assert(GetBlockDefinitionCount() == static_cast<std::size_t>(BlockId::Count));
-    assert(GetBlockDefinitionCount() == 414u);
+    assert(GetBlockDefinitionCount() == 487u);
+    assert(FindBlockDefinition("redwood_log") != nullptr);
+    assert(FindBlockDefinition("autumn_leaves") != nullptr);
+    assert(FindBlockDefinition("alpine_sapling") != nullptr);
+    assert(FindBlockDefinition("redwood_grass") != nullptr);
+    assert(FindBlockDefinition("autumn_grass") != nullptr);
+    assert(FindBlockDefinition("alpine_grass") != nullptr);
     assert(FindBlockDefinition("minefade_stick") != nullptr);
     assert(FindBlockDefinition("minefade_wooden_pickaxe") != nullptr);
     assert(FindBlockDefinition("minefade_wooden_axe") != nullptr);
