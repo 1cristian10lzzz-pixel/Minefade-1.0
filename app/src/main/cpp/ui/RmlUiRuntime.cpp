@@ -1807,7 +1807,8 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
     applyAbsolute(document_->GetElementById("topbar"),
                   positionX(3u, kTopbarWidthDp), positionY(3u, kTopbarHeightDp));
     applyAbsolute(document_->GetElementById("minimap"),
-                  positionX(4u, kMinimapWidthDp), positionY(4u, kMinimapHeightDp));
+                  std::max(kSafeMarginDp, surfaceWidthDp - kMinimapWidthDp - kSafeMarginDp),
+                  54.0f);
     applyAbsolute(document_->GetElementById("vitals"),
                   positionX(5u, kVitalsWidthDp), positionY(5u, kVitalsHeightDp));
 
@@ -1827,7 +1828,7 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
         topbar->SetProperty("pointer-events", "auto");
     }
     const char* tappableControls[] = {
-        "chat", "map-open", "inventory", "perspective", "pause", "jump",
+        "chat", "minimap", "inventory", "perspective", "pause", "jump",
         "world-map-close", "inventory-close", "resume", "save-exit",
         "hud-layout-open"
     };
@@ -1861,15 +1862,16 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
         quickbar->SetProperty("padding", std::to_string(kOuterPaddingDp) + "dp");
     }
     if (Rml::Element* minimap = document_->GetElementById("minimap")) {
-        minimap->SetProperty("background", "#211d1aee");
-        minimap->SetProperty("background-color", "#211d1aee");
-        minimap->SetProperty("border", "1dp #c1a77fbb");
-        minimap->SetProperty("width", std::to_string(kMinimapWidthDp - 10.0f) + "dp");
-        minimap->SetProperty("z-index", "9");
+        minimap->SetProperty("background", "rgba(16, 23, 29, 0.82)");
+        minimap->SetProperty("background-color", "rgba(16, 23, 29, 0.82)");
+        minimap->SetProperty("border", "1dp #c5a477aa");
+        minimap->SetProperty("width", "98dp");
+        minimap->SetProperty("z-index", "12");
+        minimap->SetProperty("pointer-events", "auto");
     }
     if (Rml::Element* minimapGrid = document_->GetElementById("minimap-grid")) {
-        minimapGrid->SetProperty("background", "#342b22");
-        minimapGrid->SetProperty("background-color", "#342b22");
+        minimapGrid->SetProperty("background", "transparent");
+        minimapGrid->SetProperty("background-color", "transparent");
     }
     if (Rml::Element* vitals = document_->GetElementById("vitals")) {
         vitals->SetProperty("width", std::to_string(kVitalsWidthDp) + "dp");
