@@ -889,6 +889,35 @@ button:active { background: #a77b48; }
   color: #fff4e8; background: #a45e48; border: 2dp #e6b59a;
 }
 
+
+/* Minefade phase 1: the minimap itself is the map button. */
+#minimap {
+  position: absolute; z-index: 12; top: 54dp; right: 10dp; left: auto;
+  width: 98dp; min-width: 98dp; height: auto; padding: 4dp;
+  display: flex; flex-direction: column; align-items: center; gap: 2dp;
+  background: rgba(16, 23, 29, 0.82); border: 1dp #c5a477aa;
+  border-radius: 8dp; box-shadow: 0dp 2dp 7dp #00000066;
+  color: #f2e4ce; pointer-events: auto;
+}
+#minimap:active { background: rgba(30, 40, 46, 0.96); }
+#minimap-title { width: 100%; margin: 0dp; color: #f2e4ce; text-align: center; }
+#minimap-grid {
+  width: 88dp; height: 88dp; flex: none; display: flex;
+  flex-direction: row; flex-wrap: wrap; align-content: flex-start;
+  gap: 0.35dp; padding: 0dp; overflow: hidden;
+  background: transparent; border: 0dp transparent; border-radius: 3dp;
+}
+#minimap-grid .map-tile { width: 2.3dp; height: 2.3dp; flex: none; border-radius: 0dp; }
+#minimap-grid .map-player { width: 2.3dp; height: 2.3dp; background: #ffe18a; border: 0.4dp #fff7dc; }
+#minimap-north { right: 3dp; top: 3dp; background: #342b22dd; color: #fff1d8; }
+#minimap-coords { margin-top: 1dp; color: #ead9bd; font-size: 7dp; }
+#world-map-panel {
+  background: rgba(16, 23, 29, 0.96); border: 1dp #c5a477;
+  border-radius: 9dp; color: #f2e4ce;
+}
+#world-map-title, #world-map-coords { color: #f2e4ce; }
+#world-map-grid { background: transparent; border-color: #c5a47766; }
+
 </style>
 </head>
 <body>
@@ -896,13 +925,13 @@ button:active { background: #a77b48; }
   <div class="actions">
     <div id="stats">FPS --</div>
     <button id="starter-chest-open">COFRE</button>
-    <button id="chat">CHAT</button><button id="map-open">MAPA</button>
+    <button id="chat">CHAT</button>
     <button id="inventory">INV</button>
     <button id="perspective">3D</button>
     <button id="pause">II</button>
   </div>
 </div>
-<div id="minimap"><div id="minimap-title">MAPA</div><div id="minimap-grid"></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></div><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><button id="world-map-close">Cerrar mapa</button></div>
+<button id="minimap" type="button" aria-label="Abrir mapa"><div id="minimap-title">MAPA</div><div id="minimap-grid"></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></button><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><button id="world-map-close">Cerrar mapa</button></div>
 <div id="crosshair"><div id="crosshair-v"></div><div id="crosshair-h"></div><div id="crosshair-center"></div></div>
 <div id="movement-pad">
   <div id="move-up" class="pad-arrow">^</div><div id="move-down" class="pad-arrow">v</div>
@@ -1346,7 +1375,6 @@ bool RmlUiRuntime::Initialise(int width, int height, float displayDensity, Actio
     }
 
     AttachAction("chat", "chat");
-    AttachAction("map-open", "map-toggle");
     AttachAction("minimap", "map-toggle");
     AttachAction("world-map-close", "map-close");
     AttachAction("respawn", "respawn");
