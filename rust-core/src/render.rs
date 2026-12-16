@@ -280,10 +280,14 @@ fn build_opaque_chunk_mesh(halo: &[u16], definitions: &[MfRenderBlockInfo],
                         }
                         height += 1;
                     }
+                    // The mask stores only the occupied vertical interval.
+                    // Restore min_y when converting mask coordinates back to world
+                    // coordinates; otherwise elevated terrain is emitted at y=0 and
+                    // cavity faces above the surface are displaced.
                     let (x,y,z) = match face {
-                        0 | 1 => (slice as i32, u as i32, v as i32),
-                        2 | 3 => (u as i32, slice as i32, v as i32),
-                        _ => (v as i32, u as i32, slice as i32),
+                        0 | 1 => (slice as i32, (u + min_y) as i32, v as i32),
+                        2 | 3 => (u as i32, (slice + min_y) as i32, v as i32),
+                        _ => (v as i32, (u + min_y) as i32, slice as i32),
                     };
                     let (p0, axis_u, axis_v) = match face {
                         0 => ([base_x+x+1,y,base_z+z], [0,1,0], [0,0,1]),
