@@ -1395,16 +1395,18 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                     {completed.key.first, completed.key.second + 1}
                 }};
                 const Chunk* current = FindChunk(completed.key.first, completed.key.second);
-                bool snapshotStillCurrent = current != nullptr &&
-                    current->revision == completed.sourceRevision;
+                std::array<std::uint64_t, 5> liveRevisions{};
                 for (std::size_t neighbour = 0;
-                     snapshotStillCurrent && neighbour < completedNeighbourhood.size(); ++neighbour) {
+                     neighbour < completedNeighbourhood.size(); ++neighbour) {
                     const auto& key = completedNeighbourhood[neighbour];
                     const Chunk* live = FindChunk(key.first, key.second);
-                    const std::uint64_t liveRevision = live != nullptr ? live->revision : 0u;
-                    if (liveRevision != completed.neighbourhoodRevisions[neighbour])
-                        snapshotStillCurrent = false;
+                    liveRevisions[neighbour] = live != nullptr ? live->revision : 0u;
                 }
+                // Rust owns the final publication guard so the same revision
+                // contract is unit-tested alongside the Rust mesher.
+                const bool snapshotStillCurrent = current != nullptr &&
+                    minefade_render_mesh_revisions_match(
+                        completed.neighbourhoodRevisions.data(), liveRevisions.data()) != 0u;
                 if (snapshotStillCurrent) {
                     chunkMeshCache_[completed.key] = std::move(completed.mesh);
                     dirtyChunkMeshes_.erase(completed.key);
