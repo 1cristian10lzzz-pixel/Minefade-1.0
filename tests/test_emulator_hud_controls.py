@@ -19,8 +19,8 @@ def test_emulator_checks_minimap_open_and_close_by_touching_the_map_itself():
     assert 'HUD touch action dispatched: map-close' in SMOKE
     assert 'map_result = verify_minimap_open_and_close()' in SMOKE
     assert 'def world_map_close_button_screen_point():' in SMOKE
-    assert 'close_x = left + round(framebuffer_width * 0.50 + 12.0 * density)' in SMOKE
-    assert 'close_y = top + round(framebuffer_height * 0.06 + 279.0 * density)' in SMOKE
+    assert 'x = left + round(framebuffer_width * 0.50 + 12.0 * density)' in SMOKE
+    assert 'y = top + round(framebuffer_height * 0.06 + 279.0 * density)' in SMOKE
     assert 'emulator-minimap-open-screen.png' in SMOKE
     assert 'id="map-open"' not in RML
 
