@@ -67,3 +67,9 @@ def test_pause_button_screen_point_uses_saved_hud_layout_and_window_bounds(monke
     monkeypatch.setattr(smoke, "hierarchy", lambda: root)
 
     assert smoke.pause_button_screen_point() == (1090, 286)
+
+def test_world_map_close_button_screen_point_uses_rml_panel_geometry(monkeypatch):
+    monkeypatch.setattr(smoke, "app_window_metrics", lambda: (0, 0, 1794, 1080, 2.625))
+    monkeypatch.setattr(smoke, "screenshot_dimensions", lambda: (1920, 1080))
+
+    assert smoke.world_map_close_button_screen_point() == (992, 797)
