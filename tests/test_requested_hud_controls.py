@@ -91,7 +91,8 @@ def test_android_fallback_topbar_has_working_chat_and_map_actions():
 
 def test_core_game_hud_actions_are_registered_for_direct_tap_dispatch():
     assert 'AttachAction("chat", "chat");' in HUD
-    assert 'AttachAction("map-open", "map-toggle");' in HUD
+    assert 'AttachAction("minimap", "map-toggle");' in HUD
+    assert 'AttachAction("map-open", "map-toggle");' not in HUD
     assert 'AttachAction("inventory", "inventory");' in HUD
     assert 'AttachAction("perspective", "perspective");' in HUD
     assert 'AttachAction("pause", "pause");' in HUD
