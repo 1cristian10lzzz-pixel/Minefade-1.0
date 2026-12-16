@@ -371,6 +371,32 @@ mod tests {
     }
 
     #[test]
+    fn rust_mesher_skips_empty_chunks_without_emitting_geometry() {
+        let halo = empty_halo();
+        let defs = [MfRenderBlockInfo { id: 1, flags: 1, tile_top: 1, tile_side: 1, tile_bottom: 1 }];
+        assert!(build_opaque_chunk_mesh(&halo, &defs, 0, 0).is_empty());
+    }
+
+    #[test]
+    fn rust_mesher_preserves_high_altitude_blocks_after_vertical_range_culling() {
+        let mut halo = empty_halo();
+        set_halo(&mut halo, 3, 75, 4, 1);
+        let defs = [MfRenderBlockInfo { id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9 }];
+        let mesh = build_opaque_chunk_mesh(&halo, &defs, 0, 0);
+        assert_eq!(mesh.len(), 36);
+        assert!(mesh.iter().all(|vertex| vertex.y >= 75.0 && vertex.y <= 76.0));
+    }
+
+    #[test]
+    fn rust_mesh_revision_ffi_rejects_null_and_accepts_equal_stamps() {
+        let revisions = [1u64, 2, 3, 4, 5];
+        unsafe {
+            assert_eq!(render_mesh_revisions_match_ffi(core::ptr::null(), revisions.as_ptr()), 0);
+            assert_eq!(render_mesh_revisions_match_ffi(revisions.as_ptr(), revisions.as_ptr()), 1);
+        }
+    }
+
+    #[test]
     fn rust_mesher_emits_six_faces_for_one_opaque_cube() {
         let mut halo = empty_halo();
         set_halo(&mut halo, 0, 0, 0, 1);
