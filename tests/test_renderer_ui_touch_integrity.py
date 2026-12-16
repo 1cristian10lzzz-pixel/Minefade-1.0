@@ -189,7 +189,7 @@ def test_hotbar_resizes_and_user_positions_update_live():
     assert "const float computedSlotWidth = (availableWidthDp - kFixedQuickbarDp) / kSlotCount" in RML
     assert "constexpr float kVitalsRailDp = 76.0f" in RML
     assert "constexpr float kVitalsGapDp = 8.0f" in RML
-    assert "surfaceWidthDp - 2.0f * kSafeMarginDp - kVitalsRailDp - kVitalsGapDp" in RML
+    assert "effectiveWidthDp - 2.0f * kSafeMarginDp - kVitalsRailDp - kVitalsGapDp" in RML
     assert "quickbarRange = std::max(0.0f, availableWidthDp - barWidth)" in RML
     assert "std::clamp(computedSlotWidth, 16.0f, 30.0f)" in RML
     assert "constexpr float kSafeMarginDp = 10.0f" in RML
