@@ -207,7 +207,8 @@ def test_hotbar_resizes_and_user_positions_update_live():
     assert "effectiveWidthDp - kMinimapWidthDp - kSafeMarginDp" in RML
     assert "54.0f);" in RML
     assert "landscapeNavigationInsetDp = width_ > height_ ? 48.0f : 0.0f" in RML
-    assert 'minimap->SetProperty("right", "10dp")' in RML
+    assert 'const float rightInsetDp = width_ > height_ ? 58.0f : 10.0f;' in RML
+    assert 'minimap->SetProperty("right", std::to_string(rightInsetDp) + "dp")' in RML
     assert "positionX(5u, kVitalsWidthDp)" in RML
     assert "final int slotWidthDp" in ACTIVITY
 
