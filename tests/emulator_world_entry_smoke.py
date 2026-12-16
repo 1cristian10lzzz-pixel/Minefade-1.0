@@ -353,6 +353,16 @@ def wait_for_log_count(marker: str, previous_count: int, stage: str, timeout: in
     fail(f"HUD touch verification failed during {stage}: missing {marker!r}.")
 
 
+def world_map_close_button_screen_point():
+    left, top, _width, _height, density = app_window_metrics()
+    framebuffer_width, framebuffer_height = screenshot_dimensions()
+    # RmlUi lays out the map panel at 4%/6%, with 12dp padding. The close
+    # button follows the title, 195dp map grid, coordinates and its own height.
+    x = left + round(framebuffer_width * 0.50 + 12.0 * density)
+    y = top + round(framebuffer_height * 0.06 + 279.0 * density)
+    return x, y
+
+
 def verify_minimap_open_and_close():
     x, y = minimap_button_screen_point()
     logcat = adb("logcat", "-d", "-t", "12000", check=False)
@@ -363,9 +373,7 @@ def verify_minimap_open_and_close():
         fail("The minimap received a tap but the engine did not process the map-toggle action.")
     capture_screenshot("emulator-minimap-open-screen.png")
 
-    left, top, width, height, _density = app_window_metrics()
-    close_x = left + width // 2
-    close_y = top + int(height * 0.80)
+    close_x, close_y = world_map_close_button_screen_point()
     before_close = opened.count("HUD touch action dispatched: map-close")
     adb("shell", "input", "tap", str(close_x), str(close_y))
     closed = wait_for_log_count("HUD touch action dispatched: map-close", before_close, "closing map")
