@@ -1601,12 +1601,17 @@ bool RmlUiRuntime::Touch(int action, int pointerId, float x, float y) {
     const auto findControlAt = [this](float touchX, float touchY) -> Rml::Element* {
         const Rml::Vector2f point(touchX, touchY);
         Rml::Element* hit = context_->GetElementAtPoint(point);
-        Rml::Element* control = hit != nullptr ? hit->Closest("button") : nullptr;
-        const std::string hitId = hit != nullptr ? hit->GetId() : "none";
-        const std::string buttonId = control != nullptr ? control->GetId() : "none";
-        __android_log_print(ANDROID_LOG_INFO, kTag,
-            "HUD hit-test: x=%.1f y=%.1f hit=%s button=%s",
-            touchX, touchY, hitId.c_str(), buttonId.c_str());
+        Rml::Element* control = nullptr;
+        if (hit != nullptr) {
+            const std::string hitId = hit->GetId();
+            // RmlUi's Closest() searches ancestors, not the hit element itself.
+            // Use a directly actionable element first so button padding is tappable too.
+            if (touchActionByElementId_.find(hitId) != touchActionByElementId_.end()) {
+                control = hit;
+            } else {
+                control = hit->Closest("button");
+            }
+        }
         // The minimap is intentionally a div because it contains a live tile grid.
         if (control == nullptr && hit != nullptr)
             control = hit->Closest("#minimap");
