@@ -292,13 +292,13 @@ def app_window_metrics():
     window_node = root.find("node")
     if window_node is None:
         raise RuntimeError("Android accessibility hierarchy did not expose the app window.")
-    values = [int(part) for part in re.findall(r"-?\\d+", window_node.attrib.get("bounds", ""))]
+    values = [int(part) for part in re.findall(r"-?\d+", window_node.attrib.get("bounds", ""))]
     if len(values) != 4:
         raise RuntimeError("Android app-window node did not expose valid bounds.")
     left, top, right, bottom = values
     density_output = adb("shell", "wm", "density")
-    match = re.search(r"Override density:\\s*(\\d+)", density_output) or re.search(
-        r"Physical density:\\s*(\\d+)", density_output
+    match = re.search(r"Override density:\s*(\d+)", density_output) or re.search(
+        r"Physical density:\s*(\d+)", density_output
     )
     if match is None:
         raise RuntimeError("Android did not report display density.")
