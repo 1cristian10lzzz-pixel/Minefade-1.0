@@ -895,11 +895,11 @@ button:active { background: #a77b48; }
   position: absolute; z-index: 12; top: 54dp; right: 10dp; left: auto;
   width: 98dp; min-width: 98dp; height: auto; padding: 4dp;
   display: flex; flex-direction: column; align-items: center; gap: 2dp;
-  background: rgba(16, 23, 29, 0.82); border: 1dp #c5a477aa;
+  background: #10171de0; border: 1dp #c5a477aa;
   border-radius: 8dp; box-shadow: 0dp 2dp 7dp #00000066;
   color: #f2e4ce; pointer-events: auto;
 }
-#minimap:active { background: rgba(30, 40, 46, 0.96); }
+#minimap:active { background: #1e282ef5; }
 #minimap-title { width: 100%; margin: 0dp; color: #f2e4ce; text-align: center; }
 #minimap-grid {
   width: 88dp; height: 88dp; flex: none; display: flex;
@@ -912,7 +912,7 @@ button:active { background: #a77b48; }
 #minimap-north { right: 3dp; top: 3dp; background: #342b22dd; color: #fff1d8; }
 #minimap-coords { margin-top: 1dp; color: #ead9bd; font-size: 7dp; }
 #world-map-panel {
-  background: rgba(16, 23, 29, 0.96); border: 1dp #c5a477;
+  background: #10171df5; border: 1dp #c5a477;
   border-radius: 9dp; color: #f2e4ce;
 }
 #world-map-title, #world-map-coords { color: #f2e4ce; }
@@ -1782,8 +1782,12 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
 
     const float surfaceWidthDp = static_cast<float>(width_) / density_;
     const float surfaceHeightDp = static_cast<float>(height_) / density_;
-    const auto positionX = [this, surfaceWidthDp](std::size_t group, float widthDp) {
-        const float maximum = std::max(0.0f, surfaceWidthDp - widthDp);
+    // The EGL surface includes Android's landscape navigation strip. Reserve
+    // its 48dp width so controls remain inside the touchable app window.
+    const float landscapeNavigationInsetDp = width_ > height_ ? 48.0f : 0.0f;
+    const float effectiveWidthDp = std::max(0.0f, surfaceWidthDp - landscapeNavigationInsetDp);
+    const auto positionX = [this, effectiveWidthDp](std::size_t group, float widthDp) {
+        const float maximum = std::max(0.0f, effectiveWidthDp - widthDp);
         return std::clamp(hudControlLayout_[group * 2], 0.0f, 1.0f) * maximum;
     };
     const auto positionY = [this, surfaceHeightDp](std::size_t group, float heightDp) {
@@ -1807,13 +1811,13 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
     applyAbsolute(document_->GetElementById("topbar"),
                   positionX(3u, kTopbarWidthDp), positionY(3u, kTopbarHeightDp));
     applyAbsolute(document_->GetElementById("minimap"),
-                  std::max(kSafeMarginDp, surfaceWidthDp - kMinimapWidthDp - kSafeMarginDp),
+                  std::max(kSafeMarginDp, effectiveWidthDp - kMinimapWidthDp - kSafeMarginDp),
                   54.0f);
     applyAbsolute(document_->GetElementById("vitals"),
                   positionX(5u, kVitalsWidthDp), positionY(5u, kVitalsHeightDp));
 
     const float availableWidthDp = std::max(
-        0.0f, surfaceWidthDp - 2.0f * kSafeMarginDp - kVitalsRailDp - kVitalsGapDp);
+        0.0f, effectiveWidthDp - 2.0f * kSafeMarginDp - kVitalsRailDp - kVitalsGapDp);
     const float computedSlotWidth = (availableWidthDp - kFixedQuickbarDp) / kSlotCount;
     const float slotWidth = std::clamp(computedSlotWidth, 16.0f, 30.0f);
     const float barWidth = kSlotCount * slotWidth + kFixedQuickbarDp;
@@ -1864,8 +1868,8 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
         quickbar->SetProperty("padding", std::to_string(kOuterPaddingDp) + "dp");
     }
     if (Rml::Element* minimap = document_->GetElementById("minimap")) {
-        minimap->SetProperty("background", "rgba(16, 23, 29, 0.82)");
-        minimap->SetProperty("background-color", "rgba(16, 23, 29, 0.82)");
+        minimap->SetProperty("background", "#10171de0");
+        minimap->SetProperty("background-color", "#10171de0");
         minimap->SetProperty("border", "1dp #c5a477aa");
         minimap->SetProperty("width", "98dp");
         minimap->SetProperty("z-index", "12");
@@ -1900,7 +1904,7 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
         }
     }
 
-    const bool wideLandscape = width_ > height_ && surfaceWidthDp >= 520.0f;
+    const bool wideLandscape = width_ > height_ && effectiveWidthDp >= 520.0f;
     if (Rml::Element* layout = document_->GetElementById("inventory-layout"))
         layout->SetProperty("flex-direction", wideLandscape ? "row" : "column");
     if (Rml::Element* left = document_->GetElementById("inventory-left")) {
