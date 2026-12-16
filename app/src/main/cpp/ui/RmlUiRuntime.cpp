@@ -1828,9 +1828,11 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
         topbar->SetProperty("pointer-events", "auto");
     }
     const char* tappableControls[] = {
-        "chat", "minimap", "inventory", "perspective", "pause", "jump",
-        "world-map-close", "inventory-close", "resume", "save-exit",
-        "hud-layout-open"
+        "starter-chest-open", "chat", "minimap", "inventory", "perspective",
+        "pause", "jump", "crouch", "attack", "eat", "resume", "save",
+        "save-exit", "world-map-close", "inventory-close", "inventory-split",
+        "inventory-drop", "crafting-close", "craft-search", "craft-only-available",
+        "craft-favorites-only", "respawn", "death-exit", "hud-layout-open"
     };
     for (const char* id : tappableControls) {
         if (Rml::Element* control = document_->GetElementById(id))
