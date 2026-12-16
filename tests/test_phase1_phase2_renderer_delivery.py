@@ -23,7 +23,7 @@ def test_phase1_minimap_is_32_contiguous_blocks_and_uses_its_own_touch_target():
 
 def test_phase1_minimap_is_dark_and_anchored_to_top_right():
     assert "right: 10dp; left: auto" in HUD
-    assert "rgba(16, 23, 29, 0.82)" in HUD
+    assert "#10171de0" in HUD
     assert "#minimap-grid" in HUD and "background: transparent" in HUD
     assert "2.3dp" in HUD
 
