@@ -274,7 +274,9 @@ def pause_button_screen_point():
 
     surface_width_dp = view_width / density
     surface_height_dp = view_height / density
-    topbar_left_dp = layout[6] * max(0.0, surface_width_dp - 340.0)
+    landscape_navigation_inset_dp = 48.0 if view_width > view_height else 0.0
+    effective_width_dp = max(0.0, surface_width_dp - landscape_navigation_inset_dp)
+    topbar_left_dp = layout[6] * max(0.0, effective_width_dp - 340.0)
     topbar_top_dp = layout[7] * max(0.0, surface_height_dp - 38.0)
     # Final HUD CSS: 340dp-wide topbar, 36dp high, 6dp from its top;
     # the 32dp pause control is the final right-aligned action.
@@ -283,6 +285,47 @@ def pause_button_screen_point():
     if not (left <= x < right and top <= y < bottom):
         raise RuntimeError("Calculated pause-button coordinate is outside the app window.")
     return x, y
+
+
+def app_window_metrics():
+    root = hierarchy()
+    window_node = root.find("node")
+    if window_node is None:
+        raise RuntimeError("Android accessibility hierarchy did not expose the app window.")
+    values = [int(part) for part in re.findall(r"-?\\d+", window_node.attrib.get("bounds", ""))]
+    if len(values) != 4:
+        raise RuntimeError("Android app-window node did not expose valid bounds.")
+    left, top, right, bottom = values
+    density_output = adb("shell", "wm", "density")
+    match = re.search(r"Override density:\\s*(\\d+)", density_output) or re.search(
+        r"Physical density:\\s*(\\d+)", density_output
+    )
+    if match is None:
+        raise RuntimeError("Android did not report display density.")
+    density = int(match.group(1)) / 160.0
+    if density <= 0 or right <= left or bottom <= top:
+        raise RuntimeError("Invalid app-window bounds or density.")
+    return left, top, right-left, bottom-top, density
+
+
+def minimap_button_screen_point():
+    left, top, view_width, view_height, density = app_window_metrics()
+    surface_width_dp = view_width / density
+    landscape_navigation_inset_dp = 48.0 if view_width > view_height else 0.0
+    effective_width_dp = max(0.0, surface_width_dp - landscape_navigation_inset_dp)
+    # Same dimensions as RmlUiRuntime::ApplyResponsiveLayout().
+    x = left + round((effective_width_dp - 10.0 - 49.0) * density)
+    y = top + round((54.0 + 56.0) * density)
+    if not (left <= x < left + view_width and top <= y < top + view_height):
+        raise RuntimeError("Calculated minimap tap coordinate is outside the app window.")
+    return x, y
+
+
+def capture_screenshot(name: str):
+    ROOT.mkdir(parents=True, exist_ok=True)
+    with (ROOT / name).open("wb") as output:
+        subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=output,
+                       stderr=subprocess.PIPE, timeout=30, check=True)
 
 
 def wait_for_log_count(marker: str, previous_count: int, stage: str, timeout: int = 15):
@@ -294,6 +337,27 @@ def wait_for_log_count(marker: str, previous_count: int, stage: str, timeout: in
             return last_log
         time.sleep(0.5)
     fail(f"HUD touch verification failed during {stage}: missing {marker!r}.")
+
+
+def verify_minimap_open_and_close():
+    x, y = minimap_button_screen_point()
+    logcat = adb("logcat", "-d", "-t", "12000", check=False)
+    before = logcat.count("HUD touch action dispatched: map-toggle")
+    adb("shell", "input", "tap", str(x), str(y))
+    opened = wait_for_log_count("HUD touch action dispatched: map-toggle", before, "opening map")
+    if "HUD action received: map-toggle" not in opened:
+        fail("The minimap received a tap but the engine did not process the map-toggle action.")
+    capture_screenshot("emulator-minimap-open-screen.png")
+
+    left, top, width, height, _density = app_window_metrics()
+    close_x = left + width // 2
+    close_y = top + int(height * 0.80)
+    before_close = opened.count("HUD touch action dispatched: map-close")
+    adb("shell", "input", "tap", str(close_x), str(close_y))
+    closed = wait_for_log_count("HUD touch action dispatched: map-close", before_close, "closing map")
+    if "HUD action received: map-close" not in closed:
+        fail("The map close control received a tap but the engine did not process map-close.")
+    return "PASS: tapping the minimap opened the world map; its close control closed it."
 
 
 def verify_pause_button_round_trip():
@@ -367,6 +431,7 @@ def main():
     first_ready_count = world_entry_ready_count()
     tap_text("CREAR Y JUGAR")
     first_entry = wait_for_gameplay("first entry into the newly-created world", first_ready_count)
+    map_result = verify_minimap_open_and_close()
     pause_result = verify_pause_button_round_trip()
 
     # MainActivity.onBackPressed returns to the menu only after nativePause
@@ -388,7 +453,8 @@ def main():
         "Saved-world re-entry UI: " + second_entry + "\n",
         encoding="utf-8",
     )
-    print("Minefade world creation and saved-world re-entry passed.")
+    capture_screenshot("emulator-world-entry-screen.png")
+    print("Minefade world creation, map, pause/resume and saved-world re-entry passed.")
 
 
 if __name__ == "__main__":
