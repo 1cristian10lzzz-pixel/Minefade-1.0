@@ -1602,6 +1602,11 @@ bool RmlUiRuntime::Touch(int action, int pointerId, float x, float y) {
         const Rml::Vector2f point(touchX, touchY);
         Rml::Element* hit = context_->GetElementAtPoint(point);
         Rml::Element* control = hit != nullptr ? hit->Closest("button") : nullptr;
+        const std::string hitId = hit != nullptr ? hit->GetId() : "none";
+        const std::string buttonId = control != nullptr ? control->GetId() : "none";
+        __android_log_print(ANDROID_LOG_INFO, kTag,
+            "HUD hit-test: x=%.1f y=%.1f hit=%s button=%s",
+            touchX, touchY, hitId.c_str(), buttonId.c_str());
         // The minimap is intentionally a div because it contains a live tile grid.
         if (control == nullptr && hit != nullptr)
             control = hit->Closest("#minimap");
