@@ -6,9 +6,11 @@ RML = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.cpp").read_text(encoding="utf-8"
 
 
 def test_emulator_pause_coordinates_use_the_landscape_safe_width():
-    assert "landscape_navigation_inset_dp = 48.0 if view_width > view_height else 0.0" in SMOKE
+    assert "landscape_navigation_inset_dp = 48.0 if screenshot_width > screenshot_height else 0.0" in SMOKE
     assert "effective_width_dp = max(0.0, surface_width_dp - landscape_navigation_inset_dp)" in SMOKE
     assert "topbar_left_dp = layout[6] * max(0.0, effective_width_dp - 340.0)" in SMOKE
+    assert "surface_width_dp = screenshot_width / density" in SMOKE
+    assert "framebuffer_width, framebuffer_height = screenshot_dimensions()" in SMOKE
 
 
 def test_emulator_checks_minimap_open_and_close_by_touching_the_map_itself():
