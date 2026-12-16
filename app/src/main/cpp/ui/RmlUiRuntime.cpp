@@ -1955,7 +1955,8 @@ void RmlUiRuntime::SetMinimapPosition(int position) {
     Rml::Element* minimap = document_->GetElementById("minimap");
     if (minimap == nullptr) return;
     minimap->SetProperty("left", "auto");
-    minimap->SetProperty("right", "10dp");
+    const float rightInsetDp = width_ > height_ ? 58.0f : 10.0f;
+    minimap->SetProperty("right", std::to_string(rightInsetDp) + "dp");
     minimap->SetProperty("top", "54dp");
     minimap->SetProperty("bottom", "auto");
 }
