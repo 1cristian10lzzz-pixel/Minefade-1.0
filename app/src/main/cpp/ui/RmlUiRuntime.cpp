@@ -1939,16 +1939,17 @@ void RmlUiRuntime::SetMinimapVisible(bool visible) {
 }
 
 void RmlUiRuntime::SetMinimapPosition(int position) {
-    minimapPosition_ = std::clamp(position, 0, 3);
+    // Keep the compact map in a predictable corner on every aspect ratio.
+    // The old four-corner preference could place it over movement/gameplay UI.
+    minimapPosition_ = 1;
+    (void)position;
     if (document_ == nullptr) return;
     Rml::Element* minimap = document_->GetElementById("minimap");
     if (minimap == nullptr) return;
-    const bool right = minimapPosition_ == 1 || minimapPosition_ == 3;
-    const bool bottom = minimapPosition_ >= 2;
-    minimap->SetProperty("left", right ? "auto" : "10dp");
-    minimap->SetProperty("right", right ? "10dp" : "auto");
-    minimap->SetProperty("top", bottom ? "auto" : "48dp");
-    minimap->SetProperty("bottom", bottom ? "58dp" : "auto");
+    minimap->SetProperty("left", "auto");
+    minimap->SetProperty("right", "10dp");
+    minimap->SetProperty("top", "54dp");
+    minimap->SetProperty("bottom", "auto");
 }
 
 void RmlUiRuntime::SetStatus(const std::string& status) {
