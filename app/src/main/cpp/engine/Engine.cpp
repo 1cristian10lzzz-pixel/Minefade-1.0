@@ -2274,8 +2274,8 @@ void Engine::Render() {
             minimapAccumulator_ = std::fmod(minimapAccumulator_, 0.5f);
             const int playerX = static_cast<int>(std::floor(player_.position.x));
             const int playerZ = static_cast<int>(std::floor(player_.position.z));
-            const int centerX = static_cast<int>(std::floor(static_cast<float>(playerX) / 3.0f)) * 3;
-            const int centerZ = static_cast<int>(std::floor(static_cast<float>(playerZ) / 3.0f)) * 3;
+            const int centerX = playerX;
+            const int centerZ = playerZ;
             const Vec3 forward = player_.Forward();
             const float facingRadians = std::atan2(forward.x, -forward.z);
             int facingSector = static_cast<int>(std::lround(facingRadians / (kPi / 4.0f)));
