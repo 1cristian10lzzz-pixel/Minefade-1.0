@@ -162,6 +162,6 @@ def test_flowers_get_species_specific_models_and_grass_foliage_atlas():
     generator = (ROOT / "tools/generate_block_catalog.py").read_text(encoding="utf-8")
     assert "PHASE2_WOOD_BLOCKS" in generator
     assert "PHASE2_BIOME_GRASS_BLOCKS" in generator
-    assert "Grass blocks must read as living turf" in generator
+    assert "Turf has a grassy top and soil sides" in generator
     assert "Organic, layered canopy texture" in generator or "Layered foliage" in generator
     assert "species = int.from_bytes(hashlib.sha256(k.encode())" in generator
