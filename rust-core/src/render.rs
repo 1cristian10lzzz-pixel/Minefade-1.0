@@ -77,6 +77,23 @@ pub fn select_lod(distance_squared: f32, medium_distance: f32, far_distance: f32
     }
 }
 
+
+/// Compares the source chunk and its four horizontal halo revisions. A stale
+/// worker result must never replace a newer mesh after a block edit.
+pub fn mesh_revisions_match(captured: &[u64; 5], current: &[u64; 5]) -> bool {
+    captured == current
+}
+
+pub unsafe fn render_mesh_revisions_match_ffi(
+    captured: *const u64,
+    current: *const u64,
+) -> u8 {
+    if captured.is_null() || current.is_null() { return 0; }
+    let captured = core::slice::from_raw_parts(captured, 5);
+    let current = core::slice::from_raw_parts(current, 5);
+    (captured == current) as u8
+}
+
 pub unsafe fn render_aabb_visible_ffi(
     bounds: *const f32,
     planes: *const f32,
@@ -192,6 +209,30 @@ fn build_opaque_chunk_mesh(halo: &[u16], definitions: &[MfRenderBlockInfo],
             2 => v.tile_top, 3 => v.tile_bottom, _ => v.tile_side,
         }).unwrap_or(0)
     };
+    // Restrict all six face passes to the occupied vertical interval. Most
+    // terrain chunks do not contain blocks up to the world ceiling; scanning
+    // 96 empty layers for every face wastes CPU on mobile during exploration.
+    let mut min_y = MESH_WORLD_HEIGHT;
+    let mut max_y = 0usize;
+    for y in 0..MESH_WORLD_HEIGHT {
+        let mut occupied_layer = false;
+        for z in 0..MESH_CHUNK_SIZE {
+            for x in 0..MESH_CHUNK_SIZE {
+                if block_at(x as i32, y as i32, z as i32) != 0 {
+                    occupied_layer = true;
+                    break;
+                }
+            }
+            if occupied_layer { break; }
+        }
+        if occupied_layer {
+            min_y = min_y.min(y);
+            max_y = max_y.max(y);
+        }
+    }
+    if min_y == MESH_WORLD_HEIGHT { return Vec::new(); }
+    let height_range = max_y - min_y + 1;
+
     let mut output = Vec::with_capacity(4096);
     let base_x = chunk_x * MESH_CHUNK_SIZE as i32;
     let base_z = chunk_z * MESH_CHUNK_SIZE as i32;
@@ -199,9 +240,9 @@ fn build_opaque_chunk_mesh(halo: &[u16], definitions: &[MfRenderBlockInfo],
 
     for face in 0..6usize {
         let (slice_count, mask_u, mask_v) = match face {
-            0 | 1 => (MESH_CHUNK_SIZE, MESH_WORLD_HEIGHT, MESH_CHUNK_SIZE),
-            2 | 3 => (MESH_WORLD_HEIGHT, MESH_CHUNK_SIZE, MESH_CHUNK_SIZE),
-            _ => (MESH_CHUNK_SIZE, MESH_WORLD_HEIGHT, MESH_CHUNK_SIZE),
+            0 | 1 => (MESH_CHUNK_SIZE, height_range, MESH_CHUNK_SIZE),
+            2 | 3 => (height_range, MESH_CHUNK_SIZE, MESH_CHUNK_SIZE),
+            _ => (MESH_CHUNK_SIZE, height_range, MESH_CHUNK_SIZE),
         };
         let mut mask = vec![MeshFaceCell::default(); mask_u * mask_v];
         for slice in 0..slice_count {
@@ -209,9 +250,9 @@ fn build_opaque_chunk_mesh(halo: &[u16], definitions: &[MfRenderBlockInfo],
             for u in 0..mask_u {
                 for v in 0..mask_v {
                     let (x,y,z) = match face {
-                        0 | 1 => (slice as i32, u as i32, v as i32),
-                        2 | 3 => (u as i32, slice as i32, v as i32),
-                        _ => (v as i32, u as i32, slice as i32),
+                        0 | 1 => (slice as i32, (u + min_y) as i32, v as i32),
+                        2 | 3 => (u as i32, (slice + min_y) as i32, v as i32),
+                        _ => (v as i32, (u + min_y) as i32, slice as i32),
                     };
                     let block = block_at(x,y,z);
                     if block == 0 || !opaque_cube(block) { continue; }
@@ -506,6 +547,30 @@ mod tests {
         let expected = face_oracle(&halo, &[1]);
         assert_eq!(emitted_unit_faces(&mesh), expected);
         assert_eq!(expected.len(), 60, "3x3x3 shell with a one-block cavity exposes 60 unit faces");
+    }
+
+    #[test]
+    fn mesh_revision_guard_accepts_unchanged_source_and_halo() {
+        let revisions = [7u64, 2, 3, 4, 5];
+        assert!(mesh_revisions_match(&revisions, &revisions));
+    }
+
+    #[test]
+    fn mesh_revision_guard_rejects_source_or_any_neighbor_edit() {
+        let captured = [7u64, 2, 3, 4, 5];
+        for changed in 0..5 {
+            let mut current = captured;
+            current[changed] += 1;
+            assert!(!mesh_revisions_match(&captured, &current));
+        }
+    }
+
+    #[test]
+    fn mesh_revision_guard_rejects_missing_neighbor_revision() {
+        let captured = [7u64, 2, 3, 4, 5];
+        let mut current = captured;
+        current[3] = 0;
+        assert!(!mesh_revisions_match(&captured, &current));
     }
 
     #[test]
