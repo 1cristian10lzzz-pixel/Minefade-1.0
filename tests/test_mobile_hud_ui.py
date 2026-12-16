@@ -42,8 +42,10 @@ def test_survival_vitals_use_health_red_hunger_amber_and_xp_green():
 
 
 def test_minimap_moves_above_the_previous_position_and_keeps_world_map_action():
-    assert 'minimap->SetProperty("top", bottom ? "auto" : "48dp")' in RML
-    assert "#minimap {\n  top: 48dp" in RML
+    assert 'minimap->SetProperty("right", "10dp")' in RML
+    assert 'minimap->SetProperty("top", "54dp")' in RML
+    assert 'minimap->SetProperty("left", "auto")' in RML
+    assert 'minimap->SetProperty("bottom", "auto")' in RML
     assert 'AttachAction("minimap", "map-toggle")' in RML
     assert 'AttachAction("map-open", "map-toggle")' not in RML
     assert 'AttachAction("world-map-close", "map-close")' in RML
