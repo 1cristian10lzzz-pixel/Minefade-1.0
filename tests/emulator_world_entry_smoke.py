@@ -272,9 +272,11 @@ def pause_button_screen_point():
     except (ET.ParseError, ValueError):
         pass
 
-    surface_width_dp = view_width / density
-    surface_height_dp = view_height / density
-    landscape_navigation_inset_dp = 48.0 if view_width > view_height else 0.0
+    # RmlUi receives the EGL framebuffer dimensions, which can be wider
+    # than the app-window bounds on landscape Android (navigation strip).
+    surface_width_dp = screenshot_width / density
+    surface_height_dp = screenshot_height / density
+    landscape_navigation_inset_dp = 48.0 if screenshot_width > screenshot_height else 0.0
     effective_width_dp = max(0.0, surface_width_dp - landscape_navigation_inset_dp)
     topbar_left_dp = layout[6] * max(0.0, effective_width_dp - 340.0)
     topbar_top_dp = layout[7] * max(0.0, surface_height_dp - 38.0)
@@ -285,6 +287,16 @@ def pause_button_screen_point():
     if not (left <= x < right and top <= y < bottom):
         raise RuntimeError("Calculated pause-button coordinate is outside the app window.")
     return x, y
+
+
+def screenshot_dimensions():
+    screenshot = subprocess.run(
+        ["adb", "exec-out", "screencap", "-p"],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=True,
+    ).stdout
+    if len(screenshot) < 24 or screenshot[:8] != b"\x89PNG\r\n\x1a\n":
+        raise RuntimeError("Could not read emulator screenshot dimensions.")
+    return struct.unpack(">II", screenshot[16:24])
 
 
 def app_window_metrics():
@@ -310,10 +322,12 @@ def app_window_metrics():
 
 def minimap_button_screen_point():
     left, top, view_width, view_height, density = app_window_metrics()
-    surface_width_dp = view_width / density
-    landscape_navigation_inset_dp = 48.0 if view_width > view_height else 0.0
+    framebuffer_width, framebuffer_height = screenshot_dimensions()
+    surface_width_dp = framebuffer_width / density
+    landscape_navigation_inset_dp = 48.0 if framebuffer_width > framebuffer_height else 0.0
     effective_width_dp = max(0.0, surface_width_dp - landscape_navigation_inset_dp)
-    # Same dimensions as RmlUiRuntime::ApplyResponsiveLayout().
+    # Match RmlUiRuntime::ApplyResponsiveLayout(). Using the narrower
+    # UIAutomator app-window width moved this tap to the minimap's left edge.
     x = left + round((effective_width_dp - 10.0 - 49.0) * density)
     y = top + round((54.0 + 56.0) * density)
     if not (left <= x < left + view_width and top <= y < top + view_height):
