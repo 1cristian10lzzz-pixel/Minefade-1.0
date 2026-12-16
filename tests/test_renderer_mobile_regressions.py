@@ -38,7 +38,8 @@ def test_partial_opaque_voxels_do_not_cull_whole_cube_faces():
 def test_mobile_single_chunk_meshing_uses_immutable_background_snapshot():
     assert "pendingMeshBuild_ = std::async(std::launch::async" in WORLD
     assert "snapshot.BuildMesh(" in WORLD
-    assert "current->revision == completed.sourceRevision" in WORLD
+    assert "minefade_render_mesh_revisions_match(" in WORLD
+    assert "completed.neighbourhoodRevisions.data(), liveRevisions.data()" in WORLD
     assert "mutable std::future<AsyncMeshBuildResult> pendingMeshBuild_" in HEADER
     assert "asyncMeshWorld.BuildMesh(" in NATIVE_TESTS
 
