@@ -1001,6 +1001,26 @@ mod tests {
     }
 
     #[test]
+    fn terrain_generation_v3_is_deterministic_and_keeps_v1_v2_dispatch_unchanged() {
+        for seed in [1u32, 42, 0x4d464445, 0x12345678] {
+            for (x, z) in [(-2048, -1024), (-17, 33), (0, 0), (128, 512), (901, -733), (4096, 2048)] {
+                let v1 = sample_column_for_version(seed, x, z, false, 4);
+                let v2 = sample_column_for_version(seed, x, z, false, 5);
+                let v6 = sample_column_for_version(seed, x, z, false, 6);
+                assert_eq!(v1, sample_column_v1(seed, x, z, false));
+                assert_eq!(v2, sample_column_v2(seed, x, z, false));
+                assert_eq!(v6, sample_column_v3(seed, x, z, false));
+                assert!((5..=(WORLD_HEIGHT as i32 - 7)).contains(&v6.height));
+                assert!((PLAINS..=ALPINE_GROVE).contains(&v6.biome));
+                assert!(v6.temperature.is_finite() && v6.humidity.is_finite());
+            }
+        }
+        let flat = sample_column_for_version(42, -500, 900, true, 6);
+        assert_eq!(flat.biome, PLAINS);
+        assert_eq!(flat.height, 3);
+    }
+
+    #[test]
     fn terrain_generation_v2_is_seed_stable_bounded_and_distinct_from_legacy() {
         let mut differs_from_v1 = false;
         for seed in [1u32, 42, 0x4d464445, 0x12345678] {
