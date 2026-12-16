@@ -77,7 +77,10 @@ def test_quickbar_parent_is_transparent_and_jump_target_is_compact():
     assert "constexpr float kJumpSizeDp = 48.0f;" in layout
     assert 'jump->SetProperty("width", std::to_string(kJumpSizeDp) + "dp");' in layout
     assert 'jump->SetProperty("height", std::to_string(kJumpSizeDp) + "dp");' in layout
-    assert 'minimap->SetProperty("background-color", "#211d1aee");' in layout
+    assert 'minimap->SetProperty("background-color", "rgba(16, 23, 29, 0.82)");' in layout
+    assert '"chat", "minimap", "inventory"' in layout
+    assert 'applyAbsolute(document_->GetElementById("minimap")' in layout
+    assert 'positionX(4u, kMinimapWidthDp)' not in layout
 
 
 def test_android_fallback_topbar_has_working_chat_and_map_actions():
