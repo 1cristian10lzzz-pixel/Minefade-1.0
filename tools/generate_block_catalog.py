@@ -367,7 +367,32 @@ SYNTHETIC_ITEMS = {
     'minefade_diamond': {
         'minefade_item': True,
         'name_es': "Diamante"
-    }
+    },
+    'minefade_coal_helmet': {'minefade_item': True, 'name_es': "Casco de carbón"},
+    'minefade_coal_chestplate': {'minefade_item': True, 'name_es': "Pechera de carbón"},
+    'minefade_coal_leggings': {'minefade_item': True, 'name_es': "Grebas de carbón"},
+    'minefade_coal_boots': {'minefade_item': True, 'name_es': "Botas de carbón"},
+    'minefade_amethyst_helmet': {'minefade_item': True, 'name_es': "Casco de amatista"},
+    'minefade_amethyst_chestplate': {'minefade_item': True, 'name_es': "Pechera de amatista"},
+    'minefade_amethyst_leggings': {'minefade_item': True, 'name_es': "Grebas de amatista"},
+    'minefade_amethyst_boots': {'minefade_item': True, 'name_es': "Botas de amatista"},
+    'minefade_quartz_helmet': {'minefade_item': True, 'name_es': "Casco de cuarzo"},
+    'minefade_quartz_chestplate': {'minefade_item': True, 'name_es': "Pechera de cuarzo"},
+    'minefade_quartz_leggings': {'minefade_item': True, 'name_es': "Grebas de cuarzo"},
+    'minefade_quartz_boots': {'minefade_item': True, 'name_es': "Botas de cuarzo"},
+    'minefade_netherite_helmet': {'minefade_item': True, 'name_es': "Casco de netherita"},
+    'minefade_netherite_chestplate': {'minefade_item': True, 'name_es': "Pechera de netherita"},
+    'minefade_netherite_leggings': {'minefade_item': True, 'name_es': "Grebas de netherita"},
+    'minefade_netherite_boots': {'minefade_item': True, 'name_es': "Botas de netherita"},
+    'minefade_coal_fragment': {'minefade_item': True, 'name_es': "Fragmento de carbón"},
+    'minefade_copper_nugget': {'minefade_item': True, 'name_es': "Pepita de cobre"},
+    'minefade_iron_nugget': {'minefade_item': True, 'name_es': "Pepita de hierro"},
+    'minefade_gold_nugget': {'minefade_item': True, 'name_es': "Pepita de oro"},
+    'minefade_diamond_shard': {'minefade_item': True, 'name_es': "Fragmento de diamante"},
+    'minefade_emerald_shard': {'minefade_item': True, 'name_es': "Fragmento de esmeralda"},
+    'minefade_amethyst_shard': {'minefade_item': True, 'name_es': "Fragmento de amatista"},
+    'minefade_quartz_crystal': {'minefade_item': True, 'name_es': "Cristal de cuarzo"},
+    'minefade_netherite_scrap': {'minefade_item': True, 'name_es': "Chatarra de netherita"}
 }
 
 # Phase 2 wood families are appended after the legacy blocks AND synthetic items.
