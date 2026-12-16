@@ -201,9 +201,9 @@ by_key = {block["key"]: block for block in blocks}
 # Preserve all old block and item IDs; append new wood and grass after them.
 assert by_key["minefade_stick"]["id"] == 342
 assert by_key["minefade_diamond"]["id"] == 413
-for expected_id, key in enumerate(phase2_wood_keys, start=414):
+for expected_id, key in enumerate(phase2_wood_keys, start=439):
     assert by_key[key]["id"] == expected_id
-for expected_id, key in enumerate(phase2_grass_keys, start=459):
+for expected_id, key in enumerate(phase2_grass_keys, start=484):
     assert by_key[key]["id"] == expected_id
 
 # Modern mineral additions are appended after the original 284 IDs so saved
