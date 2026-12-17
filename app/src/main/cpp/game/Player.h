@@ -17,6 +17,8 @@ public:
     float movementX{0.0f};
     float movementY{0.0f};
     bool grounded{false};
+    // 0=air, 1=water, 2=lava; transient state, never serialized.
+    std::uint8_t fluidState{0};
     bool crouching{false};
     float speedMultiplier{1.0f};
     float jumpMultiplier{1.0f};
