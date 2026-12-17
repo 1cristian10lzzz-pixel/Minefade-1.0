@@ -364,6 +364,8 @@ jobs:
           prerelease: true
           files: |
             dist/Minefade-1.1.5-release.apk
+            dist/Minefade-1.1.5-RELEASE-APK.zip
+            dist/PACKAGE-SHA256.txt
           body: |
             Minefade 1.1.5 — terreno V2 versionado, carga diferida de chunks, memoria GPU limitada y shader GLES validado.
 
