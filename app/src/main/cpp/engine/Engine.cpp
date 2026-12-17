@@ -2380,12 +2380,12 @@ void Engine::Render() {
                         }
                     }
 
+                    ui_.SetMinimap(data, coordinates);
                     minimapSnapshot_ = std::move(data);
                     minimapCenterX_ = centerX;
                     minimapCenterZ_ = centerZ;
                     minimapWorldRevision_ = revision;
                     minimapCacheValid_ = true;
-                    ui_.SetMinimap(data, coordinates);
                 } else {
                     ui_.SetMinimapCoordinates(coordinates);
                 }
