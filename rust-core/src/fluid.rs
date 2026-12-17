@@ -59,22 +59,6 @@ pub fn next_cell(
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn minefade_fluid_next_cell(
-    center: u16,
-    above: u16,
-    below_solid: u8,
-    north: u16,
-    east: u16,
-    south: u16,
-    west: u16,
-    output: *mut u16,
-) -> u8 {
-    let Some(output) = (unsafe { output.as_mut() }) else { return 0 };
-    *output = next_cell(center, above, below_solid != 0, north, east, south, west);
-    1
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
