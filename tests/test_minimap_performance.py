@@ -7,6 +7,7 @@ WORLD = (ROOT / "app/src/main/cpp/world/VoxelWorld.cpp").read_text(encoding="utf
 WORLD_H = (ROOT / "app/src/main/cpp/world/VoxelWorld.h").read_text(encoding="utf-8")
 RML = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
 RML_H = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.h").read_text(encoding="utf-8")
+RML_GLES = (ROOT / "app/src/main/cpp/ui/RmlUiOpenGLES.cpp").read_text(encoding="utf-8")
 
 
 def test_surface_height_avoids_repeated_map_lookups():
@@ -37,7 +38,7 @@ def test_minimap_cache_invalidates_on_block_and_chunk_revision_changes():
     assert "if (needsBuild)" in ENGINE
 
 
-def test_full_map_has_more_cells_than_compact_map_and_does_not_repaint_hidden_dom():
+def test_full_map_has_more_cells_than_compact_texture_and_avoids_dom_tiles():
     assert "constexpr int radius = 6;" in ENGINE
     assert "constexpr int step = 4;" in ENGINE
     assert "constexpr int size = 32;" in ENGINE
@@ -48,7 +49,9 @@ def test_full_map_has_more_cells_than_compact_map_and_does_not_repaint_hidden_do
     assert "minimapSnapshot_.assign(32u * 32u, '.');" in ENGINE
     assert "SetWorldMap(markup, coordinates)" in ENGINE
     assert "SetWorldMapCoordinates(coordinates)" in ENGINE
-    assert "gridMarkup != lastRenderedMinimapMarkup_" in RML
+    assert "gridData != lastRenderedMinimapData_" in RML
+    assert "renderer_.SetMinimapPixels(pixels.data(), pixels.size(), 32, 32)" in RML
+    assert "ui_.SetMinimap(data, coordinates)" in ENGINE
     assert "gridMarkup != lastRenderedWorldMapMarkup_" in RML
 
 
@@ -81,8 +84,8 @@ def test_minimap_window_is_exactly_32_by_32_without_an_extra_edge_ring():
     assert "for (int dz = -half; dz < half; ++dz)" in ENGINE
     assert "for (int dx = -half; dx < half; ++dx)" in ENGINE
     assert "minimapSnapshot_.assign(32u * 32u, '.');" in ENGINE
-    assert "#minimap-grid .map-tile { width: 2dp; height: 2dp;" in RML
-    assert "width: 64dp; height: 64dp; flex: none;" in RML
+    assert "#minimap-image { width: 64dp; height: 64dp; display: block; }" in RML
+    assert "width: 64dp; height: 64dp; flex: none; display: block;" in RML
 
 
 def test_minimap_surface_columns_are_cached_per_chunk_revision():
@@ -125,6 +128,9 @@ def test_minimap_is_suppressed_while_any_fullscreen_overlay_is_visible():
                   "starter-chest-panel", "death-panel", "mod-ui-panel"):
         assert panel in RML
     assert "UpdateMinimapDisplay();" in RML
+    assert 'src="minefade://minimap"' in RML
+    assert 'uri == "minefade://minimap"' in RML_GLES
+    assert "glTexSubImage2D(GL_TEXTURE_2D" in RML_GLES
     assert "panel->SetProperty(\"display\", (minimapVisible_ && mapExpanded_ && overlaysClear) ? \"flex\" : \"none\")" in RML
     assert "mapExpanded_ = false;" in RML
 
