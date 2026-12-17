@@ -2060,6 +2060,13 @@ void RmlUiRuntime::SetMinimapCoordinates(const std::string& coordinates) {
     lastRenderedMinimapCoordinates_ = coordinates;
 }
 
+void RmlUiRuntime::SetMapFacing(const std::string& glyph) {
+    if (document_ == nullptr || glyph.empty() || glyph == lastRenderedMapFacing_) return;
+    if (Rml::Element* compass = document_->GetElementById("minimap-north"))
+        compass->SetInnerRML(glyph);
+    lastRenderedMapFacing_ = glyph;
+}
+
 void RmlUiRuntime::SetWorldMap(const std::string& gridMarkup, const std::string& coordinates) {
     if (document_ == nullptr || !mapExpanded_) return;
     if (Rml::Element* grid = document_->GetElementById("world-map-grid"))

@@ -2297,12 +2297,12 @@ void Engine::Render() {
             };
             const std::string coordinates = "X " + std::to_string(playerX) +
                 " · Z " + std::to_string(playerZ);
-            const std::uint64_t revision = world_.WorldRevision();
+            const std::uint64_t revision = world_.MinimapRegionRevision(centerX, centerZ, 32);
+            ui_.SetMapFacing(kFacingGlyphs[facingSector]);
             const bool expanded = ui_.IsMapExpanded();
             if (expanded) {
                 const bool needsBuild = !worldMapCacheValid_ || worldMapCenterX_ != centerX ||
-                    worldMapCenterZ_ != centerZ || worldMapWorldRevision_ != revision ||
-                    worldMapFacingSector_ != facingSector;
+                    worldMapCenterZ_ != centerZ || worldMapWorldRevision_ != revision;
                 if (needsBuild) {
                     constexpr int radius = 6;
                     constexpr int step = 4;
@@ -2318,9 +2318,7 @@ void Engine::Render() {
                         for (int dx = -radius; dx <= radius; ++dx) {
                             if (dx == 0 && dz == 0) {
                                 data.push_back('@');
-                                markup += "<div class=\"map-tile map-player\">";
-                                markup += kFacingGlyphs[facingSector];
-                                markup += "</div>";
+                                markup += "<div class=\"map-tile map-player\"></div>";
                                 continue;
                             }
                             MinimapSurfaceSample sample{};
@@ -2363,8 +2361,7 @@ void Engine::Render() {
                 }
             } else if (minimapVisible_) {
                 const bool needsBuild = !minimapCacheValid_ || minimapCenterX_ != centerX ||
-                    minimapCenterZ_ != centerZ || minimapWorldRevision_ != revision ||
-                    minimapFacingSector_ != facingSector;
+                    minimapCenterZ_ != centerZ || minimapWorldRevision_ != revision;
                 if (needsBuild) {
                     // 64 contiguous world blocks per side, centred on the player.
                     // Half-open bounds are intentional: exactly 64x64 samples,
@@ -2380,9 +2377,7 @@ void Engine::Render() {
                         for (int dx = -half; dx < half; ++dx) {
                             if (dx == 0 && dz == 0) {
                                 data.push_back('@');
-                                markup += "<div class=\"map-tile map-player\">";
-                                markup += kFacingGlyphs[facingSector];
-                                markup += "</div>";
+                                markup += "<div class=\"map-tile map-player\"></div>";
                                 continue;
                             }
                             MinimapSurfaceSample sample{};

@@ -80,3 +80,30 @@ def test_minimap_window_is_exactly_64_by_64_without_an_extra_edge_ring():
     assert "for (int dx = -half; dx < half; ++dx)" in ENGINE
     assert "minimapSnapshot_.assign(64u * 64u, '.');" in ENGINE
     assert "#minimap-grid .map-tile { width: 1dp; height: 1dp;" in RML
+
+
+def test_minimap_surface_columns_are_cached_per_chunk_revision():
+    assert "minimapSurfaceCache" in WORLD_H
+    assert "minimapSurfaceCacheRevision" in WORLD_H
+    method = WORLD[WORLD.index("bool VoxelWorld::GetMinimapSurfaceSample"):
+                   WORLD.index("bool VoxelWorld::GetRayTargetBlock")]
+    assert "chunk->minimapSurfaceCacheRevision != chunk->revision" in method
+    assert "chunk->minimapSurfaceCache[" in method
+    assert "minimapSurfaceCacheRevision = chunk->revision" in method
+
+
+def test_minimap_uses_local_chunk_revisions_not_global_world_revision():
+    assert "MinimapRegionRevision(int centerX, int centerZ, int radius)" in WORLD_H
+    assert "VoxelWorld::MinimapRegionRevision" in WORLD
+    assert "world_.MinimapRegionRevision(centerX, centerZ, 32)" in ENGINE
+    section = ENGINE[ENGINE.index("minimapAccumulator_ += safeDelta"):
+                     ENGINE.index("const bool walking = player_.grounded")]
+    assert "world_.WorldRevision()" not in section
+
+
+def test_map_heading_updates_compass_without_rebuilding_terrain_tiles():
+    assert "ui_.SetMapFacing(kFacingGlyphs[facingSector])" in ENGINE
+    assert "worldMapFacingSector_ != facingSector" not in ENGINE
+    assert "minimapFacingSector_ != facingSector" not in ENGINE
+    assert "void RmlUiRuntime::SetMapFacing" in RML
+    assert 'GetElementById("minimap-north")' in RML

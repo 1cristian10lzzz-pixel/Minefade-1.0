@@ -123,6 +123,8 @@ public:
     int GetSurfaceHeight(int x, int z) const;
     bool GetMinimapSurfaceSample(int x, int z, MinimapSurfaceSample& output) const noexcept;
     std::uint64_t WorldRevision() const noexcept { return worldRevision_; }
+    // Revision signature for chunks intersecting a square minimap region.
+    std::uint64_t MinimapRegionRevision(int centerX, int centerZ, int radius) const noexcept;
     float LastChunkBuildMs() const noexcept {
         return lastChunkBuildMs_->load(std::memory_order_relaxed);
     }
@@ -172,6 +174,9 @@ private:
         std::vector<BlockId> blocks = std::vector<BlockId>(kChunkVolume, BlockId::Air);
         // Runtime-only revision. It is deliberately not serialized to MFVOX.
         std::uint64_t revision{1};
+        // Runtime-only top-surface cache used by the minimap; never serialized.
+        mutable std::array<MinimapSurfaceSample, kChunkSize * kChunkSize> minimapSurfaceCache{};
+        mutable std::uint64_t minimapSurfaceCacheRevision{0};
     };
 
     struct ChunkMeshCache {

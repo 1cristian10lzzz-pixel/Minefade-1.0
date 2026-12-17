@@ -58,6 +58,7 @@ public:
     void SetChatMessage(const std::string& message);
     void SetMinimap(const std::string& gridMarkup, const std::string& coordinates);
     void SetMinimapCoordinates(const std::string& coordinates);
+    void SetMapFacing(const std::string& glyph);
     void SetWorldMap(const std::string& gridMarkup, const std::string& coordinates);
     void SetWorldMapCoordinates(const std::string& coordinates);
     void SetMinimapShape(int shape);
@@ -181,6 +182,7 @@ private:
     bool showStats_{true};
     std::string lastRenderedMinimapMarkup_;
     std::string lastRenderedMinimapCoordinates_;
+    std::string lastRenderedMapFacing_;
     std::string lastRenderedWorldMapMarkup_;
     std::string lastRenderedWorldMapCoordinates_;
     std::array<float, 12> hudControlLayout_{{

@@ -1354,33 +1354,68 @@ int VoxelWorld::GetSurfaceHeight(int x, int z) const {
     return 0;
 }
 
+std::uint64_t VoxelWorld::MinimapRegionRevision(int centerX, int centerZ, int radius) const noexcept {
+    const int safeRadius = std::clamp(radius, 0, 256);
+    const int minChunkX = FloorDiv(centerX - safeRadius, kChunkSize);
+    const int maxChunkX = FloorDiv(centerX + safeRadius, kChunkSize);
+    const int minChunkZ = FloorDiv(centerZ - safeRadius, kChunkSize);
+    const int maxChunkZ = FloorDiv(centerZ + safeRadius, kChunkSize);
+    std::uint64_t hash = 1469598103934665603ull;
+    for (int cz = minChunkZ; cz <= maxChunkZ; ++cz) {
+        for (int cx = minChunkX; cx <= maxChunkX; ++cx) {
+            const Chunk* chunk = FindChunk(cx, cz);
+            const std::uint64_t key =
+                (static_cast<std::uint64_t>(static_cast<std::uint32_t>(cx)) << 32u) |
+                static_cast<std::uint32_t>(cz);
+            hash ^= key;
+            hash *= 1099511628211ull;
+            hash ^= chunk != nullptr ? chunk->revision : 0u;
+            hash *= 1099511628211ull;
+        }
+    }
+    return hash;
+}
+
 bool VoxelWorld::GetMinimapSurfaceSample(int x, int z,
         MinimapSurfaceSample& output) const noexcept {
     output = {};
     const Chunk* chunk = FindChunk(FloorDiv(x, kChunkSize), FloorDiv(z, kChunkSize));
     if (chunk == nullptr) return false;
+
+    // Cache each 16x16 chunk's surface summary once. A 64x64 minimap then
+    // reuses these 256 column samples until that chunk's revision changes.
+    if (chunk->minimapSurfaceCacheRevision != chunk->revision) {
+        for (int localZ = 0; localZ < kChunkSize; ++localZ) {
+            for (int localX = 0; localX < kChunkSize; ++localX) {
+                MinimapSurfaceSample sample{};
+                for (int y = kWorldHeight - 1; y >= 0; --y) {
+                    const BlockId block = chunk->blocks[Index(localX, y, localZ)];
+                    if (!HasBlockFlag(block, BlockCollidable)) continue;
+                    sample.height = y;
+                    sample.surfaceBlock = block;
+                    const BlockId above = y + 1 < kWorldHeight
+                        ? chunk->blocks[Index(localX, y + 1, localZ)] : BlockId::Air;
+                    sample.water = HasBlockFlag(block, BlockFluid) || HasBlockFlag(above, BlockFluid);
+                    for (int waterY = y + 1; !sample.water && waterY <= kSeaLevel; ++waterY) {
+                        if (waterY >= kWorldHeight) break;
+                        sample.water = HasBlockFlag(
+                            chunk->blocks[Index(localX, waterY, localZ)], BlockFluid);
+                    }
+                    break;
+                }
+                chunk->minimapSurfaceCache[
+                    static_cast<std::size_t>(localZ * kChunkSize + localX)] = sample;
+            }
+        }
+        chunk->minimapSurfaceCacheRevision = chunk->revision;
+    }
+
     const int localX = PositiveMod(x, kChunkSize);
     const int localZ = PositiveMod(z, kChunkSize);
-    for (int y = kWorldHeight - 1; y >= 0; --y) {
-        const BlockId block = chunk->blocks[Index(localX, y, localZ)];
-        if (!HasBlockFlag(block, BlockCollidable)) continue;
-        output.height = y;
-        output.surfaceBlock = block;
-        const BlockId above = y + 1 < kWorldHeight
-            ? chunk->blocks[Index(localX, y + 1, localZ)] : BlockId::Air;
-        output.water = HasBlockFlag(block, BlockFluid) || HasBlockFlag(above, BlockFluid);
-        // Surface height excludes non-collidable water, so detect the sea column
-        // directly in this already-resolved chunk instead of re-running GetBlock.
-        for (int waterY = y + 1; !output.water && waterY <= kSeaLevel; ++waterY) {
-            if (waterY >= kWorldHeight) break;
-            output.water = HasBlockFlag(
-                chunk->blocks[Index(localX, waterY, localZ)], BlockFluid);
-        }
-        return true;
-    }
+    output = chunk->minimapSurfaceCache[
+        static_cast<std::size_t>(localZ * kChunkSize + localX)];
     return true;
 }
-
 
 bool VoxelWorld::GetRayTargetBlock(const Vec3& origin, const Vec3& direction, float maxDistance,
                                    Vec3* targetBlock, BlockId* targetType) const {

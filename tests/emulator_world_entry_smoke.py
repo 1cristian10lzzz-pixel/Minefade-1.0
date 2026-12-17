@@ -383,16 +383,21 @@ def verify_minimap_open_and_close():
 
 
 def pause_resume_button_screen_point():
-    # Resolve the actual modal action from Android's accessibility hierarchy.
-    # Fixed normalized coordinates became stale after the pause menu layout
-    # changed and could tap empty space while the app itself remained healthy.
-    root = hierarchy()
-    target = clickable_target_center(root, "Volver al juego")
-    if target is None:
-        target = clickable_target_center(root, "Continuar tu aventura")
-    if target is None:
-        raise RuntimeError("The pause menu does not expose an accessible resume action.")
-    return target
+    # RmlUi controls are rendered in the native GLES surface, not Android View
+    # nodes, so UIAutomator cannot expose their labels. Resolve the first pause
+    # action from the responsive panel geometry; verify the native event below.
+    left, top, view_width, view_height, density = app_window_metrics()
+    framebuffer_width, framebuffer_height = screenshot_dimensions()
+    if density <= 0 or framebuffer_width <= 0 or framebuffer_height <= 0:
+        raise RuntimeError("Invalid emulator dimensions for pause action.")
+    surface_height_dp = framebuffer_height / density
+    # pause-shell top=7%, padding=15dp; heading=66dp; columns=12dp;
+    # first action=54dp high. Tap its center.
+    x = left + round(view_width * 0.5)
+    y = top + round((surface_height_dp * 0.07 + 15.0 + 66.0 + 12.0 + 27.0) * density)
+    if not (left <= x < left + view_width and top <= y < top + view_height):
+        raise RuntimeError("Calculated resume action is outside the app window.")
+    return x, y
 
 
 def verify_pause_button_round_trip():
