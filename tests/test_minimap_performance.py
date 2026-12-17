@@ -123,6 +123,8 @@ def test_minimap_is_suppressed_while_any_fullscreen_overlay_is_visible():
                   "starter-chest-panel", "death-panel", "mod-ui-panel"):
         assert panel in RML
     assert "UpdateMinimapDisplay();" in RML
+    assert "panel->SetProperty(\"display\", (minimapVisible_ && mapExpanded_ && overlaysClear) ? \"flex\" : \"none\")" in RML
+    assert "mapExpanded_ = false;" in RML
 
 
 def test_minimap_background_uses_opaque_dark_colors_not_light_fallback():
