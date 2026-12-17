@@ -2182,7 +2182,14 @@ public final class MainActivity extends Activity {
         clearFallbackPointerStates();
         if (surfaceView != null) {
             saveCurrentWorldPreview();
-            surfaceView.pauseNativeEngine();
+            if (engineReady && !surfaceView.pauseNativeEngine()) {
+                // Android may suspend the process immediately after onPause.
+                // Remember the failed save and report it when the activity returns.
+                saveFailurePending = true;
+                android.util.Log.e("Minefade", "World save was not confirmed during Activity.onPause");
+            } else if (!engineReady) {
+                surfaceView.pauseNativeEngine();
+            }
             surfaceView.onPause();
         }
         super.onPause();
@@ -2193,6 +2200,12 @@ public final class MainActivity extends Activity {
         super.onResume();
         activityResumed = true;
         applyImmersiveMode();
+        if (saveFailurePending) {
+            saveFailurePending = false;
+            Toast.makeText(this,
+                    "No se pudo confirmar el último guardado. Comprueba el mundo antes de continuar.",
+                    Toast.LENGTH_LONG).show();
+        }
         if (surfaceView != null) {
             surfaceView.onResume();
             surfaceView.resumeNativeEngine();
