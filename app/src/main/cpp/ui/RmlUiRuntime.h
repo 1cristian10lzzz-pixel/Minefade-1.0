@@ -56,7 +56,7 @@ public:
     void SetCrouchEnabled(bool enabled);
     void SetChestContents(const std::string& markup);
     void SetChatMessage(const std::string& message);
-    void SetMinimap(const std::string& gridMarkup, const std::string& coordinates);
+    void SetMinimap(const std::string& gridData, const std::string& coordinates);
     void SetMinimapCoordinates(const std::string& coordinates);
     void SetMapFacing(const std::string& glyph);
     void SetWorldMap(const std::string& gridMarkup, const std::string& coordinates);
@@ -183,7 +183,7 @@ private:
     int controlMode_{0};
     int minimapShape_{0};
     bool showStats_{true};
-    std::string lastRenderedMinimapMarkup_;
+    std::string lastRenderedMinimapData_;
     std::string lastRenderedMinimapCoordinates_;
     std::string lastRenderedMapFacing_;
     std::string lastRenderedWorldMapMarkup_;
