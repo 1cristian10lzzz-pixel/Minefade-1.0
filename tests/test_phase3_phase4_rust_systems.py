@@ -6,6 +6,7 @@ FLUID = (ROOT / "rust-core/src/fluid.rs").read_text(encoding="utf-8")
 ABI = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
 PLAYER_CPP = (ROOT / "app/src/main/cpp/game/Player.cpp").read_text(encoding="utf-8")
 PLAYER_H = (ROOT / "app/src/main/cpp/game/Player.h").read_text(encoding="utf-8")
+PLAYER_GAME_CPP = (ROOT / "app/src/main/cpp/game/Player.cpp").read_text(encoding="utf-8")
 WORLD_CPP = (ROOT / "app/src/main/cpp/world/VoxelWorld.cpp").read_text(encoding="utf-8")
 WORLD_H = (ROOT / "app/src/main/cpp/world/VoxelWorld.h").read_text(encoding="utf-8")
 ENGINE_CPP = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
@@ -21,6 +22,14 @@ def test_phase3_combat_mitigation_is_rust_owned_and_regression_covered():
     assert "minefade_combat_mitigate_damage(" in ENGINE_CPP
     assert "rawDamage * armorFactor" not in ENGINE_CPP
     assert "combat calculations are Rust-owned" in SMOKE
+
+
+def test_phase3_melee_hits_have_cooldown_and_collision_aware_knockback():
+    assert "hitCooldown" in PLAYER_H and "knockbackVelocity" in PLAYER_H
+    assert "target.hitCooldown = 0.35f" in PLAYER_GAME_CPP
+    assert "target.knockbackVelocity.x += forward.x * 3.2f" in PLAYER_GAME_CPP
+    assert "const float damping = std::exp(-6.5f * dt)" in PLAYER_GAME_CPP
+    assert "Hostile entity hits have a short invulnerability window" in SMOKE
 
 
 def test_phase3_water_and_lava_movement_have_distinct_swim_physics():
