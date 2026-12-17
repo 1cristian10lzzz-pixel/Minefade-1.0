@@ -57,6 +57,15 @@
 - Nuevo validador Rust de definiciones declarativas con IDs namespaced, límites por categoría, referencias internas verificables, estaciones/atributos acotados y rutas de recursos seguras.
 - ABI C y JNI exponen la validación a Android. Esto prepara el registro de contenido, pero todavía no registra ni activa bloques/ítems nuevos en el motor.
 
+### Ampliación de IA en esta actualización
+
+- El movimiento de huida/persecución de entidades ahora consulta un planificador A* local escrito en Rust, integrado desde `EntitySystem::Update` mediante ABI C.
+- La búsqueda está limitada a una cuadrícula 5×5 (máximo 25 expansiones), usa un mapa de ocupación capturado desde el mundo, impide cortar esquinas en diagonales y devuelve el primer paso.
+- Si la ventana local no tiene ruta, se conserva el steering C++ seguro anterior como fallback; no se bloquea el hilo de render con búsquedas globales.
+- Pruebas Rust cubren rodeo de obstáculos, esquina diagonal, destino inválido y movimiento directo; prueba Python verifica la integración ABI/CMake.
+
+Esto mejora el pathfinding local, pero no equivale todavía a navegación global: siguen pendientes rutas largas entre chunks, escalada/saltos complejos, memoria de objetivos, línea de visión y recuperación persistente de atascos.
+
 1. Worldgen Rust completo por etapas, generationVersion efectivo, golden seeds, coordenadas negativas y estructuras trans-chunk.
 2. Bloques/objetos con forma, orientación, colisión, interacción, receta, sonido, luz, drops y serialización coherentes.
 3. IA con pathfinding presupuestado, percepción/LoS, memoria de objetivo, evasión y recuperación de atascos.
