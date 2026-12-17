@@ -465,12 +465,16 @@ int main() {
     // surface and remain independent of this minimap cache scenario.
     assert(world.SetBlock(8, cachedSurfaceHeight + 2, 8, BlockId::Air));
 
-    const std::uint64_t localMapSignature = world.MinimapRegionRevision(8, 8, 32);
-    world.GenerateAround(104, 8, 0);
-    const BlockId farBlock = world.GetBlock(104, 80, 8);
-    assert(world.SetBlock(104, 80, 8,
+    // Keep the remote-chunk invalidation check isolated so the primary
+    // save/load fixture retains its exact original nine-chunk layout.
+    VoxelWorld farRegionWorld(0x4d415052u);
+    farRegionWorld.GenerateAround(8, 8, 1);
+    const std::uint64_t localMapSignature = farRegionWorld.MinimapRegionRevision(8, 8, 32);
+    farRegionWorld.GenerateAround(104, 8, 0);
+    const BlockId farBlock = farRegionWorld.GetBlock(104, 80, 8);
+    assert(farRegionWorld.SetBlock(104, 80, 8,
         farBlock == BlockId::Air ? BlockId::Stone : BlockId::Air));
-    assert(world.MinimapRegionRevision(8, 8, 32) == localMapSignature);
+    assert(farRegionWorld.MinimapRegionRevision(8, 8, 32) == localMapSignature);
 
 
     assert(world.SetBlock(8, height + 5, 8, BlockId::Stone));
