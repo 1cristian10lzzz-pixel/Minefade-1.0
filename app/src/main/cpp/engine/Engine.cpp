@@ -2894,7 +2894,20 @@ void Engine::Touch(int action, int pointerId, float x, float y) {
     } else if (action == kUp || action == kCancel) {
         if (action == kUp && !state.moved &&
             ElapsedSeconds() - state.startedAt < 0.22) {
-            const bool tappedEntity = gameMode_ != 1 && TryAttackTarget(false);
+            bool tappedEntity = false;
+            if (crouching_ && entities_.ToggleCarry(player_, world_)) {
+                tappedEntity = true;
+                const bool carrying = std::any_of(
+                    entities_.Entities().begin(), entities_.Entities().end(),
+                    [](const Entity& entity) { return entity.carried; });
+                ui_.SetChatMessage(carrying
+                    ? "Has cargado al animal. Agáchate y tócalo otra vez para dejarlo."
+                    : "Has dejado al animal.");
+                RebuildEntityMesh();
+                UploadEntityMesh();
+            }
+            if (!tappedEntity)
+                tappedEntity = gameMode_ != 1 && TryAttackTarget(false);
             if (!tappedEntity) {
             Vec3 lookedBlock{};
             BlockId lookedType = BlockId::Air;
