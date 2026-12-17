@@ -362,7 +362,7 @@ def test_rmlui_failure_activates_only_the_android_recovery_hud():
     assert "kFallbackHud" not in runtime
     assert "El HUD principal RmlUi no pudo cargarse" in runtime
     assert "showFallbackTouchControls();" in ACTIVITY
-    assert 'statusButton("CHAT", false)' in ACTIVITY
+    assert 'statusButton("▱", false)' in ACTIVITY
     assert "HUD Android completo activado." in ACTIVITY
 
 
