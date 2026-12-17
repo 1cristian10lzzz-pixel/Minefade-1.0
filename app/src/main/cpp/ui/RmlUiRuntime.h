@@ -131,6 +131,7 @@ private:
     void AttachHoldAction(const char* elementId, const char* beginAction, const char* endAction);
     void ApplyResponsiveLayout();
     void FinalizeModDocumentClose();
+    void UpdateMinimapDisplay();
 
     RmlUiOpenGLES renderer_;
     AndroidSystemInterface system_;
@@ -172,6 +173,7 @@ private:
     bool ready_{false};
     bool mapExpanded_{false};
     bool minimapVisible_{true};
+    std::vector<std::string> overlayPanelsVisible_;
     int minimapPosition_{1};
     bool rmlInitialised_{false};
     bool mouseCaptured_{false};
