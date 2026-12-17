@@ -70,6 +70,8 @@ def test_phase4_fluid_kernel_is_deterministic_bounded_and_integrated():
     assert "water_and_lava" in SMOKE.lower() or "BlockId::FlowingWater" in SMOKE
 
 
-def test_phase1_pause_smoke_resolves_real_accessibility_bounds():
-    assert 'clickable_target_center(root, "Volver al juego")' in ANDROID_SMOKE
-    assert "normalized app-window coordinates" not in ANDROID_SMOKE
+def test_phase1_pause_smoke_resolves_rmlui_geometry_and_checks_resume_dispatch():
+    assert "pause-shell top=7%" in ANDROID_SMOKE
+    assert "native resume action" in ANDROID_SMOKE
+    assert "HUD action received: resume" in ANDROID_SMOKE
+    assert "clickable_target_center(root, \"Volver al juego\")" not in ANDROID_SMOKE
