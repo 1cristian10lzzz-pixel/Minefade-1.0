@@ -74,11 +74,11 @@ def test_map_preferences_use_a_bounded_sidecar_not_the_world_save_format():
 
 
 def test_minimap_window_is_exactly_32_by_32_without_an_extra_edge_ring():
-    assert "constexpr int size = 64;" in ENGINE
+    assert "constexpr int size = 32;" in ENGINE
     assert "constexpr int half = size / 2;" in ENGINE
     assert "for (int dz = -half; dz < half; ++dz)" in ENGINE
     assert "for (int dx = -half; dx < half; ++dx)" in ENGINE
-    assert "minimapSnapshot_.assign(64u * 64u, '.');" in ENGINE
+    assert "minimapSnapshot_.assign(32u * 32u, '.');" in ENGINE
     assert "#minimap-grid .map-tile { width: 2dp; height: 2dp;" in RML
     assert "width: 64dp; height: 64dp; flex: none;" in RML
 
