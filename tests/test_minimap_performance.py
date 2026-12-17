@@ -22,14 +22,14 @@ def test_minimap_sample_returns_height_surface_and_water_from_one_chunk():
     method = WORLD[WORLD.index("bool VoxelWorld::GetMinimapSurfaceSample"):
                    WORLD.index("bool VoxelWorld::GetRayTargetBlock")]
     assert method.count("FindChunk(") == 1
-    assert "output.surfaceBlock = block" in method
-    assert "output.water" in method
+    assert "sample.surfaceBlock = block" in method
+    assert "sample.water" in method
     assert "WorldRevision()" in WORLD_H
     assert "worldRevision_ =" in WORLD
 
 
 def test_minimap_cache_invalidates_on_block_and_chunk_revision_changes():
-    assert "world_.WorldRevision()" in ENGINE
+    assert "world_.MinimapRegionRevision(centerX, centerZ, 32)" in ENGINE
     assert "minimapWorldRevision_" in ENGINE_H
     assert "worldMapWorldRevision_" in ENGINE_H
     assert "minimapCacheValid_" in ENGINE_H
