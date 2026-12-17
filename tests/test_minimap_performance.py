@@ -30,7 +30,7 @@ def test_minimap_sample_returns_height_surface_and_water_from_one_chunk():
 
 
 def test_minimap_cache_invalidates_on_block_and_chunk_revision_changes():
-    assert "world_.MinimapRegionRevision(centerX, centerZ, 32)" in ENGINE
+    assert "world_.MinimapRegionRevision(centerX, centerZ, 16)" in ENGINE
     assert "minimapWorldRevision_" in ENGINE_H
     assert "worldMapWorldRevision_" in ENGINE_H
     assert "minimapCacheValid_" in ENGINE_H
@@ -104,7 +104,7 @@ def test_minimap_surface_columns_are_cached_per_chunk_revision():
 def test_minimap_uses_local_chunk_revisions_not_global_world_revision():
     assert "MinimapRegionRevision(int centerX, int centerZ, int radius)" in WORLD_H
     assert "VoxelWorld::MinimapRegionRevision" in WORLD
-    assert "world_.MinimapRegionRevision(centerX, centerZ, 32)" in ENGINE
+    assert "world_.MinimapRegionRevision(centerX, centerZ, 16)" in ENGINE
     section = ENGINE[ENGINE.index("minimapAccumulator_ += safeDelta"):
                      ENGINE.index("const bool walking = player_.grounded")]
     assert "world_.WorldRevision()" not in section
