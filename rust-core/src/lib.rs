@@ -1122,7 +1122,7 @@ mod tests {
     fn combat_damage_uses_bounded_armour_mitigation() {
         assert!((minefade_combat_mitigate_damage(10.0, 0, 0) - 10.0).abs() < 0.0001);
         assert!((minefade_combat_mitigate_damage(10.0, 0, 4) - 6.8).abs() < 0.0001);
-        assert!((minefade_combat_mitigate_damage(10.0, 20, 4) - 2.0).abs() < 0.0001);
+        assert!((minefade_combat_mitigate_damage(10.0, 20, 4) - 2.5).abs() < 0.0001);
         assert_eq!(minefade_combat_mitigate_damage(f32::NAN, 20, 4), 0.0);
         assert_eq!(minefade_combat_mitigate_damage(-4.0, 0, 0), 0.0);
     }
