@@ -2105,11 +2105,9 @@ void Engine::Render() {
                         GetBlockDefinition(static_cast<BlockId>(item));
                     if (armor != nullptr) modArmorProtection += armor->armorProtection;
                 }
-                const float armorFactor = modArmorProtection > 0u
-                    ? std::max(0.25f, 1.0f -
-                        static_cast<float>(std::min(modArmorProtection, 20u)) / 25.0f)
-                    : std::max(0.55f, 1.0f - 0.08f * static_cast<float>(armorPieces));
-                playerHealth_ = std::clamp(playerHealth_ - rawDamage * armorFactor, 0.0f, 20.0f);
+                const float resolvedDamage = minefade_combat_mitigate_damage(
+                    rawDamage, modArmorProtection, static_cast<std::uint32_t>(armorPieces));
+                playerHealth_ = std::clamp(playerHealth_ - resolvedDamage, 0.0f, 20.0f);
                 ui_.SetChatMessage(std::string(source) + " · Vida " +
                     std::to_string(static_cast<int>(std::ceil(playerHealth_))) + "/20");
                 if (playerHealth_ <= 0.0f && !dead_) {
