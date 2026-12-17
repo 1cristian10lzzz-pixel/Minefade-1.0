@@ -383,13 +383,16 @@ def verify_minimap_open_and_close():
 
 
 def pause_resume_button_screen_point():
-    left, top, view_width, view_height, _density = app_window_metrics()
-    # The pause panel is modal: its resume action is not the pause HUD icon
-    # underneath it. The current mobile layout places the primary green action
-    # in the first column; tap its center in normalized app-window coordinates.
-    # Keep this distinct from pause_button_screen_point() so the test verifies
-    # the actual resume action and cannot pass by tapping the obscured HUD.
-    return left + round(view_width * 0.154), top + round(view_height * 0.813)
+    # Resolve the actual modal action from Android's accessibility hierarchy.
+    # Fixed normalized coordinates became stale after the pause menu layout
+    # changed and could tap empty space while the app itself remained healthy.
+    root = hierarchy()
+    target = clickable_target_center(root, "Volver al juego")
+    if target is None:
+        target = clickable_target_center(root, "Continuar tu aventura")
+    if target is None:
+        raise RuntimeError("The pause menu does not expose an accessible resume action.")
+    return target
 
 
 def verify_pause_button_round_trip():
