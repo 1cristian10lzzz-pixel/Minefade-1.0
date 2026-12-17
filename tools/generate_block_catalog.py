@@ -1362,16 +1362,38 @@ def make_tile(key: str, face: int, block_idx: int) -> bytes:
             elif 'redstone' in k:
                 if (x * 5 + y * 13 + block_idx) % 13 < 3: n += 32
 
-            if (key == 'grass' or key.endswith('_grass')) and face == FACE_TOP:
+            # Texture keys are face-specific in the block atlas (grass_top,
+            # grass_side, grass_bottom). Match those keys explicitly; previously
+            # only the unsuffixed block key received grass blade/soil layering.
+            grass_family = key == 'grass' or key.endswith('_grass')
+            grass_top_texture = key == 'grass_top' or key.endswith('_grass_top') or (grass_family and face == FACE_TOP)
+            grass_side_texture = key == 'grass_side' or key.endswith('_grass_side') or (grass_family and face == FACE_SIDE)
+            grass_bottom_texture = key == 'grass_bottom' or key.endswith('_grass_bottom') or (grass_family and face == FACE_BOTTOM)
+            if grass_top_texture:
                 blade = math.sin(x * 1.73 + math.cos(y * 0.91) * 1.4) + math.cos(y * 1.41 + x * 0.23)
-                if blade > 0.48: n += 23
-                elif blade < -0.72: n -= 13
-                if (x * 5 + y * 7) % 17 == 0: n += 18
-            if (key == 'grass' or key.endswith('_grass')) and face == FACE_SIDE and y < 3:
-                r, g, b = (73, 143, 51)
-                n += 12 if (x * 3 + y * 5) % 7 < 3 else 0
-            if (key == 'grass' or key.endswith('_grass')) and face == FACE_BOTTOM:
+                if blade > 0.30:
+                    r, g, b = (83, 157, 57)
+                elif blade < -0.72:
+                    r, g, b = (58, 119, 43)
+                else:
+                    r, g, b = (72, 139, 49)
+                if (x * 5 + y * 7 + block_idx) % 17 == 0:
+                    r, g, b = (112, 174, 65)
+                if (x * 11 + y * 3 + block_idx) % 29 == 0:
+                    r, g, b = (48, 105, 39)
+            elif grass_side_texture:
+                if y < 3:
+                    r, g, b = (72, 143, 49) if (x + y + block_idx) % 4 else (103, 165, 58)
+                else:
+                    r, g, b = (127, 88, 54)
+                    if y in (6, 11) and (x * 3 + block_idx) % 7 in (0, 1):
+                        r, g, b = (109, 74, 46)
+                    elif (x * 7 + y * 11 + block_idx) % 31 == 0:
+                        r, g, b = (151, 105, 64)
+            elif grass_bottom_texture:
                 r, g, b = (119, 78, 49)
+                if (x * 13 + y * 5 + block_idx) % 23 == 0:
+                    r, g, b = (143, 96, 58)
 
             a = 255
             if 'glass' in k or 'pane' in k:
