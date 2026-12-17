@@ -1013,33 +1013,55 @@ void EntitySystem::Update(const VoxelWorld& world, const Player& player, float d
             const float speed = entity.speed * speedMultiplier_ * speciesSpeed *
                 (entity.behavior == 1 ? 2.8f : 1.65f);
             const float step = std::min(speed * dt, 0.12f);
-            float bestX = entity.position.x;
-            float bestZ = entity.position.z;
-            float bestAlignment = -2.0f;
-            static constexpr float directions[8][2] = {
-                {1.0f,0.0f},{0.7071f,0.7071f},{0.0f,1.0f},{-0.7071f,0.7071f},
-                {-1.0f,0.0f},{-0.7071f,-0.7071f},{0.0f,-1.0f},{0.7071f,-0.7071f}
-            };
-            for (const auto& direction : directions) {
-                const float nextX = entity.position.x + direction[0] * step;
-                const float nextZ = entity.position.z + direction[1] * step;
-                const int feetCell = FloorToInt(entity.position.y + 0.25f);
-                const int blockX = FloorToInt(nextX), blockZ = FloorToInt(nextZ);
-                const bool blocked = world.IsSolid(blockX, feetCell, blockZ);
-                const bool canStepUp = blocked &&
-                    !world.IsSolid(blockX, feetCell + 1, blockZ) &&
-                    !world.IsSolid(blockX, feetCell + 2, blockZ);
-                if (blocked && !canStepUp) continue;
-                const float alignment = direction[0] * desiredX + direction[1] * desiredZ;
-                if (alignment > bestAlignment) {
-                    bestAlignment = alignment;
-                    bestX = nextX;
-                    bestZ = nextZ;
+            // Build a bounded 5x5 walkability snapshot around this entity.
+            // Rust runs A* over at most 25 cells; diagonals cannot cut corners.
+            constexpr int navSide = 5;
+            const int feetCell = FloorToInt(entity.position.y + 0.25f);
+            const int originX = FloorToInt(entity.position.x);
+            const int originZ = FloorToInt(entity.position.z);
+            std::uint32_t blockedMask = 0u;
+            for (int nz = 0; nz < navSide; ++nz) {
+                for (int nx = 0; nx < navSide; ++nx) {
+                    if (nx == 2 && nz == 2) continue;
+                    const int cellX = originX + nx - 2;
+                    const int cellZ = originZ + nz - 2;
+                    const bool solidAtFeet = world.IsSolid(cellX, feetCell, cellZ);
+                    const bool solidAbove = world.IsSolid(cellX, feetCell + 1, cellZ);
+                    const bool canStepUp = solidAtFeet && !solidAbove &&
+                        !world.IsSolid(cellX, feetCell + 2, cellZ);
+                    if (solidAtFeet && !canStepUp)
+                        blockedMask |= (1u << static_cast<unsigned>(nz * navSide + nx));
                 }
             }
-            if (bestAlignment > -1.0f) {
-                entity.position.x = bestX;
-                entity.position.z = bestZ;
+            const int goalX = std::clamp(2 + static_cast<int>(std::lround(desiredX * 2.0f)), 0, 4);
+            const int goalZ = std::clamp(2 + static_cast<int>(std::lround(desiredZ * 2.0f)), 0, 4);
+            std::int32_t pathX = 0, pathZ = 0;
+            if (minefade_navigation_find_step(goalX, goalZ, blockedMask, &pathX, &pathZ) != 0u) {
+                const float pathLength = std::sqrt(static_cast<float>(pathX * pathX + pathZ * pathZ));
+                if (pathLength > 0.0f) {
+                    entity.position.x += static_cast<float>(pathX) / pathLength * step;
+                    entity.position.z += static_cast<float>(pathZ) / pathLength * step;
+                }
+            } else {
+                // Safe fallback if the local window has no route (e.g. enclosed entity).
+                static constexpr float directions[8][2] = {
+                    {1.0f,0.0f},{0.7071f,0.7071f},{0.0f,1.0f},{-0.7071f,0.7071f},
+                    {-1.0f,0.0f},{-0.7071f,-0.7071f},{0.0f,-1.0f},{0.7071f,-0.7071f}
+                };
+                float bestAlignment = -2.0f;
+                float bestX = entity.position.x, bestZ = entity.position.z;
+                for (const auto& direction : directions) {
+                    const float nextX = entity.position.x + direction[0] * step;
+                    const float nextZ = entity.position.z + direction[1] * step;
+                    const int blockX = FloorToInt(nextX), blockZ = FloorToInt(nextZ);
+                    const bool blocked = world.IsSolid(blockX, feetCell, blockZ);
+                    const bool canStepUp = blocked && !world.IsSolid(blockX, feetCell + 1, blockZ) &&
+                        !world.IsSolid(blockX, feetCell + 2, blockZ);
+                    if (blocked && !canStepUp) continue;
+                    const float alignment = direction[0] * desiredX + direction[1] * desiredZ;
+                    if (alignment > bestAlignment) { bestAlignment = alignment; bestX = nextX; bestZ = nextZ; }
+                }
+                if (bestAlignment > -1.0f) { entity.position.x = bestX; entity.position.z = bestZ; }
             }
             entity.phase = std::fmod(entity.phase + dt * speed * 7.0f, 4096.0f);
         } else if (entity.behavior == 2) {
