@@ -140,6 +140,21 @@ pub unsafe extern "C" fn minefade_mod_validate_content_v1(
 }
 
 
+
+/// Resolves incoming damage with vanilla fallback armour and mod armour points.
+#[no_mangle]
+pub extern "C" fn minefade_combat_mitigate_damage(
+    raw_damage: f32, mod_armor_protection: u32, equipped_pieces: u32,
+) -> f32 {
+    if !raw_damage.is_finite() || raw_damage <= 0.0 { return 0.0; }
+    let factor = if mod_armor_protection > 0 {
+        (1.0 - mod_armor_protection.min(20) as f32 / 25.0).max(0.25)
+    } else {
+        (1.0 - 0.08 * equipped_pieces.min(4) as f32).max(0.55)
+    };
+    (raw_damage * factor).clamp(0.0, 100.0)
+}
+
 use core::ffi::c_void;
 use core::f32::consts::PI;
 
@@ -1069,6 +1084,15 @@ mod tests {
         assert!(water.z.is_finite() && lava.z.is_finite());
         assert!(water.vertical_velocity > lava.vertical_velocity);
         assert!(water.x - 4.0 > lava.x - 4.0);
+    }
+
+    #[test]
+    fn combat_damage_uses_bounded_armour_mitigation() {
+        assert!((minefade_combat_mitigate_damage(10.0, 0, 0) - 10.0).abs() < 0.0001);
+        assert!((minefade_combat_mitigate_damage(10.0, 0, 4) - 6.8).abs() < 0.0001);
+        assert!((minefade_combat_mitigate_damage(10.0, 20, 4) - 2.0).abs() < 0.0001);
+        assert_eq!(minefade_combat_mitigate_damage(f32::NAN, 20, 4), 0.0);
+        assert_eq!(minefade_combat_mitigate_damage(-4.0, 0, 0), 0.0);
     }
 
     #[test]
