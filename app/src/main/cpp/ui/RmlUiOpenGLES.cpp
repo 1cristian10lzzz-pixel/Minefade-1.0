@@ -348,7 +348,10 @@ Rml::TextureHandle RmlUiOpenGLES::LoadTexture(Rml::Vector2i& textureDimensions,c
         return 0;
     }
 
-    const std::size_t tile = definition->tileSide;
+    // Cubes use their bark/side face as the inventory thumbnail. Non-cube
+    // items and plants use the authored top/icon tile, not an empty side face.
+    const std::size_t tile = definition->shape == BlockShape::Cube
+        ? definition->tileSide : definition->tileTop;
     const std::size_t tileLimit = GetBlockDefinitionCount() * 3u;
     if (tile >= tileLimit || tile >= kBlockAtlasTileCount) {
         UI_LOGE("Block %d maps to invalid atlas tile %zu", blockId, tile);
