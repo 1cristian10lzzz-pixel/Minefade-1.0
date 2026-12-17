@@ -2289,7 +2289,7 @@ void Engine::Render() {
             const bool expanded = ui_.IsMapExpanded();
             const bool compactVisible = minimapVisible_ && !ui_.IsOverlayPanelVisible();
             const std::uint64_t revision = (expanded || compactVisible)
-                ? world_.MinimapRegionRevision(centerX, centerZ, 32) : 0u;
+                ? world_.MinimapRegionRevision(centerX, centerZ, 16) : 0u;
             ui_.SetMapFacing(kFacingGlyphs[facingSector]);
             if (expanded) {
                 const bool needsBuild = !worldMapCacheValid_ || worldMapCenterX_ != centerX ||
