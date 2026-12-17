@@ -11,9 +11,26 @@ mod mod_content;
 
 mod render;
 mod lan;
-mod fluid;
+mod fluid;\nmod navigation;
 
-/// Computes a fluid cell from an immutable six-neighbour snapshot.
+
+/// Finds a safe first step in a bounded 5x5 navigation window. The start is
+/// always the centre cell; blocked_mask is a row-major 25-bit occupancy map.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_navigation_find_step(
+    goal_x: i32, goal_z: i32, blocked_mask: u32,
+    step_x: *mut i32, step_z: *mut i32,
+) -> u8 {
+    if step_x.is_null() || step_z.is_null() { return 0; }
+    match navigation::find_step(goal_x, goal_z, blocked_mask) {
+        Some((x, z)) => {
+            unsafe { *step_x = x; *step_z = z; }
+            1
+        }
+        None => 0,
+    }
+}
+\n/// Computes a fluid cell from an immutable six-neighbour snapshot.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_fluid_next_cell(
     center: u16, above: u16, below_solid: u8,
