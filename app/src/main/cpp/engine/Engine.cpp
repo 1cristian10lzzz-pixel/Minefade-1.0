@@ -2302,21 +2302,18 @@ void Engine::Render() {
                     // Keep its radius local to this branch; the compact map
                     // uses a separate half-open 32x32 window below.
                     const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
-                    std::string markup, data;
-                    markup.reserve(static_cast<std::size_t>(size * size) * 44u);
+                    std::string data;
                     data.reserve(static_cast<std::size_t>(size * size));
                     for (int dz = -radius; dz <= radius; ++dz) {
                         for (int dx = -radius; dx <= radius; ++dx) {
                             if (dx == 0 && dz == 0) {
                                 data.push_back('@');
-                                markup += "<div class=\"map-tile map-player\"></div>";
                                 continue;
                             }
                             MinimapSurfaceSample sample{};
                             if (!world_.GetMinimapSurfaceSample(centerX + dx * step,
                                     centerZ + dz * step, sample)) {
                                 data.push_back('?');
-                                markup += "<div class=\"map-tile map-unknown\"></div>";
                                 continue;
                             }
                             const int delta = sample.height - centerHeight;
@@ -2330,14 +2327,8 @@ void Engine::Render() {
                                 surface == BlockId::Basalt || surface == BlockId::Tuff;
                             const bool wet = surface == BlockId::Mud || surface == BlockId::Clay ||
                                 surface == BlockId::Gravel;
-                            const char* terrain = sample.water ? "map-water" : sand ? "map-sand" :
-                                snow ? "map-snow" : rock ? "map-rock" : wet ? "map-wet" :
-                                delta >= 4 ? "map-high" : delta <= -4 ? "map-low" : "map-mid";
                             data.push_back(sample.water ? '~' : sand ? 's' : snow ? '*' :
                                 rock ? '#' : wet ? ':' : delta >= 4 ? '^' : delta <= -4 ? ',' : '.');
-                            markup += "<div class=\"map-tile ";
-                            markup += terrain;
-                            markup += "\"></div>";
                         }
                     }
                     worldMapSnapshot_ = std::move(data);
@@ -2359,21 +2350,18 @@ void Engine::Render() {
                     constexpr int half = size / 2;
                     constexpr int step = 1;
                     const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
-                    std::string markup, data;
-                    markup.reserve(static_cast<std::size_t>(size * size) * 44u);
+                    std::string data;
                     data.reserve(static_cast<std::size_t>(size * size));
                     for (int dz = -half; dz < half; ++dz) {
                         for (int dx = -half; dx < half; ++dx) {
                             if (dx == 0 && dz == 0) {
                                 data.push_back('@');
-                                markup += "<div class=\"map-tile map-player\"></div>";
                                 continue;
                             }
                             MinimapSurfaceSample sample{};
                             if (!world_.GetMinimapSurfaceSample(centerX + dx * step,
                                     centerZ + dz * step, sample)) {
                                 data.push_back('?');
-                                markup += "<div class=\"map-tile map-unknown\"></div>";
                                 continue;
                             }
                             const int delta = sample.height - centerHeight;
@@ -2387,22 +2375,17 @@ void Engine::Render() {
                                 surface == BlockId::Basalt || surface == BlockId::Tuff;
                             const bool wet = surface == BlockId::Mud || surface == BlockId::Clay ||
                                 surface == BlockId::Gravel;
-                            const char* terrain = sample.water ? "map-water" : sand ? "map-sand" :
-                                snow ? "map-snow" : rock ? "map-rock" : wet ? "map-wet" :
-                                delta >= 4 ? "map-high" : delta <= -4 ? "map-low" : "map-mid";
                             data.push_back(sample.water ? '~' : sand ? 's' : snow ? '*' :
                                 rock ? '#' : wet ? ':' : delta >= 4 ? '^' : delta <= -4 ? ',' : '.');
-                            markup += "<div class=\"map-tile ";
-                            markup += terrain;
-                            markup += "\"></div>";
                         }
                     }
+
                     minimapSnapshot_ = std::move(data);
                     minimapCenterX_ = centerX;
                     minimapCenterZ_ = centerZ;
                     minimapWorldRevision_ = revision;
                     minimapCacheValid_ = true;
-                    ui_.SetMinimap(markup, coordinates);
+                    ui_.SetMinimap(data, coordinates);
                 } else {
                     ui_.SetMinimapCoordinates(coordinates);
                 }
