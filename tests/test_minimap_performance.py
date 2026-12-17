@@ -108,3 +108,4 @@ def test_map_heading_updates_compass_without_rebuilding_terrain_tiles():
     assert "void RmlUiRuntime::SetMapFacing" in RML
     assert 'GetElementById("minimap-north")' in RML
     assert 'GetElementById("world-map-facing")' in RML
+    assert "lastRenderedMapFacing_.clear()" in RML
