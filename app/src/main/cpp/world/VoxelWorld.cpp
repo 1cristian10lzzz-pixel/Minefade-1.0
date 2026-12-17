@@ -1286,6 +1286,52 @@ bool VoxelWorld::SetBlock(int x,int y,int z,BlockId block) {
     }
     return true;
 }
+std::size_t VoxelWorld::StepFluids(int centerWorldX, int centerWorldZ,
+                                    int radiusInBlocks, std::size_t maxChanges) {
+    if (maxChanges == 0u) return 0u;
+    radiusInBlocks = std::clamp(radiusInBlocks, 1, 12);
+    maxChanges = std::min<std::size_t>(maxChanges, 256u);
+
+    struct FluidEdit { int x; int y; int z; BlockId block; };
+    std::vector<FluidEdit> edits;
+    edits.reserve(maxChanges);
+
+    // Read every candidate from the same world snapshot. Applying edits only
+    // after this pass prevents scan order from making fluids travel multiple
+    // cells in a single tick.
+    for (int y = 1; y < kWorldHeight - 1 && edits.size() < maxChanges; ++y) {
+        for (int z = centerWorldZ - radiusInBlocks;
+             z <= centerWorldZ + radiusInBlocks && edits.size() < maxChanges; ++z) {
+            for (int x = centerWorldX - radiusInBlocks;
+                 x <= centerWorldX + radiusInBlocks && edits.size() < maxChanges; ++x) {
+                const BlockId center = GetBlock(x, y, z);
+                if (center != BlockId::Air && center != BlockId::FlowingLava &&
+                    center != BlockId::Lava) continue;
+
+                const auto id = [](BlockId block) {
+                    return static_cast<std::uint16_t>(block);
+                };
+                std::uint16_t next = id(center);
+                const std::uint8_t valid = minefade_fluid_next_cell(
+                    id(center), id(GetBlock(x, y + 1, z)),
+                    IsSolid(x, y - 1, z) ? 1u : 0u,
+                    id(GetBlock(x, y, z - 1)), id(GetBlock(x + 1, y, z)),
+                    id(GetBlock(x, y, z + 1)), id(GetBlock(x - 1, y, z)),
+                    &next);
+                if (valid != 0u && next != id(center) && IsValidBlock(static_cast<BlockId>(next))) {
+                    edits.push_back({x, y, z, static_cast<BlockId>(next)});
+                }
+            }
+        }
+    }
+
+    std::size_t committed = 0u;
+    for (const FluidEdit& edit : edits) {
+        if (SetBlock(edit.x, edit.y, edit.z, edit.block)) ++committed;
+    }
+    return committed;
+}
+
 bool VoxelWorld::IsSolid(int x,int y,int z) const {
     const BlockId block=GetBlock(x,y,z);return HasBlockFlag(block,BlockCollidable);
 }
