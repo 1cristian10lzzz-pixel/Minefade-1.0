@@ -280,3 +280,10 @@ Esta sección registra cambios reales de código; no convierte automáticamente 
 
 ### Gate de publicación
 Fase 1 y avances de fases 2–4 están en la rama de trabajo. Solo se marcarán validados tras Python, Rust, C++, compilación Android, firma, instalación/arranque y prueba de crear-guardar-salir-reabrir un mundo. La certificación visual/táctil y GPU física no se infieren de CI.
+
+
+### Optimización adicional del minimapa — 17-12-2026
+- Caché de 256 muestras de superficie por chunk, reconstruida únicamente al cambiar la revisión del chunk.
+- Firma de revisión local para el área de mapa de 64×64; las modificaciones fuera de ese radio no invalidan el minimapa.
+- Brújula separada de la geometría del mapa: girar actualiza el indicador, no los 4.096 mosaicos.
+- Ningún dato de esta caché se guarda en MFVOX; no cambia compatibilidad de mundos.
