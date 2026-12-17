@@ -213,6 +213,13 @@ Este plan no vuelve a implementar desde cero lo que Minefade ya tiene. Cada tare
 
 ---
 
+### Fase 5 — implementación añadida (17-12-2026)
+- La pantalla de mundos incorpora búsqueda por nombre o semilla, con opción de limpiar el filtro y volver a mostrar todas las partidas.
+- El filtrado se hace sobre la lista leída y no modifica archivos, metadatos ni mundos; si no hay coincidencias se muestra un estado vacío específico.
+- Se añadió una prueba de regresión para verificar el filtro y que la búsqueda no invoque operaciones de borrado.
+
+**Pendiente de Fase 5:** buscador de logros, rediseño y validación de todos los paneles, ajustes persistentes completos, protocolo LAN autoritativo/replicación, y certificación de actualización sobre instalación previa.
+
 ## Orden de ejecución y gates
 
 | Gate | Entregable | No se avanza si… |
