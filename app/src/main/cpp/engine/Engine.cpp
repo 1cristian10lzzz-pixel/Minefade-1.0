@@ -828,7 +828,7 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     entityMeshAccumulator_ = 0.0f;
     itemMeshAccumulator_ = 0.0f;
     minimapAccumulator_ = 0.0f;
-    minimapSnapshot_.assign(64u * 64u, '.');
+    minimapSnapshot_.assign(32u * 32u, '.');
     minimapCenterX_ = minimapCenterZ_ = 0;
     playerHealth_ = 20.0f;
     playerHunger_ = 20.0f;
@@ -2351,10 +2351,9 @@ void Engine::Render() {
                 const bool needsBuild = !minimapCacheValid_ || minimapCenterX_ != centerX ||
                     minimapCenterZ_ != centerZ || minimapWorldRevision_ != revision;
                 if (needsBuild) {
-                    // 64 contiguous world blocks per side, centred on the player.
-                    // Half-open bounds are intentional: exactly 64x64 samples,
-                    // with no duplicated outer ring.
-                    constexpr int size = 64;
+                    // 32 contiguous world blocks per side, centred on the player.
+                    // This caps the live HUD at 1,024 sampled tiles instead of 4,096.
+                    constexpr int size = 32;
                     constexpr int half = size / 2;
                     constexpr int step = 1;
                     const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
