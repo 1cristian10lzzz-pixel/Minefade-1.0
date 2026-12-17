@@ -362,6 +362,7 @@ int main() {
         {8.0f, combatGround, 8.0f}, 65, 5.0f, 0.0f, false, combatWorld));
     Player carrier;
     carrier.position = {8.0f, combatGround, 8.0f};
+    carrier.yaw = 0.0f;
     assert(carryEntities.ToggleCarry(carrier, combatWorld));
     assert(carryEntities.Entities().front().carried);
     carryEntities.Update(combatWorld, carrier, 0.05f);
