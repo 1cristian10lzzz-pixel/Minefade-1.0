@@ -357,9 +357,10 @@ def world_map_close_button_screen_point():
     left, top, _width, _height, density = app_window_metrics()
     framebuffer_width, framebuffer_height = screenshot_dimensions()
     # RmlUi lays out the map panel at 4%/6%, with 12dp padding. The close
-    # button follows the title, 195dp map grid, coordinates and its own height.
+    # button follows the title, 195dp map grid, coordinates, heading marker
+    # and its own height.
     x = left + round(framebuffer_width * 0.50 + 12.0 * density)
-    y = top + round(framebuffer_height * 0.06 + 279.0 * density)
+    y = top + round(framebuffer_height * 0.06 + 305.0 * density)
     return x, y
 
 
