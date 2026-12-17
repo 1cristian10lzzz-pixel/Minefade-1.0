@@ -191,3 +191,11 @@ Cambios de código añadidos a la rama de trabajo:
 - Se corrigió una prueba C++ de reacción agua/lava que invocaba `StepFluids` con centro Y/Z incorrecto. La CI que contiene esta corrección debe terminar antes de considerar validado el cambio.
 
 **No marcar como completadas:** el gate Android requiere que pausa/reanudación, entrada al mundo, guardado y reapertura pasen; también faltan pruebas en dispositivos físicos.
+
+
+## Optimización de minimapa — 17-12-2026
+- Se añadió una caché runtime de superficie por chunk (16×16 columnas) con invalidación por revisión.
+- El cálculo de invalidación ahora combina las revisiones de los chunks dentro del radio visible, evitando refrescos por cambios lejanos.
+- El rumbo se pinta en el indicador de brújula por separado; girar no reconstruye el terreno del mapa.
+- Se corrigió el smoke de pausa para calcular la posición del botón GLES de RmlUi mediante la geometría real del panel; se mantiene la comprobación de despacho del evento resume y estado despausado.
+- Validación pendiente en CI y dispositivo: esta mejora no se considera certificada hasta pasar build, pruebas y smoke completo.
