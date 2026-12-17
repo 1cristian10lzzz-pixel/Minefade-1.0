@@ -2654,15 +2654,32 @@ void Engine::Render() {
                     firstPersonActionKind_ = 0;
                 }
             }
+            // Subtle yaw sway gives the viewmodel weight without touching the
+            // world camera. Mirror the horizontal offset for left-handed players.
+            const float handSide = leftHandedControls_ ? -1.0f : 1.0f;
+            const float walkSway = std::sin(player_.walkPhase * 0.5f) *
+                0.026f * movementAmount;
+            const float idleSway = std::sin(player_.animationTime * 0.8f) * 0.004f;
+            const float yawSway = walkSway + idleSway;
+            const float yawCos = std::cos(yawSway);
+            const float yawSin = std::sin(yawSway);
+            const float pitchCos = std::cos(actionAngle);
+            const float pitchSin = std::sin(actionAngle);
             Mat4 viewModel{};
-            viewModel.v[0] = 1.0f;
-            viewModel.v[5] = std::cos(actionAngle);
-            viewModel.v[6] = std::sin(actionAngle);
-            viewModel.v[9] = -std::sin(actionAngle);
-            viewModel.v[10] = std::cos(actionAngle);
-            viewModel.v[15] = 1.0f;
-            viewModel.v[12] = std::sin(player_.walkPhase) * 0.008f * movementAmount;
+            // Ry(yawSway) * Rx(actionAngle), column-major OpenGL matrix.
+            viewModel.v[0] = yawCos;
+            viewModel.v[2] = -yawSin;
+            viewModel.v[4] = yawSin * pitchSin;
+            viewModel.v[5] = pitchCos;
+            viewModel.v[6] = yawCos * pitchSin;
+            viewModel.v[8] = yawSin * pitchCos;
+            viewModel.v[9] = -pitchSin;
+            viewModel.v[10] = yawCos * pitchCos;
+            viewModel.v[12] = handSide * 0.035f +
+                std::sin(player_.walkPhase) * 0.010f * movementAmount;
             viewModel.v[13] = walkBob + idleBob - switchDip + actionLift;
+            viewModel.v[14] = -0.045f;
+            viewModel.v[15] = 1.0f;
             const Mat4 viewModelProjection = Multiply(projection, viewModel);
             glEnable(GL_DEPTH_TEST);
             glEnable(GL_CULL_FACE);
