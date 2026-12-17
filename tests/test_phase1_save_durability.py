@@ -2,6 +2,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORLD = (ROOT / "app/src/main/cpp/world/VoxelWorld.cpp").read_text(encoding="utf-8")
+ENGINE = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
 ACTIVITY = (ROOT / "app/src/main/java/com/minefade/nativeengine/MainActivity.java").read_text(encoding="utf-8")
 SURFACE = (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeSurfaceView.java").read_text(encoding="utf-8")
 
@@ -35,3 +36,14 @@ def test_native_pause_waits_for_gl_thread_and_returns_save_result():
     assert "NativeBridge.nativePause()" in method
     assert "completed.await(5, TimeUnit.SECONDS)" in method
     assert "if (!saveSucceeded[0])" in method
+
+
+def test_hud_sidecar_syncs_data_and_directory_before_reporting_success():
+    save = ENGINE[ENGINE.index("bool Engine::SaveMinimapPreferences()"):
+                  ENGINE.index("void Engine::SetWorldOptions")]
+    assert "#include <fcntl.h>" in ENGINE and "#include <unistd.h>" in ENGINE
+    assert "::open(temporary.c_str(), O_RDONLY | O_CLOEXEC)" in save
+    assert "::fsync(tempFd)" in save
+    assert "::filesystem::rename(temporary, path, error)" in save
+    assert "::open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC)" in save
+    assert "::fsync(directoryFd)" in save
