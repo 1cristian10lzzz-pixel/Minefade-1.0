@@ -932,7 +932,7 @@ button:active { background: #a77b48; }
     <button id="pause" aria-label="Pausar">Ⅱ</button>
   </div>
 </div>
-<button id="minimap" type="button" aria-label="Abrir mapa"><div id="minimap-title">◎</div><div id="minimap-grid"></div><div id="minimap-north">↑</div><div id="minimap-coords">X 0 · Z 0</div></button><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><div id="world-map-facing">↑</div><button id="world-map-close">Cerrar mapa</button></div>
+<button id="minimap" type="button" aria-label="Abrir mapa"><div id="minimap-title">◎</div><div id="minimap-grid"></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></button><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><div id="world-map-facing">N</div><button id="world-map-close">Cerrar mapa</button></div>
 <div id="crosshair"><div id="crosshair-v"></div><div id="crosshair-h"></div><div id="crosshair-center"></div></div>
 <div id="movement-pad">
   <div id="move-up" class="pad-arrow">↑</div><div id="move-down" class="pad-arrow">↓</div>

@@ -2292,8 +2292,9 @@ void Engine::Render() {
             const float facingRadians = std::atan2(forward.x, -forward.z);
             int facingSector = static_cast<int>(std::lround(facingRadians / (kPi / 4.0f)));
             facingSector = (facingSector % 8 + 8) % 8;
+            // ASCII compass labels avoid missing Unicode arrow glyphs in RmlUi fonts.
             static constexpr const char* kFacingGlyphs[8] = {
-                "↑", "↗", "→", "↘", "↓", "↙", "←", "↖"
+                "N", "NE", "E", "SE", "S", "SW", "W", "NW"
             };
             const std::string coordinates = "X " + std::to_string(playerX) +
                 " · Z " + std::to_string(playerZ);
