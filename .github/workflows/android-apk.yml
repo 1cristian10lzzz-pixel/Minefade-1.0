@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: minefade-1x-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-and-test:
@@ -206,9 +206,15 @@ jobs:
           if [[ "$BUILD_KIND" == "release" ]]; then
             cp "$APK" dist/Minefade-1.1.5-release.apk
             sha256sum dist/Minefade-1.1.5-release.apk > dist/SHA256SUMS.txt
+            zip -j -q dist/Minefade-1.1.5-release.zip dist/Minefade-1.1.5-release.apk dist/SHA256SUMS.txt
+            unzip -t dist/Minefade-1.1.5-release.zip
+            sha256sum dist/Minefade-1.1.5-release.zip >> dist/SHA256SUMS.txt
           else
             cp "$APK" dist/Minefade-1.1.5-validation.apk
             sha256sum dist/Minefade-1.1.5-validation.apk > dist/SHA256SUMS.txt
+            zip -j -q dist/Minefade-1.1.5-validation.zip dist/Minefade-1.1.5-validation.apk dist/SHA256SUMS.txt
+            unzip -t dist/Minefade-1.1.5-validation.zip
+            sha256sum dist/Minefade-1.1.5-validation.zip >> dist/SHA256SUMS.txt
           fi
 
       - name: Upload signed APK build candidate before emulator validation
@@ -218,11 +224,26 @@ jobs:
           name: Minefade-1.1.5-BUILD-CANDIDATE
           path: |
             dist/Minefade-1.1.5-release.apk
+            dist/Minefade-1.1.5-release.zip
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
             dist/apk-badging.txt
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload debug APK and ZIP before emulator validation
+        if: success() && !startsWith(github.ref, 'refs/heads/release/')
+        uses: actions/upload-artifact@v7
+        with:
+          name: Minefade-1.1.5-DEBUG-APK-AND-ZIP-EARLY
+          path: |
+            dist/Minefade-1.1.5-validation.apk
+            dist/Minefade-1.1.5-validation.zip
+            dist/SHA256SUMS.txt
+            dist/signature-verification.txt
+            dist/apk-badging.txt
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Build x86_64 emulator smoke APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug -PminefadeEmulator=true
