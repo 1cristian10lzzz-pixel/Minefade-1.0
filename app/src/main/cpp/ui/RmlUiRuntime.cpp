@@ -498,10 +498,10 @@ button:active { background: #a77b48; }
   overflow-y: auto;
   /* RmlUi mobile flex sizing: explicitly stretch content so long labels do not
      collapse the heading into a narrow intrinsic-width column on landscape. */
-  display: block; width: 92%; max-width: 560dp; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: stretch; width: 92%; max-width: 560dp; box-sizing: border-box;
 }
 #pause-panel .pause-heading {
-  display: block; width: 100%; min-width: 0dp; box-sizing: border-box;
+  display: block; width: 100%; min-width: 0dp; flex: 0 0 auto; align-self: stretch; box-sizing: border-box;
 }
 #pause-panel .pause-columns {
   display: flex; flex-direction: column; align-items: stretch;
