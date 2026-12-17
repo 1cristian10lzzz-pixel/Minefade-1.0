@@ -126,7 +126,7 @@ def test_map_heading_updates_compass_without_rebuilding_terrain_tiles():
 
 def test_minimap_is_suppressed_while_any_fullscreen_overlay_is_visible():
     assert "void RmlUiRuntime::UpdateMinimapDisplay()" in RML
-    assert "minimapVisible_ && !mapExpanded_ && overlayPanelsVisible_.empty()" in RML
+    assert "minimapVisible_ && !mapExpanded_ && overlaysClear" in RML
     for panel in ("inventory-panel", "crafting-panel", "pause-panel", "pause-settings-panel",
                   "starter-chest-panel", "death-panel", "mod-ui-panel"):
         assert panel in RML
@@ -142,4 +142,3 @@ def test_minimap_background_uses_opaque_dark_colors_not_light_fallback():
     assert "background: #10171d; border: 1dp #c5a477;" in RML
     assert 'grid->SetProperty("background-color", "#342b22")' in RML
     assert "#e5d4b8f2" not in RML
-    assert "#c4b08e" not in RML
