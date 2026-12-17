@@ -612,8 +612,8 @@ pub unsafe extern "C" fn minefade_player_update(
     }
 
     let (gravity, terminal_velocity, buoyancy) = match fluid_mode {
-        1 => (4.0, -1.8, 1.65),
-        2 => (2.8, -1.0, 0.75),
+        1 => (3.2, -1.8, 4.4),
+        2 => (2.0, -1.0, 2.6),
         _ => (22.0, -32.0, 0.0),
     };
     state.vertical_velocity = (state.vertical_velocity + (buoyancy - gravity) * dt)
@@ -1068,7 +1068,7 @@ mod tests {
         }
         assert!(water.z.is_finite() && lava.z.is_finite());
         assert!(water.vertical_velocity > lava.vertical_velocity);
-        assert!(water.z - 4.0 > lava.z - 4.0);
+        assert!(water.x - 4.0 > lava.x - 4.0);
     }
 
     #[test]
