@@ -37,15 +37,15 @@ def test_minimap_cache_invalidates_on_block_and_chunk_revision_changes():
     assert "if (needsBuild)" in ENGINE
 
 
-def test_full_map_has_more_cells_than_minimap_and_does_not_repaint_hidden_dom():
+def test_full_map_has_more_cells_than_compact_map_and_does_not_repaint_hidden_dom():
     assert "constexpr int radius = 6;" in ENGINE
     assert "constexpr int step = 4;" in ENGINE
-    assert "constexpr int size = 64;" in ENGINE
+    assert "constexpr int size = 32;" in ENGINE
     assert "constexpr int half = size / 2;" in ENGINE
     assert "constexpr int step = 1;" in ENGINE
     assert "for (int dz = -half; dz < half; ++dz)" in ENGINE
     assert "for (int dx = -half; dx < half; ++dx)" in ENGINE
-    assert "minimapSnapshot_.assign(64u * 64u, '.');" in ENGINE
+    assert "minimapSnapshot_.assign(32u * 32u, '.');" in ENGINE
     assert "SetWorldMap(markup, coordinates)" in ENGINE
     assert "SetWorldMapCoordinates(coordinates)" in ENGINE
     assert "gridMarkup != lastRenderedMinimapMarkup_" in RML
@@ -73,13 +73,14 @@ def test_map_preferences_use_a_bounded_sidecar_not_the_world_save_format():
     assert "MFMAP004" not in ENGINE
 
 
-def test_minimap_window_is_exactly_64_by_64_without_an_extra_edge_ring():
+def test_minimap_window_is_exactly_32_by_32_without_an_extra_edge_ring():
     assert "constexpr int size = 64;" in ENGINE
     assert "constexpr int half = size / 2;" in ENGINE
     assert "for (int dz = -half; dz < half; ++dz)" in ENGINE
     assert "for (int dx = -half; dx < half; ++dx)" in ENGINE
     assert "minimapSnapshot_.assign(64u * 64u, '.');" in ENGINE
-    assert "#minimap-grid .map-tile { width: 1dp; height: 1dp;" in RML
+    assert "#minimap-grid .map-tile { width: 2dp; height: 2dp;" in RML
+    assert "width: 64dp; height: 64dp; flex: none;" in RML
 
 
 def test_minimap_surface_columns_are_cached_per_chunk_revision():
@@ -111,3 +112,17 @@ def test_map_heading_updates_compass_without_rebuilding_terrain_tiles():
     assert 'GetElementById("world-map-facing")' in RML
     assert '"N", "NE", "E", "SE", "S", "SW", "W", "NW"' in ENGINE
     assert "lastRenderedMapFacing_.clear()" in RML
+
+
+def test_minimap_is_suppressed_while_any_fullscreen_overlay_is_visible():
+    assert "void RmlUiRuntime::UpdateMinimapDisplay()" in RML
+    assert "minimapVisible_ && !mapExpanded_ && overlayPanelsVisible_.empty()" in RML
+    for panel in ("inventory-panel", "crafting-panel", "pause-panel", "pause-settings-panel",
+                  "starter-chest-panel", "death-panel", "mod-ui-panel"):
+        assert panel in RML
+    assert "UpdateMinimapDisplay();" in RML
+
+
+def test_minimap_background_uses_opaque_dark_colors_not_light_fallback():
+    assert "background: #10171d; border: 1dp #c5a477;" in RML
+    assert "background: #342b22; border: 1dp #c1a77f;" in RML
