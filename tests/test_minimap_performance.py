@@ -71,3 +71,12 @@ def test_map_preferences_use_a_bounded_sidecar_not_the_world_save_format():
     assert "bytes > 64u" in ENGINE
     assert "SaveMinimapPreferences()" in ENGINE
     assert "MFMAP004" not in ENGINE
+
+
+def test_minimap_window_is_exactly_64_by_64_without_an_extra_edge_ring():
+    assert "constexpr int size = 64;" in ENGINE
+    assert "constexpr int half = size / 2;" in ENGINE
+    assert "for (int dz = -half; dz < half; ++dz)" in ENGINE
+    assert "for (int dx = -half; dx < half; ++dx)" in ENGINE
+    assert "minimapSnapshot_.assign(64u * 64u, '.');" in ENGINE
+    assert "#minimap-grid .map-tile { width: 1dp; height: 1dp;" in RML
