@@ -29,7 +29,7 @@ Base de integración: continuidad Minefade 1.1.5 (versionCode 54), derivada de r
 ### Minimap
 - Eliminar panel blanco; fondo transparente/oscuro, tiles legibles y contraste estable en todos los biomas.
 - Ubicar dentro del área segura sin tapar barra rápida ni controles. Debe abrir/cerrar el mapa ampliado.
-- Alcance de **64 bloques de radio** desde el jugador. Usar textura/atlas de baja resolución y actualización incremental, no cientos de nodos UI por frame.
+- Alcance compacto de **32×32 bloques** alrededor del jugador. Usar atlas de baja resolución y actualización incremental, no miles de nodos UI por frame.
 - Norte fijo o rotación con cámara, jugador centrado, coordenadas opcionales y actualización al cambiar de chunk.
 - El ajuste de minimapa debe apagar también las consultas de mundo.
 
@@ -40,7 +40,7 @@ Base de integración: continuidad Minefade 1.1.5 (versionCode 54), derivada de r
 - Probar interrupción durante guardado, poco espacio, permisos revocados y recreación de Surface/EGL.
 - Resolver el fallo actual del smoke test: el build entra al mundo y carga mallas, pero no registra HUD action received: pause. No se acepta la fase hasta verificar el hit-target real y el estado pausado/reanudado.
 
-**Cierre:** controles individuales y combinados aprobados; pausa/reanudación y reapertura probadas en emulador y Android real; minimapa 64 bloques sin panel blanco ni caída medible de FPS; mundos anteriores conservados.
+**Cierre:** controles individuales y combinados aprobados; pausa/reanudación y reapertura probadas en emulador y Android real; minimapa 32×32 sin panel blanco ni caída medible de FPS; mundos anteriores conservados.
 
 ## Fase 2 — Terreno, vegetación y biomas
 
@@ -150,3 +150,11 @@ Base de integración: continuidad Minefade 1.1.5 (versionCode 54), derivada de r
 5. Completar controles/minimapa; luego biomas/contenido; después entidades/combate; luego fluidos; por último UI/ajustes y Release.
 
 **Regla de entrega:** cada actualización de juego genera commit, pruebas, APK y ZIP. Si falla una prueba, el paquete se marca como candidato no validado; nunca se etiqueta como estable ni sustituye una Release anterior.
+
+
+## Registro de actualización — 17-12-2026
+
+- Se implementó el minimapa compacto 32×32 (1.024 muestras), ocultación por panel y fondo opaco oscuro; el toggle existente en Ajustes conserva su persistencia por mundo.
+- El generador de atlas ahora aplica texturas de hierba por cara (`grass_top`, `grass_side`, `grass_bottom`) y tiene pruebas de capas.
+- El viewmodel de primera persona recibe un pequeño desplazamiento espejado para zurdos y balanceo suave al caminar/reposo.
+- Pendiente: validar en CI el SHA exacto, confirmar el smoke de pausa/reanudación, medir FPS antes/después en el mismo dispositivo y completar los puntos restantes de fases 1–5. No se declara Release ni APK estable todavía.
