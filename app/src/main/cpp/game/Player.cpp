@@ -801,6 +801,56 @@ bool EntitySystem::SpawnModEntity(const Vec3& nearPosition, int kind, float heal
     return true;
 }
 
+bool EntitySystem::ToggleCarry(const Player& player, const VoxelWorld& world, float maxDistance) {
+    if (!std::isfinite(maxDistance) || maxDistance <= 0.0f) return false;
+    for (Entity& entity : entities_) {
+        if (!entity.carried) continue;
+        const float forwardX = std::cos(player.yaw);
+        const float forwardZ = std::sin(player.yaw);
+        entity.carried = false;
+        entity.position.x = player.position.x + forwardX * 0.95f;
+        entity.position.z = player.position.z + forwardZ * 0.95f;
+        entity.position.y = static_cast<float>(world.GetSurfaceHeight(
+            FloorToInt(entity.position.x), FloorToInt(entity.position.z))) + 1.0f;
+        entity.verticalVelocity = 0.0f;
+        entity.grounded = true;
+        entity.behavior = 0;
+        entity.behaviorTimer = 0.5f;
+        return true;
+    }
+
+    const Vec3 origin = player.CameraPosition();
+    const float forwardX = std::cos(player.yaw);
+    const float forwardZ = std::sin(player.yaw);
+    const float maxDistanceSquared = maxDistance * maxDistance;
+    std::size_t best = entities_.size();
+    float bestDistanceSquared = maxDistanceSquared;
+    for (std::size_t index = 0; index < entities_.size(); ++index) {
+        const Entity& entity = entities_[index];
+        if (entity.hostile || entity.carried) continue;
+        const float dx = entity.position.x - origin.x;
+        const float dy = entity.position.y + 0.7f - origin.y;
+        const float dz = entity.position.z - origin.z;
+        const float distanceSquared = dx * dx + dy * dy + dz * dz;
+        if (!std::isfinite(distanceSquared) || distanceSquared <= 0.01f ||
+            distanceSquared > bestDistanceSquared) continue;
+        const float distance = std::sqrt(distanceSquared);
+        const float facing = (dx * forwardX + dz * forwardZ) / distance;
+        if (facing < 0.62f) continue;
+        best = index;
+        bestDistanceSquared = distanceSquared;
+    }
+    if (best == entities_.size()) return false;
+    Entity& entity = entities_[best];
+    entity.carried = true;
+    entity.behavior = 0;
+    entity.behaviorTimer = 0.0f;
+    entity.verticalVelocity = 0.0f;
+    entity.knockbackVelocity = {};
+    entity.grounded = false;
+    return true;
+}
+
 bool EntitySystem::DamageNearest(const Vec3& origin, const Vec3& direction,
                                  float maxDistance, float damage,
                                  bool* defeated, int* defeatedKind,
@@ -896,6 +946,21 @@ void EntitySystem::Update(const VoxelWorld& world, const Player& player, float d
     hitParticles_.erase(std::remove_if(hitParticles_.begin(), hitParticles_.end(),
         [](const HitParticle& particle) { return particle.age >= 0.32f; }), hitParticles_.end());
     for (Entity& entity : entities_) {
+        if (entity.carried) {
+            const float forwardX = std::cos(player.yaw);
+            const float forwardZ = std::sin(player.yaw);
+            entity.position = {
+                player.position.x + forwardX * 0.78f,
+                player.position.y + 1.02f,
+                player.position.z + forwardZ * 0.78f
+            };
+            entity.verticalVelocity = 0.0f;
+            entity.knockbackVelocity = {};
+            entity.movementAmount = 0.0f;
+            entity.visualState = 0u;
+            entity.behavior = 0;
+            continue;
+        }
         const Vec3 previousPosition = entity.position;
         const std::uint8_t previousVisualState = entity.visualState;
         entity.animationClock = std::fmod(entity.animationClock + dt, 4096.0f);
