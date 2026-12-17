@@ -1518,7 +1518,7 @@ void Engine::Resize(int width, int height) {
 
 void Engine::RebuildWorldMesh() {
     // Always use VoxelWorld's immutable one-chunk background path during
-    // gameplay. The old balanced/high path launched several std::async jobs
+    // gameplay. The old balanced/high path launched several parallel jobs
     // and immediately waited for all of them in this GL/render thread, which
     // caused visible frame stalls while exploring or editing dense chunks.
     // GPU upload throughput still follows the selected graphics profile;
