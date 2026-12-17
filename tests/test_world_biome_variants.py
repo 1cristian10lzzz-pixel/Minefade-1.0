@@ -130,7 +130,7 @@ def test_minimap_reads_cached_columns_and_invalidates_only_local_chunks():
 
 def test_map_visibility_is_not_overridden_by_refresh_and_expanded_map_is_independent():
     assert "(mapExpanded_ ? \"none\" : \"flex\")" not in RML
-    assert "if (document_ == nullptr || mapExpanded_ || !minimapVisible_) return;" in RML
+    assert "if (document_ == nullptr || mapExpanded_ || !minimapVisible_ ||" in RML
     assert "SetWorldMap(" in RML_H
     assert "SetWorldMapCoordinates(" in RML_H
     assert "IsMapExpanded() const" in RML_H
