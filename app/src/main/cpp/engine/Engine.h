@@ -384,10 +384,8 @@ private:
     std::string worldMapSnapshot_;
     int minimapCenterX_{0};
     int minimapCenterZ_{0};
-    int minimapFacingSector_{-1};
     int worldMapCenterX_{0};
     int worldMapCenterZ_{0};
-    int worldMapFacingSector_{-1};
     std::uint64_t minimapWorldRevision_{0u};
     std::uint64_t worldMapWorldRevision_{0u};
     bool minimapCacheValid_{false};

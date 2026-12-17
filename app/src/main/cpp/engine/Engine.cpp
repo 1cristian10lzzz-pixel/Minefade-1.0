@@ -2353,7 +2353,6 @@ void Engine::Render() {
                     worldMapCenterX_ = centerX;
                     worldMapCenterZ_ = centerZ;
                     worldMapWorldRevision_ = revision;
-                    worldMapFacingSector_ = facingSector;
                     worldMapCacheValid_ = true;
                     ui_.SetWorldMap(markup, coordinates);
                 } else {
@@ -2412,7 +2411,6 @@ void Engine::Render() {
                     minimapCenterX_ = centerX;
                     minimapCenterZ_ = centerZ;
                     minimapWorldRevision_ = revision;
-                    minimapFacingSector_ = facingSector;
                     minimapCacheValid_ = true;
                     ui_.SetMinimap(markup, coordinates);
                 } else {
