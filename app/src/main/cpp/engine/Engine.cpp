@@ -3091,8 +3091,12 @@ void Engine::HandleUiAction(const std::string& action) {
         SaveWorld();
     } else if (action == "map-toggle") {
         ui_.ToggleMap();
+        worldMapCacheValid_ = false;
+        minimapAccumulator_ = 0.5f;
     } else if (action == "map-close") {
         ui_.SetMapExpanded(false);
+        worldMapCacheValid_ = false;
+        minimapAccumulator_ = 0.5f;
     } else if (action == "chat") {
         chatRequested_.store(true, std::memory_order_release);
     } else if (action == "perspective") {
@@ -3204,9 +3208,11 @@ void Engine::HandleUiAction(const std::string& action) {
     } else if (action == "map-toggle") {
         ui_.ToggleMap();
         worldMapCacheValid_ = false;
+        minimapAccumulator_ = 0.5f;
     } else if (action == "map-close") {
         ui_.SetMapExpanded(false);
         worldMapCacheValid_ = false;
+        minimapAccumulator_ = 0.5f;
     } else if (action == "toggle-minimap") {
         minimapVisible_ = !minimapVisible_;
         ui_.SetMinimapVisible(minimapVisible_);
