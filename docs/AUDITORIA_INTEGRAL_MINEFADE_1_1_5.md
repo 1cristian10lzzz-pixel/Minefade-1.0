@@ -186,4 +186,8 @@ Cambios de código añadidos a la rama de trabajo:
 - Fase 4: kernel Rust para caída, expansión limitada desde fuentes y reacción agua/lava, integrado en el tick de mundo con instantánea, límite de 24 cambios y región próxima al jugador. Los bloques se guardan como IDs MFVOX existentes.
 - No se añaden niveles de fluido por celda ni campos nuevos al save; siguen pendientes cubos, corrientes, oxígeno y visuales submarinos.
 
+
+- Fase 5: búsqueda de mundos por nombre/semilla y de logros por título/descripción; ambos filtros son de solo lectura, permiten cancelar/mostrar todos y tienen pruebas de regresión.
+- Se corrigió una prueba C++ de reacción agua/lava que invocaba `StepFluids` con centro Y/Z incorrecto. La CI que contiene esta corrección debe terminar antes de considerar validado el cambio.
+
 **No marcar como completadas:** el gate Android requiere que pausa/reanudación, entrada al mundo, guardado y reapertura pasen; también faltan pruebas en dispositivos físicos.
