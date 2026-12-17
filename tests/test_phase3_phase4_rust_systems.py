@@ -32,6 +32,14 @@ def test_phase3_melee_hits_have_cooldown_and_collision_aware_knockback():
     assert "Hostile entity hits have a short invulnerability window" in SMOKE
 
 
+def test_phase3_crouch_tap_carries_and_drops_passive_entities():
+    assert "ToggleCarry" in PLAYER_H
+    assert "bool EntitySystem::ToggleCarry" in PLAYER_GAME_CPP
+    assert "if (entity.carried)" in PLAYER_GAME_CPP
+    assert "entities_.ToggleCarry(player_, world_)" in ENGINE_CPP
+    assert "Passive animals can be carried by crouch-tapping" in SMOKE
+
+
 def test_phase3_water_and_lava_movement_have_distinct_swim_physics():
     assert "minefade_player_swim_up" in RUST
     assert "minefade_player_apply_fluid_pose" in RUST
