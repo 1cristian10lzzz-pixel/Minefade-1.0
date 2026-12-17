@@ -464,7 +464,9 @@ int main() {
 
     const std::uint64_t localMapSignature = world.MinimapRegionRevision(8, 8, 32);
     world.GenerateAround(104, 8, 0);
-    assert(world.SetBlock(104, 80, 8, BlockId::Stone));
+    const BlockId farBlock = world.GetBlock(104, 80, 8);
+    assert(world.SetBlock(104, 80, 8,
+        farBlock == BlockId::Air ? BlockId::Stone : BlockId::Air));
     assert(world.MinimapRegionRevision(8, 8, 32) == localMapSignature);
 
 
