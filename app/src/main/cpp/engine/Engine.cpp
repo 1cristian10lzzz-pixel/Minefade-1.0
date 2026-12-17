@@ -2079,6 +2079,18 @@ void Engine::Render() {
             SpawnFluidEntryParticles(false, std::max(0.45f, -incomingVerticalVelocity));
         wasInWater_ = inWater;
         wasInLava_ = inLava;
+
+        // Fluid simulation is intentionally slower than rendering and bounded
+        // per tick to avoid a full-world scan or frame-time spikes on mobile.
+        fluidSimulationAccumulator_ += safeDelta;
+        if (fluidSimulationAccumulator_ >= 0.24f) {
+            fluidSimulationAccumulator_ = std::fmod(fluidSimulationAccumulator_, 0.24f);
+            if (world_.StepFluids(bodyX, bodyZ, 6, 24u) > 0u) {
+                RebuildWorldMesh();
+                UploadWorldMesh();
+                UploadTransparentWorldMesh();
+            }
+        }
         autoJumpCooldown_ = std::max(0.0f, autoJumpCooldown_ - safeDelta);
 
         if (gameMode_ != 1) {
