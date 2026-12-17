@@ -339,14 +339,14 @@ int main() {
         for (int z = 6; z <= 14; ++z)
             assert(fluidWorld.SetBlock(x, 79, z, BlockId::Stone));
     assert(fluidWorld.SetBlock(8, 80, 8, BlockId::Water));
-    assert(fluidWorld.StepFluids(8, 8, 2, 24u) > 0u);
+    assert(fluidWorld.StepFluids(8, 80, 8, 2, 24u) > 0u);
     assert(fluidWorld.GetBlock(9, 80, 8) == BlockId::FlowingWater ||
            fluidWorld.GetBlock(7, 80, 8) == BlockId::FlowingWater ||
            fluidWorld.GetBlock(8, 80, 9) == BlockId::FlowingWater ||
            fluidWorld.GetBlock(8, 80, 7) == BlockId::FlowingWater);
 
     assert(fluidWorld.SetBlock(12, 85, 12, BlockId::Water));
-    assert(fluidWorld.StepFluids(12, 12, 1, 24u) > 0u);
+    assert(fluidWorld.StepFluids(12, 85, 12, 1, 24u) > 0u);
     assert(fluidWorld.GetBlock(12, 84, 12) == BlockId::FlowingWater);
     assert(fluidWorld.SetBlock(13, 85, 12, BlockId::Water));
     assert(fluidWorld.SetBlock(12, 85, 12, BlockId::Lava));
