@@ -211,16 +211,32 @@ jobs:
             sha256sum dist/Minefade-1.1.5-validation.apk > dist/SHA256SUMS.txt
           fi
 
-      - name: Upload signed APK build candidate before emulator validation
-        if: success() && startsWith(github.ref, 'refs/heads/release/')
+      - name: Package APK and verification evidence into ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
+            APK_NAME="Minefade-1.1.5-release.apk"
+            PACKAGE_NAME="Minefade-1.1.5-RELEASE-APK.zip"
+            printf '%s\\n' "Signed Release candidate. Emulator and physical-device validation must still pass before stable publication." > dist/BUILD-STATUS.txt
+          else
+            APK_NAME="Minefade-1.1.5-validation.apk"
+            PACKAGE_NAME="Minefade-1.1.5-VALIDATION-APK.zip"
+            printf '%s\\n' "Debug validation APK. Installable for testing, but not a production update and not signed with the persistent Release key." > dist/BUILD-STATUS.txt
+          fi
+          test -s "dist/$APK_NAME"
+          (cd dist && zip -q "$PACKAGE_NAME" "$APK_NAME" SHA256SUMS.txt signature-verification.txt apk-badging.txt build-type.txt BUILD-STATUS.txt)
+          unzip -t "dist/$PACKAGE_NAME"
+          sha256sum "dist/$PACKAGE_NAME" > dist/PACKAGE-SHA256.txt
+
+      - name: Upload APK ZIP candidate before emulator validation
+        if: success()
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.1.5-BUILD-CANDIDATE
+          name: Minefade-1.1.5-APK-ZIP-CANDIDATE
           path: |
-            dist/Minefade-1.1.5-release.apk
-            dist/SHA256SUMS.txt
-            dist/signature-verification.txt
-            dist/apk-badging.txt
+            dist/Minefade-1.1.5-*-APK.zip
+            dist/PACKAGE-SHA256.txt
           if-no-files-found: error
           retention-days: 30
 
@@ -284,7 +300,10 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: Minefade-1.1.5-SIGNED-RELEASE
-          path: dist/Minefade-1.1.5-release.apk
+          path: |
+            dist/Minefade-1.1.5-release.apk
+            dist/Minefade-1.1.5-RELEASE-APK.zip
+            dist/PACKAGE-SHA256.txt
           if-no-files-found: error
           retention-days: 90
 
@@ -304,6 +323,8 @@ jobs:
           name: Minefade-1.1.5-VALIDATED-APK
           path: |
             dist/Minefade-1.1.5-validation.apk
+            dist/Minefade-1.1.5-VALIDATION-APK.zip
+            dist/PACKAGE-SHA256.txt
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
             dist/apk-badging.txt
