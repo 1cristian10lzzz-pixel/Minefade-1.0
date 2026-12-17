@@ -320,6 +320,39 @@ int main() {
     assert(!inventoryOps.SplitStack(13u, 14u));     // Durable tools cannot be split.
     assert(!inventoryOps.RemoveFromSlot(9u, 100u, nullptr));
 
+    // Phase 3 combat calculations are Rust-owned and preserve the previous
+    // vanilla fallback and mod-armor mitigation curves.
+    assert(std::abs(minefade_combat_mitigate_damage(10.0f, 0u, 4u) - 6.8f) < 0.001f);
+    assert(std::abs(minefade_combat_mitigate_damage(10.0f, 20u, 4u) - 2.0f) < 0.001f);
+    assert(minefade_combat_mitigate_damage(-1.0f, 0u, 0u) == 0.0f);
+
+    // Phase 4: exercise the Rust fluid kernel through the actual C++ world
+    // adapter. Legacy fluid block IDs remain unchanged in the save catalog.
+    std::uint16_t nextFluid = 0u;
+    assert(minefade_fluid_next_cell(
+        0u, static_cast<std::uint16_t>(BlockId::Water), 0u,
+        0u, 0u, 0u, 0u, &nextFluid) == 1u);
+    assert(nextFluid == static_cast<std::uint16_t>(BlockId::FlowingWater));
+    VoxelWorld fluidWorld(0x4D464445u, true, false);
+    fluidWorld.GenerateAround(8, 8, 0);
+    for (int x = 6; x <= 14; ++x)
+        for (int z = 6; z <= 14; ++z)
+            assert(fluidWorld.SetBlock(x, 79, z, BlockId::Stone));
+    assert(fluidWorld.SetBlock(8, 80, 8, BlockId::Water));
+    assert(fluidWorld.StepFluids(8, 8, 2, 24u) > 0u);
+    assert(fluidWorld.GetBlock(9, 80, 8) == BlockId::FlowingWater ||
+           fluidWorld.GetBlock(7, 80, 8) == BlockId::FlowingWater ||
+           fluidWorld.GetBlock(8, 80, 9) == BlockId::FlowingWater ||
+           fluidWorld.GetBlock(8, 80, 7) == BlockId::FlowingWater);
+
+    assert(fluidWorld.SetBlock(12, 85, 12, BlockId::Water));
+    assert(fluidWorld.StepFluids(12, 12, 1, 24u) > 0u);
+    assert(fluidWorld.GetBlock(12, 84, 12) == BlockId::FlowingWater);
+    assert(fluidWorld.SetBlock(13, 85, 12, BlockId::Water));
+    assert(fluidWorld.SetBlock(12, 85, 12, BlockId::Lava));
+    assert(fluidWorld.StepFluids(12, 12, 1, 24u) > 0u);
+    assert(fluidWorld.GetBlock(12, 85, 12) == BlockId::Obsidian);
+
     VoxelWorld world(123456u);
     // Exercise the exact default game seed and the same one-chunk spawn path
     // used by Engine::Initialise, not only arbitrary test seeds.
