@@ -438,17 +438,30 @@ int main() {
     assert(world.IsSolid(8, height, 8));
     assert(!world.IsSolid(8, height + 1, 8));
 
-    // Minimap sampling resolves the chunk once and tracks block edits through
-    // the world revision counter, without changing the save representation.
+    // Minimap samples are cached per chunk revision. Local edits invalidate
+    // the summary; unrelated edits outside the 64x64 area do not invalidate
+    // the map signature or change the historical world-save representation.
     MinimapSurfaceSample mapSample{};
     assert(world.GetMinimapSurfaceSample(8, 8, mapSample));
     assert(mapSample.height == world.GetSurfaceHeight(8, 8));
+    const std::uint64_t mapRegionBeforeEdit = world.MinimapRegionRevision(8, 8, 32);
     const std::uint64_t revisionBeforeMapEdit = world.WorldRevision();
     assert(world.SetBlock(8, mapSample.height + 1, 8, BlockId::Water));
     assert(world.WorldRevision() > revisionBeforeMapEdit);
+    assert(world.MinimapRegionRevision(8, 8, 32) != mapRegionBeforeEdit);
     assert(world.GetMinimapSurfaceSample(8, 8, mapSample));
     assert(mapSample.water);
     assert(mapSample.height == world.GetSurfaceHeight(8, 8));
+    const int cachedSurfaceHeight = mapSample.height;
+    assert(world.SetBlock(8, cachedSurfaceHeight + 2, 8, BlockId::Stone));
+    assert(world.GetMinimapSurfaceSample(8, 8, mapSample));
+    assert(mapSample.height == cachedSurfaceHeight + 2);
+    assert(mapSample.surfaceBlock == BlockId::Stone);
+
+    const std::uint64_t localMapSignature = world.MinimapRegionRevision(8, 8, 32);
+    world.GenerateAround(104, 8, 0);
+    assert(world.SetBlock(104, 80, 8, BlockId::Stone));
+    assert(world.MinimapRegionRevision(8, 8, 32) == localMapSignature);
 
 
     assert(world.SetBlock(8, height + 5, 8, BlockId::Stone));
