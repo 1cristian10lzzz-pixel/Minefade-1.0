@@ -145,7 +145,9 @@ def test_map_visibility_is_not_overridden_by_refresh_and_expanded_map_is_indepen
 
 def test_minimap_has_heading_biome_colours_and_persistent_per_world_options():
     assert "kFacingGlyphs[8]" in ENGINE
-    assert "map-sand" in ENGINE and "map-snow" in ENGINE and "map-rock" in ENGINE
+    assert "case 's': color = {194u, 163u, 97u}" in RML
+    assert "case '*': color = {222u, 232u, 242u}" in RML
+    assert "case '#': color = {107u, 111u, 116u}" in RML
     assert 'storagePath_ + ".hud"' in ENGINE
     assert '"MFMAP1"' in ENGINE
     assert "SaveMinimapPreferences()" in ENGINE
