@@ -59,3 +59,13 @@ def test_phase2_rust_greedy_mesher_skips_empty_vertical_layers_safely():
     assert "(u + min_y) as i32" in RENDER
     assert "rust_mesher_preserves_high_altitude_blocks_after_vertical_range_culling" in RENDER
     assert "rust_mesher_skips_empty_chunks_without_emitting_geometry" in RENDER
+
+
+def test_expanded_map_and_compact_minimap_use_independent_loop_bounds():
+    expanded = ENGINE[ENGINE.index("constexpr int radius = 6;"):
+                      ENGINE.index("// 64 contiguous world blocks per side")]
+    compact = ENGINE[ENGINE.index("// 64 contiguous world blocks per side"):]
+    assert "for (int dz = -radius; dz <= radius; ++dz)" in expanded
+    assert "for (int dx = -radius; dx <= radius; ++dx)" in expanded
+    assert "for (int dz = -half; dz < half; ++dz)" in compact
+    assert "for (int dx = -half; dx < half; ++dx)" in compact
