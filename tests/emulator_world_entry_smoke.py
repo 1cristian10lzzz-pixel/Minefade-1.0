@@ -395,7 +395,11 @@ def pause_resume_button_screen_point():
     # pause-shell top=7%, padding=15dp; heading=66dp; columns=12dp;
     # first action=54dp high. Tap its center.
     x = left + round(view_width * 0.5)
-    y = top + round((surface_height_dp * 0.07 + 15.0 + 66.0 + 12.0 + 27.0) * density)
+    # The heading is now explicitly full-width; this prevents RmlUi's
+    # intrinsic flex sizing from wrapping the title into a narrow column.
+    # heading block=80dp (including padding/border), then 12dp gap and
+    # the 54dp primary action. Tap its center.
+    y = top + round((surface_height_dp * 0.07 + 15.0 + 80.0 + 12.0 + 27.0) * density)
     if not (left <= x < left + view_width and top <= y < top + view_height):
         raise RuntimeError("Calculated resume action is outside the app window.")
     return x, y

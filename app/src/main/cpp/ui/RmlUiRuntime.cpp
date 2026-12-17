@@ -496,6 +496,29 @@ button:active { background: #a77b48; }
   max-width: 560dp; margin-left: -46%; padding: 15dp;
   background: #202b38f5; border: 2dp #9aabb8; border-radius: 10dp;
   overflow-y: auto;
+  /* RmlUi mobile flex sizing: explicitly stretch content so long labels do not
+     collapse the heading into a narrow intrinsic-width column on landscape. */
+  display: block; width: 92%; max-width: 560dp; box-sizing: border-box;
+}
+#pause-panel .pause-heading {
+  display: block; width: 100%; min-width: 0dp; box-sizing: border-box;
+}
+#pause-panel .pause-columns {
+  display: flex; flex-direction: column; align-items: stretch;
+  width: 100%; min-width: 0dp; box-sizing: border-box;
+}
+#pause-panel .pause-main-actions,
+#pause-panel .pause-side {
+  display: flex; flex-direction: column; align-items: stretch;
+  width: 100%; min-width: 0dp; box-sizing: border-box;
+}
+#pause-panel .pause-main-actions button {
+  display: flex; width: 100%; min-width: 0dp; box-sizing: border-box;
+  flex-shrink: 0; white-space: normal;
+}
+#pause-panel .pause-heading > div,
+#pause-panel .pause-side > div {
+  width: 100%; min-width: 0dp; box-sizing: border-box;
 }
 #pause-panel .pause-heading {
   padding: 4dp 5dp 13dp 5dp; border-bottom: 2dp #718596;
