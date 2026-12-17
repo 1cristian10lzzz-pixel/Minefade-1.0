@@ -2239,6 +2239,13 @@ public final class MinefadeHomeScreen extends FrameLayout {
     private void showAchievementsPage() {
         LinearLayout root = pageRoot("", "");
         addWorldTabs(root, true);
+        LinearLayout searchRow = row();
+        searchRow.setGravity(Gravity.CENTER_VERTICAL);
+        searchRow.setPadding(0, dp(7), 0, dp(2));
+        TextView searchAchievements = actionButton("⌕ BUSCAR LOGRO", this::showAchievementSearchDialog);
+        searchAchievements.setTextSize(9);
+        searchRow.addView(searchAchievements, new LinearLayout.LayoutParams(-1, dp(34)));
+        root.addView(searchRow, new LinearLayout.LayoutParams(-1, dp(41)));
         int totalXp = Math.max(0, preferences.getInt("achievement_xp", 0));
         int level = 1;
         int spentXp = 0;
@@ -2345,6 +2352,53 @@ public final class MinefadeHomeScreen extends FrameLayout {
         }
     }
 
+
+    private void showAchievementSearchDialog() {
+        final String[] titles = {"Primera aventura", "Primer minero", "Minero experto", "Constructor", "Arquitecto",
+                "Recolector", "Primer salto", "Explorador del cielo", "Coleccionista", "Maestro constructor"};
+        final String[] details = {"Entra en tu primer mundo.", "Rompe tu primer bloque.",
+                "Rompe 100 bloques.", "Coloca tu primer bloque.", "Coloca 100 bloques.",
+                "Recoge un objeto del suelo.", "Salta por primera vez.", "Realiza 25 saltos.",
+                "Recoge 25 objetos.", "Coloca 500 bloques."};
+        final int mined = preferences.getInt("achievement_blocks_mined", 0);
+        final int placed = preferences.getInt("achievement_blocks_placed", 0);
+        final int collected = preferences.getInt("achievement_items_collected", 0);
+        final int jumps = preferences.getInt("achievement_jumps", 0);
+        final boolean entered = preferences.getBoolean("achievement_world_entered", false);
+        final int[] progress = {entered ? 1 : 0, mined, mined, placed, placed, collected, jumps, jumps, collected, placed};
+        final int[] targets = {1, 1, 100, 1, 100, 1, 1, 25, 25, 500};
+        EditText input = new EditText(getContext());
+        input.setSingleLine(true);
+        input.setHint("Nombre o descripción del logro");
+        input.setInputType(InputType.TYPE_CLASS_TEXT);
+        new AlertDialog.Builder(getContext())
+                .setTitle("Buscar logros")
+                .setMessage("Busca por nombre o descripción. El progreso no se modifica.")
+                .setView(input)
+                .setPositiveButton("BUSCAR", (dialog, which) -> {
+                    String query = input.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+                    java.util.ArrayList<String> matches = new java.util.ArrayList<>();
+                    for (int i = 0; i < titles.length; i++) {
+                        if (query.isEmpty() || titles[i].toLowerCase(java.util.Locale.ROOT).contains(query) ||
+                                details[i].toLowerCase(java.util.Locale.ROOT).contains(query)) {
+                            boolean unlocked = progress[i] >= targets[i];
+                            matches.add(titles[i] + " · " + (unlocked ? "COMPLETADO" :
+                                    Math.max(0, progress[i]) + " / " + targets[i]) + "\\n" + details[i]);
+                        }
+                    }
+                    String message = matches.isEmpty() ? "No se encontraron logros." :
+                            android.text.TextUtils.join("\\n\\n", matches);
+                    new AlertDialog.Builder(getContext()).setTitle("Resultados").setMessage(message)
+                            .setPositiveButton("CERRAR", null).show();
+                })
+                .setNeutralButton("MOSTRAR TODOS", (dialog, which) -> {
+                    String message = android.text.TextUtils.join("\\n\\n", titles);
+                    new AlertDialog.Builder(getContext()).setTitle("Todos los logros").setMessage(message)
+                            .setPositiveButton("CERRAR", null).show();
+                })
+                .setNegativeButton("CANCELAR", null)
+                .show();
+    }
 
     private static final class AchievementGlyph extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
