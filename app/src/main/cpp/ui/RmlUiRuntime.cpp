@@ -919,13 +919,11 @@ button:active { background: #a77b48; }
 #minimap:active { background: #1e282ef5; }
 #minimap-title { width: 100%; margin: 0dp; color: #f2e4ce; text-align: center; }
 #minimap-grid {
-  width: 64dp; height: 64dp; flex: none; display: flex;
-  flex-direction: row; flex-wrap: wrap; align-content: flex-start;
-  gap: 0dp; padding: 0dp; overflow: hidden;
-  background: #342b22; border: 1dp #c1a77f; border-radius: 3dp;
+  width: 64dp; height: 64dp; flex: none; display: block;
+  padding: 0dp; overflow: hidden; background: #342b22;
+  border: 1dp #c1a77f; border-radius: 3dp;
 }
-#minimap-grid .map-tile { width: 2dp; height: 2dp; flex: none; border-radius: 0dp; }
-#minimap-grid .map-player { width: 2dp; height: 2dp; background: #ffe18a; border: 0dp transparent; }
+#minimap-image { width: 64dp; height: 64dp; display: block; }
 #minimap-north { right: 3dp; top: 3dp; background: #342b22dd; color: #fff1d8; }
 #minimap-coords { margin-top: 1dp; color: #ead9bd; font-size: 7dp; }
 #world-map-panel {
@@ -949,7 +947,7 @@ button:active { background: #a77b48; }
     <button id="pause" aria-label="Pausar">Ⅱ</button>
   </div>
 </div>
-<button id="minimap" type="button" aria-label="Abrir mapa"><div id="minimap-title">◎</div><div id="minimap-grid"></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></button><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><div id="world-map-facing">N</div><button id="world-map-close">Cerrar mapa</button></div>
+<button id="minimap" type="button" aria-label="Abrir mapa"><div id="minimap-title">◎</div><div id="minimap-grid"><img id="minimap-image" src="minefade://minimap"/></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></button><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><div id="world-map-facing">N</div><button id="world-map-close">Cerrar mapa</button></div>
 <div id="crosshair"><div id="crosshair-v"></div><div id="crosshair-h"></div><div id="crosshair-center"></div></div>
 <div id="movement-pad">
   <div id="move-up" class="pad-arrow">↑</div><div id="move-down" class="pad-arrow">↓</div>
@@ -1528,7 +1526,7 @@ void RmlUiRuntime::Shutdown() {
     fontData_.clear();
     mouseCaptured_ = false;
     mousePointerId_ = -1;
-    lastRenderedMinimapMarkup_.clear();
+    lastRenderedMinimapData_.clear();
     lastRenderedMinimapCoordinates_.clear();
     lastRenderedWorldMapMarkup_.clear();
     lastRenderedWorldMapCoordinates_.clear();
@@ -2074,14 +2072,35 @@ void RmlUiRuntime::SetChestContents(const std::string& markup) {
     }
 }
 
-void RmlUiRuntime::SetMinimap(const std::string& gridMarkup, const std::string& coordinates) {
-    if (document_ == nullptr || mapExpanded_ || !minimapVisible_) return;
+void RmlUiRuntime::SetMinimap(const std::string& gridData, const std::string& coordinates) {
+    if (document_ == nullptr || mapExpanded_ || !minimapVisible_ ||
+        !overlayPanelsVisible_.empty() || gridData.size() != 32u * 32u) return;
     UpdateMinimapDisplay();
-    if (Rml::Element* grid = document_->GetElementById("minimap-grid"))
-        if (gridMarkup != lastRenderedMinimapMarkup_) grid->SetInnerRML(gridMarkup);
+    if (gridData != lastRenderedMinimapData_) {
+        std::vector<std::uint8_t> pixels(gridData.size() * 4u, 255u);
+        for (std::size_t i = 0; i < gridData.size(); ++i) {
+            std::array<std::uint8_t, 3> color{};
+            switch (gridData[i]) {
+                case '@': color = {255u, 220u, 128u}; break;
+                case '?': color = {65u, 68u, 73u}; break;
+                case '~': color = {44u, 105u, 166u}; break;
+                case 's': color = {194u, 163u, 97u}; break;
+                case '*': color = {222u, 232u, 242u}; break;
+                case '#': color = {107u, 111u, 116u}; break;
+                case ':': color = {126u, 91u, 61u}; break;
+                case '^': color = {95u, 139u, 66u}; break;
+                case ',': color = {62u, 98u, 52u}; break;
+                default: color = {83u, 127u, 58u}; break;
+            }
+            pixels[i * 4u] = color[0];
+            pixels[i * 4u + 1u] = color[1];
+            pixels[i * 4u + 2u] = color[2];
+        }
+        renderer_.SetMinimapPixels(pixels.data(), pixels.size(), 32, 32);
+        lastRenderedMinimapData_ = gridData;
+    }
     if (Rml::Element* label = document_->GetElementById("minimap-coords"))
         if (coordinates != lastRenderedMinimapCoordinates_) label->SetInnerRML(coordinates);
-    lastRenderedMinimapMarkup_ = gridMarkup;
     lastRenderedMinimapCoordinates_ = coordinates;
 }
 
