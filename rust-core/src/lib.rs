@@ -20,7 +20,9 @@ pub unsafe extern "C" fn minefade_fluid_next_cell(
     north: u16, east: u16, south: u16, west: u16,
     output: *mut u16,
 ) -> u8 {
-    unsafe { fluid::minefade_fluid_next_cell(center, above, below_solid, north, east, south, west, output) }
+    let Some(output) = (unsafe { output.as_mut() }) else { return 0 };
+    *output = fluid::next_cell(center, above, below_solid != 0, north, east, south, west);
+    1
 }
 
 #[no_mangle]
