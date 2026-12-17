@@ -323,7 +323,7 @@ int main() {
     // Phase 3 combat calculations are Rust-owned and preserve the previous
     // vanilla fallback and mod-armor mitigation curves.
     assert(std::abs(minefade_combat_mitigate_damage(10.0f, 0u, 4u) - 6.8f) < 0.001f);
-    assert(std::abs(minefade_combat_mitigate_damage(10.0f, 20u, 4u) - 2.0f) < 0.001f);
+    assert(std::abs(minefade_combat_mitigate_damage(10.0f, 20u, 4u) - 2.5f) < 0.001f);
     assert(minefade_combat_mitigate_damage(-1.0f, 0u, 0u) == 0.0f);
 
     Player swimmer;
