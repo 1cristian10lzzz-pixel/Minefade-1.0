@@ -821,7 +821,7 @@ bool EntitySystem::DamageNearest(const Vec3& origin, const Vec3& direction,
     float bestDistanceSquared = maximumDistanceSquared;
     for (std::size_t index = 0; index < entities_.size(); ++index) {
         const Entity& entity = entities_[index];
-        if (!entity.hostile) continue;
+        if (!entity.hostile || entity.hitCooldown > 0.0f) continue;
         const Vec3 delta{entity.position.x - origin.x,
                          entity.position.y + 0.7f - origin.y,
                          entity.position.z - origin.z};
@@ -838,6 +838,11 @@ bool EntitySystem::DamageNearest(const Vec3& origin, const Vec3& direction,
 
     Entity& target = entities_[bestIndex];
     target.health = std::max(0.0f, target.health - damage);
+    target.hitCooldown = 0.35f;
+    target.knockbackVelocity.x += forward.x * 3.2f;
+    target.knockbackVelocity.z += forward.z * 3.2f;
+    target.verticalVelocity = std::max(target.verticalVelocity, 2.2f);
+    target.grounded = false;
     const Vec3 impact = target.position;
     for (int particle = 0; particle < 7; ++particle) {
         const float angle = static_cast<float>(particle) * 0.8975979f;
@@ -894,6 +899,7 @@ void EntitySystem::Update(const VoxelWorld& world, const Player& player, float d
         const Vec3 previousPosition = entity.position;
         const std::uint8_t previousVisualState = entity.visualState;
         entity.animationClock = std::fmod(entity.animationClock + dt, 4096.0f);
+        entity.hitCooldown = std::max(0.0f, entity.hitCooldown - dt);
         const float towardX = player.position.x - entity.position.x;
         const float towardZ = player.position.z - entity.position.z;
         const float distanceSquared = towardX * towardX + towardZ * towardZ;
@@ -1003,6 +1009,29 @@ void EntitySystem::Update(const VoxelWorld& world, const Player& player, float d
             entity.phase = state.phase;
         }
 
+        // Apply combat knockback after AI steering so the impact is visible,
+        // with axis-separated collision and exponential damping.
+        if (std::abs(entity.knockbackVelocity.x) + std::abs(entity.knockbackVelocity.z) > 0.015f) {
+            const float knockX = entity.knockbackVelocity.x * dt;
+            const float knockZ = entity.knockbackVelocity.z * dt;
+            const int feetCell = FloorToInt(entity.position.y + 0.25f);
+            const int headCell = feetCell + 1;
+            const int nextX = FloorToInt(entity.position.x + knockX);
+            const int nextZ = FloorToInt(entity.position.z + knockZ);
+            if (!world.IsSolid(nextX, feetCell, FloorToInt(entity.position.z)) &&
+                !world.IsSolid(nextX, headCell, FloorToInt(entity.position.z)))
+                entity.position.x += knockX;
+            else
+                entity.knockbackVelocity.x = 0.0f;
+            if (!world.IsSolid(FloorToInt(entity.position.x), feetCell, nextZ) &&
+                !world.IsSolid(FloorToInt(entity.position.x), headCell, nextZ))
+                entity.position.z += knockZ;
+            else
+                entity.knockbackVelocity.z = 0.0f;
+            const float damping = std::exp(-6.5f * dt);
+            entity.knockbackVelocity.x *= damping;
+            entity.knockbackVelocity.z *= damping;
+        }
         UpdateEntityVerticalMotion(entity, world, dt);
         const float movedX = entity.position.x - previousPosition.x;
         const float movedZ = entity.position.z - previousPosition.z;
