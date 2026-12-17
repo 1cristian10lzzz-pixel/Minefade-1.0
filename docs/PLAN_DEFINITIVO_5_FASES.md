@@ -260,7 +260,8 @@ Esta sección registra cambios reales de código; no convierte automáticamente 
 - El movimiento distingue aire, agua y lava: velocidad, gravedad, resistencia y flotación diferentes.
 - El botón de salto produce un impulso de nado en agua/lava en lugar de saltos terrestres ilimitados.
 - El avatar recibe una pose de nado calculada en Rust. Se mantienen los sistemas Rust existentes de inventario y física de objetos soltados.
-- Pendiente: durabilidad/reparación de armadura equipada, knockback e invulnerabilidad completos, pathfinding, loot/cadáveres, domesticación/monturas y carga de animales/jugadores.
+- Los animales pasivos pueden cargarse al agacharse y tocarlos; otro toque los deja en el suelo con posición segura.
+- Pendiente: durabilidad/reparación de armadura equipada, knockback e invulnerabilidad completos, pathfinding, loot/cadáveres, domesticación/monturas y carga de jugadores replicada por LAN.
 
 ### Fase 4 — implementación añadida
 - Kernel Rust determinista para flujo vertical, expansión horizontal desde fuentes con suelo de apoyo y reacción agua/lava (obsidiana para lava fuente, adoquín para lava corriente).
