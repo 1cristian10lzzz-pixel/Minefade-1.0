@@ -88,8 +88,8 @@ def test_quickbar_parent_is_transparent_and_jump_target_is_compact():
 
 def test_android_fallback_topbar_has_working_chat_and_map_actions():
     assert "FALLBACK_TAG_CHAT = -105" in FALLBACK
-    assert 'statusButton("CHAT", false)' in FALLBACK
-    assert 'statusButton("MAPA", false)' in FALLBACK
+    assert 'statusButton("▱", false)' in FALLBACK
+    assert 'statusButton("◎", false)' in FALLBACK
     assert "else if (tag == FALLBACK_TAG_CHAT) showCommandDialog();" in FALLBACK
     assert "if (tag == FALLBACK_TAG_MINIMAP) surfaceView.dispatchFallbackAction(11, true);" in FALLBACK
     assert "fallbackOverlay" in FALLBACK and "dispatchFallbackOverlayTouch" in FALLBACK
