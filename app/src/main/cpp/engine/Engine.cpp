@@ -2302,18 +2302,21 @@ void Engine::Render() {
                     // Keep its radius local to this branch; the compact map
                     // uses a separate half-open 32x32 window below.
                     const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
-                    std::string data;
+                    std::string markup, data;
+                    markup.reserve(static_cast<std::size_t>(size * size) * 44u);
                     data.reserve(static_cast<std::size_t>(size * size));
                     for (int dz = -radius; dz <= radius; ++dz) {
                         for (int dx = -radius; dx <= radius; ++dx) {
                             if (dx == 0 && dz == 0) {
                                 data.push_back('@');
+                                markup += "<div class=\"map-tile map-player\"></div>";
                                 continue;
                             }
                             MinimapSurfaceSample sample{};
                             if (!world_.GetMinimapSurfaceSample(centerX + dx * step,
                                     centerZ + dz * step, sample)) {
                                 data.push_back('?');
+                                markup += "<div class=\"map-tile map-unknown\"></div>";
                                 continue;
                             }
                             const int delta = sample.height - centerHeight;
@@ -2329,6 +2332,12 @@ void Engine::Render() {
                                 surface == BlockId::Gravel;
                             data.push_back(sample.water ? '~' : sand ? 's' : snow ? '*' :
                                 rock ? '#' : wet ? ':' : delta >= 4 ? '^' : delta <= -4 ? ',' : '.');
+                            const char* terrain = sample.water ? "map-water" : sand ? "map-sand" :
+                                snow ? "map-snow" : rock ? "map-rock" : wet ? "map-wet" :
+                                delta >= 4 ? "map-high" : delta <= -4 ? "map-low" : "map-mid";
+                            markup += "<div class=\"map-tile ";
+                            markup += terrain;
+                            markup += "\"></div>";
                         }
                     }
                     worldMapSnapshot_ = std::move(data);
