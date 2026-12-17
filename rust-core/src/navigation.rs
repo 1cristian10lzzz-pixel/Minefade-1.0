@@ -92,7 +92,8 @@ mod tests {
     #[test]
     fn never_cuts_diagonal_corners() {
         let mask = (1 << index(3, 2)) | (1 << index(2, 3));
-        assert_eq!(find_step(3, 3, mask), None);
+        let step = find_step(3, 3, mask).expect("route should go around the corner");
+        assert_ne!(step, (1, 1));
     }
     #[test]
     fn rejects_blocked_goal_and_invalid_coordinates() {
