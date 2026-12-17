@@ -211,6 +211,11 @@ void minefade_dropped_item_update(
     float delta_seconds,
     MfIsSolidCallback is_solid,
     void* user_data);
+/* Deterministic single-cell fluid step. IDs retain the existing MFVOX catalog. */
+uint8_t minefade_fluid_next_cell(
+    uint16_t center, uint16_t above, uint8_t below_solid,
+    uint16_t north, uint16_t east, uint16_t south, uint16_t west,
+    uint16_t* output);
 
 uint8_t minefade_inventory_move_or_merge(
     uint32_t* counts, uint16_t* durability, uint32_t slot_count,
@@ -229,6 +234,7 @@ uint8_t minefade_inventory_consume_selected(
 void minefade_player_set_movement(MfPlayerState* state, float x, float y);
 void minefade_player_rotate(MfPlayerState* state, float delta_x, float delta_y);
 void minefade_player_jump(MfPlayerState* state);
+void minefade_player_swim_up(MfPlayerState* state, uint8_t fluid_kind);
 void minefade_player_update(
     MfPlayerState* state,
     float delta_seconds,
