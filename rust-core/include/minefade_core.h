@@ -242,6 +242,7 @@ void minefade_player_update(
     uint8_t in_fluid,
     MfIsSolidCallback is_solid,
     void* user_data);
+void minefade_player_apply_fluid_pose(uint8_t fluid_kind, float animation_phase, MfPlayerPose* output);
 void minefade_player_compute_pose(
     const MfPlayerState* state,
     uint8_t animation_quality,
