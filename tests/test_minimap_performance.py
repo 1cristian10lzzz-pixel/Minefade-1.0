@@ -57,8 +57,10 @@ def test_full_map_has_more_cells_than_compact_texture_and_avoids_dom_tiles():
 
 
 def test_minimap_refresh_preserves_user_visibility_and_supports_eight_heading_sectors():
-    assert "if (document_ == nullptr || mapExpanded_ || !minimapVisible_) return;" in RML
-    assert "minimapVisible_ && !mapExpanded_ && overlayPanelsVisible_.empty()" in RML
+    assert "if (document_ == nullptr || mapExpanded_ || !minimapVisible_ ||" in RML
+    assert "!overlayPanelsVisible_.empty() || gridData.size() != 32u * 32u) return;" in RML
+    assert "const bool overlaysClear = overlayPanelsVisible_.empty();" in RML
+    assert "minimapVisible_ && !mapExpanded_ && overlaysClear" in RML
     assert "bool IsOverlayPanelVisible() const noexcept" in RML_H
     assert "minimapVisible_ && !ui_.IsOverlayPanelVisible()" in ENGINE
     assert "kFacingGlyphs[8]" in ENGINE
@@ -138,6 +140,6 @@ def test_minimap_is_suppressed_while_any_fullscreen_overlay_is_visible():
 
 def test_minimap_background_uses_opaque_dark_colors_not_light_fallback():
     assert "background: #10171d; border: 1dp #c5a477;" in RML
-    assert "background: #342b22; border: 1dp #c1a77f;" in RML
+    assert 'grid->SetProperty("background-color", "#342b22")' in RML
     assert "#e5d4b8f2" not in RML
     assert "#c4b08e" not in RML
