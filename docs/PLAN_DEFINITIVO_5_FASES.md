@@ -237,3 +237,37 @@ Este plan no vuelve a implementar desde cero lo que Minefade ya tiene. Cada tare
 8. Si falla una prueba posterior, conservar el artefacto temprano y subir logs; nunca etiquetarlo como estable.
 9. Comparar IDs, assets, mundos y diff contra la versión anterior antes de integrar.
 
+
+
+---
+
+## Registro de implementación — iteración 1.1.5 (17-12-2026)
+
+Esta sección registra cambios reales de código; no convierte automáticamente una fase en «completa».
+
+### Fase 1 — cambios añadidos
+- La prueba Android de pausa/reanudación localiza «Volver al juego» mediante el árbol de accesibilidad y sus límites reales; deja de depender de una coordenada fija obsoleta.
+- El sidecar `.hud` sincroniza el archivo temporal con `fsync` antes del reemplazo y sincroniza el directorio después del `rename`.
+- Se conserva la compatibilidad MFVOX y sus formatos antiguos. La prueba de actualización y reapertura del mundo sigue siendo un gate obligatorio.
+
+### Fase 2 — cambios mantenidos y pendientes
+- Se conserva el mesher Rust, la protección contra publicación de mallas obsoletas mediante revisiones del chunk y sus cuatro vecinos, y la generación de terreno versionada.
+- Se mantienen Redwood Forest, Autumn Forest y Alpine Grove, vegetación, recetas y bloques añadidos sin renumerar IDs anteriores.
+- Pendiente: certificación visual de caras/transparencias en GPU física, límites de chunks, exploración prolongada, RAM y mundos grandes.
+
+### Fase 3 — implementación añadida
+- La mitigación de daño por armadura se calcula en Rust; conserva la curva anterior para armadura vanilla y la protección por puntos de armadura de mods.
+- El movimiento distingue aire, agua y lava: velocidad, gravedad, resistencia y flotación diferentes.
+- El botón de salto produce un impulso de nado en agua/lava en lugar de saltos terrestres ilimitados.
+- El avatar recibe una pose de nado calculada en Rust. Se mantienen los sistemas Rust existentes de inventario y física de objetos soltados.
+- Pendiente: durabilidad/reparación de armadura equipada, knockback e invulnerabilidad completos, pathfinding, loot/cadáveres, domesticación/monturas y carga de animales/jugadores.
+
+### Fase 4 — implementación añadida
+- Kernel Rust determinista para flujo vertical, expansión horizontal desde fuentes con suelo de apoyo y reacción agua/lava (obsidiana para lava fuente, adoquín para lava corriente).
+- El mundo ejecuta el kernel con una instantánea por tick y aplica cambios después del barrido, evitando propagación dependiente del orden de lectura.
+- Trabajo limitado a una región próxima al jugador, con máximo de 24 cambios por tick y reloj de 0,24 s; no se recorre el mundo entero cada frame.
+- Los bloques resultantes se guardan mediante MFVOX existente, sin campos nuevos ni cambios de IDs.
+- Pendiente: niveles/caudales por celda, regeneración de fuentes, cubos/recipientes, corrientes, inmersión de cabeza/oxígeno, visibilidad submarina y pruebas de piscinas/cascadas físicas.
+
+### Gate de publicación
+Fase 1 y avances de fases 2–4 están en la rama de trabajo. Solo se marcarán validados tras Python, Rust, C++, compilación Android, firma, instalación/arranque y prueba de crear-guardar-salir-reabrir un mundo. La certificación visual/táctil y GPU física no se infieren de CI.
