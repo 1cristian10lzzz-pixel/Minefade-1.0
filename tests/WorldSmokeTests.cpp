@@ -326,6 +326,16 @@ int main() {
     assert(std::abs(minefade_combat_mitigate_damage(10.0f, 20u, 4u) - 2.0f) < 0.001f);
     assert(minefade_combat_mitigate_damage(-1.0f, 0u, 0u) == 0.0f);
 
+    Player swimmer;
+    swimmer.fluidState = 1u;
+    swimmer.Jump();
+    assert(swimmer.verticalVelocity >= 3.8f);
+    swimmer.fluidState = 0u;
+    swimmer.grounded = true;
+    swimmer.verticalVelocity = 0.0f;
+    swimmer.Jump();
+    assert(swimmer.verticalVelocity >= 7.2f);
+
     // Phase 4: exercise the Rust fluid kernel through the actual C++ world
     // adapter. Legacy fluid block IDs remain unchanged in the save catalog.
     std::uint16_t nextFluid = 0u;
