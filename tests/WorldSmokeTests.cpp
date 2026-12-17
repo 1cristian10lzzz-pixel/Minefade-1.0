@@ -355,6 +355,21 @@ int main() {
     combatEntities.Update(combatWorld, combatPlayer, 0.05f);
     assert(combatEntities.Entities().front().position.x > beforeKnockbackX);
 
+    // Passive animals can be carried by crouch-tapping and follow the player;
+    // a second crouch-tap drops them safely back onto the terrain.
+    EntitySystem carryEntities;
+    assert(carryEntities.SpawnModEntity(
+        {8.0f, combatGround, 8.0f}, 65, 5.0f, 0.0f, false, combatWorld));
+    Player carrier;
+    carrier.position = {8.0f, combatGround, 8.0f};
+    assert(carryEntities.ToggleCarry(carrier, combatWorld));
+    assert(carryEntities.Entities().front().carried);
+    carryEntities.Update(combatWorld, carrier, 0.05f);
+    assert(carryEntities.Entities().front().position.x > carrier.position.x);
+    assert(carryEntities.ToggleCarry(carrier, combatWorld));
+    assert(!carryEntities.Entities().front().carried);
+    assert(carryEntities.Entities().front().grounded);
+
     // Phase 4: exercise the Rust fluid kernel through the actual C++ world
     // adapter. Legacy fluid block IDs remain unchanged in the save catalog.
     std::uint16_t nextFluid = 0u;
