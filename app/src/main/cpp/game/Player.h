@@ -97,6 +97,7 @@ struct Entity {
     bool grounded{true};
     bool hostile{false};
     bool modded{false};
+    bool carried{false}; // Transient local-player carry state; not serialized.
 
     // Visual-only data. These fields never enter the Rust ABI or world save format.
     float yaw{0.0f};
@@ -149,6 +150,8 @@ public:
     bool SpawnEntity(const Vec3& nearPosition, int kind, const VoxelWorld& world);
     bool SpawnModEntity(const Vec3& nearPosition, int kind, float health, float damage,
                         bool hostile, const VoxelWorld& world);
+    // Crouch-tap toggles carrying the nearest forward-facing passive entity.
+    bool ToggleCarry(const Player& player, const VoxelWorld& world, float maxDistance = 3.25f);
     // Damages the nearest forward-facing hostile. Returns true on a hit.
     bool DamageNearest(const Vec3& origin, const Vec3& direction, float maxDistance,
                        float damage, bool* defeated = nullptr, int* defeatedKind = nullptr,
