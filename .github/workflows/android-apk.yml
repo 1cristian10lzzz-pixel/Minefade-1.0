@@ -300,7 +300,10 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: Minefade-1.1.5-SIGNED-RELEASE
-          path: dist/Minefade-1.1.5-release.apk
+          path: |
+            dist/Minefade-1.1.5-release.apk
+            dist/Minefade-1.1.5-RELEASE-APK.zip
+            dist/PACKAGE-SHA256.txt
           if-no-files-found: error
           retention-days: 90
 
