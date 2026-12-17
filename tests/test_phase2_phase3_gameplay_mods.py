@@ -58,7 +58,7 @@ def test_food_consumption_and_survival_hud_are_wired_to_real_inventory():
 
 def test_melee_combat_is_forward_limited_and_targets_hostiles_only():
     assert "bool EntitySystem::DamageNearest(" in PLAYER
-    assert "if (!entity.hostile) continue;" in PLAYER
+    assert "if (!entity.hostile || entity.hitCooldown > 0.0f) continue;" in PLAYER
     assert "if (facing < 0.72f) continue;" in PLAYER
     assert "target.health = std::max(0.0f, target.health - damage);" in PLAYER
     assert "bool DamageNearest(" in PLAYER_H
