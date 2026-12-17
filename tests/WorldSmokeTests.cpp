@@ -30,7 +30,16 @@
 using namespace minefade;
 
 int main() {
-    static_assert(VoxelWorld::kCurrentGenerationVersion == 5u);
+    static_assert(VoxelWorld::kCurrentGenerationVersion == 6u);
+    static_assert(static_cast<std::uint16_t>(BlockId::RedwoodLog) == 439u);
+    static_assert(static_cast<std::uint16_t>(BlockId::RedwoodLeaves) == 442u);
+    static_assert(static_cast<std::uint16_t>(BlockId::AutumnLog) == 454u);
+    static_assert(static_cast<std::uint16_t>(BlockId::AutumnLeaves) == 457u);
+    static_assert(static_cast<std::uint16_t>(BlockId::AlpineLog) == 469u);
+    static_assert(static_cast<std::uint16_t>(BlockId::AlpineLeaves) == 472u);
+    static_assert(static_cast<std::uint16_t>(BlockId::RedwoodGrass) == 484u);
+    static_assert(static_cast<std::uint16_t>(BlockId::AutumnGrass) == 485u);
+    static_assert(static_cast<std::uint16_t>(BlockId::AlpineGrass) == 486u);
     // The C++ world generator consumes the same Rust ABI that Android links.
     static_assert(sizeof(MfTerrainColumn) == 16u);
     static_assert(sizeof(MfTerrainNoiseColumn) == 1540u);
@@ -979,7 +988,13 @@ int main() {
     assert(stoneDropWasPickedUp);
 
     assert(GetBlockDefinitionCount() == static_cast<std::size_t>(BlockId::Count));
-    assert(GetBlockDefinitionCount() == 414u);
+    assert(GetBlockDefinitionCount() == 487u);
+    assert(FindBlockDefinition("redwood_log") != nullptr);
+    assert(FindBlockDefinition("autumn_leaves") != nullptr);
+    assert(FindBlockDefinition("alpine_sapling") != nullptr);
+    assert(FindBlockDefinition("redwood_grass") != nullptr);
+    assert(FindBlockDefinition("autumn_grass") != nullptr);
+    assert(FindBlockDefinition("alpine_grass") != nullptr);
     assert(FindBlockDefinition("minefade_stick") != nullptr);
     assert(FindBlockDefinition("minefade_wooden_pickaxe") != nullptr);
     assert(FindBlockDefinition("minefade_wooden_axe") != nullptr);
@@ -1302,7 +1317,7 @@ int main() {
     std::filesystem::create_directories(lazyRoot);
     const std::string lazySavePath = (lazyRoot / "world.mfworld").string();
     VoxelWorld lazySource(0x55112233u, true, false);
-    assert(lazySource.GenerationVersion() == 5u);
+    assert(lazySource.GenerationVersion() == 6u);
     lazySource.GenerateAround(8, 8, 1);
     assert(lazySource.ChunkCount() == 9u);
     assert(lazySource.SetBlock(8, 95, 8, BlockId::Stone));
@@ -1319,7 +1334,7 @@ int main() {
     Vec3 lazyPlayer{};
     std::array<std::uint32_t, 36> lazyInventory{};
     assert(lazyReload.Load(lazySavePath, lazyPlayer, lazyInventory));
-    assert(lazyReload.GenerationVersion() == 5u);
+    assert(lazyReload.GenerationVersion() == 6u);
     assert(lazyReload.ChunkCount() == 9u);
     assert(lazyReload.ChunkStorageBytes() == 0u);
     lazyReload.SetGenerationOptions(true, false);

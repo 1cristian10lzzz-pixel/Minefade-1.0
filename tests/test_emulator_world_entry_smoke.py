@@ -46,8 +46,8 @@ def test_accessibility_hierarchy_exposes_world_ready_and_error_states():
 
 
 def test_pause_button_screen_point_uses_saved_hud_layout_and_window_bounds(monkeypatch):
-    # The framebuffer can be 1920px wide while Android exposes a 1794-unit
-    # app window. The pause button also follows the user's saved movable HUD.
+    # The EGL framebuffer can be wider than Android's app-window bounds;
+    # RmlUi positions the pause button from the framebuffer and saved HUD layout.
     png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 8 + struct.pack(">II", 1920, 1080)
 
     class Screenshot:
@@ -66,4 +66,10 @@ def test_pause_button_screen_point_uses_saved_hud_layout_and_window_bounds(monke
     root = ET.fromstring('<hierarchy><node bounds="[0,0][1794,1080]"/></hierarchy>')
     monkeypatch.setattr(smoke, "hierarchy", lambda: root)
 
-    assert smoke.pause_button_screen_point() == (1051, 286)
+    assert smoke.pause_button_screen_point() == (1090, 286)
+
+def test_world_map_close_button_screen_point_uses_rml_panel_geometry(monkeypatch):
+    monkeypatch.setattr(smoke, "app_window_metrics", lambda: (0, 0, 1794, 1080, 2.625))
+    monkeypatch.setattr(smoke, "screenshot_dimensions", lambda: (1920, 1080))
+
+    assert smoke.world_map_close_button_screen_point() == (992, 797)

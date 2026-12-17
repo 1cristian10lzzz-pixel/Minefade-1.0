@@ -889,6 +889,35 @@ button:active { background: #a77b48; }
   color: #fff4e8; background: #a45e48; border: 2dp #e6b59a;
 }
 
+
+/* Minefade phase 1: the minimap itself is the map button. */
+#minimap {
+  position: absolute; z-index: 12; top: 54dp; right: 10dp; left: auto;
+  width: 98dp; min-width: 98dp; height: auto; padding: 4dp;
+  display: flex; flex-direction: column; align-items: center; gap: 2dp;
+  background: #10171de0; border: 1dp #c5a477aa;
+  border-radius: 8dp; box-shadow: 0dp 2dp 7dp #00000066;
+  color: #f2e4ce; pointer-events: auto;
+}
+#minimap:active { background: #1e282ef5; }
+#minimap-title { width: 100%; margin: 0dp; color: #f2e4ce; text-align: center; }
+#minimap-grid {
+  width: 88dp; height: 88dp; flex: none; display: flex;
+  flex-direction: row; flex-wrap: wrap; align-content: flex-start;
+  gap: 0.35dp; padding: 0dp; overflow: hidden;
+  background: transparent; border: 0dp transparent; border-radius: 3dp;
+}
+#minimap-grid .map-tile { width: 2.3dp; height: 2.3dp; flex: none; border-radius: 0dp; }
+#minimap-grid .map-player { width: 2.3dp; height: 2.3dp; background: #ffe18a; border: 0.4dp #fff7dc; }
+#minimap-north { right: 3dp; top: 3dp; background: #342b22dd; color: #fff1d8; }
+#minimap-coords { margin-top: 1dp; color: #ead9bd; font-size: 7dp; }
+#world-map-panel {
+  background: #10171df5; border: 1dp #c5a477;
+  border-radius: 9dp; color: #f2e4ce;
+}
+#world-map-title, #world-map-coords { color: #f2e4ce; }
+#world-map-grid { background: transparent; border-color: #c5a47766; }
+
 </style>
 </head>
 <body>
@@ -896,13 +925,13 @@ button:active { background: #a77b48; }
   <div class="actions">
     <div id="stats">FPS --</div>
     <button id="starter-chest-open">COFRE</button>
-    <button id="chat">CHAT</button><button id="map-open">MAPA</button>
+    <button id="chat">CHAT</button>
     <button id="inventory">INV</button>
     <button id="perspective">3D</button>
     <button id="pause">II</button>
   </div>
 </div>
-<div id="minimap"><div id="minimap-title">MAPA</div><div id="minimap-grid"></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></div><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><button id="world-map-close">Cerrar mapa</button></div>
+<button id="minimap" type="button" aria-label="Abrir mapa"><div id="minimap-title">MAPA</div><div id="minimap-grid"></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></button><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><button id="world-map-close">Cerrar mapa</button></div>
 <div id="crosshair"><div id="crosshair-v"></div><div id="crosshair-h"></div><div id="crosshair-center"></div></div>
 <div id="movement-pad">
   <div id="move-up" class="pad-arrow">^</div><div id="move-down" class="pad-arrow">v</div>
@@ -1346,7 +1375,6 @@ bool RmlUiRuntime::Initialise(int width, int height, float displayDensity, Actio
     }
 
     AttachAction("chat", "chat");
-    AttachAction("map-open", "map-toggle");
     AttachAction("minimap", "map-toggle");
     AttachAction("world-map-close", "map-close");
     AttachAction("respawn", "respawn");
@@ -1573,7 +1601,17 @@ bool RmlUiRuntime::Touch(int action, int pointerId, float x, float y) {
     const auto findControlAt = [this](float touchX, float touchY) -> Rml::Element* {
         const Rml::Vector2f point(touchX, touchY);
         Rml::Element* hit = context_->GetElementAtPoint(point);
-        Rml::Element* control = hit != nullptr ? hit->Closest("button") : nullptr;
+        Rml::Element* control = nullptr;
+        if (hit != nullptr) {
+            const std::string hitId = hit->GetId();
+            // RmlUi's Closest() searches ancestors, not the hit element itself.
+            // Use a directly actionable element first so button padding is tappable too.
+            if (touchActionByElementId_.find(hitId) != touchActionByElementId_.end()) {
+                control = hit;
+            } else {
+                control = hit->Closest("button");
+            }
+        }
         // The minimap is intentionally a div because it contains a live tile grid.
         if (control == nullptr && hit != nullptr)
             control = hit->Closest("#minimap");
@@ -1754,8 +1792,12 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
 
     const float surfaceWidthDp = static_cast<float>(width_) / density_;
     const float surfaceHeightDp = static_cast<float>(height_) / density_;
-    const auto positionX = [this, surfaceWidthDp](std::size_t group, float widthDp) {
-        const float maximum = std::max(0.0f, surfaceWidthDp - widthDp);
+    // The EGL surface includes Android's landscape navigation strip. Reserve
+    // its 48dp width so controls remain inside the touchable app window.
+    const float landscapeNavigationInsetDp = width_ > height_ ? 48.0f : 0.0f;
+    const float effectiveWidthDp = std::max(0.0f, surfaceWidthDp - landscapeNavigationInsetDp);
+    const auto positionX = [this, effectiveWidthDp](std::size_t group, float widthDp) {
+        const float maximum = std::max(0.0f, effectiveWidthDp - widthDp);
         return std::clamp(hudControlLayout_[group * 2], 0.0f, 1.0f) * maximum;
     };
     const auto positionY = [this, surfaceHeightDp](std::size_t group, float heightDp) {
@@ -1779,12 +1821,13 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
     applyAbsolute(document_->GetElementById("topbar"),
                   positionX(3u, kTopbarWidthDp), positionY(3u, kTopbarHeightDp));
     applyAbsolute(document_->GetElementById("minimap"),
-                  positionX(4u, kMinimapWidthDp), positionY(4u, kMinimapHeightDp));
+                  std::max(kSafeMarginDp, effectiveWidthDp - kMinimapWidthDp - kSafeMarginDp),
+                  54.0f);
     applyAbsolute(document_->GetElementById("vitals"),
                   positionX(5u, kVitalsWidthDp), positionY(5u, kVitalsHeightDp));
 
     const float availableWidthDp = std::max(
-        0.0f, surfaceWidthDp - 2.0f * kSafeMarginDp - kVitalsRailDp - kVitalsGapDp);
+        0.0f, effectiveWidthDp - 2.0f * kSafeMarginDp - kVitalsRailDp - kVitalsGapDp);
     const float computedSlotWidth = (availableWidthDp - kFixedQuickbarDp) / kSlotCount;
     const float slotWidth = std::clamp(computedSlotWidth, 16.0f, 30.0f);
     const float barWidth = kSlotCount * slotWidth + kFixedQuickbarDp;
@@ -1799,9 +1842,11 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
         topbar->SetProperty("pointer-events", "auto");
     }
     const char* tappableControls[] = {
-        "chat", "map-open", "inventory", "perspective", "pause", "jump",
-        "world-map-close", "inventory-close", "resume", "save-exit",
-        "hud-layout-open"
+        "starter-chest-open", "chat", "minimap", "inventory", "perspective",
+        "pause", "jump", "crouch", "attack", "eat", "resume", "save",
+        "save-exit", "world-map-close", "inventory-close", "inventory-split",
+        "inventory-drop", "crafting-close", "craft-search", "craft-only-available",
+        "craft-favorites-only", "respawn", "death-exit", "hud-layout-open"
     };
     for (const char* id : tappableControls) {
         if (Rml::Element* control = document_->GetElementById(id))
@@ -1833,15 +1878,16 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
         quickbar->SetProperty("padding", std::to_string(kOuterPaddingDp) + "dp");
     }
     if (Rml::Element* minimap = document_->GetElementById("minimap")) {
-        minimap->SetProperty("background", "#211d1aee");
-        minimap->SetProperty("background-color", "#211d1aee");
-        minimap->SetProperty("border", "1dp #c1a77fbb");
-        minimap->SetProperty("width", std::to_string(kMinimapWidthDp - 10.0f) + "dp");
-        minimap->SetProperty("z-index", "9");
+        minimap->SetProperty("background", "#10171de0");
+        minimap->SetProperty("background-color", "#10171de0");
+        minimap->SetProperty("border", "1dp #c5a477aa");
+        minimap->SetProperty("width", "98dp");
+        minimap->SetProperty("z-index", "12");
+        minimap->SetProperty("pointer-events", "auto");
     }
     if (Rml::Element* minimapGrid = document_->GetElementById("minimap-grid")) {
-        minimapGrid->SetProperty("background", "#342b22");
-        minimapGrid->SetProperty("background-color", "#342b22");
+        minimapGrid->SetProperty("background", "transparent");
+        minimapGrid->SetProperty("background-color", "transparent");
     }
     if (Rml::Element* vitals = document_->GetElementById("vitals")) {
         vitals->SetProperty("width", std::to_string(kVitalsWidthDp) + "dp");
@@ -1868,7 +1914,7 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
         }
     }
 
-    const bool wideLandscape = width_ > height_ && surfaceWidthDp >= 520.0f;
+    const bool wideLandscape = width_ > height_ && effectiveWidthDp >= 520.0f;
     if (Rml::Element* layout = document_->GetElementById("inventory-layout"))
         layout->SetProperty("flex-direction", wideLandscape ? "row" : "column");
     if (Rml::Element* left = document_->GetElementById("inventory-left")) {
@@ -1911,16 +1957,18 @@ void RmlUiRuntime::SetMinimapVisible(bool visible) {
 }
 
 void RmlUiRuntime::SetMinimapPosition(int position) {
-    minimapPosition_ = std::clamp(position, 0, 3);
+    // Keep the compact map in a predictable corner on every aspect ratio.
+    // The old four-corner preference could place it over movement/gameplay UI.
+    minimapPosition_ = 1;
+    (void)position;
     if (document_ == nullptr) return;
     Rml::Element* minimap = document_->GetElementById("minimap");
     if (minimap == nullptr) return;
-    const bool right = minimapPosition_ == 1 || minimapPosition_ == 3;
-    const bool bottom = minimapPosition_ >= 2;
-    minimap->SetProperty("left", right ? "auto" : "10dp");
-    minimap->SetProperty("right", right ? "10dp" : "auto");
-    minimap->SetProperty("top", bottom ? "auto" : "48dp");
-    minimap->SetProperty("bottom", bottom ? "58dp" : "auto");
+    minimap->SetProperty("left", "auto");
+    const float rightInsetDp = width_ > height_ ? 58.0f : 10.0f;
+    minimap->SetProperty("right", std::to_string(rightInsetDp) + "dp");
+    minimap->SetProperty("top", "54dp");
+    minimap->SetProperty("bottom", "auto");
 }
 
 void RmlUiRuntime::SetStatus(const std::string& status) {

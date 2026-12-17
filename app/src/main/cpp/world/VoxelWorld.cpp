@@ -148,24 +148,56 @@ void AppendBox(std::vector<WorldVertex>& out, float x0, float y0, float z0,
 
 void AppendCrossPlant(std::vector<WorldVertex>& out, float x, float y, float z,
                       const BlockDefinition& def) {
-    const auto appendDouble = [&out,tile=def.tileSide](Vec3 a,Vec3 b,Vec3 c,Vec3 d) {
+    const auto appendDouble = [&out](Vec3 a, Vec3 b, Vec3 c, Vec3 d, std::uint16_t tile) {
         const Vec3 n=Normalize(Cross(Subtract(b,a),Subtract(c,a)));
         const std::array<Vec3,4> p{{a,b,c,d}};
         const std::array<std::array<float,2>,4> uv{{{{0,0}},{{1,0}},{{1,1}},{{0,1}}}};
         constexpr int order[6]={0,1,2,0,2,3};
-        for (int i:order) {
-            const auto j=static_cast<std::size_t>(i); const auto& q=p[j];
-            out.push_back({q.x,q.y,q.z,n.x,n.y,n.z,1,1,1,uv[j][0],uv[j][1],static_cast<float>(tile)});
-        }
+        for (int i:order) { const auto j=static_cast<std::size_t>(i); const auto& q=p[j];
+            out.push_back({q.x,q.y,q.z,n.x,n.y,n.z,1,1,1,uv[j][0],uv[j][1],static_cast<float>(tile)}); }
         constexpr int backOrder[6]={0,2,1,0,3,2};
-        for (int i:backOrder) {
-            const auto j=static_cast<std::size_t>(i); const auto& q=p[j];
-            out.push_back({q.x,q.y,q.z,-n.x,-n.y,-n.z,1,1,1,uv[j][0],uv[j][1],static_cast<float>(tile)});
-        }
+        for (int i:backOrder) { const auto j=static_cast<std::size_t>(i); const auto& q=p[j];
+            out.push_back({q.x,q.y,q.z,-n.x,-n.y,-n.z,1,1,1,uv[j][0],uv[j][1],static_cast<float>(tile)}); }
     };
+    const std::string_view key = def.key != nullptr ? std::string_view(def.key) : std::string_view{};
+    if (key.find("flower") != std::string_view::npos || key.find("petal") != std::string_view::npos) {
+        std::uint32_t species = 2166136261u;
+        for (const unsigned char ch : key) { species ^= static_cast<std::uint32_t>(ch); species *= 16777619u; }
+        const bool tall = key.find("sunflower") != std::string_view::npos || key.find("lilac") != std::string_view::npos ||
+                          key.find("rose_bush") != std::string_view::npos || key.find("peony") != std::string_view::npos ||
+                          key.find("double_plant") != std::string_view::npos;
+        const bool clustered = key.find("pink_petals") != std::string_view::npos || key.find("allium") != std::string_view::npos ||
+                               key.find("lilac") != std::string_view::npos || key.find("peony") != std::string_view::npos;
+        const float stemTop=tall?0.92f:0.68f, bloomY=tall?0.63f:0.39f;
+        const float stemWidth=0.035f+static_cast<float>((species>>5u)%3u)*0.008f;
+        appendDouble({x+0.5f-stemWidth,y,z+0.5f-stemWidth},{x+0.5f-stemWidth,y+stemTop,z+0.5f-stemWidth},
+                     {x+0.5f+stemWidth,y+stemTop,z+0.5f+stemWidth},{x+0.5f+stemWidth,y,z+0.5f+stemWidth},def.tileBottom);
+        appendDouble({x+0.5f-stemWidth,y,z+0.5f+stemWidth},{x+0.5f-stemWidth,y+stemTop,z+0.5f+stemWidth},
+                     {x+0.5f+stemWidth,y+stemTop,z+0.5f-stemWidth},{x+0.5f+stemWidth,y,z+0.5f-stemWidth},def.tileBottom);
+        const float bloomWidth=0.19f+static_cast<float>((species>>9u)%4u)*0.035f;
+        const float bloomTop=std::min(0.99f,bloomY+0.20f+static_cast<float>((species>>13u)%3u)*0.045f);
+        appendDouble({x+0.5f-bloomWidth,y+bloomY,z+0.5f-bloomWidth*0.28f},{x+0.5f-bloomWidth,y+bloomTop,z+0.5f-bloomWidth*0.28f},
+                     {x+0.5f+bloomWidth,y+bloomTop,z+0.5f+bloomWidth*0.28f},{x+0.5f+bloomWidth,y+bloomY,z+0.5f+bloomWidth*0.28f},def.tileSide);
+        appendDouble({x+0.5f-bloomWidth*0.28f,y+bloomY,z+0.5f+bloomWidth},{x+0.5f-bloomWidth*0.28f,y+bloomTop,z+0.5f+bloomWidth},
+                     {x+0.5f+bloomWidth*0.28f,y+bloomTop,z+0.5f-bloomWidth},{x+0.5f+bloomWidth*0.28f,y+bloomY,z+0.5f-bloomWidth},def.tileSide);
+        if (species%4u==1u || species%4u==3u) {
+            const float extra=bloomWidth*0.68f;
+            appendDouble({x+0.5f-extra,y+bloomY+0.035f,z+0.5f-extra},{x+0.5f-extra,y+bloomTop-0.015f,z+0.5f-extra},
+                         {x+0.5f+extra,y+bloomTop-0.015f,z+0.5f+extra},{x+0.5f+extra,y+bloomY+0.035f,z+0.5f+extra},def.tileSide);
+        }
+        if (clustered) {
+            const float offset=0.18f+static_cast<float>((species>>17u)%5u)*0.018f;
+            for (const float sign : {-1.0f,1.0f}) { const float cx=x+0.5f+sign*offset;
+                appendDouble({cx-0.11f,y+bloomY+0.08f,z+0.39f},{cx-0.11f,y+bloomTop,z+0.39f},
+                             {cx+0.11f,y+bloomTop,z+0.61f},{cx+0.11f,y+bloomY+0.08f,z+0.61f},def.tileSide); }
+        }
+        if (tall) appendDouble({x+0.36f,y+0.27f,z+0.36f},{x+0.36f,y+0.44f,z+0.36f},
+                               {x+0.64f,y+0.44f,z+0.64f},{x+0.64f,y+0.27f,z+0.64f},def.tileSide);
+        return;
+    }
     const float a=0.12f,b=0.88f;
-    appendDouble({x+a,y,z+a},{x+a,y+0.9f,z+a},{x+b,y+0.9f,z+b},{x+b,y,z+b});
-    appendDouble({x+b,y,z+a},{x+b,y+0.9f,z+a},{x+a,y+0.9f,z+b},{x+a,y,z+b});
+    appendDouble({x+a,y,z+a},{x+a,y+0.9f,z+a},{x+b,y+0.9f,z+b},{x+b,y,z+b},def.tileSide);
+    appendDouble({x+b,y,z+a},{x+b,y+0.9f,z+a},{x+a,y+0.9f,z+b},{x+a,y,z+b},def.tileSide);
 }
 
 template <typename GetBlock>
@@ -356,7 +388,7 @@ std::size_t VoxelWorld::Index(int x,int y,int z) {
 VoxelWorld::Biome VoxelWorld::GetBiome(int x, int z) const {
     MfTerrainColumn sample{};
     if (minefade_terrain_sample_column(seed_, x, z, generationVersion_, flatWorld_ ? 1u : 0u, &sample) == 0u ||
-        sample.biome > static_cast<std::uint8_t>(Biome::DesertLakes)) {
+        sample.biome > static_cast<std::uint8_t>(Biome::AlpineGrove)) {
         return Biome::Plains;
     }
     return static_cast<Biome>(sample.biome);
@@ -584,25 +616,34 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         const bool treeCell=(cellHash%9u)==0u&&(x%7==3)&&(z%7==3);
         const bool forestBiome=biome==Biome::Forest||biome==Biome::Plains||biome==Biome::Swamp||
             biome==Biome::Taiga||biome==Biome::BirchForest||biome==Biome::DarkForest||
-            biome==Biome::Jungle||biome==Biome::CherryGrove||biome==Biome::MangroveSwamp;
-        const int trunkHeight=(biome==Biome::Jungle?7:4)+static_cast<int>((cellHash>>9u)%3u);
+            biome==Biome::Jungle||biome==Biome::CherryGrove||biome==Biome::MangroveSwamp||
+            biome==Biome::RedwoodForest||biome==Biome::AutumnForest||biome==Biome::AlpineGrove;
+        const int trunkHeight=(biome==Biome::Jungle?7:(biome==Biome::RedwoodForest?10:(biome==Biome::AlpineGrove?5:4)))+static_cast<int>((cellHash>>9u)%3u);
         if(treeCell&&forestBiome&&height+trunkHeight+2<kWorldHeight) {
             const bool cherry=biome==Biome::CherryGrove;
             const bool mangrove=biome==Biome::MangroveSwamp;
-            const BlockId trunk=cherry?BlockId::CherryLog:(mangrove?BlockId::MangroveLog:BlockId::Log);
+            const bool autumn=biome==Biome::AutumnForest;
+            const bool alpine=biome==Biome::AlpineGrove;
+            const BlockId trunk=cherry?BlockId::CherryLog:(mangrove?BlockId::MangroveLog:
+                (biome==Biome::RedwoodForest?BlockId::RedwoodLog:
+                 (autumn?BlockId::AutumnLog:(alpine?BlockId::AlpineLog:BlockId::Log))));
             const BlockId leaves=cherry?BlockId::CherryLeaves:(mangrove?BlockId::MangroveLeaves:
-                ((biome==Biome::Taiga||biome==Biome::DarkForest)?BlockId::Leaves2:BlockId::Leaves));
+                (biome==Biome::RedwoodForest?BlockId::RedwoodLeaves:
+                 (autumn?BlockId::AutumnLeaves:(alpine?BlockId::AlpineLeaves:
+                 ((biome==Biome::Taiga||biome==Biome::DarkForest)?BlockId::Leaves2:BlockId::Leaves)))));
             for(int dy=1;dy<=trunkHeight;++dy)chunk.blocks[Index(x,height+dy,z)]=trunk;
-            const int crownRadius=biome==Biome::Jungle?3:2;
-            for(int dy=trunkHeight-1;dy<=trunkHeight+2;++dy)
-                for(int dz=-crownRadius;dz<=crownRadius;++dz)for(int dx=-crownRadius;dx<=crownRadius;++dx) {
+            const int crownRadius=biome==Biome::Jungle?3:(biome==Biome::RedwoodForest?1:2);
+            for(int dy=trunkHeight-2;dy<=trunkHeight+2;++dy) {
+                const int layerRadius=biome==Biome::RedwoodForest?1+std::max(0,trunkHeight+2-dy)/4:(alpine&&dy>=trunkHeight?1:crownRadius);
+                for(int dz=-layerRadius;dz<=layerRadius;++dz)for(int dx=-layerRadius;dx<=layerRadius;++dx) {
                     const int radius=std::abs(dx)+std::abs(dz)+(dy==trunkHeight+2?1:0);
-                    if(radius>crownRadius*2)continue;
+                    if(radius>layerRadius*2)continue;
                     const int lx=x+dx,lz=z+dz;
                     if(lx>=0&&lx<kChunkSize&&lz>=0&&lz<kChunkSize&&
                        chunk.blocks[Index(lx,height+dy,lz)]==BlockId::Air)
                         chunk.blocks[Index(lx,height+dy,lz)]=leaves;
                 }
+            }
             if(mangrove&&height>kSeaLevel-1) {
                 for(int dx=-1;dx<=1;++dx)for(int dz=-1;dz<=1;++dz)
                     if((dx==0)!=(dz==0)) {
@@ -1395,16 +1436,18 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                     {completed.key.first, completed.key.second + 1}
                 }};
                 const Chunk* current = FindChunk(completed.key.first, completed.key.second);
-                bool snapshotStillCurrent = current != nullptr &&
-                    current->revision == completed.sourceRevision;
+                std::array<std::uint64_t, 5> liveRevisions{};
                 for (std::size_t neighbour = 0;
-                     snapshotStillCurrent && neighbour < completedNeighbourhood.size(); ++neighbour) {
+                     neighbour < completedNeighbourhood.size(); ++neighbour) {
                     const auto& key = completedNeighbourhood[neighbour];
                     const Chunk* live = FindChunk(key.first, key.second);
-                    const std::uint64_t liveRevision = live != nullptr ? live->revision : 0u;
-                    if (liveRevision != completed.neighbourhoodRevisions[neighbour])
-                        snapshotStillCurrent = false;
+                    liveRevisions[neighbour] = live != nullptr ? live->revision : 0u;
                 }
+                // Rust owns the final publication guard so the same revision
+                // contract is unit-tested alongside the Rust mesher.
+                const bool snapshotStillCurrent = current != nullptr &&
+                    minefade_render_mesh_revisions_match(
+                        completed.neighbourhoodRevisions.data(), liveRevisions.data()) != 0u;
                 if (snapshotStillCurrent) {
                     chunkMeshCache_[completed.key] = std::move(completed.mesh);
                     dirtyChunkMeshes_.erase(completed.key);

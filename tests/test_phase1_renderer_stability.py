@@ -190,7 +190,8 @@ def test_async_chunk_mesh_rejects_stale_neighbour_halo_revisions():
     world = (ROOT / "app/src/main/cpp/world/VoxelWorld.cpp").read_text(encoding="utf-8")
     assert "neighbourhoodRevisions" in header
     assert "completedNeighbourhood" in world
-    assert "liveRevision != completed.neighbourhoodRevisions[neighbour]" in world
+    assert "minefade_render_mesh_revisions_match(" in world
+    assert "completed.neighbourhoodRevisions.data(), liveRevisions.data()" in world
     assert "snapshotStillCurrent" in world
     assert "Any source or halo neighbour edit invalidates face visibility" in world
 

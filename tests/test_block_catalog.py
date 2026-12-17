@@ -98,17 +98,34 @@ synthetic_item_keys = [
     "minefade_raw_gold",
     "minefade_emerald",
     "minefade_diamond",
+    "minefade_coal_helmet", "minefade_coal_chestplate", "minefade_coal_leggings", "minefade_coal_boots",
+    "minefade_amethyst_helmet", "minefade_amethyst_chestplate", "minefade_amethyst_leggings", "minefade_amethyst_boots",
+    "minefade_quartz_helmet", "minefade_quartz_chestplate", "minefade_quartz_leggings", "minefade_quartz_boots",
+    "minefade_netherite_helmet", "minefade_netherite_chestplate", "minefade_netherite_leggings", "minefade_netherite_boots",
+    "minefade_coal_fragment", "minefade_copper_nugget", "minefade_iron_nugget", "minefade_gold_nugget",
+    "minefade_diamond_shard", "minefade_emerald_shard", "minefade_amethyst_shard", "minefade_quartz_crystal",
+    "minefade_netherite_scrap",
 ]
-all_catalog_keys = source_keys + synthetic_item_keys
+phase2_wood_keys = [
+    f"{family}_{part}"
+    for family in ("redwood", "autumn", "alpine")
+    for part in ("log", "stripped_log", "planks", "leaves", "sapling", "stairs",
+                 "slab", "fence", "fence_gate", "door", "trapdoor", "button",
+                 "pressure_plate", "standing_sign", "wall_sign")
+]
+phase2_grass_keys = ["redwood_grass", "autumn_grass", "alpine_grass"]
+all_catalog_keys = source_keys + synthetic_item_keys + phase2_wood_keys + phase2_grass_keys
 block_count = len(all_catalog_keys)
 assert len(blocks) == block_count == catalog["count"]
-assert block_count == 414
+assert block_count == 487
 assert [block["key"] for block in blocks] == all_catalog_keys
 assert [block["key"] for block in blocks[:len(source_keys)]] == source_keys
-for item in blocks[len(source_keys):]:
+for item in blocks[len(source_keys):len(source_keys) + len(synthetic_item_keys)]:
     assert item["kind"] == "item"
     assert item["shape"] == "None"
     assert item["flags"] == 0
+for item in blocks[-len(phase2_wood_keys) - len(phase2_grass_keys):]:
+    assert item["kind"] == "block"
 assert [block["id"] for block in blocks] == list(range(block_count))
 
 all_tiles: set[int] = set()
@@ -136,14 +153,14 @@ expected_height = ((block_count * 3 + 31) // 32) * 18
 expected_bytes = 576 * expected_height * 4
 assert atlas_meta["pixel_format"] == "RGBA8"
 assert atlas_meta["width"] == 576
-assert atlas_meta["height"] == expected_height == 702
+assert atlas_meta["height"] == expected_height == 828
 assert atlas_meta["tile_size"] == 16
 assert atlas_meta["cell_size"] == 18
 assert atlas_meta["columns"] == 32
-assert atlas_meta["rows"] == expected_height // 18 == 39
+assert atlas_meta["rows"] == expected_height // 18 == 46
 assert atlas_meta["padding"] == 1
-assert atlas_meta["tile_count"] == block_count * 3 == 1242
-assert atlas_meta["byte_count"] == expected_bytes == 1_617_408
+assert atlas_meta["tile_count"] == block_count * 3 == 1461
+assert atlas_meta["byte_count"] == expected_bytes == 1_907_712
 assert atlas_meta["sampling"] == "NEAREST"
 assert len(rgba) == atlas_meta["byte_count"]
 assert re.fullmatch(r"[0-9a-f]{64}", atlas_meta["sha256"])
@@ -153,14 +170,14 @@ assert hashlib.sha256(rgba).hexdigest() == atlas_meta["sha256"]
 manifest_header = (ROOT / "app/src/main/cpp/blocks/BlockAtlasManifest.h").read_text(encoding="utf-8")
 for name, value in {
     "kBlockAtlasWidth": 576,
-    "kBlockAtlasHeight": 702,
+    "kBlockAtlasHeight": 828,
     "kBlockAtlasTileSize": 16,
     "kBlockAtlasCellSize": 18,
     "kBlockAtlasColumns": 32,
-    "kBlockAtlasRows": 39,
+    "kBlockAtlasRows": 46,
     "kBlockAtlasPadding": 1,
-    "kBlockAtlasTileCount": 1242,
-    "kBlockAtlasByteCount": 1_617_408,
+    "kBlockAtlasTileCount": 1461,
+    "kBlockAtlasByteCount": 1_907_712,
 }.items():
     assert re.search(rf"{name} = {value}u;", manifest_header)
 
@@ -181,6 +198,13 @@ assert png[:8] == b"\x89PNG\r\n\x1a\n"
 assert struct.unpack(">II", png[16:24]) == (576, expected_height)
 
 by_key = {block["key"]: block for block in blocks}
+# Preserve all old block and item IDs; append new wood and grass after them.
+assert by_key["minefade_stick"]["id"] == 342
+assert by_key["minefade_diamond"]["id"] == 413
+for expected_id, key in enumerate(phase2_wood_keys, start=439):
+    assert by_key[key]["id"] == expected_id
+for expected_id, key in enumerate(phase2_grass_keys, start=484):
+    assert by_key[key]["id"] == expected_id
 
 # Modern mineral additions are appended after the original 284 IDs so saved
 # worlds keep their historical block indices.

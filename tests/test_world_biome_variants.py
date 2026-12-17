@@ -15,6 +15,10 @@ def test_biome_variants_are_appended_without_reordering_legacy_ids():
     assert "const STONY_PEAKS: u8 = 19;" in TERRAIN
     assert "const SAVANNA_PLATEAU: u8 = 20;" in TERRAIN
     assert "const DESERT_LAKES: u8 = 31;" in TERRAIN
+    assert "const REDWOOD_FOREST: u8 = 32;" in TERRAIN
+    assert "const AUTUMN_FOREST: u8 = 33;" in TERRAIN
+    assert "const ALPINE_GROVE: u8 = 34;" in TERRAIN
+    assert "RedwoodForest, AutumnForest, AlpineGrove" in WORLD_H
     assert "SavannaPlateau, WindsweptSavanna" in WORLD_H
     assert "Biome::DesertLakes" in WORLD_CPP
 
@@ -63,7 +67,10 @@ def test_versioned_world_generators_preserve_v1_and_enable_v2_for_new_worlds():
     assert "fn sample_column_for_version" in TERRAIN
     assert "if generation_version >= 5" in TERRAIN
     assert "sample_column_v1(seed, x, z, flat)" in TERRAIN
-    assert "kCurrentGenerationVersion = 5u" in WORLD_H
+    assert "kCurrentGenerationVersion = 6u" in WORLD_H
+    assert "if generation_version >= 6 { sample_column_v3" in TERRAIN
+    assert "sample_column_v2(seed, x, z, flat)" in TERRAIN
+    assert "REDWOOD_GRASS" in TERRAIN and "AUTUMN_GRASS" in TERRAIN and "ALPINE_GRASS" in TERRAIN
     assert "loadedGenerationVersion > kCurrentGenerationVersion" in WORLD_CPP
     assert "generationVersion_ = loadedGenerationVersion" in WORLD_CPP
     assert "unified_generation_v1_is_deterministic_bounded_and_version_independent" in TERRAIN
@@ -72,7 +79,9 @@ def test_versioned_world_generators_preserve_v1_and_enable_v2_for_new_worlds():
     smoke = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
     assert "legacyV3Loaded.Load(v3Path" in smoke
     assert "oldV4Loaded.Load(oldV4Path" in smoke
-    assert "static_assert(VoxelWorld::kCurrentGenerationVersion == 5u)" in smoke
+    assert "static_assert(VoxelWorld::kCurrentGenerationVersion == 6u)" in smoke
+    assert "static_cast<std::uint16_t>(BlockId::RedwoodLog) == 439u" in smoke
+    assert "static_cast<std::uint16_t>(BlockId::AlpineGrass) == 486u" in smoke
 
 
 def test_unified_v1_keeps_seeded_biome_landmarks_without_generator_dispatch():
@@ -119,7 +128,9 @@ def test_map_visibility_is_not_overridden_by_refresh_and_expanded_map_is_indepen
     assert "IsMapExpanded() const" in RML_H
     assert "constexpr int radius = 6;" in ENGINE
     assert "constexpr int step = 4;" in ENGINE
-    assert "constexpr int radius = 3;" in ENGINE
+    assert "constexpr int radius = 16;" in ENGINE
+    assert "constexpr int step = 1;" in ENGINE
+    assert "constexpr int size = 32;" in ENGINE
 
 
 def test_minimap_has_heading_biome_colours_and_persistent_per_world_options():
@@ -130,3 +141,27 @@ def test_minimap_has_heading_biome_colours_and_persistent_per_world_options():
     assert "SaveMinimapPreferences()" in ENGINE
     assert "SetMinimapPosition(minimapPosition_)" in ENGINE
 
+
+
+def test_new_biomes_have_distinct_tree_species_and_native_fallback():
+    for family in ("REDWOOD", "AUTUMN", "ALPINE"):
+        assert f"{family}_FOREST" in TERRAIN or f"{family}_GROVE" in TERRAIN
+    assert "let redwood = biome == REDWOOD_FOREST" in TERRAIN
+    assert "let autumn = biome == AUTUMN_FOREST" in TERRAIN
+    assert "let alpine = biome == ALPINE_GROVE" in TERRAIN
+    assert "REDWOOD_LOG" in TERRAIN and "AUTUMN_LOG" in TERRAIN and "ALPINE_LOG" in TERRAIN
+    assert "BlockId::RedwoodLog" in WORLD_CPP
+    assert "BlockId::AutumnLog" in WORLD_CPP
+    assert "BlockId::AlpineLog" in WORLD_CPP
+    assert "sample.biome > static_cast<std::uint8_t>(Biome::AlpineGrove)" in WORLD_CPP
+
+
+def test_flowers_get_species_specific_models_and_grass_foliage_atlas():
+    assert 'key.find("flower")' in WORLD_CPP and 'key.find("petal")' in WORLD_CPP
+    assert "const bool clustered" in WORLD_CPP and "const bool tall" in WORLD_CPP
+    generator = (ROOT / "tools/generate_block_catalog.py").read_text(encoding="utf-8")
+    assert "PHASE2_WOOD_BLOCKS" in generator
+    assert "PHASE2_BIOME_GRASS_BLOCKS" in generator
+    assert "Turf has a grassy top and soil sides" in generator
+    assert "Organic, layered canopy texture" in generator or "Layered foliage" in generator
+    assert "species = int.from_bytes(hashlib.sha256(k.encode())" in generator

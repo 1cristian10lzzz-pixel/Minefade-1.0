@@ -54,7 +54,7 @@ def test_android_version_and_release_documentation_match():
     assert "versionName='1.1.5'" in WORKFLOW
 
 
-def test_release_artifact_contains_only_apk_and_symbols_are_separate():
+def test_release_artifact_contains_apk_and_zip_package_with_symbols_separate():
     apk_upload = WORKFLOW.split(
         "- name: Upload signed Release APK artifact only", 1
     )[1].split("- name: Upload native debug symbols separately", 1)[0]
@@ -69,13 +69,25 @@ def test_release_artifact_contains_only_apk_and_symbols_are_separate():
 
     assert apk_step > emulator_step
     assert "if: success() && startsWith(github.ref, 'refs/heads/release/')" in apk_upload
-    assert "path: dist/Minefade-1.1.5-release.apk" in apk_upload
+    assert "dist/Minefade-1.1.5-release.apk" in apk_upload
+    assert "dist/Minefade-1.1.5-RELEASE-APK.zip" in apk_upload
+    assert "dist/PACKAGE-SHA256.txt" in apk_upload
     assert "path: dist/*" not in apk_upload
     assert "Minefade-1.1.5-NATIVE-SYMBOLS" in symbols_upload
     assert "path: app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip" in symbols_upload
-    assert "files: |\n            dist/Minefade-1.1.5-release.apk" in draft
+    assert "files: |\n            dist/Minefade-1.1.5-release.apk\n            dist/Minefade-1.1.5-RELEASE-APK.zip\n            dist/PACKAGE-SHA256.txt" in draft
     assert "SHA256SUMS.txt" not in draft
     assert "signature-verification.txt" not in draft
+
+def test_apk_zip_candidate_is_uploaded_before_emulator_smoke():
+    package_step = WORKFLOW.index("- name: Package APK and verification evidence into ZIP")
+    candidate_step = WORKFLOW.index("- name: Upload APK ZIP candidate before emulator validation")
+    emulator_step = WORKFLOW.index("- name: Install and launch Minefade in Android emulator")
+    assert package_step < candidate_step < emulator_step
+    assert "unzip -t" in WORKFLOW
+    assert "Minefade-1.1.5-APK-ZIP-CANDIDATE" in WORKFLOW
+    assert "Minefade-1.1.5-VALIDATION-APK.zip" in WORKFLOW
+    assert "Minefade-1.1.5-RELEASE-APK.zip" in WORKFLOW
 
 
 if __name__ == "__main__":

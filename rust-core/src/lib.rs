@@ -13,6 +13,13 @@ mod render;
 mod lan;
 
 #[no_mangle]
+pub unsafe extern "C" fn minefade_render_mesh_revisions_match(
+    captured: *const u64, current: *const u64,
+) -> u8 {
+    unsafe { render::render_mesh_revisions_match_ffi(captured, current) }
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn minefade_render_aabb_visible(
     bounds: *const f32, planes: *const f32, frustum_valid: u8, margin: f32,
 ) -> u8 {

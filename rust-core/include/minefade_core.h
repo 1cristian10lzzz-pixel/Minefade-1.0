@@ -156,6 +156,8 @@ typedef int32_t (*MfSurfaceHeightCallback)(int32_t x, int32_t z, void* user_data
 
 uint32_t minefade_core_abi_version(void);
 
+/* Rust-owned stale mesh guard: compares chunk + four horizontal neighbor revisions. */
+uint8_t minefade_render_mesh_revisions_match(const uint64_t* captured_5, const uint64_t* current_5);
 /* Rust-owned conservative chunk frustum visibility. */
 uint8_t minefade_render_aabb_visible(const float* bounds_minmax, const float* frustum_planes_6x4, uint8_t frustum_valid, float margin);
 /* Rust-owned greedy meshing for full opaque cubes. Halo layout is 18x96x18. */
