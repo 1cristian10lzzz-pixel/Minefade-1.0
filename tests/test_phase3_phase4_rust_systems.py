@@ -44,7 +44,8 @@ def test_phase4_fluid_kernel_is_deterministic_bounded_and_integrated():
     assert "StepFluids" in WORLD_H and "StepFluids" in WORLD_CPP
     assert "same world snapshot" in WORLD_CPP and "Applying edits only" in WORLD_CPP
     assert "fluidSimulationAccumulator_" in ENGINE_H
-    assert "world_.StepFluids(bodyX, bodyZ, 6, 24u)" in ENGINE_CPP
+    assert "world_.StepFluids(bodyX, bodyY, bodyZ, 6, 24u)" in ENGINE_CPP
+    assert "centerWorldY - 8" in WORLD_CPP
     assert "water_and_lava" in SMOKE.lower() or "BlockId::FlowingWater" in SMOKE
 
 
