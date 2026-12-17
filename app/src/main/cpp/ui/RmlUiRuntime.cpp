@@ -1515,6 +1515,7 @@ void RmlUiRuntime::Shutdown() {
     lastRenderedMinimapCoordinates_.clear();
     lastRenderedWorldMapMarkup_.clear();
     lastRenderedWorldMapCoordinates_.clear();
+    lastRenderedMapFacing_.clear();
     mapExpanded_ = false;
     minimapVisible_ = true;
     renderer_.Shutdown();
