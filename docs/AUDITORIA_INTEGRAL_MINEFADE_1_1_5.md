@@ -175,3 +175,15 @@ Antes de cada release comparar el árbol y catálogo contra la versión anterior
 - PR/diff revisado para borrados masivos, cambios de paquetes, ABI, firma, versionCode y recursos.
 - APK anterior y nuevo instalados sobre la misma carpeta de datos en una prueba de actualización.
 
+
+
+## Estado de esta iteración (17-12-2026)
+
+Cambios de código añadidos a la rama de trabajo:
+- Fase 1: la prueba de pausa/reanudación localiza el botón por accesibilidad en vez de coordenadas fijas; el sidecar HUD sincroniza datos y directorio antes de declarar éxito.
+- Fase 2: se conserva el mesher Rust con guardas de revisiones, terreno versionado y nuevos biomas. Sigue pendiente la certificación visual en GPU física y estabilidad tras exploración prolongada.
+- Fase 3: mitigación de daño por armadura en Rust; movimiento y pose distinguen natación en agua/lava; inventario y física de drops ya tienen funciones Rust. Pendiente armadura durable, pathfinding, loot completo, domesticación/monturas y carga de entidades.
+- Fase 4: kernel Rust para caída, expansión limitada desde fuentes y reacción agua/lava, integrado en el tick de mundo con instantánea, límite de 24 cambios y región próxima al jugador. Los bloques se guardan como IDs MFVOX existentes.
+- No se añaden niveles de fluido por celda ni campos nuevos al save; siguen pendientes cubos, corrientes, oxígeno y visuales submarinos.
+
+**No marcar como completadas:** el gate Android requiere que pausa/reanudación, entrada al mundo, guardado y reapertura pasen; también faltan pruebas en dispositivos físicos.
