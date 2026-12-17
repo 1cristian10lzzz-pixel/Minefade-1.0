@@ -102,6 +102,8 @@ def test_minimap_uses_local_chunk_revisions_not_global_world_revision():
     section = ENGINE[ENGINE.index("minimapAccumulator_ += safeDelta"):
                      ENGINE.index("const bool walking = player_.grounded")]
     assert "world_.WorldRevision()" not in section
+    assert "const bool compactVisible = minimapVisible_ && !ui_.IsOverlayPanelVisible();" in section
+    assert "(expanded || compactVisible)" in section
 
 
 def test_map_heading_updates_compass_without_rebuilding_terrain_tiles():
