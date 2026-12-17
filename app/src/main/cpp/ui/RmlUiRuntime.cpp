@@ -907,8 +907,8 @@ button:active { background: #a77b48; }
   gap: 0.35dp; padding: 0dp; overflow: hidden;
   background: transparent; border: 0dp transparent; border-radius: 3dp;
 }
-#minimap-grid .map-tile { width: 2.3dp; height: 2.3dp; flex: none; border-radius: 0dp; }
-#minimap-grid .map-player { width: 2.3dp; height: 2.3dp; background: #ffe18a; border: 0.4dp #fff7dc; }
+#minimap-grid .map-tile { width: 1dp; height: 1dp; flex: none; border-radius: 0dp; }
+#minimap-grid .map-player { width: 1dp; height: 1dp; background: #ffe18a; border: 0dp transparent; }
 #minimap-north { right: 3dp; top: 3dp; background: #342b22dd; color: #fff1d8; }
 #minimap-coords { margin-top: 1dp; color: #ead9bd; font-size: 7dp; }
 #world-map-panel {
@@ -924,19 +924,19 @@ button:active { background: #a77b48; }
 <div id="topbar">
   <div class="actions">
     <div id="stats">FPS --</div>
-    <button id="starter-chest-open">COFRE</button>
-    <button id="chat">CHAT</button>
-    <button id="inventory">INV</button>
-    <button id="perspective">3D</button>
-    <button id="pause">II</button>
+    <button id="starter-chest-open" aria-label="Cofre inicial">▣</button>
+    <button id="chat" aria-label="Chat">▱</button>
+    <button id="inventory" aria-label="Inventario">▦</button>
+    <button id="perspective" aria-label="Cambiar perspectiva">◉</button>
+    <button id="pause" aria-label="Pausar">Ⅱ</button>
   </div>
 </div>
-<button id="minimap" type="button" aria-label="Abrir mapa"><div id="minimap-title">MAPA</div><div id="minimap-grid"></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></button><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><button id="world-map-close">Cerrar mapa</button></div>
+<button id="minimap" type="button" aria-label="Abrir mapa"><div id="minimap-title">◎</div><div id="minimap-grid"></div><div id="minimap-north">↑</div><div id="minimap-coords">X 0 · Z 0</div></button><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><button id="world-map-close">Cerrar mapa</button></div>
 <div id="crosshair"><div id="crosshair-v"></div><div id="crosshair-h"></div><div id="crosshair-center"></div></div>
 <div id="movement-pad">
-  <div id="move-up" class="pad-arrow">^</div><div id="move-down" class="pad-arrow">v</div>
-  <div id="move-left" class="pad-arrow">L</div><div id="move-right" class="pad-arrow">R</div>
-  <button id="crouch">C</button>
+  <div id="move-up" class="pad-arrow">↑</div><div id="move-down" class="pad-arrow">↓</div>
+  <div id="move-left" class="pad-arrow">←</div><div id="move-right" class="pad-arrow">→</div>
+  <button id="crouch" aria-label="Agacharse">⌄</button>
 </div>
 <div id="hint"></div>
 <div id="vitals"><div id="vitals-health" class="vital-bar"><span class="vital-symbol heart-on">♥</span><div class="vital-track"><div id="vitals-health-fill" class="vital-fill"></div></div></div><div id="vitals-hunger" class="vital-bar"><span class="vital-symbol food-on">◆</span><div class="vital-track"><div id="vitals-hunger-fill" class="vital-fill"></div></div></div><div class="vital-group" id="vitals-armor"></div><div id="vitals-level">NV 1</div><div id="vitals-xp"><div id="vitals-xp-fill"></div></div></div>
@@ -945,7 +945,7 @@ button:active { background: #a77b48; }
   <button class="slot" id="slot-3"></button><button class="slot" id="slot-4"></button><button class="slot" id="slot-5"></button>
   <button class="slot" id="slot-6"></button><button class="slot" id="slot-7"></button><button class="slot" id="slot-8"></button>
 </div>
-<button id="jump">J</button>
+<button id="jump" aria-label="Saltar">↑</button>
 <div id="target"><div id="target-name"></div><div id="target-progress"><div id="target-progress-fill"></div></div></div>
 <div id="selected-item"></div>
 <div id="pickup"></div>
