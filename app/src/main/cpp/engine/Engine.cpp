@@ -826,7 +826,7 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     entityMeshAccumulator_ = 0.0f;
     itemMeshAccumulator_ = 0.0f;
     minimapAccumulator_ = 0.0f;
-    minimapSnapshot_.assign(32u * 32u, '.');
+    minimapSnapshot_.assign(64u * 64u, '.');
     minimapCenterX_ = minimapCenterZ_ = 0;
     playerHealth_ = 20.0f;
     playerHunger_ = 20.0f;
@@ -2299,8 +2299,8 @@ void Engine::Render() {
                     std::string markup, data;
                     markup.reserve(static_cast<std::size_t>(size * size) * 44u);
                     data.reserve(static_cast<std::size_t>(size * size));
-                    for (int dz = -radius; dz <= radius; ++dz) {
-                        for (int dx = -radius; dx <= radius; ++dx) {
+                    for (int dz = -half; dz < half; ++dz) {
+                        for (int dx = -half; dx < half; ++dx) {
                             if (dx == 0 && dz == 0) {
                                 data.push_back('@');
                                 markup += "<div class=\"map-tile map-player\">";
@@ -2351,11 +2351,12 @@ void Engine::Render() {
                     minimapCenterZ_ != centerZ || minimapWorldRevision_ != revision ||
                     minimapFacingSector_ != facingSector;
                 if (needsBuild) {
-                    // 32 contiguous world blocks per side; the player is
-                    // placed at the centre of the 32x32 sample window.
-                    constexpr int radius = 16;
+                    // 64 contiguous world blocks per side, centred on the player.
+                    // Half-open bounds are intentional: exactly 64x64 samples,
+                    // with no duplicated outer ring.
+                    constexpr int size = 64;
+                    constexpr int half = size / 2;
                     constexpr int step = 1;
-                    constexpr int size = 32;
                     const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
                     std::string markup, data;
                     markup.reserve(static_cast<std::size_t>(size * size) * 44u);
