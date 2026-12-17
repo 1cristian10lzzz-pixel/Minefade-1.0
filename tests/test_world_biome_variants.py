@@ -128,9 +128,11 @@ def test_map_visibility_is_not_overridden_by_refresh_and_expanded_map_is_indepen
     assert "IsMapExpanded() const" in RML_H
     assert "constexpr int radius = 6;" in ENGINE
     assert "constexpr int step = 4;" in ENGINE
-    assert "constexpr int radius = 16;" in ENGINE
+    assert "constexpr int size = 64;" in ENGINE
+    assert "constexpr int half = size / 2;" in ENGINE
     assert "constexpr int step = 1;" in ENGINE
-    assert "constexpr int size = 32;" in ENGINE
+    assert "for (int dz = -half; dz < half; ++dz)" in ENGINE
+    assert "for (int dx = -half; dx < half; ++dx)" in ENGINE
 
 
 def test_minimap_has_heading_biome_colours_and_persistent_per_world_options():
