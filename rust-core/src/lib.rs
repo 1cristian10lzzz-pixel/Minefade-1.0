@@ -11,7 +11,8 @@ mod mod_content;
 
 mod render;
 mod lan;
-mod fluid;\nmod navigation;
+mod fluid;
+mod navigation;
 
 
 /// Finds a safe first step in a bounded 5x5 navigation window. The start is
@@ -30,7 +31,8 @@ pub unsafe extern "C" fn minefade_navigation_find_step(
         None => 0,
     }
 }
-\n/// Computes a fluid cell from an immutable six-neighbour snapshot.
+
+/// Computes a fluid cell from an immutable six-neighbour snapshot.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_fluid_next_cell(
     center: u16, above: u16, below_solid: u8,
