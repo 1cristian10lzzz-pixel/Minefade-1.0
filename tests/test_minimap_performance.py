@@ -103,6 +103,7 @@ def test_minimap_uses_local_chunk_revisions_not_global_world_revision():
 
 def test_map_heading_updates_compass_without_rebuilding_terrain_tiles():
     assert "ui_.SetMapFacing(kFacingGlyphs[facingSector])" in ENGINE
+    assert ENGINE.count("minimapAccumulator_ = 0.5f;") >= 4
     assert "worldMapFacingSector_ != facingSector" not in ENGINE
     assert "minimapFacingSector_ != facingSector" not in ENGINE
     assert "void RmlUiRuntime::SetMapFacing" in RML
