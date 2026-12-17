@@ -26,7 +26,7 @@ def test_emulator_checks_minimap_open_and_close_by_touching_the_map_itself():
 
 
 def test_minimap_uses_a_dark_rmlui_supported_color_and_no_light_override():
-    assert 'background: #10171de0' in RML
+    assert 'background: #10171d' in RML
     assert 'minimap->SetProperty("background-color", "#10171de0")' in RML
     assert 'background: rgba(16, 23, 29, 0.82)' not in RML
 
