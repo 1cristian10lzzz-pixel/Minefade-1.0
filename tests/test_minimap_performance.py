@@ -55,6 +55,8 @@ def test_full_map_has_more_cells_than_compact_map_and_does_not_repaint_hidden_do
 def test_minimap_refresh_preserves_user_visibility_and_supports_eight_heading_sectors():
     assert "if (document_ == nullptr || mapExpanded_ || !minimapVisible_) return;" in RML
     assert "minimapVisible_ && !mapExpanded_ && overlayPanelsVisible_.empty()" in RML
+    assert "bool IsOverlayPanelVisible() const noexcept" in RML_H
+    assert "minimapVisible_ && !ui_.IsOverlayPanelVisible()" in ENGINE
     assert "kFacingGlyphs[8]" in ENGINE
 
 
