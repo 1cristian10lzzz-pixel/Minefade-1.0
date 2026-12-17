@@ -247,8 +247,12 @@ void Player::Rotate(float deltaX, float deltaY) {
 
 void Player::Jump() {
     MfPlayerState state = ToRustPlayerState(*this);
-    minefade_player_jump(&state);
-    state.vertical_velocity *= std::clamp(jumpMultiplier, 0.75f, 1.5f);
+    if (fluidState != 0u) {
+        minefade_player_swim_up(&state, fluidState);
+    } else {
+        minefade_player_jump(&state);
+        state.vertical_velocity *= std::clamp(jumpMultiplier, 0.75f, 1.5f);
+    }
     ApplyRustPlayerState(*this, state);
 }
 
@@ -440,7 +444,10 @@ void Player::Update(const VoxelWorld& world, float deltaSeconds) {
     const BlockId bodyBlock = world.GetBlock(FloorToInt(position.x),
                                                FloorToInt(position.y + 0.65f),
                                                FloorToInt(position.z));
-    const std::uint8_t inFluid = HasBlockFlag(bodyBlock, BlockFluid) ? 1u : 0u;
+    const std::uint8_t inFluid =
+        (bodyBlock == BlockId::Water || bodyBlock == BlockId::FlowingWater) ? 1u :
+        (bodyBlock == BlockId::Lava || bodyBlock == BlockId::FlowingLava) ? 2u : 0u;
+    fluidState = inFluid;
     MfPlayerState state = ToRustPlayerState(*this);
     const float inputX = state.movement_x;
     const float inputY = state.movement_y;
