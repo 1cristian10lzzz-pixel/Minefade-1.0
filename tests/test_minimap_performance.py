@@ -52,6 +52,7 @@ def test_full_map_has_more_cells_than_compact_texture_and_avoids_dom_tiles():
     assert "gridData != lastRenderedMinimapData_" in RML
     assert "renderer_.SetMinimapPixels(pixels.data(), pixels.size(), 32, 32)" in RML
     assert "ui_.SetMinimap(data, coordinates)" in ENGINE
+    assert ENGINE.index("ui_.SetMinimap(data, coordinates)") < ENGINE.index("minimapSnapshot_ = std::move(data)")
     assert "gridMarkup != lastRenderedWorldMapMarkup_" in RML
 
 
