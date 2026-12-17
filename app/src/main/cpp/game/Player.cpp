@@ -336,6 +336,7 @@ void Player::AppendMesh(std::vector<WorldVertex>& output) const {
     MfPlayerPose pose{};
     const MfPlayerState state = ToRustPlayerState(*this);
     minefade_player_compute_pose(&state, animationQuality, animationsEnabled ? 1u : 0u, &pose);
+    minefade_player_apply_fluid_pose(fluidState, walkPhase + animationTime, &pose);
     const float death = std::clamp(deathProgress, 0.0f, 1.0f);
     const float action = std::clamp(actionAmount, 0.0f, 1.0f);
     if (death > 0.0f) {
