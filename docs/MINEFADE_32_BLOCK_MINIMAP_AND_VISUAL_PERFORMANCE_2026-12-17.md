@@ -15,7 +15,7 @@ Rama de trabajo: `work/1.1.5-phase1-2-renderer`
 ## Cambios de esta actualización
 
 1. Minimapa compacto reducido a 32×32 bloques: 1.024 celdas, un 75% menos que 4.096.
-2. Se conserva el tamaño visible de 64dp mediante celdas de 2dp.
+2. El mapa se convierte en una textura RGBA de 32×32 actualizada con glTexSubImage2D y se presenta como una sola imagen de 64dp; se elimina la creación de 1.024 nodos RmlUi por actualización.
 3. El minimapa se oculta mientras se muestra inventario, fabricación, pausa, ajustes, cofre inicial, muerte o panel de mods.
 4. El motor deja de muestrear las celdas del minimapa compacto mientras esos paneles están abiertos.
 5. Se fuerza un fondo opaco oscuro para el mapa y su cuadrícula, evitando que dependa de reglas CSS translúcidas heredadas.
