@@ -263,6 +263,7 @@ private:
     bool pauseSettingsVisible_{false};
     bool rainEnabled_{false};
     float rainClock_{0.0f};
+    float fluidSimulationAccumulator_{0.0f};
     bool thirdPerson_{false};
     bool thirdPersonFront_{false};
     std::array<bool, 4> fallbackMovementButtons_{{false, false, false, false}};
