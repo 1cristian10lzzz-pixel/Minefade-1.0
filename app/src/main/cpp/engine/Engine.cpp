@@ -10,6 +10,8 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <fcntl.h>
+#include <unistd.h>
 #include <fstream>
 #include <sstream>
 #include <string_view>
@@ -5833,8 +5835,22 @@ bool Engine::SaveMinimapPreferences() const {
         output.flush();
         if (!output) { output.close(); std::filesystem::remove(temporary, error); return false; }
     }
+    // Sidecar preferences must have the same crash-safe write ordering as the
+    // main MFVOX world: sync bytes before publishing the replacement.
+    const int tempFd = ::open(temporary.c_str(), O_RDONLY | O_CLOEXEC);
+    if (tempFd < 0) { std::filesystem::remove(temporary, error); return false; }
+    const int syncResult = ::fsync(tempFd);
+    const int closeResult = ::close(tempFd);
+    if (syncResult != 0 || closeResult != 0) {
+        std::filesystem::remove(temporary, error);
+        return false;
+    }
     std::filesystem::rename(temporary, path, error);
     if (error) { std::filesystem::remove(temporary, error); return false; }
+    const std::filesystem::path parent = path.has_parent_path()
+        ? path.parent_path() : std::filesystem::path(".");
+    const int directoryFd = ::open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (directoryFd >= 0) { (void)::fsync(directoryFd); (void)::close(directoryFd); }
     return true;
 }
 
