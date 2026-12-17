@@ -2347,7 +2347,7 @@ void Engine::Render() {
                 } else {
                     ui_.SetWorldMapCoordinates(coordinates);
                 }
-            } else if (minimapVisible_) {
+            } else if (minimapVisible_ && !ui_.IsOverlayPanelVisible()) {
                 const bool needsBuild = !minimapCacheValid_ || minimapCenterX_ != centerX ||
                     minimapCenterZ_ != centerZ || minimapWorldRevision_ != revision;
                 if (needsBuild) {
