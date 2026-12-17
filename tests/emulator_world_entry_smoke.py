@@ -382,6 +382,16 @@ def verify_minimap_open_and_close():
     return "PASS: tapping the minimap opened the world map; its close control closed it."
 
 
+def pause_resume_button_screen_point():
+    left, top, view_width, view_height, _density = app_window_metrics()
+    # The pause panel is modal: its resume action is not the pause HUD icon
+    # underneath it. The current mobile layout places the primary green action
+    # in the first column; tap its center in normalized app-window coordinates.
+    # Keep this distinct from pause_button_screen_point() so the test verifies
+    # the actual resume action and cannot pass by tapping the obscured HUD.
+    return left + round(view_width * 0.154), top + round(view_height * 0.813)
+
+
 def verify_pause_button_round_trip():
     x, y = pause_button_screen_point()
     logcat = adb("logcat", "-d", "-t", "12000", check=False)
@@ -393,16 +403,18 @@ def verify_pause_button_round_trip():
         fail("Pause button did not complete the pointer-owned touch release on the same control.")
     if "HUD pause state: visible=1 paused=1" not in paused_log:
         fail("Pause button was tapped, but the engine did not enter the paused state.")
+    capture_screenshot("emulator-pause-open-screen.png")
 
-    action_before = paused_log.count("HUD action received: pause")
-    dispatch_before = paused_log.count("HUD touch action dispatched: pause")
-    adb("shell", "input", "tap", str(x), str(y))
-    resumed_log = wait_for_log_count("HUD action received: pause", action_before, "resuming")
-    if resumed_log.count("HUD touch action dispatched: pause") <= dispatch_before:
-        fail("Second pause-button tap did not complete its pointer-owned release.")
+    resume_x, resume_y = pause_resume_button_screen_point()
+    action_before = paused_log.count("HUD action received: resume")
+    dispatch_before = paused_log.count("HUD touch action dispatched: resume")
+    adb("shell", "input", "tap", str(resume_x), str(resume_y))
+    resumed_log = wait_for_log_count("HUD action received: resume", action_before, "resuming")
+    if resumed_log.count("HUD touch action dispatched: resume") <= dispatch_before:
+        fail("Resume action did not complete the pointer-owned touch release.")
     if "HUD pause state: visible=0 paused=0" not in resumed_log:
-        fail("Second pause-button tap did not resume gameplay.")
-    return "PASS: pointer-owned pause taps opened and closed the pause panel; gameplay resumed."
+        fail("Resume action did not return the engine to active gameplay.")
+    return "PASS: pause opened and the modal resume button restored active gameplay."
 
 
 def wait_for_menu(timeout: int = 45):
