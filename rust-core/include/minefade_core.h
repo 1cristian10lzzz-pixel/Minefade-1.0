@@ -155,7 +155,7 @@ typedef uint8_t (*MfIsSolidCallback)(int32_t x, int32_t y, int32_t z, void* user
 typedef int32_t (*MfSurfaceHeightCallback)(int32_t x, int32_t z, void* user_data);
 
 uint32_t minefade_core_abi_version(void);
-float minefade_combat_mitigate_damage(float raw_damage, uint32_t mod_armor_protection, uint32_t equipped_pieces);
+float minefade_combat_mitigate_damage(float raw_damage, uint32_t mod_armor_protection, uint32_t equipped_pieces);\n/* Bounded Rust A*: start is the centre of a 5x5 grid; mask bits are row-major. */\nuint8_t minefade_navigation_find_step(int32_t goal_x, int32_t goal_z, uint32_t blocked_mask, int32_t* step_x, int32_t* step_z);
 
 /* Rust-owned stale mesh guard: compares chunk + four horizontal neighbor revisions. */
 uint8_t minefade_render_mesh_revisions_match(const uint64_t* captured_5, const uint64_t* current_5);
