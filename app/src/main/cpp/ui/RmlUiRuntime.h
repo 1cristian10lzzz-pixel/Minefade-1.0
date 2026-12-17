@@ -68,6 +68,7 @@ public:
     void SetMapExpanded(bool expanded);
     void ToggleMap();
     bool IsMapExpanded() const noexcept { return mapExpanded_; }
+    bool IsOverlayPanelVisible() const noexcept { return !overlayPanelsVisible_.empty(); }
     void SetChestButtonVisible(bool visible);
     void SetQuickbarSlot(int slot, const std::string& label, bool selected);
     void SetInventoryContents(const std::string& markup);
