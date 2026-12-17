@@ -2286,9 +2286,11 @@ void Engine::Render() {
             };
             const std::string coordinates = "X " + std::to_string(playerX) +
                 " · Z " + std::to_string(playerZ);
-            const std::uint64_t revision = world_.MinimapRegionRevision(centerX, centerZ, 32);
-            ui_.SetMapFacing(kFacingGlyphs[facingSector]);
             const bool expanded = ui_.IsMapExpanded();
+            const bool compactVisible = minimapVisible_ && !ui_.IsOverlayPanelVisible();
+            const std::uint64_t revision = (expanded || compactVisible)
+                ? world_.MinimapRegionRevision(centerX, centerZ, 32) : 0u;
+            ui_.SetMapFacing(kFacingGlyphs[facingSector]);
             if (expanded) {
                 const bool needsBuild = !worldMapCacheValid_ || worldMapCenterX_ != centerX ||
                     worldMapCenterZ_ != centerZ || worldMapWorldRevision_ != revision;
@@ -2298,7 +2300,7 @@ void Engine::Render() {
                     constexpr int size = radius * 2 + 1;
                     // The expanded map is a 13x13 sampled overview.
                     // Keep its radius local to this branch; the compact map
-                    // uses a separate half-open 64x64 window below.
+                    // uses a separate half-open 32x32 window below.
                     const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
                     std::string markup, data;
                     markup.reserve(static_cast<std::size_t>(size * size) * 44u);
