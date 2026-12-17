@@ -222,7 +222,7 @@ jobs:
           else
             APK_NAME="Minefade-1.1.5-validation.apk"
             PACKAGE_NAME="Minefade-1.1.5-VALIDATION-APK.zip"
-            printf '%s\\n' "Debug validation APK. Installable for testing, but not a production update and not signed with the persistent Release key." > dist/BUILD-STATUS.txt
+            printf '%s\n' "Debug validation APK. Installable for testing, but not a production update and not signed with the persistent Release key." > dist/BUILD-STATUS.txt
           fi
           test -s "dist/$APK_NAME"
           (cd dist && zip -q "$PACKAGE_NAME" "$APK_NAME" SHA256SUMS.txt signature-verification.txt apk-badging.txt build-type.txt BUILD-STATUS.txt)
