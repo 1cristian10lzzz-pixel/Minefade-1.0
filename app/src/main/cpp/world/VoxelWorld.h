@@ -116,7 +116,7 @@ public:
     BlockId GetBlock(int x, int y, int z) const;
     bool SetBlock(int x, int y, int z, BlockId block);
     // Advances nearby water/lava using a bounded, immutable-snapshot tick. Returns committed edits.
-    std::size_t StepFluids(int centerWorldX, int centerWorldZ, int radiusInBlocks = 6,
+    std::size_t StepFluids(int centerWorldX, int centerWorldY, int centerWorldZ, int radiusInBlocks = 6,
                            std::size_t maxChanges = 24);
     bool IsSolid(int x, int y, int z) const;
     bool IsOpaque(int x, int y, int z) const;
