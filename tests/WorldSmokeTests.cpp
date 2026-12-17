@@ -336,6 +336,25 @@ int main() {
     swimmer.Jump();
     assert(swimmer.verticalVelocity >= 7.2f);
 
+    // Hostile entity hits have a short invulnerability window and apply a
+    // collision-aware impulse instead of allowing frame-rate melee damage.
+    VoxelWorld combatWorld(0x4D464445u, true, false);
+    combatWorld.GenerateAround(8, 8, 1);
+    const float combatGround = static_cast<float>(combatWorld.GetSurfaceHeight(8, 8)) + 1.0f;
+    EntitySystem combatEntities;
+    assert(combatEntities.SpawnModEntity(
+        {8.0f, combatGround, 8.0f}, 64, 10.0f, 1.0f, true, combatWorld));
+    const Vec3 combatOrigin{8.0f, combatGround + 0.7f, 8.0f};
+    assert(combatEntities.DamageNearest(combatOrigin, {1.0f, 0.0f, 0.0f}, 4.0f, 1.0f));
+    assert(combatEntities.Entities().front().hitCooldown > 0.0f);
+    assert(combatEntities.Entities().front().knockbackVelocity.x > 0.0f);
+    assert(!combatEntities.DamageNearest(combatOrigin, {1.0f, 0.0f, 0.0f}, 4.0f, 1.0f));
+    Player combatPlayer;
+    combatPlayer.position = {8.0f, combatGround, 8.0f};
+    const float beforeKnockbackX = combatEntities.Entities().front().position.x;
+    combatEntities.Update(combatWorld, combatPlayer, 0.05f);
+    assert(combatEntities.Entities().front().position.x > beforeKnockbackX);
+
     // Phase 4: exercise the Rust fluid kernel through the actual C++ world
     // adapter. Legacy fluid block IDs remain unchanged in the save catalog.
     std::uint16_t nextFluid = 0u;
