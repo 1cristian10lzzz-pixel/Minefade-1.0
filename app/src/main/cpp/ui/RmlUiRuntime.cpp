@@ -916,6 +916,7 @@ button:active { background: #a77b48; }
   border-radius: 9dp; color: #f2e4ce;
 }
 #world-map-title, #world-map-coords { color: #f2e4ce; }
+#world-map-facing { color: #f2e4ce; font-size: 17dp; margin-bottom: 5dp; }
 #world-map-grid { background: transparent; border-color: #c5a47766; }
 
 </style>
@@ -931,7 +932,7 @@ button:active { background: #a77b48; }
     <button id="pause" aria-label="Pausar">Ⅱ</button>
   </div>
 </div>
-<button id="minimap" type="button" aria-label="Abrir mapa"><div id="minimap-title">◎</div><div id="minimap-grid"></div><div id="minimap-north">↑</div><div id="minimap-coords">X 0 · Z 0</div></button><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><button id="world-map-close">Cerrar mapa</button></div>
+<button id="minimap" type="button" aria-label="Abrir mapa"><div id="minimap-title">◎</div><div id="minimap-grid"></div><div id="minimap-north">↑</div><div id="minimap-coords">X 0 · Z 0</div></button><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><div id="world-map-facing">↑</div><button id="world-map-close">Cerrar mapa</button></div>
 <div id="crosshair"><div id="crosshair-v"></div><div id="crosshair-h"></div><div id="crosshair-center"></div></div>
 <div id="movement-pad">
   <div id="move-up" class="pad-arrow">↑</div><div id="move-down" class="pad-arrow">↓</div>
@@ -2062,9 +2063,16 @@ void RmlUiRuntime::SetMinimapCoordinates(const std::string& coordinates) {
 
 void RmlUiRuntime::SetMapFacing(const std::string& glyph) {
     if (document_ == nullptr || glyph.empty() || glyph == lastRenderedMapFacing_) return;
-    if (Rml::Element* compass = document_->GetElementById("minimap-north"))
+    bool updated = false;
+    if (Rml::Element* compass = document_->GetElementById("minimap-north")) {
         compass->SetInnerRML(glyph);
-    lastRenderedMapFacing_ = glyph;
+        updated = true;
+    }
+    if (Rml::Element* mapFacing = document_->GetElementById("world-map-facing")) {
+        mapFacing->SetInnerRML(glyph);
+        updated = true;
+    }
+    if (updated) lastRenderedMapFacing_ = glyph;
 }
 
 void RmlUiRuntime::SetWorldMap(const std::string& gridMarkup, const std::string& coordinates) {
