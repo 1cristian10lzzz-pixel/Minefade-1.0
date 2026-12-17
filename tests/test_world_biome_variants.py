@@ -110,11 +110,13 @@ def test_cpp_smoke_tests_exercise_unified_rust_terrain_and_legacy_saves():
     assert "legacyV3Loaded.Load(v3Path" in smoke
     assert "legacyV3Loaded.GenerateAround(640, 640, 0)" in smoke
 
-def test_minimap_reads_each_loaded_column_once_and_caches_by_world_revision():
+def test_minimap_reads_cached_columns_and_invalidates_only_local_chunks():
     assert "GetMinimapSurfaceSample" in WORLD_H
     assert "const Chunk* chunk = FindChunk(FloorDiv(x, kChunkSize), FloorDiv(z, kChunkSize));" in WORLD_CPP
-    assert "WorldRevision()" in WORLD_H
-    assert "world_.WorldRevision()" in ENGINE
+    assert "MinimapRegionRevision" in WORLD_H
+    assert "world_.MinimapRegionRevision(centerX, centerZ, 32)" in ENGINE
+    assert "minimapSurfaceCacheRevision" in WORLD_H
+    assert "chunk->minimapSurfaceCacheRevision != chunk->revision" in WORLD_CPP
     assert "minimapWorldRevision_" in ENGINE_H
     assert "minimapCacheValid_" in ENGINE_H
     assert "GetMinimapSurfaceSample(centerX + dx * step" in ENGINE
