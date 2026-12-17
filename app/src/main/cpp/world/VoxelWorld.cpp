@@ -9,6 +9,8 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <fcntl.h>
+#include <unistd.h>
 #include <limits>
 #include <set>
 #include <system_error>
@@ -2227,6 +2229,17 @@ bool VoxelWorld::Save(const std::string& filePath, const Vec3& playerPosition,
         file.close();
         if (storedFile.is_open()) storedFile.close();
 
+        // Flush the completed temporary save before atomically replacing the
+        // previous world. This narrows the crash window after a successful save.
+        const int tempFd = ::open(temp.c_str(), O_RDONLY | O_CLOEXEC);
+        if (tempFd < 0) { std::filesystem::remove(temp); return false; }
+        const int syncResult = ::fsync(tempFd);
+        const int closeResult = ::close(tempFd);
+        if (syncResult != 0 || closeResult != 0) {
+            std::filesystem::remove(temp);
+            return false;
+        }
+
         std::error_code ec;
         std::filesystem::rename(temp, path, ec);
         if (ec) {
@@ -2254,6 +2267,16 @@ bool VoxelWorld::Save(const std::string& filePath, const Vec3& playerPosition,
                 std::error_code cleanupError;
                 std::filesystem::remove(backup, cleanupError);
             }
+        }
+
+        // Persist the directory entry where supported. The save file itself
+        // has already been fsynced; directory sync protects the rename metadata.
+        const std::filesystem::path parent = path.has_parent_path()
+            ? path.parent_path() : std::filesystem::path(".");
+        const int directoryFd = ::open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+        if (directoryFd >= 0) {
+            (void)::fsync(directoryFd);
+            (void)::close(directoryFd);
         }
 
         // Commit the new offsets only after the replacement file is in place.
