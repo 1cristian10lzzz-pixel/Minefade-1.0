@@ -25,11 +25,15 @@ def test_phase3_combat_mitigation_is_rust_owned_and_regression_covered():
 
 def test_phase3_water_and_lava_movement_have_distinct_swim_physics():
     assert "minefade_player_swim_up" in RUST
+    assert "minefade_player_apply_fluid_pose" in RUST
+    assert "fluid_pose_animates_limbs_and_remains_finite" in RUST
     assert "swimming_adds_a_bounded_upward_impulse_for_water_and_lava" in RUST
     assert "water_and_lava_apply_distinct_drag_and_buoyancy" in RUST
     assert "minefade_player_swim_up" in ABI
+    assert "minefade_player_apply_fluid_pose" in ABI
     assert "fluidState" in PLAYER_H
     assert "minefade_player_swim_up(&state, fluidState)" in PLAYER_CPP
+    assert "minefade_player_apply_fluid_pose(fluidState" in PLAYER_CPP
     assert "BlockId::FlowingWater" in PLAYER_CPP and "BlockId::FlowingLava" in PLAYER_CPP
 
 
