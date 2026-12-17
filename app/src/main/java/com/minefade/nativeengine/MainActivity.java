@@ -127,6 +127,7 @@ public final class MainActivity extends Activity {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private boolean engineReady;
     private boolean activityResumed;
+    private boolean saveFailurePending;
     private boolean requestedMultiplayer;
     private int requestedPlayerSlot;
     private final Runnable exitPoll = new Runnable() {
