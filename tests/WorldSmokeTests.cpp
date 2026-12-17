@@ -395,7 +395,7 @@ int main() {
     assert(fluidWorld.GetBlock(12, 84, 12) == BlockId::FlowingWater);
     assert(fluidWorld.SetBlock(13, 85, 12, BlockId::Water));
     assert(fluidWorld.SetBlock(12, 85, 12, BlockId::Lava));
-    assert(fluidWorld.StepFluids(12, 12, 1, 24u) > 0u);
+    assert(fluidWorld.StepFluids(12, 85, 12, 1, 24u) > 0u);
     assert(fluidWorld.GetBlock(12, 85, 12) == BlockId::Obsidian);
 
     VoxelWorld world(123456u);
