@@ -132,3 +132,5 @@ def test_minimap_is_suppressed_while_any_fullscreen_overlay_is_visible():
 def test_minimap_background_uses_opaque_dark_colors_not_light_fallback():
     assert "background: #10171d; border: 1dp #c5a477;" in RML
     assert "background: #342b22; border: 1dp #c1a77f;" in RML
+    assert "#e5d4b8f2" not in RML
+    assert "#c4b08e" not in RML
