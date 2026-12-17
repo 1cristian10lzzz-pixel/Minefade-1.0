@@ -347,7 +347,10 @@ public final class MinefadeHomeScreen extends FrameLayout {
         achievements.setOnClickListener(v -> { haptic(v); showAchievementsPage(); });
     }
 
-    private void showWorlds() {
+    private void showWorlds() { showWorlds(""); }
+
+    private void showWorlds(String rawQuery) {
+        final String query = rawQuery == null ? "" : rawQuery.trim().toLowerCase(java.util.Locale.ROOT);
         LinearLayout root = pageRoot("MUNDOS", "Crea y administra varias partidas independientes.");
         addWorldTabs(root, false);
 
@@ -358,6 +361,12 @@ public final class MinefadeHomeScreen extends FrameLayout {
         root.addView(toolbar, toolbarParams);
         toolbar.addView(text("TUS PARTIDAS", 9, 0xffc6d8e1, true),
                 new LinearLayout.LayoutParams(0,-1,1f));
+        TextView search = actionButton("⌕ BUSCAR", () -> showWorldSearchDialog(query));
+        search.setTextSize(9);
+        search.setPadding(dp(9),0,dp(9),0);
+        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(dp(92),dp(34));
+        searchParams.rightMargin = dp(6);
+        toolbar.addView(search, searchParams);
         TextView create = actionButton("+ CREAR", this::showCreateWorld);
         create.setTextSize(9);
         create.setPadding(dp(12),0,dp(12),0);
@@ -378,19 +387,26 @@ public final class MinefadeHomeScreen extends FrameLayout {
         list.setClipToPadding(true);
         scroll.addView(list, new ScrollView.LayoutParams(-1,-2));
 
-        List<WorldManager.WorldInfo> worlds = worldManager.listWorlds();
+        List<WorldManager.WorldInfo> worlds = new ArrayList<>();
+        for (WorldManager.WorldInfo candidate : worldManager.listWorlds()) {
+            String searchable = (candidate.name + " " + candidate.seed).toLowerCase(java.util.Locale.ROOT);
+            if (query.isEmpty() || searchable.contains(query)) worlds.add(candidate);
+        }
         if (worlds.isEmpty()) {
             LinearLayout empty = column();
             empty.setGravity(Gravity.CENTER);
             empty.setPadding(dp(18),dp(18),dp(18),dp(18));
             empty.setBackground(shape(new int[]{0xff1b3346,0xff122536},16,0x66536f83));
             empty.addView(new WorldMarkView(getContext()),new LinearLayout.LayoutParams(dp(70),dp(70)));
-            TextView title = text("TODAVÍA NO HAY MUNDOS",12,white,true);
+            boolean noWorldsExist = worldManager.listWorlds().isEmpty();
+            TextView title = text(noWorldsExist ? "TODAVÍA NO HAY MUNDOS" : "NO SE ENCONTRARON MUNDOS",12,white,true);
             title.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-1,-2);
             titleParams.topMargin = dp(9);
             empty.addView(title,titleParams);
-            TextView detail = text("Crea una partida, elige el modo y configura tus opciones antes de entrar.",9,muted,false);
+            TextView detail = text(noWorldsExist
+                    ? "Crea una partida, elige el modo y configura tus opciones antes de entrar."
+                    : "No hay partidas que coincidan con «" + rawQuery + "». Prueba otro nombre o semilla.",9,muted,false);
             detail.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(-1,-2);
             detailParams.topMargin = dp(5);
@@ -444,6 +460,23 @@ public final class MinefadeHomeScreen extends FrameLayout {
             }
         }
         animateIn(list,0);
+    }
+
+    private void showWorldSearchDialog(String currentQuery) {
+        EditText input = new EditText(getContext());
+        input.setSingleLine(true);
+        input.setHint("Nombre del mundo o semilla");
+        input.setInputType(InputType.TYPE_CLASS_TEXT);
+        input.setText(currentQuery == null ? "" : currentQuery);
+        input.setSelection(input.length());
+        new AlertDialog.Builder(getContext())
+                .setTitle("Buscar partidas")
+                .setMessage("Filtra tus mundos sin modificar ni borrar ninguna partida.")
+                .setView(input)
+                .setPositiveButton("BUSCAR", (dialog, which) -> showWorlds(input.getText().toString()))
+                .setNeutralButton("MOSTRAR TODOS", (dialog, which) -> showWorlds(""))
+                .setNegativeButton("CANCELAR", null)
+                .show();
     }
 
     private void addWorldThumbnail(FrameLayout container, WorldManager.WorldInfo world) {
