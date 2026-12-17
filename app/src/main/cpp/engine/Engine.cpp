@@ -2087,7 +2087,7 @@ void Engine::Render() {
         fluidSimulationAccumulator_ += safeDelta;
         if (fluidSimulationAccumulator_ >= 0.24f) {
             fluidSimulationAccumulator_ = std::fmod(fluidSimulationAccumulator_, 0.24f);
-            if (world_.StepFluids(bodyX, bodyZ, 6, 24u) > 0u) {
+            if (world_.StepFluids(bodyX, bodyY, bodyZ, 6, 24u) > 0u) {
                 RebuildWorldMesh();
                 UploadWorldMesh();
                 UploadTransparentWorldMesh();
