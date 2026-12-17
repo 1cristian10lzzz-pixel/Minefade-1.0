@@ -667,6 +667,24 @@ pub unsafe extern "C" fn minefade_player_update(
     state.y = state.y.clamp(1.0, 94.0);
 }
 
+/// Applies a water/lava swim cycle to the already evaluated base player pose.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_player_apply_fluid_pose(
+    fluid_kind: u8, animation_phase: f32, output: *mut MfPlayerPose,
+) {
+    let Some(output) = (unsafe { output.as_mut() }) else { return };
+    if fluid_kind == 0 { return; }
+    let phase = finite_or(animation_phase, 0.0);
+    let strength = if fluid_kind == 1 { 1.0 } else if fluid_kind == 2 { 0.55 } else { return };
+    let swim = (phase * 3.6).sin() * strength;
+    output.left_arm_pitch = -0.62 + swim * 0.34;
+    output.right_arm_pitch = -0.62 - swim * 0.34;
+    output.left_leg_pitch = swim * 0.42;
+    output.right_leg_pitch = -swim * 0.42;
+    output.torso_pitch = 0.12 * strength;
+    output.torso_bob = (phase * 2.4).sin().abs() * 0.018 * strength;
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn minefade_player_compute_pose(
     state: *const MfPlayerState,
@@ -1059,6 +1077,18 @@ mod tests {
         assert_eq!(unsafe {
             minefade_inventory_split_stack(slots.as_mut_ptr(), wear.as_mut_ptr(), 4, 3, 0, 64, 1)
         }, 0);
+    }
+
+    #[test]
+    fn fluid_pose_animates_limbs_and_remains_finite() {
+        let mut pose = MfPlayerPose::default();
+        unsafe { minefade_player_apply_fluid_pose(1, 1.2, &mut pose) };
+        assert!(pose.left_arm_pitch < 0.0 && pose.right_arm_pitch < 0.0);
+        assert_ne!(pose.left_arm_pitch, pose.right_arm_pitch);
+        assert!(pose.left_leg_pitch.is_finite() && pose.right_leg_pitch.is_finite());
+        let water_pose = pose;
+        unsafe { minefade_player_apply_fluid_pose(2, 1.2, &mut pose) };
+        assert!(pose.torso_pitch < water_pose.torso_pitch);
     }
 
     #[test]
