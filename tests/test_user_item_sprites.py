@@ -5,6 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 GENERATOR_PATH = ROOT / "tools/generate_block_catalog.py"
 SPEC = importlib.util.spec_from_file_location("minefade_block_catalog_generator", GENERATOR_PATH)
 GENERATOR = importlib.util.module_from_spec(SPEC)
+UI_RENDERER = (ROOT / "app/src/main/cpp/ui/RmlUiOpenGLES.cpp").read_text(encoding="utf-8")
 assert SPEC.loader is not None
 SPEC.loader.exec_module(GENERATOR)
 
@@ -28,3 +29,10 @@ def test_user_sprite_transparency_and_alpha_are_preserved():
         alpha = rgba[3::4]
         assert 0 in alpha, f"{key} lost transparent pixels"
         assert 255 in alpha, f"{key} has no visible pixels"
+
+
+def test_inventory_item_icons_use_authored_top_tiles_for_non_cube_items():
+    assert "definition->shape == BlockShape::Cube" in UI_RENDERER
+    assert "? definition->tileSide : definition->tileTop" in UI_RENDERER
+    assert "kBlockAtlasTileCount" in UI_RENDERER
+    assert "textureCache_[cacheKey]" in UI_RENDERER
