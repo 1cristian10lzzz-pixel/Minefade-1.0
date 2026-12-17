@@ -44,6 +44,6 @@ def test_hud_sidecar_syncs_data_and_directory_before_reporting_success():
     assert "#include <fcntl.h>" in ENGINE and "#include <unistd.h>" in ENGINE
     assert "::open(temporary.c_str(), O_RDONLY | O_CLOEXEC)" in save
     assert "::fsync(tempFd)" in save
-    assert "::filesystem::rename(temporary, path, error)" in save
+    assert "std::filesystem::rename(temporary, path, error)" in save
     assert "::open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC)" in save
     assert "::fsync(directoryFd)" in save
