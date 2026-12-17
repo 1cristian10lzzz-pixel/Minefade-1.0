@@ -461,6 +461,9 @@ int main() {
     assert(world.GetMinimapSurfaceSample(8, 8, mapSample));
     assert(mapSample.height == cachedSurfaceHeight + 2);
     assert(mapSample.surfaceBlock == BlockId::Stone);
+    // Restore the test column so later ray-placement checks see their original
+    // surface and remain independent of this minimap cache scenario.
+    assert(world.SetBlock(8, cachedSurfaceHeight + 2, 8, BlockId::Air));
 
     const std::uint64_t localMapSignature = world.MinimapRegionRevision(8, 8, 32);
     world.GenerateAround(104, 8, 0);
