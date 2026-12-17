@@ -934,6 +934,28 @@ button:active { background: #a77b48; }
 #world-map-facing { color: #f2e4ce; font-size: 17dp; margin-bottom: 5dp; }
 #world-map-grid { background: transparent; border-color: #c5a47766; }
 
+
+/* Final pause layout fallback: RmlUi flex intrinsic sizing was collapsing
+   modal children to their minimum text width on Android landscape. Use normal
+   block flow for the modal structure and keep flex only inside button labels. */
+#pause-panel .pause-shell {
+  display: block; width: 92%; max-width: 560dp; box-sizing: border-box;
+}
+#pause-panel .pause-heading,
+#pause-panel .pause-heading > div,
+#pause-panel .pause-columns,
+#pause-panel .pause-main-actions,
+#pause-panel .pause-side {
+  display: block; width: 100%; min-width: 100%; box-sizing: border-box;
+}
+#pause-panel .pause-columns { padding-top: 12dp; }
+#pause-panel .pause-main-actions button {
+  display: block; width: 100%; min-width: 100%; box-sizing: border-box;
+  margin: 0dp 0dp 8dp 0dp; text-align: left;
+}
+#pause-panel .pause-button-title,
+#pause-panel .pause-button-note { display: block; width: 100%; }
+#pause-panel .pause-side > div { width: 100%; min-width: 100%; }
 </style>
 </head>
 <body>
