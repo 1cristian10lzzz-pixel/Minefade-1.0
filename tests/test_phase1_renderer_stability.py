@@ -60,6 +60,17 @@ def test_world_and_mesh_memory_metrics_are_saturating_and_runtime_only():
     assert "resident->second.blocks.data()" in save
 
 
+
+def test_gameplay_meshing_never_waits_for_multiworker_batch_on_render_thread():
+    engine = (CPP / "engine/Engine.cpp").read_text(encoding="utf-8")
+    rebuild = engine.split("void Engine::RebuildWorldMesh()", 1)[1].split(
+        "void Engine::UploadWorldMesh()", 1
+    )[0]
+    assert "constexpr std::size_t meshBudget = 1u;" in rebuild
+    assert "immutable one-chunk background path" in rebuild
+    assert "std::async" not in rebuild
+    assert "world_.BuildMesh(" in rebuild
+
 def test_gpu_upload_budget_and_dynamic_vbo_reuse_are_wired():
     assert "maxUploadBytes" in RENDERER_H
     assert "maxUploadMilliseconds" in RENDERER_H
