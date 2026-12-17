@@ -120,7 +120,7 @@ def test_minimap_reads_cached_columns_and_invalidates_only_local_chunks():
     assert "GetMinimapSurfaceSample" in WORLD_H
     assert "const Chunk* chunk = FindChunk(FloorDiv(x, kChunkSize), FloorDiv(z, kChunkSize));" in WORLD_CPP
     assert "MinimapRegionRevision" in WORLD_H
-    assert "world_.MinimapRegionRevision(centerX, centerZ, 32)" in ENGINE
+    assert "world_.MinimapRegionRevision(centerX, centerZ, 16)" in ENGINE
     assert "minimapSurfaceCacheRevision" in WORLD_H
     assert "chunk->minimapSurfaceCacheRevision != chunk->revision" in WORLD_CPP
     assert "minimapWorldRevision_" in ENGINE_H
