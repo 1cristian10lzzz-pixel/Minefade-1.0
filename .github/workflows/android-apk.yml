@@ -218,7 +218,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
             APK_NAME="Minefade-1.1.5-release.apk"
             PACKAGE_NAME="Minefade-1.1.5-RELEASE-APK.zip"
-            printf '%s\\n' "Signed Release candidate. Emulator and physical-device validation must still pass before stable publication." > dist/BUILD-STATUS.txt
+            printf '%s\n' "Signed Release candidate. Emulator and physical-device validation must still pass before stable publication." > dist/BUILD-STATUS.txt
           else
             APK_NAME="Minefade-1.1.5-validation.apk"
             PACKAGE_NAME="Minefade-1.1.5-VALIDATION-APK.zip"
