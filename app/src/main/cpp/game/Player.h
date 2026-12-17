@@ -91,6 +91,8 @@ struct Entity {
     // Runtime-only combat health; it is not part of MFVOX or the Rust ABI.
     float health{5.0f};
     float attackDamage{1.0f};
+    float hitCooldown{0.0f}; // Runtime-only hurt/invulnerability window.
+    Vec3 knockbackVelocity{}; // Runtime-only impulse; never serialized to MFVOX.
     float verticalVelocity{0.0f};
     bool grounded{true};
     bool hostile{false};
