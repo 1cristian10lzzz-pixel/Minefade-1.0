@@ -26,8 +26,9 @@ def test_phase1_minimap_is_32_contiguous_blocks_and_uses_its_own_touch_target():
 def test_phase1_minimap_is_dark_and_anchored_to_top_right():
     assert "right: 10dp; left: auto" in HUD
     assert "#10171d" in HUD
-    assert "#minimap-grid" in HUD and "background: transparent" in HUD
-    assert "#minimap-grid .map-tile { width: 2dp; height: 2dp;" in HUD
+    assert "#minimap-grid" in HUD and "background: #342b22" in HUD
+    assert 'src="minefade://minimap"' in HUD
+    assert "#minimap-image { width: 64dp; height: 64dp; display: block; }" in HUD
 
 
 def test_phase1_primary_controls_are_bound_to_engine_actions():
