@@ -14,3 +14,11 @@ def test_world_search_filters_names_and_seeds_without_mutating_world_records():
     assert 'worldManager.listWorlds()' in HOME
     assert 'deleteWorld(' not in HOME[HOME.index('private void showWorldSearchDialog'):HOME.index('private void addWorldThumbnail')]
     assert 'public synchronized List<WorldInfo> listWorlds()' in WORLDS
+
+def test_world_search_dialog_can_clear_filter_and_cancel_safely():
+    start = HOME.index("private void showWorldSearchDialog")
+    end = HOME.index("private void addWorldThumbnail", start)
+    dialog = HOME[start:end]
+    assert '.setNeutralButton("MOSTRAR TODOS", (dialog, which) -> showWorlds(""))' in dialog
+    assert '.setNegativeButton("CANCELAR", null)' in dialog
+    assert '.setPositiveButton("BUSCAR", (dialog, which) -> showWorlds(input.getText().toString()))' in dialog
