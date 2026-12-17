@@ -1,4 +1,5 @@
 from pathlib import Path
+import importlib.util
 
 ROOT = Path(__file__).resolve().parents[1]
 TERRAIN = (ROOT / "rust-core/src/terrain.rs").read_text(encoding="utf-8")
@@ -9,6 +10,11 @@ ENGINE_H = (ROOT / "app/src/main/cpp/engine/Engine.h").read_text(encoding="utf-8
 RML = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
 RML_H = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.h").read_text(encoding="utf-8")
 HOME = (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeHomeScreen.java").read_text(encoding="utf-8")
+GENERATOR_PATH = ROOT / "tools/generate_block_catalog.py"
+SPEC = importlib.util.spec_from_file_location("minefade_texture_generator", GENERATOR_PATH)
+GENERATOR = importlib.util.module_from_spec(SPEC)
+assert SPEC.loader is not None
+SPEC.loader.exec_module(GENERATOR)
 
 
 def test_biome_variants_are_appended_without_reordering_legacy_ids():
@@ -169,3 +175,22 @@ def test_flowers_get_species_specific_models_and_grass_foliage_atlas():
     assert "Turf has a grassy top and soil sides" in generator
     assert "Organic, layered canopy texture" in generator or "Layered foliage" in generator
     assert "species = int.from_bytes(hashlib.sha256(k.encode())" in generator
+
+
+def test_grass_atlas_faces_have_grassy_blades_and_a_distinct_soil_layer():
+    top = GENERATOR.make_tile("grass_top", GENERATOR.FACE_TOP, 6)
+    side = GENERATOR.make_tile("grass_side", GENERATOR.FACE_SIDE, 7)
+    bottom = GENERATOR.make_tile("grass_bottom", GENERATOR.FACE_BOTTOM, 8)
+
+    def rgb(pixels, x, y):
+        offset = (y * GENERATOR.TILE + x) * 4
+        return tuple(pixels[offset:offset + 3])
+
+    top_colors = {rgb(top, x, y) for y in range(GENERATOR.TILE) for x in range(GENERATOR.TILE)}
+    assert len(top_colors) >= 3
+    assert all(g > r and g > b for r, g, b in top_colors)
+    side_grass = [rgb(side, x, y) for y in range(3) for x in range(GENERATOR.TILE)]
+    side_soil = [rgb(side, x, y) for y in range(3, GENERATOR.TILE) for x in range(GENERATOR.TILE)]
+    assert sum(g for r, g, b in side_grass) / len(side_grass) > sum(g for r, g, b in side_soil) / len(side_soil)
+    bottom_colors = [rgb(bottom, x, y) for y in range(GENERATOR.TILE) for x in range(GENERATOR.TILE)]
+    assert sum(r for r, g, b in bottom_colors) / len(bottom_colors) > sum(g for r, g, b in bottom_colors) / len(bottom_colors)
