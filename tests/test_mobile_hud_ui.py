@@ -93,9 +93,9 @@ def test_minimap_tap_opens_the_world_map_in_full_and_android_fallback_huds():
 
 
 def test_hud_is_compact_dark_and_uses_a_lighter_amber_hunger_bar():
-    assert "#minimap {\n  top: 48dp; left: auto; right: 10dp; width: 92dp; padding: 5dp;" in RML
-    assert "background: #211d1aee; border: 1dp #c1a77fbb;" in RML
-    assert "width: 80dp; height: 80dp; gap: 1dp;" in RML
+    assert "#minimap {\n  position: absolute; z-index: 12; top: 54dp; right: 10dp; left: auto;" in RML
+    assert "background: #211d1a; border: 1dp #c1a77f;" in RML
+    assert "width: 64dp; height: 64dp; flex: none;" in RML
     assert "#topbar button {\n  min-width: 30dp; height: 30dp;" in RML
     assert "max-width: 30dp;" in RML
     assert "new LinearLayout.LayoutParams(dp(34), dp(32))" in JAVA
