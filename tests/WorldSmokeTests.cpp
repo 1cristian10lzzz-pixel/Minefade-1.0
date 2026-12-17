@@ -444,6 +444,10 @@ int main() {
     MinimapSurfaceSample mapSample{};
     assert(world.GetMinimapSurfaceSample(8, 8, mapSample));
     assert(mapSample.height == world.GetSurfaceHeight(8, 8));
+    // Clear any tree/foliage above this column so the test has a known top.
+    for (int y = mapSample.height + 1; y < VoxelWorld::kWorldHeight; ++y)
+        if (world.GetBlock(8, y, 8) != BlockId::Air)
+            assert(world.SetBlock(8, y, 8, BlockId::Air));
     const std::uint64_t mapRegionBeforeEdit = world.MinimapRegionRevision(8, 8, 32);
     const std::uint64_t revisionBeforeMapEdit = world.WorldRevision();
     assert(world.SetBlock(8, mapSample.height + 1, 8, BlockId::Water));
