@@ -1977,17 +1977,21 @@ void RmlUiRuntime::SetMinimapShape(int shape) {
 
 void RmlUiRuntime::UpdateMinimapDisplay() {
     if (document_ == nullptr) return;
+    const bool overlaysClear = overlayPanelsVisible_.empty();
     if (Rml::Element* minimap = document_->GetElementById("minimap")) {
-        const bool show = minimapVisible_ && !mapExpanded_ && overlayPanelsVisible_.empty();
+        const bool show = minimapVisible_ && !mapExpanded_ && overlaysClear;
         minimap->SetProperty("background-color", "#10171d");
         minimap->SetProperty("display", show ? "flex" : "none");
     }
     if (Rml::Element* grid = document_->GetElementById("minimap-grid"))
         grid->SetProperty("background-color", "#342b22");
+    if (Rml::Element* panel = document_->GetElementById("world-map-panel"))
+        panel->SetProperty("display", (minimapVisible_ && mapExpanded_ && overlaysClear) ? "flex" : "none");
 }
 
 void RmlUiRuntime::SetMinimapVisible(bool visible) {
     minimapVisible_ = visible;
+    if (!visible) mapExpanded_ = false;
     UpdateMinimapDisplay();
 }
 
@@ -2128,8 +2132,7 @@ void RmlUiRuntime::SetWorldMapCoordinates(const std::string& coordinates) {
 void RmlUiRuntime::SetMapExpanded(bool expanded) {
     mapExpanded_ = expanded;
     if (document_ == nullptr) return;
-    if (Rml::Element* panel = document_->GetElementById("world-map-panel"))
-        panel->SetProperty("display", expanded ? "flex" : "none");
+    mapExpanded_ = expanded && minimapVisible_ && overlayPanelsVisible_.empty();
     UpdateMinimapDisplay();
 }
 
@@ -2422,7 +2425,10 @@ void RmlUiRuntime::SetPanelVisible(const char* elementId, bool visible) {
             [&id](const char* candidate) { return id == candidate; }) != std::end(overlayIds);
         if (isOverlay) {
             auto found = std::find(overlayPanelsVisible_.begin(), overlayPanelsVisible_.end(), id);
-            if (visible && found == overlayPanelsVisible_.end()) overlayPanelsVisible_.push_back(id);
+            if (visible && found == overlayPanelsVisible_.end()) {
+                overlayPanelsVisible_.push_back(id);
+                mapExpanded_ = false;
+            }
             else if (!visible && found != overlayPanelsVisible_.end()) overlayPanelsVisible_.erase(found);
             UpdateMinimapDisplay();
         }
