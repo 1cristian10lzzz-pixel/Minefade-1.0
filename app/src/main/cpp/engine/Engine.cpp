@@ -2295,12 +2295,15 @@ void Engine::Render() {
                     constexpr int radius = 6;
                     constexpr int step = 4;
                     constexpr int size = radius * 2 + 1;
+                    // The expanded map is a 13x13 sampled overview.
+                    // Keep its radius local to this branch; the compact map
+                    // uses a separate half-open 64x64 window below.
                     const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
                     std::string markup, data;
                     markup.reserve(static_cast<std::size_t>(size * size) * 44u);
                     data.reserve(static_cast<std::size_t>(size * size));
-                    for (int dz = -half; dz < half; ++dz) {
-                        for (int dx = -half; dx < half; ++dx) {
+                    for (int dz = -radius; dz <= radius; ++dz) {
+                        for (int dx = -radius; dx <= radius; ++dx) {
                             if (dx == 0 && dz == 0) {
                                 data.push_back('@');
                                 markup += "<div class=\"map-tile map-player\">";
@@ -2361,8 +2364,8 @@ void Engine::Render() {
                     std::string markup, data;
                     markup.reserve(static_cast<std::size_t>(size * size) * 44u);
                     data.reserve(static_cast<std::size_t>(size * size));
-                    for (int dz = -radius; dz <= radius; ++dz) {
-                        for (int dx = -radius; dx <= radius; ++dx) {
+                    for (int dz = -half; dz < half; ++dz) {
+                        for (int dx = -half; dx < half; ++dx) {
                             if (dx == 0 && dz == 0) {
                                 data.push_back('@');
                                 markup += "<div class=\"map-tile map-player\">";
