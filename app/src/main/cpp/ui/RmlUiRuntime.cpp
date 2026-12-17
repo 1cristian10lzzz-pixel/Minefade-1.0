@@ -365,13 +365,7 @@ body { color: #34291f; }
   color: #fff4df; background: #5a4633e8; border: 1dp #e4c28b;
   border-radius: 8dp; padding: 6dp 9dp; text-shadow: none;
 }
-#minimap {
-  background: #e5d4b8f2; border: 2dp #a9875b; border-radius: 10dp;
-  padding: 6dp; box-shadow: none;
-}
-#minimap-grid { background: #c4b08e; border: 1dp #92744f; }
-#minimap-north { background: #6d5236; color: #fff3df; }
-#minimap-title, #minimap-coords { color: #4b3827; }
+/* Removed legacy light minimap theme; the compact map uses the opaque dark theme below. */
 button, #inventory, #pause, #perspective, #chat {
   color: #fff4e3; background: #765638; border: 1dp #c9a36f;
   border-radius: 8dp; text-shadow: none;
