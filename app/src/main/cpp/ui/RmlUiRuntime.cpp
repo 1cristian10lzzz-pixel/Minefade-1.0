@@ -1979,8 +1979,11 @@ void RmlUiRuntime::UpdateMinimapDisplay() {
     if (document_ == nullptr) return;
     if (Rml::Element* minimap = document_->GetElementById("minimap")) {
         const bool show = minimapVisible_ && !mapExpanded_ && overlayPanelsVisible_.empty();
+        minimap->SetProperty("background-color", "#10171d");
         minimap->SetProperty("display", show ? "flex" : "none");
     }
+    if (Rml::Element* grid = document_->GetElementById("minimap-grid"))
+        grid->SetProperty("background-color", "#342b22");
 }
 
 void RmlUiRuntime::SetMinimapVisible(bool visible) {
