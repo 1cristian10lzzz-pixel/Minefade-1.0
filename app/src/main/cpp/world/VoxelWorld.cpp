@@ -1286,7 +1286,7 @@ bool VoxelWorld::SetBlock(int x,int y,int z,BlockId block) {
     }
     return true;
 }
-std::size_t VoxelWorld::StepFluids(int centerWorldX, int centerWorldZ,
+std::size_t VoxelWorld::StepFluids(int centerWorldX, int centerWorldY, int centerWorldZ,
                                     int radiusInBlocks, std::size_t maxChanges) {
     if (maxChanges == 0u) return 0u;
     radiusInBlocks = std::clamp(radiusInBlocks, 1, 12);
@@ -1296,10 +1296,12 @@ std::size_t VoxelWorld::StepFluids(int centerWorldX, int centerWorldZ,
     std::vector<FluidEdit> edits;
     edits.reserve(maxChanges);
 
-    // Read every candidate from the same world snapshot. Applying edits only
-    // after this pass prevents scan order from making fluids travel multiple
-    // cells in a single tick.
-    for (int y = 1; y < kWorldHeight - 1 && edits.size() < maxChanges; ++y) {
+    // Limit vertical work to the player's nearby fluid volume. Read every
+    // candidate from one snapshot, then commit after the scan so iteration
+    // order cannot make a fluid travel multiple cells in one tick.
+    const int minY = std::clamp(centerWorldY - 8, 1, kWorldHeight - 2);
+    const int maxY = std::clamp(centerWorldY + 8, minY, kWorldHeight - 2);
+    for (int y = minY; y <= maxY && edits.size() < maxChanges; ++y) {
         for (int z = centerWorldZ - radiusInBlocks;
              z <= centerWorldZ + radiusInBlocks && edits.size() < maxChanges; ++z) {
             for (int x = centerWorldX - radiusInBlocks;
