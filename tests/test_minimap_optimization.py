@@ -42,3 +42,16 @@ def test_minimap_is_suppressed_for_modal_panels_and_has_no_light_panel():
     assert 'id == "pause-panel"' in ui
     assert "#minimap { background: #101923d8" in ui
     assert "#minimap-grid { background: #0d1722cc" in ui
+
+
+def test_grass_texture_faces_use_distinct_vanilla_atlas_tiles():
+    registry = read("app/src/main/cpp/blocks/BlockRegistry.cpp")
+    mesher = read("app/src/main/cpp/world/VoxelWorld.cpp")
+    catalog = read("app/src/main/assets/data/minefade_block_catalog.json")
+    assert '"grass_top", "grass_side", "grass_bottom", 6, 7, 8' in registry
+    assert 'if (face == 2) return def.tileTop;' in mesher
+    assert 'if (face == 3) return def.tileBottom;' in mesher
+    assert 'return def.tileSide;' in mesher
+    assert '"top": "grass_top"' in catalog
+    assert '"side": "grass_side"' in catalog
+    assert '"bottom": "grass_bottom"' in catalog
