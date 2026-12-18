@@ -52,6 +52,7 @@ public:
         return chatRequested_.exchange(false, std::memory_order_acq_rel);
     }
     void SetMinimapShape(int shape);
+    void SetMinimapEnabled(bool enabled);
     std::uint32_t ConsumeSoundEvents();
     void SetMultiplayerMode(bool enabled, int playerSlot);
     void SetGraphicsOptions(int quality, int renderDistanceChunks, bool waterWaves, float fieldOfView, bool contactShadows, bool lodEnabled);
@@ -213,6 +214,8 @@ private:
     bool showHudStats_{true};
     bool pendingShowHudStats_{true};
     int minimapShape_{0};
+    bool minimapEnabled_{true};
+    bool pendingMinimapEnabled_{true};
     int animationQuality_{2};
     int pendingAnimationQuality_{2};
     bool animationsEnabled_{true};
