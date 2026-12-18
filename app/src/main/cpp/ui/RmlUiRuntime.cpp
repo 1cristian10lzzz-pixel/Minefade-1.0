@@ -123,9 +123,9 @@ body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-
 #brand { display: none; }
 #stats { color: #f3f8fb; font-size: 9dp; background: #1c344acb; padding: 7dp 10dp; border: 1dp #d7e8ef66; border-radius: 10dp; text-shadow: none; }
 #minimap { position: absolute; z-index: 9; top: 54dp; left: 10dp; width: 98dp; padding: 5dp; display: flex; flex-direction: column; opacity: 1; visibility: visible; background: #10243aee; border: 1dp #d7e8efcc; border-radius: 8dp; box-shadow: none; }
-#minimap-grid { width: 88dp; height: 88dp; display: flex; flex-direction: row; flex-wrap: wrap; gap: 1dp; border: 1dp #e2f0f4aa; border-radius: 5dp; overflow: hidden; background: #173047; }
+#minimap-grid { width: 84dp; height: 84dp; display: flex; flex-direction: row; flex-wrap: wrap; gap: 1dp; border: 1dp #9caebd66; border-radius: 4dp; overflow: hidden; background: #0d1722cc; }
 #minimap-north { position: absolute; right: 4dp; top: 3dp; width: 15dp; height: 15dp; text-align: center; color: #ffffff; font-size: 9dp; background: #142638cc; border-radius: 8dp; }
-.map-tile { width: 11dp; height: 11dp; border-radius: 1dp; }
+.map-tile { width: 16dp; height: 16dp; border-radius: 1dp; }
 .map-low { background: #6c8064; }
 .map-mid { background: #52805b; }
 .map-high { background: #8b9185; }
@@ -363,9 +363,9 @@ body { color: #34291f; }
   background: #e5d4b8f2; border: 2dp #a9875b; border-radius: 10dp;
   padding: 6dp; box-shadow: none;
 }
-#minimap-grid { background: #c4b08e; border: 1dp #92744f; }
-#minimap-north { background: #6d5236; color: #fff3df; }
-#minimap-title, #minimap-coords { color: #4b3827; }
+#minimap-grid { background: #0d1722cc; border: 1dp #9caebd66; }
+#minimap-north { background: #172637dd; color: #ffffff; }
+#minimap-title, #minimap-coords { color: #e5edf3; }
 button, #inventory, #pause, #perspective, #chat {
   color: #fff4e3; background: #765638; border: 1dp #c9a36f;
   border-radius: 8dp; text-shadow: none;
@@ -734,8 +734,8 @@ button:active { background: #a77b48; }
   background: #ead9b9; border: 2dp #9a7952; border-radius: 0dp;
   color: #392918; text-shadow: none;
 }
-#minimap { background: #e0c9a2; border: 2dp #8a6842; border-radius: 0dp; }
-#minimap-title, #minimap-coords { color: #4b341e; }
+#minimap { background: #101923d8; border: 1dp #9caebd88; border-radius: 5dp; }
+#minimap-title, #minimap-coords { color: #e5edf3; }
 
 </style>
 </head>
@@ -1700,11 +1700,6 @@ void RmlUiRuntime::SetChestContents(const std::string& markup) {
 
 void RmlUiRuntime::SetMinimap(const std::string& gridMarkup, const std::string& coordinates) {
     if (document_ == nullptr) return;
-    if (Rml::Element* minimap = document_->GetElementById("minimap")) {
-        minimap->SetProperty("display", mapExpanded_ ? "none" : "flex");
-        minimap->SetProperty("visibility", "visible");
-        minimap->SetProperty("opacity", "1");
-    }
     if (Rml::Element* grid = document_->GetElementById("minimap-grid"))
         grid->SetInnerRML(gridMarkup);
     if (Rml::Element* label = document_->GetElementById("minimap-coords"))
@@ -1713,6 +1708,22 @@ void RmlUiRuntime::SetMinimap(const std::string& gridMarkup, const std::string& 
         grid->SetInnerRML(gridMarkup);
     if (Rml::Element* label = document_->GetElementById("world-map-coords"))
         label->SetInnerRML(coordinates);
+    UpdateMinimapVisibility();
+}
+
+void RmlUiRuntime::SetMinimapEnabled(bool enabled) {
+    minimapEnabled_ = enabled;
+    UpdateMinimapVisibility();
+}
+
+void RmlUiRuntime::UpdateMinimapVisibility() {
+    if (document_ == nullptr) return;
+    if (Rml::Element* minimap = document_->GetElementById("minimap")) {
+        const bool visible = minimapEnabled_ && !mapExpanded_ && !modalPanelVisible_;
+        minimap->SetProperty("display", visible ? "flex" : "none");
+        minimap->SetProperty("visibility", visible ? "visible" : "hidden");
+        minimap->SetProperty("opacity", visible ? "1" : "0");
+    }
 }
 
 void RmlUiRuntime::SetMapExpanded(bool expanded) {
@@ -1720,8 +1731,7 @@ void RmlUiRuntime::SetMapExpanded(bool expanded) {
     if (document_ == nullptr) return;
     if (Rml::Element* panel = document_->GetElementById("world-map-panel"))
         panel->SetProperty("display", expanded ? "flex" : "none");
-    if (Rml::Element* minimap = document_->GetElementById("minimap"))
-        minimap->SetProperty("display", expanded ? "none" : "flex");
+    UpdateMinimapVisibility();
 }
 
 void RmlUiRuntime::ToggleMap() {
@@ -1936,11 +1946,17 @@ void RmlUiRuntime::SetModUiDocuments(const std::vector<std::string>& labels) {
 
 void RmlUiRuntime::SetPanelVisible(const char* elementId, bool visible) {
     if (document_ == nullptr || elementId == nullptr) return;
+    const std::string_view id(elementId);
     if (Rml::Element* element = document_->GetElementById(elementId)) {
-        const bool columnPanel = std::string_view(elementId) == "inventory-panel" ||
-                                 std::string_view(elementId) == "crafting-panel";
+        const bool columnPanel = id == "inventory-panel" || id == "crafting-panel";
         element->SetProperty("display", visible ? (columnPanel ? "flex" : "block") : "none");
     }
+    const bool isModal = id == "inventory-panel" || id == "crafting-panel" ||
+                         id == "pause-panel" || id == "pause-settings-panel" ||
+                         id == "starter-chest-panel" || id == "death-panel" ||
+                         id == "mod-ui-panel";
+    if (isModal) modalPanelVisible_ = visible;
+    UpdateMinimapVisibility();
 }
 
 } // namespace minefade
