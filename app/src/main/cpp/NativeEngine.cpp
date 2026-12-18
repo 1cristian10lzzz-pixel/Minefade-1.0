@@ -369,6 +369,11 @@ Java_com_minefade_nativeengine_NativeBridge_nativeSetMinimapShape(JNIEnv*, jclas
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_minefade_nativeengine_NativeBridge_nativeSetMinimapEnabled(JNIEnv*, jclass, jboolean enabled) {
+    minefade::GetEngine().SetMinimapEnabled(enabled == JNI_TRUE);
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_minefade_nativeengine_NativeBridge_nativeSetAnimationOptions(
         JNIEnv*, jclass, jint quality, jboolean enabled) {
     minefade::GetEngine().SetAnimationOptions(static_cast<int>(quality), enabled == JNI_TRUE);
