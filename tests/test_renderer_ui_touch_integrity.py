@@ -290,9 +290,10 @@ def test_first_person_viewmodel_uses_only_confirmed_gameplay_action_events():
     assert "constexpr float actionDuration = 0.30f;" in render
     assert "actionElapsed < actionDuration" in render
     assert "std::sin(phase * kPi)" in render
-    assert "actionAngle = -0.48f * envelope" in render
-    assert "actionAngle = 0.34f * envelope" in render
-    assert "actionLift = 0.07f * envelope" in render
+    assert "actionAngle = -0.58f * envelope + 0.10f * recovery" in render
+    assert "actionAngle = 0.40f * envelope" in render
+    assert "actionAngle = -0.22f * envelope" in render
+    assert "actionLift = 0.095f * envelope" in render
 
 
 if __name__ == "__main__":
