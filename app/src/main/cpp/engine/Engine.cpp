@@ -1862,14 +1862,14 @@ void Engine::Render() {
                 for (int dz = -2; dz <= 2; ++dz) {
                     for (int dx = -2; dx <= 2; ++dx) {
                         if (dx == 0 && dz == 0) {
-                            mapMarkup += "<div class=\\"map-tile map-player\\">▲</div>";
+                            mapMarkup += "<div class=\"map-tile map-player\">▲</div>";
                             continue;
                         }
                         const int height = world_.GetSurfaceHeight(centerX + dx * 8, centerZ + dz * 8);
                         const char* terrainClass = height <= VoxelWorld::kSeaLevel ? "map-water"
                             : (height >= centerHeight + 4 ? "map-high"
                             : (height <= centerHeight - 4 ? "map-low" : "map-mid"));
-                        mapMarkup += "<div class=\\"map-tile ";
+                        mapMarkup += "<div class=\"map-tile ";
                         mapMarkup += terrainClass;
                         mapMarkup += "\\"></div>";
                     }
