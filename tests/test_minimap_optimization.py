@@ -15,6 +15,8 @@ def test_minimap_uses_bounded_32_block_grid_and_lower_update_rate():
     assert "centerZ + dz * 8" in engine
     assert "mapMarkup.reserve(5u * 5u * 40u)" in engine
     assert "minimapAccumulator_ >= 1.5f" in engine
+    assert r'mapMarkup += "<div class=\\"map-tile map-player\\">▲</div>";' in engine
+    assert r'mapMarkup += "\\"></div>";' in engine
 
 
 def test_minimap_preference_is_connected_from_settings_to_native_engine():
