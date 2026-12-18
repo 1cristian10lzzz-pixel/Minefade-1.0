@@ -56,6 +56,7 @@ public:
     void SetChatMessage(const std::string& message);
     void SetMinimap(const std::string& gridMarkup, const std::string& coordinates);
     void SetMinimapShape(int shape);
+    void SetMinimapEnabled(bool enabled);
     void SetMapExpanded(bool expanded);
     void ToggleMap();
     void SetChestButtonVisible(bool visible);
@@ -119,6 +120,7 @@ private:
     void AttachHoldAction(const char* elementId, const char* beginAction, const char* endAction);
     void ApplyResponsiveLayout();
     void FinalizeModDocumentClose();
+    void UpdateMinimapVisibility();
 
     RmlUiOpenGLES renderer_;
     AndroidSystemInterface system_;
@@ -144,6 +146,8 @@ private:
     float density_{1.0f};
     bool ready_{false};
     bool mapExpanded_{false};
+    bool minimapEnabled_{true};
+    bool modalPanelVisible_{false};
     bool usingSafeDocument_{false};
     bool rmlInitialised_{false};
     bool mouseCaptured_{false};
