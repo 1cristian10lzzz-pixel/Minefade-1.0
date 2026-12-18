@@ -1188,15 +1188,15 @@ button { background-color: rgba(52, 83, 105, 0.88); border: 1dp solid rgba(220, 
 #vitals-level { color: #d5f38c; font-size: 10dp; }
 #vitals-xp { width: 62dp; height: 5dp; background: #243240; border: 1dp solid #8296a5; }
 #vitals-xp-fill { height: 5dp; background: #9fdf59; }
-/* Safe-mode UI uses the same warm, non-black visual language as the full HUD. */
+/* Safe-mode UI keeps the minimap consistent with the dark in-game HUD. */
 body { color: #493523; }
 button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff4e3; }
 #stats { background: #5a4633e8; border-color: #e4c28b; color: #fff4df; }
 #quickbar .slot { background: #e4d2b4cc; border-color: #a9875b; color: #493523; }
-#minimap { background: #e5d4b8f2; border-color: #a9875b; }
-#minimap-grid { background: #c4b08e; border-color: #92744f; }
-#minimap-title, #minimap-coords { color: #4b3827; }
-#minimap-north { background: #6d5236; color: #fff3df; }
+#minimap { background: #101923d8; border: 1dp #9caebd88; border-radius: 7dp; }
+#minimap-grid { background: #0d1722cc; border: 1dp #9caebd66; }
+#minimap-title, #minimap-coords { color: #e5edf3; }
+#minimap-north { background: #172637dd; color: #ffffff; }
 .panel { background: #e8d8bd; border-color: #a9875b; color: #382b20; }
 #death-panel { background: #ead0c2; border-color: #b76b55; }
 #selected-item, #pickup { background: #6a5036ef; border-color: #d6b27e; color: #fff4df; }
