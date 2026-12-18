@@ -673,6 +673,7 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                     preferences.edit().putInt("control_mode", 0).apply();
                     int minimapShape = Math.max(0, Math.min(1, preferences.getInt("minimap_shape", 0)));
                     NativeBridge.nativeSetMinimapShape(minimapShape);
+                    NativeBridge.nativeSetMinimapEnabled(preferences.getBoolean("minimap_enabled", true));
                     boolean showHudStats = preferences.getBoolean("show_hud_stats", true);
                     NativeBridge.nativeSetGraphicsOptions(quality, renderDistance, waterWaves,
                             fieldOfView, contactShadows, lodEnabled);
