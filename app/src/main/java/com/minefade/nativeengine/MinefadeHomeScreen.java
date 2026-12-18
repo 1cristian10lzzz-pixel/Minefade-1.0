@@ -1779,6 +1779,8 @@ public final class MinefadeHomeScreen extends FrameLayout {
                 break;
             case "interface":
                 settingsHeading(content, "INTERFAZ Y HUD", "Preferencias visuales de menús y pantalla de juego.");
+                settingsCards.add(settingSwitch("Mostrar minimapa", "Muestra u oculta el minimapa durante la partida. Se oculta automáticamente al abrir interfaces.",
+                        "minimap_enabled", true));
                 settingsCards.add(settingChoice("Forma del minimapa", "Elige el recorte del mapa durante la partida.",
                         "minimap_shape", new String[]{"Cuadrado", "Circular"}, 0));
                 settingsCards.add(settingSwitch("Animaciones de interfaz", "Entradas y transiciones suaves.",
