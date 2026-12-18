@@ -360,8 +360,8 @@ body { color: #34291f; }
   border-radius: 8dp; padding: 6dp 9dp; text-shadow: none;
 }
 #minimap {
-  background: #e5d4b8f2; border: 2dp #a9875b; border-radius: 10dp;
-  padding: 6dp; box-shadow: none;
+  background: #101923d8; border: 1dp #9caebd88; border-radius: 7dp;
+  padding: 5dp; box-shadow: none;
 }
 #minimap-grid { background: #0d1722cc; border: 1dp #9caebd66; }
 #minimap-north { background: #172637dd; color: #ffffff; }
@@ -1155,10 +1155,10 @@ button { background-color: rgba(52, 83, 105, 0.88); border: 1dp solid rgba(220, 
 #jump { position: absolute; right: 22dp; bottom: 60dp; width: 56dp; height: 56dp; font-size: 20dp; }
 #attack { position: absolute; right: 24dp; bottom: 126dp; width: 50dp; height: 50dp; font-size: 17dp; }
 #movement-pad #crouch { position: absolute; left: 45dp; top: 45dp; right: auto; bottom: auto; width: 42dp; height: 42dp; font-size: 15dp; pointer-events: auto; }
-#minimap { position: absolute; z-index: 9; top: 54dp; left: 10dp; width: 98dp; padding: 5dp; display: flex; flex-direction: column; opacity: 1; visibility: visible; border: 1dp solid #d7e8efcc; border-radius: 8dp; background-color: #10243aee; }
+#minimap { position: absolute; z-index: 9; top: 54dp; left: 10dp; width: 98dp; padding: 5dp; display: flex; flex-direction: column; opacity: 1; visibility: visible; border: 1dp solid #9caebd88; border-radius: 7dp; background-color: #101923d8; }
 #minimap-title { color: #dcebf5; font-size: 8dp; font-weight: bold; text-align: center; margin-bottom: 3dp; }
-#minimap-grid { display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 1dp; width: 88dp; height: 88dp; border: 1dp solid #e2f0f4aa; border-radius: 5dp; overflow: hidden; background: #173047; }
-.map-tile { width: 11dp; height: 11dp; border-radius: 1dp; }
+#minimap-grid { display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 1dp; width: 84dp; height: 84dp; border: 1dp solid #9caebd66; border-radius: 4dp; overflow: hidden; background: #0d1722cc; }
+.map-tile { width: 16dp; height: 16dp; border-radius: 1dp; }
 .map-low { background: #6c8064; } .map-mid { background: #52805b; } .map-high { background: #8b9185; } .map-water { background: #326f9a; }
 .map-player { background: #d9ed94; border: 1dp solid #f8ffe8; border-radius: 5dp; }
 #minimap-north { position: absolute; right: 6dp; top: 18dp; width: 14dp; height: 14dp; background: #142638cc; color: #ffffff; border-radius: 7dp; text-align: center; font-size: 9dp; }
