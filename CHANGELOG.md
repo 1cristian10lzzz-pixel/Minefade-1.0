@@ -1,3 +1,16 @@
+# Minefade 1.0.2 — actualización de HUD y rendimiento móvil (en validación)
+
+- El minimapa se reduce a una cuadrícula 5×5 con muestras separadas 8 bloques (32 bloques de lado); las consultas de terreno por actualización bajan de 49 a 25.
+- La actualización del mapa pasa de 0,75 s a 1,5 s y se suspende cuando está desactivado o se abre una interfaz modal.
+- Se añade el ajuste persistente Mostrar minimapa y su conexión Android/JNI/C++.
+- Inventario, fabricación, pausa, ajustes rápidos, cofre, muerte y paneles de mods ocultan el minimapa.
+- Se elimina el panel claro del minimapa y se usa una superficie oscura semitransparente.
+- Se desplazan conjuntamente mano y objeto hacia el lado activo y más adentro de la escena; se refinan los movimientos de minería/golpe, colocación, consumo y balanceo.
+- Se añade una hoja de ruta de continuidad de las fases 1–5 y cinco fases nuevas (6–10), más pruebas de regresión para el minimapa y el mapeo de caras de hierba.
+- **Estado:** pendiente de CI, APK, prueba de instalación/arranque y validación visual/táctil en Android físico. No se incrementa versionCode ni se declara Release hasta superar las puertas de calidad.
+
+---
+
 # Minefade 1.0.1 — reconstrucción controlada sobre baseline 1.0.0
 
 - Se conserva como baseline el commit 782 (1.0.0, versionCode 38).
