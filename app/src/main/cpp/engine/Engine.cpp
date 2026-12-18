@@ -1871,7 +1871,7 @@ void Engine::Render() {
                             : (height <= centerHeight - 4 ? "map-low" : "map-mid"));
                         mapMarkup += "<div class=\"map-tile ";
                         mapMarkup += terrainClass;
-                        mapMarkup += "\\"></div>";
+                        mapMarkup += "\"></div>";
                     }
                 }
                 ui_.SetMinimap(mapMarkup, "X " + std::to_string(centerX) +
