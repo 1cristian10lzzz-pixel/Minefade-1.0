@@ -287,7 +287,8 @@ def test_first_person_viewmodel_uses_only_confirmed_gameplay_action_events():
     assert "world_.PlaceRay(" in ENGINE
     assert "inventory_.ConsumeSelected(1u)" in ENGINE
     render = ENGINE[ENGINE.index("void Engine::Render()"):ENGINE.index("void Engine::Touch")]
-    assert "actionElapsed < 0.24f" in render
+    assert "constexpr float actionDuration = 0.30f;" in render
+    assert "actionElapsed < actionDuration" in render
     assert "std::sin(phase * kPi)" in render
     assert "actionAngle = -0.48f * envelope" in render
     assert "actionAngle = 0.34f * envelope" in render
