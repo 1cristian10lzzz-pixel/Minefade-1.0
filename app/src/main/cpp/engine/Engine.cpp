@@ -2106,14 +2106,20 @@ void Engine::Render() {
             if (firstPersonActionKind_ != 0) {
                 const float actionElapsed = static_cast<float>(
                     std::max(0.0, ElapsedSeconds() - firstPersonActionStarted_));
-                if (actionElapsed < 0.24f) {
-                    const float phase = std::clamp(actionElapsed / 0.24f, 0.0f, 1.0f);
+                constexpr float actionDuration = 0.30f;
+                if (actionElapsed < actionDuration) {
+                    const float phase = std::clamp(actionElapsed / actionDuration, 0.0f, 1.0f);
                     const float envelope = std::sin(phase * kPi);
-                    if (firstPersonActionKind_ == 1) actionAngle = -0.48f * envelope;
-                    else if (firstPersonActionKind_ == 2) actionAngle = 0.34f * envelope;
-                    else if (firstPersonActionKind_ == 3) {
-                        actionAngle = -0.16f * envelope;
-                        actionLift = 0.07f * envelope;
+                    const float recovery = std::sin(phase * kPi * 2.0f) * (1.0f - phase);
+                    if (firstPersonActionKind_ == 1) {
+                        actionAngle = -0.58f * envelope + 0.10f * recovery;
+                        actionLift = -0.018f * envelope;
+                    } else if (firstPersonActionKind_ == 2) {
+                        actionAngle = 0.40f * envelope;
+                        actionLift = 0.045f * envelope;
+                    } else if (firstPersonActionKind_ == 3) {
+                        actionAngle = -0.22f * envelope;
+                        actionLift = 0.095f * envelope;
                     }
                 } else {
                     firstPersonActionKind_ = 0;
@@ -2126,8 +2132,12 @@ void Engine::Render() {
             viewModel.v[9] = -std::sin(actionAngle);
             viewModel.v[10] = std::cos(actionAngle);
             viewModel.v[15] = 1.0f;
-            viewModel.v[12] = std::sin(player_.walkPhase) * 0.008f * movementAmount;
-            viewModel.v[13] = walkBob + idleBob - switchDip + actionLift;
+            const float walkSway = std::sin(player_.walkPhase * 0.5f) * 0.010f * movementAmount;
+            const float idleSway = std::sin(static_cast<float>(ElapsedSeconds()) * 1.35f) * 0.0025f;
+            viewModel.v[12] = std::sin(player_.walkPhase) * 0.012f * movementAmount + walkSway + idleSway;
+            viewModel.v[13] = walkBob + idleBob - switchDip + actionLift +
+                std::cos(player_.walkPhase * 2.0f) * 0.004f * movementAmount;
+            viewModel.v[14] = -0.012f * movementAmount;
             const Mat4 viewModelProjection = Multiply(projection, viewModel);
             glEnable(GL_DEPTH_TEST);
             glEnable(GL_CULL_FACE);
