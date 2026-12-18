@@ -194,6 +194,21 @@ bool FirstPersonRenderer::Build(
         }
     }
 
+    // Move the complete camera-space viewmodel slightly toward the active
+    // hand side and deeper into the scene, keeping the held item aligned
+    // with the palm instead of shifting only the forearm.
+    const float lateralShift = side * 0.04f;
+    constexpr float depthShift = -0.035f;
+    const auto shiftViewmodel = [lateralShift](std::vector<WorldVertex>& vertices) {
+        for (WorldVertex& vertex : vertices) {
+            vertex.x += lateralShift;
+            vertex.z += depthShift;
+        }
+    };
+    shiftViewmodel(armVertices_);
+    shiftViewmodel(heldColorVertices_);
+    shiftViewmodel(heldAtlasVertices_);
+
     cachedAppearance_ = player.appearance;
     cachedItemId_ = itemId;
     cachedLeftHanded_ = leftHanded;
