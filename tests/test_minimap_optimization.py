@@ -1,0 +1,44 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def read(path: str) -> str:
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+def test_minimap_uses_bounded_32_block_grid_and_lower_update_rate():
+    engine = read("app/src/main/cpp/engine/Engine.cpp")
+    assert "for (int dz = -2; dz <= 2; ++dz)" in engine
+    assert "for (int dx = -2; dx <= 2; ++dx)" in engine
+    assert "centerX + dx * 8" in engine
+    assert "centerZ + dz * 8" in engine
+    assert "mapMarkup.reserve(5u * 5u * 40u)" in engine
+    assert "minimapAccumulator_ >= 1.5f" in engine
+
+
+def test_minimap_preference_is_connected_from_settings_to_native_engine():
+    settings = read("app/src/main/java/com/minefade/nativeengine/MinefadeHomeScreen.java")
+    surface = read("app/src/main/java/com/minefade/nativeengine/MinefadeSurfaceView.java")
+    bridge = read("app/src/main/java/com/minefade/nativeengine/NativeBridge.java")
+    jni = read("app/src/main/cpp/NativeEngine.cpp")
+    engine_header = read("app/src/main/cpp/engine/Engine.h")
+    engine = read("app/src/main/cpp/engine/Engine.cpp")
+    assert '"minimap_enabled", true' in settings
+    assert 'getBoolean("minimap_enabled", true)' in surface
+    assert "nativeSetMinimapEnabled(boolean enabled)" in bridge
+    assert "NativeBridge_nativeSetMinimapEnabled" in jni
+    assert "SetMinimapEnabled(bool enabled)" in engine_header
+    assert "pendingMinimapEnabled_ = enabled" in engine
+
+
+def test_minimap_is_suppressed_for_modal_panels_and_has_no_light_panel():
+    ui = read("app/src/main/cpp/ui/RmlUiRuntime.cpp")
+    header = read("app/src/main/cpp/ui/RmlUiRuntime.h")
+    assert "modalPanelVisible_" in header
+    assert "UpdateMinimapVisibility();" in ui
+    assert 'id == "inventory-panel"' in ui
+    assert 'id == "crafting-panel"' in ui
+    assert 'id == "pause-panel"' in ui
+    assert "#minimap { background: #101923d8" in ui
+    assert "#minimap-grid { background: #0d1722cc" in ui
