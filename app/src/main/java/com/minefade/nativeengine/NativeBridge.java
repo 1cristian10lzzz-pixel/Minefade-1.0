@@ -55,6 +55,7 @@ public final class NativeBridge {
     public static native void nativeSetInputOptions(float sensitivityX, float sensitivityY, float joystickDeadzone, boolean invertLookY, boolean leftHanded, int controlMode, boolean autoJump);
     public static native void nativeSetHudOptions(boolean showStats);
     public static native void nativeSetMinimapShape(int shape);
+    public static native void nativeSetMinimapEnabled(boolean enabled);
     public static native void nativeSetAnimationOptions(int quality, boolean enabled);
     public static native void nativeSetAvatarAppearance(int[] choices);
     public static native float[] nativeGetPlayerState();
