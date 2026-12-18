@@ -764,6 +764,7 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     generateStructures_ = pendingGenerateStructures_;
     graphicsQuality_ = pendingGraphicsQuality_;
     renderDistanceChunks_ = pendingRenderDistanceChunks_;
+    minimapEnabled_ = pendingMinimapEnabled_;
     waterWaves_ = pendingWaterWaves_;
     fieldOfView_ = pendingFieldOfView_;
     contactShadows_ = pendingContactShadows_;
@@ -1197,6 +1198,7 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     fallbackMovementButtons_.fill(false);
     ui_.SetPerspectiveEnabled(false);
     ui_.SetMinimapShape(minimapShape_);
+    ui_.SetMinimapEnabled(minimapEnabled_);
     ui_.SetChestButtonVisible(false);
     RefreshInventoryUi();
     ENGINE_LOGI("World ready: %zu chunks, %d GPU vertices, seed=%u",
@@ -1844,31 +1846,39 @@ void Engine::Render() {
             hostileSpawnTimer_ = 0.0f;
         }
         entities_.Update(world_, player_, safeDelta);
-        minimapAccumulator_ += safeDelta;
-        if (minimapAccumulator_ >= 0.75f) {
-            minimapAccumulator_ = std::fmod(minimapAccumulator_, 0.75f);
-            const int centerX = static_cast<int>(std::floor(player_.position.x));
-            const int centerZ = static_cast<int>(std::floor(player_.position.z));
-            const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
-            std::string mapMarkup;
-            mapMarkup.reserve(7u * 7u * 40u);
-            for (int dz = -3; dz <= 3; ++dz) {
-                for (int dx = -3; dx <= 3; ++dx) {
-                    if (dx == 0 && dz == 0) {
-                        mapMarkup += "<div class=\"map-tile map-player\">▲</div>";
-                        continue;
+        const bool minimapBlockedByUi = inventoryVisible_ || craftingVisible_ ||
+            pauseVisible_ || pauseSettingsVisible_ || starterChestOpen_ || dead_;
+        if (minimapEnabled_ && !minimapBlockedByUi) {
+            minimapAccumulator_ += safeDelta;
+            if (minimapAccumulator_ >= 1.5f) {
+                minimapAccumulator_ = std::fmod(minimapAccumulator_, 1.5f);
+                const int centerX = static_cast<int>(std::floor(player_.position.x));
+                const int centerZ = static_cast<int>(std::floor(player_.position.z));
+                const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
+                std::string mapMarkup;
+                mapMarkup.reserve(5u * 5u * 40u);
+                // A 5x5 grid sampled every 8 blocks spans 32 blocks and
+                // halves map queries compared with the previous 7x7 grid.
+                for (int dz = -2; dz <= 2; ++dz) {
+                    for (int dx = -2; dx <= 2; ++dx) {
+                        if (dx == 0 && dz == 0) {
+                            mapMarkup += "<div class=\\"map-tile map-player\\">▲</div>";
+                            continue;
+                        }
+                        const int height = world_.GetSurfaceHeight(centerX + dx * 8, centerZ + dz * 8);
+                        const char* terrainClass = height <= VoxelWorld::kSeaLevel ? "map-water"
+                            : (height >= centerHeight + 4 ? "map-high"
+                            : (height <= centerHeight - 4 ? "map-low" : "map-mid"));
+                        mapMarkup += "<div class=\\"map-tile ";
+                        mapMarkup += terrainClass;
+                        mapMarkup += "\\"></div>";
                     }
-                    const int height = world_.GetSurfaceHeight(centerX + dx * 3, centerZ + dz * 3);
-                    const char* terrainClass = height <= VoxelWorld::kSeaLevel ? "map-water"
-                        : (height >= centerHeight + 4 ? "map-high"
-                        : (height <= centerHeight - 4 ? "map-low" : "map-mid"));
-                    mapMarkup += "<div class=\"map-tile ";
-                    mapMarkup += terrainClass;
-                    mapMarkup += "\"></div>";
                 }
+                ui_.SetMinimap(mapMarkup, "X " + std::to_string(centerX) +
+                    " · Z " + std::to_string(centerZ));
             }
-            ui_.SetMinimap(mapMarkup, "X " + std::to_string(centerX) +
-                " · Z " + std::to_string(centerZ));
+        } else {
+            minimapAccumulator_ = 0.0f;
         }
 
         const bool walking = player_.grounded &&
@@ -5281,6 +5291,13 @@ void Engine::SetHudOptions(bool showStats) {
 void Engine::SetMinimapShape(int shape) {
     minimapShape_ = std::clamp(shape, 0, 1);
     ui_.SetMinimapShape(minimapShape_);
+}
+
+void Engine::SetMinimapEnabled(bool enabled) {
+    pendingMinimapEnabled_ = enabled;
+    minimapEnabled_ = enabled;
+    minimapAccumulator_ = 0.0f;
+    ui_.SetMinimapEnabled(enabled);
 }
 
 void Engine::SetAnimationOptions(int quality, bool enabled) {
