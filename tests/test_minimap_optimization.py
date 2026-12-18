@@ -42,6 +42,8 @@ def test_minimap_is_suppressed_for_modal_panels_and_has_no_light_panel():
     assert 'id == "pause-panel"' in ui
     assert "#minimap { background: #101923d8" in ui
     assert "#minimap-grid { background: #0d1722cc" in ui
+    assert "background: #e5d4b8f2" not in ui
+    assert ".map-tile { width: 16dp; height: 16dp;" in ui
 
 
 def test_grass_texture_faces_use_distinct_vanilla_atlas_tiles():
