@@ -4053,7 +4053,7 @@ void Engine::UpdateMining(float deltaSeconds) {
     }
 
     if (gameMode_ == 2) {
-        SetTargetBlock(definition->nameEs, 0.0f);
+        SetTargetBlock(definition->nameEs, 0.0f, static_cast<std::uint16_t>(targetType));
         return;
     }
     // Repeat the short first-person mining swing while the block is being
@@ -4102,7 +4102,7 @@ void Engine::UpdateMining(float deltaSeconds) {
         miningPointerId_ = -1;
         miningElapsed_ = 0.0f;
         miningRequired_ = 0.0f;
-        SetTargetBlock(definition->nameEs, 0.0f);
+        SetTargetBlock(definition->nameEs, 0.0f, static_cast<std::uint16_t>(targetType));
         return;
     }
     if (targetType == BlockId::Chest) {
@@ -4119,7 +4119,7 @@ void Engine::UpdateMining(float deltaSeconds) {
             active->second.mining = false;
             miningPointerId_ = -1;
             miningElapsed_ = miningRequired_ = 0.0f;
-            SetTargetBlock(definition->nameEs, 0.0f);
+            SetTargetBlock(definition->nameEs, 0.0f, static_cast<std::uint16_t>(targetType));
             return;
         }
     }
