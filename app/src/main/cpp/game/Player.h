@@ -162,6 +162,8 @@ public:
     // Crouch-tap toggles carrying the nearest forward-facing passive entity.
     bool ToggleCarry(const Player& player, const VoxelWorld& world, float maxDistance = 3.25f);
     // Damages the nearest forward-facing hostile. Returns true on a hit.
+    bool HasDamageableNearest(const Vec3& origin, const Vec3& direction,
+                              float maxDistance) const;
     bool DamageNearest(const Vec3& origin, const Vec3& direction, float maxDistance,
                        float damage, bool* defeated = nullptr, int* defeatedKind = nullptr,
                        Vec3* defeatedPosition = nullptr);

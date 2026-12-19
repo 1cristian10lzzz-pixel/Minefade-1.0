@@ -90,3 +90,16 @@ def test_pending_attack_is_cancelled_if_a_different_player_action_replaces_it():
     assert "dead_ || gameMode_ == 1 || player_.actionKind != 1u" in ENGINE
     smoke = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
     assert smoke.index("attackWindowPlayer.AttackHitWindow()") < smoke.index('std::cout << "Minefade world smoke tests passed.')
+
+
+
+def test_empty_attack_query_does_not_change_entity_health_or_block_interaction():
+    player_header = (ROOT / "app/src/main/cpp/game/Player.h").read_text(encoding="utf-8")
+    player_cpp = (ROOT / "app/src/main/cpp/game/Player.cpp").read_text(encoding="utf-8")
+    assert "bool HasDamageableNearest(" in player_header
+    assert "bool EntitySystem::HasDamageableNearest(" in player_cpp
+    assert "entity.hitCooldown > 0.0f" in player_cpp
+    assert "if (!entities_.HasDamageableNearest" in ENGINE
+    attack = ENGINE[ENGINE.index("bool Engine::TryAttackTarget"):ENGINE.index("void Engine::UpdatePendingMeleeAttack")]
+    assert "if (showMiss)" in attack
+    assert "pendingMeleeAttack_ = true" in attack

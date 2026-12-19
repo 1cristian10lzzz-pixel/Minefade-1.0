@@ -974,6 +974,31 @@ bool EntitySystem::ToggleCarry(const Player& player, const VoxelWorld& world, fl
     return true;
 }
 
+bool EntitySystem::HasDamageableNearest(const Vec3& origin, const Vec3& direction,
+                                        float maxDistance) const {
+    if (!std::isfinite(maxDistance) || maxDistance <= 0.0f) return false;
+    const float directionLength = std::sqrt(std::max(
+        direction.x * direction.x + direction.y * direction.y + direction.z * direction.z,
+        0.000001f));
+    const Vec3 forward{direction.x / directionLength,
+                       direction.y / directionLength,
+                       direction.z / directionLength};
+    const float maximumDistanceSquared = maxDistance * maxDistance;
+    for (const Entity& entity : entities_) {
+        if (!entity.hostile || entity.hitCooldown > 0.0f) continue;
+        const Vec3 delta{entity.position.x - origin.x,
+                         entity.position.y + 0.7f - origin.y,
+                         entity.position.z - origin.z};
+        const float distanceSquared = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
+        if (!std::isfinite(distanceSquared) || distanceSquared > maximumDistanceSquared ||
+            distanceSquared < 0.01f) continue;
+        const float distance = std::sqrt(distanceSquared);
+        const float facing = (delta.x * forward.x + delta.y * forward.y + delta.z * forward.z) / distance;
+        if (facing >= 0.72f) return true;
+    }
+    return false;
+}
+
 bool EntitySystem::DamageNearest(const Vec3& origin, const Vec3& direction,
                                  float maxDistance, float damage,
                                  bool* defeated, int* defeatedKind,

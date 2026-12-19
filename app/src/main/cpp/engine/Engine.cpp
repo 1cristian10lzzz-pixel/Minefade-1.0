@@ -3123,6 +3123,12 @@ bool Engine::TryAttackTarget(bool showMiss) {
         if (held->attackDamage > 0.0f)
             damage = std::clamp(held->attackDamage, 0.0f, 100.0f);
     }
+    // Preserve the previous touch contract: an empty swing must not steal a
+    // tap that should continue to block placement or world interaction.
+    if (!entities_.HasDamageableNearest(player_.CameraPosition(), player_.Forward(), 3.25f)) {
+        if (showMiss) ui_.SetChatMessage("No hay ninguna entidad hostil frente a ti.");
+        return false;
+    }
     // Damage is deferred until the Rust-evaluated hit window, so the visible
     // swing and the authoritative impact share one timing source.
     pendingMeleeAttack_ = true;
