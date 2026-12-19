@@ -142,6 +142,176 @@ void ApplyTextureRefinements(std::vector<std::uint8_t>& atlas, int width, int he
         }
     };
 
+    // Synthetic progression items have their own small, transparent pixel-art sprites.
+    // Paint all three reserved faces so inventory, held drops and world pickups resolve
+    // to the same item artwork without changing stable catalogue IDs.
+    for (std::size_t id = 0; id < GetBlockDefinitionCount(); ++id) {
+        const BlockDefinition* definition = GetBlockDefinition(static_cast<BlockId>(id));
+        if (definition == nullptr || definition->key == nullptr) continue;
+        const std::string_view key(definition->key);
+        if (key.rfind("minefade_", 0u) != 0u) continue;
+
+        using Rgba = std::array<std::uint8_t, 4>;
+        using Rgb = std::array<std::uint8_t, 3>;
+        std::array<Rgba, 16u * 16u> icon{};
+        const auto contains = [&key](std::string_view part) {
+            return key.find(part) != std::string_view::npos;
+        };
+
+        Rgb material{{137u, 143u, 151u}};
+        if (contains("_wood_") || contains("stick")) material = {{151u, 101u, 55u}};
+        else if (contains("_stone_")) material = {{142u, 148u, 154u}};
+        else if (contains("_copper_") || contains("raw_copper")) material = {{190u, 112u, 72u}};
+        else if (contains("_iron_") || contains("raw_iron")) material = {{190u, 199u, 205u}};
+        else if (contains("_gold_") || contains("raw_gold")) material = {{239u, 188u, 55u}};
+        else if (contains("_diamond") || contains("diamond")) material = {{69u, 202u, 215u}};
+        else if (contains("_emerald") || contains("emerald")) material = {{55u, 177u, 96u}};
+
+        const Rgb outline{{36u, 34u, 35u}};
+        const Rgb shadow{{
+            static_cast<std::uint8_t>(material[0] * 3u / 5u),
+            static_cast<std::uint8_t>(material[1] * 3u / 5u),
+            static_cast<std::uint8_t>(material[2] * 3u / 5u)
+        }};
+        const Rgb highlight{{
+            static_cast<std::uint8_t>(std::min(255, static_cast<int>(material[0]) + 52)),
+            static_cast<std::uint8_t>(std::min(255, static_cast<int>(material[1]) + 52)),
+            static_cast<std::uint8_t>(std::min(255, static_cast<int>(material[2]) + 52))
+        }};
+        const auto put = [&icon](int x, int y, const Rgb& color) {
+            if (x < 0 || x >= 16 || y < 0 || y >= 16) return;
+            Rgba& pixel = icon[static_cast<std::size_t>(y) * 16u +
+                               static_cast<std::size_t>(x)];
+            pixel = {{color[0], color[1], color[2], 255u}};
+        };
+        const auto rect = [&put](int x0, int y0, int x1, int y1, const Rgb& color) {
+            for (int y = y0; y <= y1; ++y)
+                for (int x = x0; x <= x1; ++x) put(x, y, color);
+        };
+        const auto line = [&put](int x0, int y0, int x1, int y1,
+                                 const Rgb& color, int thickness) {
+            const int steps = std::max(std::abs(x1 - x0), std::abs(y1 - y0));
+            const int count = std::max(steps, 1);
+            for (int step = 0; step <= count; ++step) {
+                const float t = static_cast<float>(step) / static_cast<float>(count);
+                const int x = static_cast<int>(std::lround(x0 + (x1 - x0) * t));
+                const int y = static_cast<int>(std::lround(y0 + (y1 - y0) * t));
+                for (int oy = -thickness; oy <= thickness; ++oy)
+                    for (int ox = -thickness; ox <= thickness; ++ox)
+                        if (ox * ox + oy * oy <= thickness * thickness + 1)
+                            put(x + ox, y + oy, color);
+            }
+        };
+
+        const bool armor = contains("helmet") || contains("chestplate") ||
+                           contains("leggings") || contains("boots");
+        const bool gemOrOre = contains("ingot") || contains("raw_") ||
+                              contains("diamond") || contains("emerald");
+        if (contains("stick")) {
+            line(3, 13, 12, 3, outline, 1);
+            line(4, 12, 11, 4, material, 0);
+            line(5, 11, 8, 7, highlight, 0);
+        } else if (armor) {
+            if (contains("helmet")) {
+                rect(3, 5, 12, 9, outline);
+                rect(4, 4, 11, 7, material);
+                rect(2, 8, 13, 9, shadow);
+                rect(5, 5, 10, 7, highlight);
+                rect(5, 8, 10, 8, material);
+            } else if (contains("chestplate")) {
+                rect(4, 3, 11, 12, outline);
+                rect(5, 4, 10, 11, material);
+                rect(3, 5, 4, 10, shadow);
+                rect(11, 5, 12, 10, shadow);
+                rect(6, 4, 7, 6, highlight);
+                rect(6, 8, 9, 10, shadow);
+            } else if (contains("leggings")) {
+                rect(3, 2, 12, 7, outline);
+                rect(4, 3, 11, 6, material);
+                rect(4, 7, 7, 13, outline);
+                rect(9, 7, 12, 13, outline);
+                rect(5, 8, 6, 12, material);
+                rect(10, 8, 11, 12, material);
+                put(5, 8, highlight); put(10, 8, highlight);
+            } else {
+                rect(2, 7, 7, 13, outline); rect(9, 7, 14, 13, outline);
+                rect(3, 8, 6, 12, material); rect(10, 8, 13, 12, material);
+                rect(4, 8, 5, 9, highlight); rect(11, 8, 12, 9, highlight);
+            }
+        } else if (gemOrOre) {
+            // Bevelled, faceted sprite: dark outline, shadow edge and bright crown.
+            line(3, 5, 6, 2, outline, 1);
+            line(6, 2, 10, 2, outline, 1);
+            line(10, 2, 13, 5, outline, 1);
+            line(13, 5, 11, 11, outline, 1);
+            line(11, 11, 8, 14, outline, 1);
+            line(8, 14, 4, 11, outline, 1);
+            line(4, 11, 2, 6, outline, 1);
+            rect(5, 4, 10, 6, highlight);
+            rect(4, 6, 7, 9, material);
+            rect(8, 7, 11, 10, shadow);
+            put(6, 5, highlight); put(7, 5, highlight);
+        } else {
+            // Tool handles receive a dark pixel edge and a lighter grain highlight.
+            line(4, 13, 11, 6, outline, 1);
+            line(5, 12, 11, 7, {151u, 101u, 55u}, 0);
+            line(6, 11, 9, 8, {192u, 148u, 98u}, 0);
+            if (contains("pickaxe")) {
+                line(3, 5, 13, 4, outline, 2);
+                line(4, 5, 12, 4, material, 1);
+                line(5, 4, 8, 4, highlight, 0);
+                put(12, 3, highlight);
+            } else if (contains("axe")) {
+                rect(3, 3, 7, 8, outline);
+                rect(4, 4, 7, 7, material);
+                rect(4, 4, 5, 5, highlight);
+                line(6, 7, 7, 6, shadow, 0);
+            } else if (contains("shovel")) {
+                line(9, 5, 13, 2, outline, 2);
+                line(9, 5, 12, 3, material, 1);
+                put(12, 3, highlight);
+            } else if (contains("hoe")) {
+                line(8, 5, 13, 3, outline, 1);
+                line(9, 5, 12, 3, material, 0);
+                line(10, 4, 12, 3, highlight, 0);
+            } else if (contains("sword")) {
+                line(8, 7, 13, 2, outline, 2);
+                line(9, 6, 12, 3, material, 1);
+                line(10, 5, 12, 3, highlight, 0);
+                line(5, 9, 9, 5, outline, 1);
+                line(6, 9, 8, 6, {185u, 143u, 88u}, 0);
+            } else {
+                // Keep unknown progression tools distinct instead of showing a white tile.
+                rect(5, 5, 10, 10, outline);
+                rect(6, 6, 9, 9, material);
+                put(7, 7, highlight);
+            }
+        }
+
+        const std::array<std::uint16_t, 3> itemTiles{{
+            definition->tileTop, definition->tileSide, definition->tileBottom
+        }};
+        for (const std::uint16_t tile : itemTiles) {
+            if (tile >= kBlockAtlasTileCount) continue;
+            const std::size_t originX =
+                (tile % kBlockAtlasColumns) * kBlockAtlasCellSize + kBlockAtlasPadding;
+            const std::size_t originY =
+                (tile / kBlockAtlasColumns) * kBlockAtlasCellSize + kBlockAtlasPadding;
+            for (int y = 0; y < 16; ++y) {
+                for (int x = 0; x < 16; ++x) {
+                    const Rgba& pixel = icon[static_cast<std::size_t>(y) * 16u +
+                                             static_cast<std::size_t>(x)];
+                    const std::size_t offset =
+                        ((originY + static_cast<std::size_t>(y)) *
+                         static_cast<std::size_t>(width) +
+                         originX + static_cast<std::size_t>(x)) * 4u;
+                    std::copy(pixel.begin(), pixel.end(), atlas.begin() +
+                              static_cast<std::ptrdiff_t>(offset));
+                }
+            }
+        }
+    }
+
     // First-person target/inventory textures should read like familiar voxel materials.
     paintMaterial(BlockId::Grass, "grass");
     paintMaterial(BlockId::Dirt, "dirt");
