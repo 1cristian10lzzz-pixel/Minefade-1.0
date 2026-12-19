@@ -3141,7 +3141,7 @@ bool Engine::TryAttackTarget(bool showMiss) {
 
 void Engine::UpdatePendingMeleeAttack(float deltaSeconds) {
     if (!pendingMeleeAttack_) return;
-    if (dead_ || gameMode_ == 1) {
+    if (dead_ || gameMode_ == 1 || player_.actionKind != 1u) {
         pendingMeleeAttack_ = false;
         return;
     }

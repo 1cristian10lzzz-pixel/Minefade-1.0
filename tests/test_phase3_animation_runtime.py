@@ -83,3 +83,10 @@ def test_combat_damage_is_deferred_to_the_rust_hit_window_once():
     assert "entities_.DamageNearest" in ENGINE
     attack = ENGINE[ENGINE.index("bool Engine::TryAttackTarget"):ENGINE.index("bool Engine::TryEatSelectedFood")]
     assert "entities_.DamageNearest" not in attack
+
+
+
+def test_pending_attack_is_cancelled_if_a_different_player_action_replaces_it():
+    assert "dead_ || gameMode_ == 1 || player_.actionKind != 1u" in ENGINE
+    smoke = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
+    assert smoke.index("attackWindowPlayer.AttackHitWindow()") < smoke.index('std::cout << "Minefade world smoke tests passed.')

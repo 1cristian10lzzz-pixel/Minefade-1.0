@@ -1552,20 +1552,19 @@ int main() {
     assert(lazyThirdLoad.GetBlock(8, 94, 8) == BlockId::Dirt);
     std::filesystem::remove_all(lazyRoot, lazyError);
 
-    std::cout << "Minefade world smoke tests passed.\n";
-    return 0;
-}
-
-
-    // Rust owns the impact envelope used by the visible player attack.
+    // Rust owns the hit envelope used by the visible player attack.
     Player attackWindowPlayer;
     attackWindowPlayer.actionKind = 1u;
     attackWindowPlayer.actionAmount = 0.62f;
     assert(attackWindowPlayer.AttackHitWindow() > 0.55f);
-    attackWindowPlayer.actionAmount = 0.95f;
+    attackWindowPlayer.actionAmount = 0.95f; // wind-up
     assert(attackWindowPlayer.AttackHitWindow() == 0.0f);
-    attackWindowPlayer.actionAmount = 0.10f;
+    attackWindowPlayer.actionAmount = 0.10f; // recovery
     assert(attackWindowPlayer.AttackHitWindow() == 0.0f);
     attackWindowPlayer.actionKind = 0u;
     attackWindowPlayer.actionAmount = 0.62f;
     assert(attackWindowPlayer.AttackHitWindow() == 0.0f);
+
+    std::cout << "Minefade world smoke tests passed.\n";
+    return 0;
+}
