@@ -81,8 +81,10 @@ def test_combat_damage_is_deferred_to_the_rust_hit_window_once():
     assert "player_.AttackHitWindow() >= 0.55f" in ENGINE
     assert "pendingMeleeAttackResolved_" in ENGINE
     assert "entities_.DamageNearest" in ENGINE
-    attack = ENGINE[ENGINE.index("bool Engine::TryAttackTarget"):ENGINE.index("bool Engine::TryEatSelectedFood")]
+    attack = ENGINE[ENGINE.index("bool Engine::TryAttackTarget"):ENGINE.index("void Engine::UpdatePendingMeleeAttack")]
     assert "entities_.DamageNearest" not in attack
+    resolver = ENGINE[ENGINE.index("void Engine::UpdatePendingMeleeAttack"):ENGINE.index("bool Engine::TryEatSelectedFood")]
+    assert "entities_.DamageNearest" in resolver
 
 
 
