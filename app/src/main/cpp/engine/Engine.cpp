@@ -159,7 +159,7 @@ void ApplyTextureRefinements(std::vector<std::uint8_t>& atlas, int width, int he
         };
 
         Rgb material{{137u, 143u, 151u}};
-        if (contains("_wood_") || contains("stick")) material = {{151u, 101u, 55u}};
+        if (contains("_wood_") || contains("wooden_") || contains("stick")) material = {{151u, 101u, 55u}};
         else if (contains("_stone_")) material = {{142u, 148u, 154u}};
         else if (contains("_copper_") || contains("raw_copper")) material = {{190u, 112u, 72u}};
         else if (contains("_iron_") || contains("raw_iron")) material = {{190u, 199u, 205u}};
