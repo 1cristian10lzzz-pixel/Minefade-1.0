@@ -17,7 +17,7 @@ def repository_engine_version() -> str:
         build_source = build_file.read_text(encoding="utf-8")
     except OSError as error:
         raise ValueError("no se pudo leer la versión central de app/build.gradle.kts") from error
-    match = re.search(r'(?m)^\\s*val\\s+minefadeVersionName\\s*=\\s*"([^"]+)"', build_source)
+    match = re.search(r'(?m)^\s*val\s+minefadeVersionName\s*=\s*"([^"]+)"', build_source)
     if match is None:
         raise ValueError("no se encontró minefadeVersionName en app/build.gradle.kts")
     version = match.group(1)

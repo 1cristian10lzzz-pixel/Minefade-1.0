@@ -191,3 +191,9 @@ class ModPackV3Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_engine_version_is_loaded_from_gradle_single_source():
+    from tools.mfmod3 import repository_engine_version
+    assert repository_engine_version() == ENGINE_VERSION
+    assert "val minefadeVersionName" in (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
