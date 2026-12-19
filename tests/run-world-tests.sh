@@ -34,7 +34,7 @@ package = pathlib.Path(sys.argv[1])
 destination = pathlib.Path(sys.argv[2])
 with zipfile.ZipFile(package, "r") as archive:
     archive.extractall(destination)
-(destination / ".enabled").write_text("true\\n", encoding="utf-8")
+(destination / ".enabled").write_text("true\n", encoding="utf-8")
 PY
 
 echo "[1/3] Running Rust simulation and animation unit tests"
