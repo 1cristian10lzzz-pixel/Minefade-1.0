@@ -8,6 +8,8 @@
 
 namespace minefade {
 
+class Inventory;
+
 class Player {
 public:
     Vec3 position{8.0f, 13.0f, 8.0f}; // feet position
@@ -50,7 +52,7 @@ public:
     bool ResolveSafeSpawn(const VoxelWorld& world);
     void Update(const VoxelWorld& world, float deltaSeconds);
     // Appends an animated, yaw-oriented voxel character mesh for third-person view.
-    void AppendMesh(std::vector<WorldVertex>& output) const;
+    void AppendMesh(std::vector<WorldVertex>& output, const Inventory* inventory = nullptr) const;
 };
 
 class Inventory {

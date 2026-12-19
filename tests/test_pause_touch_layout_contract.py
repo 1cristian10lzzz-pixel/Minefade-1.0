@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""Keep native pause sizing and Android resume smoke-test geometry synchronized."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RML = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
+SMOKE = (ROOT / "tests/emulator_world_entry_smoke.py").read_text(encoding="utf-8")
+
+
+def test_pause_elements_have_stable_ids_and_numeric_native_widths():
+    for element_id in ("pause-shell", "pause-heading", "pause-columns",
+                       "pause-main-actions", "pause-side", "resume"):
+        assert f'id="{element_id}"' in RML
+    assert 'GetElementById("pause-shell")' in RML
+    assert 'GetElementById("pause-main-actions")' in RML
+    assert 'SetProperty("min-width", pauseContentWidth)' in RML
+
+
+def test_pause_smoke_checks_the_real_resume_action_not_a_second_pause_tap():
+    assert "effective_width_dp * 0.5 * density" in SMOKE
+    assert 'wait_for_log_count("HUD action received: resume"' in SMOKE
+    assert 'HUD touch action dispatched: resume' in SMOKE
+    assert "Second pause-button tap did not resume gameplay" not in SMOKE

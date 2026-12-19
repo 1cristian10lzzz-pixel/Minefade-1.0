@@ -1,0 +1,36 @@
+# Implementación adicional de las fases 1 y 2 — Minefade 1.1.5
+
+Base de trabajo: rama `work/1.1.5-phase1-mfmod-integrity`, derivada de la línea Minefade 1.1.5.
+Android: `versionName 1.1.5`, `versionCode 54`. La línea `main` 1.0.2 no se usa como base.
+
+## Fase 1 — MFMod único
+
+- El importador canónico `.mfmod` usa el instalador Rust para extraer en `files/mod-staging`, fuera de la carpeta activa `mods/`.
+- El árbol instalado se valida con el mismo validador Rust de contenido antes de publicarlo.
+- Para actualizar un ID existente, se conserva el directorio previo mediante rename atómico a `files/mod-backups/`, fuera de la carpeta que enumera el runtime.
+- Se rechazan descensos de SemVer y sustituciones con la misma versión; los paquetes deben incrementar su versión para actualizarse.
+- Se conserva el estado activo/inactivo y se vuelven a comprobar contenido, manifiesto y dependencias Rust antes de finalizar.
+- Si la publicación o la validación posterior falla, la nueva carpeta se elimina y se restaura el respaldo. Si la restauración falla, el respaldo permanece intacto y el gestor registra la ruta exacta.
+- Los adaptadores históricos `.mfmod2` y `.mfmod3` normalizan al formato canónico v1 y pasan por el mismo commit transaccional; no crean otro cargador.
+- Se añaden regresiones para staging, backup, rollback, downgrade y normalización histórica.
+
+Pendiente en fase 1: una prueba instrumentada de actualización fallida sobre dispositivo/mundo real; eliminar el hardcode de 1.1.5 del verificador Rust v3 y enlazar la versión Gradle/CMake como fuente única; completar el CLI de autoría/inspección; y terminar la batería de compatibilidad de mundos antiguos y mods activos.
+
+## Fase 2 — Rig y adjuntos
+
+- Se añade una única tabla `EquipmentRegistry` y el contrato `AttachmentSystem` con sockets estables de mano, cabeza, torso, cinturón, espalda y pies.
+- Las cuatro piezas de armadura se adhieren a pivotes animados; una armadura equipada reemplaza la superposición cosmética para evitar dobles mallas.
+- Las manos siguen ahora el movimiento de los brazos.
+- Las espadas/herramientas seleccionadas se dibujan en la mano derecha de tercera persona; una espada extra de la barra rápida puede mostrarse enfundada en la espalda.
+- La vista de primera persona continúa usando el único `FirstPersonRenderer` existente; no se duplicó el viewmodel ni el renderer.
+- El avatar local recibe su inventario en el mismo método de construcción de malla.
+
+Pendiente en fase 2: perfiles completos para modelos `.mfmodel`/materiales propios de mods; configuraciones de socket editables desde MFMod; vaina/cinturón por familia de arma; máscara de submallas para evitar todo solapamiento en posturas extremas; caché GPU; transferencia de equipamiento en LAN; y pruebas visuales automatizadas de salto/agachado/ataque. Esta entrega es una primera implementación procedural de sockets y equipo, no la fase 2 completa.
+
+## Menú de pausa
+
+El shell y sus contenedores reciben anchos numéricos calculados en DP, evitando el colapso observado en el emulador. El smoke test usa el centro del mismo espacio táctil efectivo y sigue exigiendo el evento real `resume`; no se sustituye por una segunda pulsación de pausa.
+
+## Validación de release
+
+No marcar como release hasta pasar Python, Rust, C++, Android build, verificación de firma, instalación y apertura/pausa/reanudación/reentrada a mundo en el emulador. El APK candidato anterior no contiene esta revisión y no debe presentarse como el APK actualizado.

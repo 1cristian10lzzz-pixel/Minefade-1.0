@@ -1038,21 +1038,21 @@ button:active { background: #a77b48; }
 </div>
 <div id="pause-panel" class="panel">
   <div class="pause-dim"></div>
-  <div class="pause-shell">
-    <div class="pause-heading">
+  <div id="pause-shell" class="pause-shell">
+    <div id="pause-heading" class="pause-heading">
       <div class="pause-kicker">MINEFADE · MENÚ DEL JUEGO</div>
       <div class="pause-title">Partida en pausa</div>
       <div class="pause-subtitle">El mundo está detenido. ¿Qué quieres hacer?</div>
     </div>
-    <div class="pause-columns">
-      <div class="pause-main-actions">
+    <div id="pause-columns" class="pause-columns">
+      <div id="pause-main-actions" class="pause-main-actions">
         <button id="resume" class="pause-primary"><span class="pause-button-title">Volver al juego</span><span class="pause-button-note">Continuar tu aventura</span></button>
         <button id="pause-settings"><span class="pause-button-title">Ajustes</span><span class="pause-button-note">Gráficos y opciones rápidas</span></button>
         <button id="hud-layout-open"><span class="pause-button-title">Personalizar controles</span><span class="pause-button-note">Mueve y coloca los botones a tu gusto</span></button>
         <button id="mod-ui-open"><span class="pause-button-title">Interfaces de mods</span><span class="pause-button-note">Abrir paneles disponibles</span></button>
         <button id="save-exit" class="pause-exit"><span class="pause-button-title">Guardar y salir</span><span class="pause-button-note">Guardar el mundo y volver al inicio</span></button>
       </div>
-      <div class="pause-side">
+      <div id="pause-side" class="pause-side">
         <div class="pause-side-title">EN ESTA PARTIDA</div>
         <div class="pause-info-card"><div class="pause-info-label">PROGRESO</div><div class="pause-info-value">En pausa</div><div class="pause-info-note">El mundo se reanuda cuando vuelvas a la partida</div></div>
         <div class="pause-info-card"><div class="pause-info-label">CONTROLES</div><div class="pause-info-value">Controles táctiles</div><div class="pause-info-note">Los botones mantienen sus acciones y áreas táctiles amplias</div></div>
@@ -1965,6 +1965,46 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
         right->SetProperty("width", wideLandscape ? "63%" : "100%");
         right->SetProperty("height", wideLandscape ? "100%" : "47%");
     }
+
+    // Android RmlUi flex percentage sizing collapsed nested pause content to
+    // text width on some landscape surfaces. Use explicit native DP widths.
+    const float pauseWidthDp = std::clamp(effectiveWidthDp - 32.0f, 280.0f, 560.0f);
+    const float pauseContentWidthDp = std::max(240.0f, pauseWidthDp - 30.0f);
+    const std::string pauseWidth = std::to_string(pauseWidthDp) + "dp";
+    const std::string pauseContentWidth = std::to_string(pauseContentWidthDp) + "dp";
+    if (Rml::Element* shell = document_->GetElementById("pause-shell")) {
+        shell->SetProperty("left", std::to_string((effectiveWidthDp - pauseWidthDp) * 0.5f) + "dp");
+        shell->SetProperty("right", "auto");
+        shell->SetProperty("margin-left", "0dp");
+        shell->SetProperty("width", pauseWidth);
+        shell->SetProperty("min-width", pauseWidth);
+        shell->SetProperty("max-width", pauseWidth);
+        shell->SetProperty("box-sizing", "border-box");
+        shell->SetProperty("display", "block");
+    }
+    const char* pauseContentIds[] = {
+        "pause-heading", "pause-columns", "pause-main-actions", "pause-side"
+    };
+    for (const char* id : pauseContentIds) {
+        if (Rml::Element* content = document_->GetElementById(id)) {
+            content->SetProperty("display", "block");
+            content->SetProperty("width", pauseContentWidth);
+            content->SetProperty("min-width", pauseContentWidth);
+            content->SetProperty("max-width", pauseContentWidth);
+            content->SetProperty("box-sizing", "border-box");
+        }
+    }
+    for (const char* id : {"resume", "pause-settings", "hud-layout-open", "mod-ui-open", "save-exit"}) {
+        if (Rml::Element* button = document_->GetElementById(id)) {
+            button->SetProperty("display", "block");
+            button->SetProperty("width", pauseContentWidth);
+            button->SetProperty("min-width", pauseContentWidth);
+            button->SetProperty("max-width", pauseContentWidth);
+            button->SetProperty("box-sizing", "border-box");
+            button->SetProperty("margin-left", "0dp");
+            button->SetProperty("margin-right", "0dp");
+        }
+    }
 }
 
 void RmlUiRuntime::UpdateAndRender() {
@@ -2449,6 +2489,16 @@ void RmlUiRuntime::SetPanelVisible(const char* elementId, bool visible) {
         const std::string id(elementId);
         const bool columnPanel = id == "inventory-panel" || id == "crafting-panel";
         element->SetProperty("display", visible ? (columnPanel ? "flex" : "block") : "none");
+        if (id == "pause-panel" && visible) {
+            ApplyResponsiveLayout();
+            if (context_ != nullptr) context_->Update();
+            if (Rml::Element* resume = document_->GetElementById("resume")) {
+                const Rml::Vector2f offset = resume->GetAbsoluteOffset();
+                __android_log_print(ANDROID_LOG_INFO, kTag,
+                    "HUD pause resume bounds: x=%.1f y=%.1f width=%.1f height=%.1f",
+                    offset.x, offset.y, resume->GetClientWidth(), resume->GetClientHeight());
+            }
+        }
 
         // Never leave the live map floating above an inventory, pause, chest,
         // death or mod window. Keep this state independent of the user's map toggle.

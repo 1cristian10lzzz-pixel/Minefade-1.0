@@ -1687,7 +1687,7 @@ void Engine::RebuildEntityMesh() {
     if (thirdPerson_) {
         firstPersonRenderer_.Clear();
         firstPersonItemId_ = 0xffffu;
-        player_.AppendMesh(entityMesh_);
+        player_.AppendMesh(entityMesh_, &inventory_);
     } else {
         const std::uint16_t selected = inventory_.SelectedItemId();
         const BlockDefinition* definition = GetBlockDefinition(static_cast<BlockId>(selected));

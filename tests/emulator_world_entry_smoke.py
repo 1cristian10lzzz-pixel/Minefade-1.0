@@ -391,14 +391,15 @@ def pause_resume_button_screen_point():
     framebuffer_width, framebuffer_height = screenshot_dimensions()
     if density <= 0 or framebuffer_width <= 0 or framebuffer_height <= 0:
         raise RuntimeError("Invalid emulator dimensions for pause action.")
+    surface_width_dp = framebuffer_width / density
     surface_height_dp = framebuffer_height / density
-    # pause-shell top=7%, padding=15dp; heading=66dp; columns=12dp;
-    # first action=54dp high. Tap its center.
-    x = left + round(view_width * 0.5)
-    # The heading is now explicitly full-width; this prevents RmlUi's
-    # intrinsic flex sizing from wrapping the title into a narrow column.
-    # heading block=80dp (including padding/border), then 12dp gap and
-    # the 54dp primary action. Tap its center.
+    landscape_navigation_inset_dp = 48.0 if framebuffer_width > framebuffer_height else 0.0
+    effective_width_dp = max(0.0, surface_width_dp - landscape_navigation_inset_dp)
+    # Match RmlUiRuntime::ApplyResponsiveLayout(): center the modal inside
+    # the same effective touch surface used by the native layout.
+    x = left + round(effective_width_dp * 0.5 * density)
+    # pause-shell top=7%; padding=15dp; heading=80dp; columns gap=12dp;
+    # first action is 54dp high. The test still requires the real resume event.
     y = top + round((surface_height_dp * 0.07 + 15.0 + 80.0 + 12.0 + 27.0) * density)
     if not (left <= x < left + view_width and top <= y < top + view_height):
         raise RuntimeError("Calculated resume action is outside the app window.")

@@ -1,4 +1,5 @@
 #include "Player.h"
+#include "EquipmentAttachmentSystem.h"
 #include "minefade_core.h"
 
 static_assert(minefade::Inventory::kSlotCount == MINEFADE_INVENTORY_SLOT_COUNT,
@@ -329,7 +330,7 @@ bool Player::ResolveSafeSpawn(const VoxelWorld& world) {
     return false;
 }
 
-void Player::AppendMesh(std::vector<WorldVertex>& output) const {
+void Player::AppendMesh(std::vector<WorldVertex>& output, const Inventory* inventory) const {
     const Vec3 anchor = position;
     if(contactShadows)
         AppendContactShadow(output,{anchor.x,anchor.y-0.98f,anchor.z},0.48f,0.34f,1.0f);
@@ -379,8 +380,13 @@ void Player::AppendMesh(std::vector<WorldVertex>& output) const {
         {-0.43f,1.38f,0.0f},{pose.left_arm_pitch,0.0f,0.0f});
     AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,1.08f+torsoOffset,0.0f},{0.145f,0.34f,0.145f},tunic,
         {0.43f,1.38f,0.0f},{pose.right_arm_pitch,0.0f,0.0f});
-    AppendPlayerBox(output,anchor,yaw,{-0.43f,0.68f+torsoOffset,0.0f},{0.135f,0.12f,0.14f},skin);
-    AppendPlayerBox(output,anchor,yaw,{0.43f,0.68f+torsoOffset,0.0f},{0.135f,0.12f,0.14f},skin);
+    const Vec3 leftArmPivot = AttachmentSystem::LeftArmPivot();
+    const Vec3 rightArmPivot = AttachmentSystem::RightArmPivot();
+    // Hands share the upper-arm pivots, keeping tool grips aligned during animation.
+    AppendPlayerBoxAnimated(output,anchor,yaw,{-0.43f,0.68f+torsoOffset,0.0f},
+        {0.135f,0.12f,0.14f},skin,leftArmPivot,{pose.left_arm_pitch,0.0f,0.0f});
+    AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,0.68f+torsoOffset,0.0f},
+        {0.135f,0.12f,0.14f},skin,rightArmPivot,{pose.right_arm_pitch,0.0f,0.0f});
 
     AppendPlayerBoxAnimated(output,anchor,yaw,{-0.17f,0.43f+stride,0.0f},{0.16f,0.37f,0.16f},trousers,
         {-0.17f,0.80f,0.0f},{pose.left_leg_pitch,0.0f,0.0f});
@@ -423,10 +429,81 @@ void Player::AppendMesh(std::vector<WorldVertex>& output) const {
     AppendPlayerBox(output, anchor, yaw, {-0.22f,1.32f,0.0f},{0.13f,0.08f,0.205f},trim);
     AppendPlayerBox(output, anchor, yaw, {0.22f,1.32f,0.0f},{0.13f,0.08f,0.205f},trim);
 
-    if(appearance[4]>0) {
+    if(appearance[4]>0 && !EquipmentRegistry::HasEquippedArmor(inventory)) {
         AppendPlayerBox(output,anchor,yaw,{0.0f,1.08f,0.205f},{0.30f,0.25f,0.045f},armour);
         AppendPlayerBox(output,anchor,yaw,{-0.43f,1.34f,0.0f},{0.17f,0.12f,0.18f},armour);
         AppendPlayerBox(output,anchor,yaw,{0.43f,1.34f,0.0f},{0.17f,0.12f,0.18f},armour);
+    }
+
+    EquipmentVisualProfile equipment;
+    if (EquipmentRegistry::ResolveArmor(inventory, 0u, equipment)) {
+        const Vec3 pivot = AttachmentSystem::Socket(EquipmentSocket::Head);
+        AppendPlayerBoxAnimated(output,anchor,yaw,{0.0f,1.72f,0.015f},
+            {0.275f,0.17f,0.265f},equipment.material,pivot,{pose.head_pitch,pose.head_yaw,0.0f});
+        AppendPlayerBoxAnimated(output,anchor,yaw,{0.0f,1.60f,0.245f},
+            {0.245f,0.045f,0.035f},equipment.material,pivot,{pose.head_pitch,pose.head_yaw,0.0f});
+    }
+    if (EquipmentRegistry::ResolveArmor(inventory, 1u, equipment)) {
+        const Vec3 pivot = AttachmentSystem::Socket(EquipmentSocket::Torso);
+        AppendPlayerBoxAnimated(output,anchor,yaw,{0.0f,1.08f,0.205f},
+            {0.345f,0.365f,0.065f},equipment.material,pivot,{pose.torso_pitch,0.0f,0.0f});
+        AppendPlayerBoxAnimated(output,anchor,yaw,{-0.43f,1.34f,0.0f},
+            {0.18f,0.13f,0.18f},equipment.material,leftArmPivot,{pose.left_arm_pitch,0.0f,0.0f});
+        AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,1.34f,0.0f},
+            {0.18f,0.13f,0.18f},equipment.material,rightArmPivot,{pose.right_arm_pitch,0.0f,0.0f});
+    }
+    if (EquipmentRegistry::ResolveArmor(inventory, 2u, equipment)) {
+        AppendPlayerBoxAnimated(output,anchor,yaw,{-0.17f,0.43f+stride,0.0f},
+            {0.175f,0.36f,0.175f},equipment.material,
+            AttachmentSystem::LeftLegPivot(),{pose.left_leg_pitch,0.0f,0.0f});
+        AppendPlayerBoxAnimated(output,anchor,yaw,{0.17f,0.43f-stride,0.0f},
+            {0.175f,0.36f,0.175f},equipment.material,
+            AttachmentSystem::RightLegPivot(),{pose.right_leg_pitch,0.0f,0.0f});
+    }
+    if (EquipmentRegistry::ResolveArmor(inventory, 3u, equipment)) {
+        AppendPlayerBoxAnimated(output,anchor,yaw,{-0.17f,0.105f+stride,0.035f},
+            {0.175f,0.115f,0.225f},equipment.material,
+            AttachmentSystem::LeftLegPivot(),{pose.left_leg_pitch,0.0f,0.0f});
+        AppendPlayerBoxAnimated(output,anchor,yaw,{0.17f,0.105f-stride,0.035f},
+            {0.175f,0.115f,0.225f},equipment.material,
+            AttachmentSystem::RightLegPivot(),{pose.right_leg_pitch,0.0f,0.0f});
+    }
+
+    // Held tools use the animated right-hand socket. First-person remains
+    // the existing FirstPersonRenderer, so the game has no duplicate viewmodel.
+    if (EquipmentRegistry::ResolveHeldWeapon(inventory, equipment)) {
+        const Vec3 wood{0.48f,0.31f,0.16f};
+        const Vec3 rightPivot = AttachmentSystem::RightArmPivot();
+        AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,0.51f,0.10f},
+            {0.035f,0.17f,0.035f},{wood.x,wood.y,wood.z},rightPivot,{pose.right_arm_pitch,0.0f,0.0f});
+        if (equipment.key.find("_sword") != std::string_view::npos) {
+            AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,0.25f,0.10f},
+                {0.045f,0.20f,0.028f},equipment.material,rightPivot,{pose.right_arm_pitch,0.0f,0.0f});
+            AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,0.43f,0.10f},
+                {0.09f,0.025f,0.04f},equipment.material,rightPivot,{pose.right_arm_pitch,0.0f,0.0f});
+        } else if (equipment.key.find("_pickaxe") != std::string_view::npos) {
+            AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,0.76f,0.10f},
+                {0.18f,0.035f,0.04f},equipment.material,rightPivot,{pose.right_arm_pitch,0.0f,0.0f});
+        } else if (equipment.key.find("_axe") != std::string_view::npos) {
+            AppendPlayerBoxAnimated(output,anchor,yaw,{0.54f,0.70f,0.10f},
+                {0.095f,0.12f,0.05f},equipment.material,rightPivot,{pose.right_arm_pitch,0.0f,0.0f});
+        } else if (equipment.key.find("_shovel") != std::string_view::npos) {
+            AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,0.76f,0.10f},
+                {0.065f,0.11f,0.04f},equipment.material,rightPivot,{pose.right_arm_pitch,0.0f,0.0f});
+        } else {
+            AppendPlayerBoxAnimated(output,anchor,yaw,{0.54f,0.71f,0.10f},
+                {0.12f,0.03f,0.035f},equipment.material,rightPivot,{pose.right_arm_pitch,0.0f,0.0f});
+        }
+    }
+    if (EquipmentRegistry::ResolveStowedSword(inventory, equipment)) {
+        const Vec3 pivot = AttachmentSystem::Socket(EquipmentSocket::Back);
+        const std::array<float,3> sheath{{0.27f,0.19f,0.13f}};
+        AppendPlayerBoxAnimated(output,anchor,yaw,{0.0f,0.90f,-0.23f},
+            {0.035f,0.19f,0.035f},sheath,pivot,{0.0f,0.0f,-0.42f});
+        AppendPlayerBoxAnimated(output,anchor,yaw,{0.0f,1.23f,-0.23f},
+            {0.045f,0.22f,0.025f},equipment.material,pivot,{0.0f,0.0f,-0.42f});
+        AppendPlayerBoxAnimated(output,anchor,yaw,{0.0f,1.04f,-0.23f},
+            {0.09f,0.025f,0.04f},equipment.material,pivot,{0.0f,0.0f,-0.42f});
     }
     if(accessory==1) {
         AppendPlayerBox(output,anchor,yaw,{-0.34f,1.42f,0.0f},{0.20f,0.12f,0.22f},trim);
