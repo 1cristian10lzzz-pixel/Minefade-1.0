@@ -10,6 +10,8 @@ fi
 BIN="${TMPDIR:-/tmp}/minefade-world-smoke-tests"
 RUST_TARGET_DIR="${TMPDIR:-/tmp}/minefade-rust-target"
 RUST_LIB="$RUST_TARGET_DIR/release/libminefade_core.a"
+FRONTIER_PACKAGE="${TMPDIR:-/tmp}/minefade-frontier-demo.mfmod"
+FRONTIER_ROOT="${TMPDIR:-/tmp}/minefade-frontier-demo-mods"
 
 command -v cargo >/dev/null 2>&1 || {
   echo "Rust stable toolchain (cargo) is required for Minefade core tests." >&2
@@ -18,6 +20,22 @@ command -v cargo >/dev/null 2>&1 || {
 
 echo "[0/4] Compiling and validating MAES sheep resource"
 python3 "$ROOT/tools/mfmodelc.py"
+
+echo "[0/5] Building and preparing the canonical Frontier Demo mod"
+rm -rf "$FRONTIER_ROOT" "$FRONTIER_PACKAGE"
+mkdir -p "$FRONTIER_ROOT/frontier_demo"
+python3 "$ROOT/tools/mfmod.py" build "$ROOT/examples/frontier_demo" --output "$FRONTIER_PACKAGE"
+python3 - "$FRONTIER_PACKAGE" "$FRONTIER_ROOT/frontier_demo" <<'PY'
+import pathlib
+import sys
+import zipfile
+
+package = pathlib.Path(sys.argv[1])
+destination = pathlib.Path(sys.argv[2])
+with zipfile.ZipFile(package, "r") as archive:
+    archive.extractall(destination)
+(destination / ".enabled").write_text("true\\n", encoding="utf-8")
+PY
 
 echo "[1/3] Running Rust simulation and animation unit tests"
 CARGO_TARGET_DIR="$RUST_TARGET_DIR" cargo test --manifest-path "$ROOT/rust-core/Cargo.toml"
@@ -45,7 +63,8 @@ c++ -std=c++20 -O2 -Wall -Wextra -Wpedantic -Wconversion -Wshadow \
   "$ROOT/app/src/main/cpp/mods/ModContentRegistry.cpp" \
   "$RUST_LIB" -ldl -lpthread -lm \
   -o "$BIN"
-"$BIN"
+MINEFADE_FRONTIER_DEMO_ROOT="$FRONTIER_ROOT" "$BIN"
 rm -f "$BIN"
+rm -rf "$FRONTIER_ROOT" "$FRONTIER_PACKAGE"
 
 echo "All Minefade Rust/C++ regression tests passed."

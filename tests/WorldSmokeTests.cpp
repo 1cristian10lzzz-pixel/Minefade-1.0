@@ -1565,6 +1565,35 @@ int main() {
     attackWindowPlayer.actionAmount = 0.62f;
     assert(attackWindowPlayer.AttackHitWindow() == 0.0f);
 
+    // Load the generated MFMod package through Rust integrity validation and
+    // the real C++ registry, with the exact same enabled marker as Android.
+    const char* frontierModsPath = std::getenv("MINEFADE_FRONTIER_DEMO_ROOT");
+    assert(frontierModsPath != nullptr && frontierModsPath[0] != '\\0');
+    const std::filesystem::path frontierModsDirectory(frontierModsPath);
+    assert(std::filesystem::is_directory(frontierModsDirectory / "frontier_demo"));
+    std::vector<std::uint8_t> baseAtlas(kBlockAtlasByteCount, 0u);
+    std::vector<std::uint8_t> expandedAtlas;
+    int expandedAtlasWidth = static_cast<int>(kBlockAtlasWidth);
+    int expandedAtlasHeight = static_cast<int>(kBlockAtlasHeight);
+    std::string frontierError;
+    ModContentRegistry& registry = ModContentRegistry::Instance();
+    assert(registry.Load(frontierModsDirectory, baseAtlas.data(), baseAtlas.size(),
+        static_cast<int>(kBlockAtlasWidth), static_cast<int>(kBlockAtlasHeight),
+        expandedAtlas, expandedAtlasWidth, expandedAtlasHeight, frontierError));
+    const BlockDefinition* frontierOre = FindBlockDefinition("frontier_demo:crystal_ore");
+    const BlockDefinition* crystalShard = FindBlockDefinition("frontier_demo:crystal_shard");
+    assert(frontierOre != nullptr && crystalShard != nullptr);
+    assert(frontierOre->tileTop >= kBlockAtlasTileCount);
+    assert(registry.PackageRoots().size() == 1u);
+    assert(registry.FindRecipe("frontier_demo:polished_crystal_recipe") != nullptr);
+    const auto* crystalEvents = registry.BlockBreakEvents(frontierOre->id);
+    assert(crystalEvents != nullptr && crystalEvents->size() == 1u);
+    assert(crystalEvents->front().itemId == static_cast<std::uint16_t>(crystalShard->id));
+    assert(expandedAtlasWidth == static_cast<int>(kBlockAtlasWidth));
+    assert(expandedAtlas.size() >= baseAtlas.size());
+    registry.Clear();
+    assert(FindBlockDefinition("frontier_demo:crystal_ore") == nullptr);
+
     std::cout << "Minefade world smoke tests passed.\n";
     return 0;
 }
