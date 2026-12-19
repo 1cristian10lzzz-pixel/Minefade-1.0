@@ -62,7 +62,7 @@ public:
                                    EquipmentVisualProfile& output) noexcept {
         output = {};
         if (inventory == nullptr) return false;
-        for (std::size_t slot = 0; slot < Inventory::kHotbarSlotCount; ++slot) {
+        for (std::size_t slot = 0; slot < 9u; ++slot) {
             if (slot == inventory->selectedSlot) continue;
             const std::uint16_t id = static_cast<std::uint16_t>(inventory->counts[slot] / 1000u);
             const BlockDefinition* definition = id == 0u

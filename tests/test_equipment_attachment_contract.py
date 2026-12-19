@@ -15,6 +15,7 @@ def test_one_registry_exposes_all_player_equipment_slots_and_sockets():
         assert socket in REGISTRY
     assert "ResolveArmor" in REGISTRY and "ResolveHeldWeapon" in REGISTRY
     assert "ResolveStowedSword" in REGISTRY
+    assert "slot < 9u" in REGISTRY
 
 
 def test_armor_and_held_items_follow_animated_player_pivots():
