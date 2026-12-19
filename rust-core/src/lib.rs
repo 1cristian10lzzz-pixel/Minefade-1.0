@@ -117,14 +117,27 @@ pub unsafe extern "C" fn minefade_mod_verify_installed_v1(
 #[no_mangle]
 pub unsafe extern "C" fn minefade_mod_verify_installed_v3(
     root: *const u8, root_length: usize,
+    engine_version: *const u8, engine_version_length: usize,
     output: *mut u8, output_capacity: usize,
 ) -> u32 {
-    if root.is_null() || output.is_null() || root_length == 0 || root_length > 4096
+    if root.is_null() || engine_version.is_null() || output.is_null()
+        || root_length == 0 || root_length > 4096
+        || engine_version_length == 0 || engine_version_length > 64
         || output_capacity == 0 { return 2; }
     let bytes = unsafe { core::slice::from_raw_parts(root, root_length) };
     let path = match core::str::from_utf8(bytes) { Ok(value) => value, Err(_) => return 2 };
-    let result = mod_package::verify_installed_v3_package(std::path::Path::new(path));
-    let (message, status) = match result { Ok(()) => (Vec::new(), 0u32), Err(error) => (error.into_bytes(), 1u32) };
+    let version_bytes = unsafe { core::slice::from_raw_parts(engine_version, engine_version_length) };
+    let engine_version = match core::str::from_utf8(version_bytes) {
+        Ok(value) => value,
+        Err(_) => return 2,
+    };
+    let result = mod_package::verify_installed_v3_package(
+        std::path::Path::new(path), engine_version
+    );
+    let (message, status) = match result {
+        Ok(()) => (Vec::new(), 0u32),
+        Err(error) => (error.into_bytes(), 1u32),
+    };
     if message.len() + 1 > output_capacity { return 3; }
     unsafe {
         if !message.is_empty() { core::ptr::copy_nonoverlapping(message.as_ptr(), output, message.len()); }
