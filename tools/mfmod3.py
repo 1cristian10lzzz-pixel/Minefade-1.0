@@ -10,7 +10,22 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-ENGINE_VERSION = "1.1.5"  # Minefade 1.0 current Android engine
+def repository_engine_version() -> str:
+    """Read the one build version shared by Android, CMake and the Rust validator."""
+    build_file = Path(__file__).resolve().parents[1] / "app" / "build.gradle.kts"
+    try:
+        build_source = build_file.read_text(encoding="utf-8")
+    except OSError as error:
+        raise ValueError("no se pudo leer la versión central de app/build.gradle.kts") from error
+    match = re.search(r'(?m)^\\s*val\\s+minefadeVersionName\\s*=\\s*"([^"]+)"', build_source)
+    if match is None:
+        raise ValueError("no se encontró minefadeVersionName en app/build.gradle.kts")
+    version = match.group(1)
+    version_tuple(version)
+    return version
+
+
+ENGINE_VERSION = repository_engine_version()
 MAX_ENTRIES = 256
 MAX_MANIFEST = 64 * 1024
 MAX_JSON = 1024 * 1024
@@ -518,7 +533,7 @@ def create_package(root: Path, output: Path, engine_min: str, engine_max: str,
         archive.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
         for key, value in sorted(files.items()):
             archive.writestr(key, value)
-    return validate_package(output)
+    return validate_package(output, ENGINE_VERSION)
 
 
 def main() -> int:
@@ -528,7 +543,7 @@ def main() -> int:
     create.add_argument("root", type=Path)
     create.add_argument("output", type=Path)
     create.add_argument("--engine-min", default=ENGINE_VERSION)
-    create.add_argument("--engine-max", default="1.1.99")
+    create.add_argument("--engine-max", default=ENGINE_VERSION)
     create.add_argument("--version", default="1.0.0")
     create.add_argument("--description", default="")
     validate = sub.add_parser("validate")
