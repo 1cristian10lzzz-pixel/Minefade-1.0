@@ -398,7 +398,7 @@ def pause_resume_button_screen_point():
     # Match RmlUiRuntime::ApplyResponsiveLayout(): center the modal inside
     # the same effective touch surface used by the native layout.
     x = left + round(effective_width_dp * 0.5 * density)
-    # pause-shell top=7%; padding=15dp; heading=80dp; columns gap=12dp;
+    # pause-shell top=7%; padding=15dp; heading block=80dp; columns gap=12dp;
     # first action is 54dp high. The test still requires the real resume event.
     y = top + round((surface_height_dp * 0.07 + 15.0 + 80.0 + 12.0 + 27.0) * density)
     if not (left <= x < left + view_width and top <= y < top + view_height):

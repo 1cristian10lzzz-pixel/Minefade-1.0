@@ -270,7 +270,7 @@ def test_first_person_viewmodel_is_independent_from_entity_and_drop_meshes():
     assert "firstPersonRenderer_.Clear();" in rebuild
     assert "AppendCube(entityMesh_, grip" not in rebuild
     assert "AppendAnimatedTexturedBlockCube(itemMesh_" not in rebuild
-    assert "player_.AppendMesh(entityMesh_)" in rebuild
+    assert "player_.AppendMesh(entityMesh_, &inventory_)" in rebuild
     assert "droppedItems_.AppendMesh(itemMesh_, &frustum)" in rebuild
     assert "render/FirstPersonRenderer.cpp" in (CPP / "CMakeLists.txt").read_text(encoding="utf-8")
 

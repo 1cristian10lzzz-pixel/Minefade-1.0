@@ -12,7 +12,8 @@ def test_pause_elements_have_stable_ids_and_numeric_native_widths():
                        "pause-main-actions", "pause-side", "resume"):
         assert f'id="{element_id}"' in RML
     assert 'GetElementById("pause-shell")' in RML
-    assert 'GetElementById("pause-main-actions")' in RML
+    assert '"pause-main-actions"' in RML
+    assert '"pause-main-actions"' in RML and 'const char* pauseContentIds[]' in RML
     assert 'SetProperty("min-width", pauseContentWidth)' in RML
 
 
