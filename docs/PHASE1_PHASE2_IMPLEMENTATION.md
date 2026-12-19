@@ -3,6 +3,8 @@
 Base de trabajo: rama `work/1.1.5-phase1-mfmod-integrity`, derivada de la línea Minefade 1.1.5.
 Android: `versionName 1.1.5`, `versionCode 54`. La línea `main` 1.0.2 no se usa como base.
 
+La versión de motor se declara una sola vez en `app/build.gradle.kts` y se transmite a CMake como `MINEFADE_ENGINE_VERSION`. El verificador Rust de paquetes históricos recibe esa versión por la ABI existente; ya no compara todos los paquetes contra una cadena `1.1.5` escrita manualmente.
+
 ## Fase 1 — MFMod único
 
 - El importador canónico `.mfmod` usa el instalador Rust para extraer en `files/mod-staging`, fuera de la carpeta activa `mods/`.
