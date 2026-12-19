@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
 }
 
+val minefadeVersionName = "1.1.5"
 val minefadeEmulatorBuild = providers.gradleProperty("minefadeEmulator").orNull == "true"
 val minefadeAbis = if (minefadeEmulatorBuild) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a")
 
@@ -15,7 +16,7 @@ android {
         minSdk = 24
         targetSdk = 36
         versionCode = 54
-        versionName = "1.1.5"
+        versionName = minefadeVersionName
 
         ndk {
             abiFilters += minefadeAbis
@@ -26,7 +27,8 @@ android {
                 cppFlags += listOf("-std=c++20", "-Wall", "-Wextra", "-Wpedantic")
                 arguments += listOf(
                     "-DANDROID_STL=c++_shared",
-                    "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
+                    "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+                    "-DMINEFADE_ENGINE_VERSION=${minefadeVersionName}"
                 )
             }
         }
