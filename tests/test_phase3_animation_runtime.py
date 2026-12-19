@@ -71,3 +71,15 @@ def test_disabling_animations_does_not_queue_stale_events():
     assert "if (!animationsEnabled_)" in visual
     assert "entity.animationEventClock = currentTime" in visual
     assert "eventScratch_" in visual
+
+
+
+def test_combat_damage_is_deferred_to_the_rust_hit_window_once():
+    assert "float Player::AttackHitWindow() const" in PLAYER
+    assert "pose.hit_window" in PLAYER
+    assert "UpdatePendingMeleeAttack(safeDelta)" in ENGINE
+    assert "player_.AttackHitWindow() >= 0.55f" in ENGINE
+    assert "pendingMeleeAttackResolved_" in ENGINE
+    assert "entities_.DamageNearest" in ENGINE
+    attack = ENGINE[ENGINE.index("bool Engine::TryAttackTarget"):ENGINE.index("bool Engine::TryEatSelectedFood")]
+    assert "entities_.DamageNearest" not in attack

@@ -332,6 +332,26 @@ bool Player::ResolveSafeSpawn(const VoxelWorld& world) {
     return false;
 }
 
+float Player::AttackHitWindow() const {
+    if (actionKind != 1u || actionAmount <= 0.0f) return 0.0f;
+    const MfPlayerState state = ToRustPlayerState(*this);
+    MfPlayerActionState actions{};
+    actions.kind = actionKind;
+    actions.flags = static_cast<std::uint8_t>(
+        ((speedMultiplier >= 1.22f && !crouching) ? 1u : 0u) | (crouching ? 2u : 0u));
+    actions.amount = actionAmount;
+    actions.death_progress = deathProgress;
+    actions.fall_amount = (!grounded && verticalVelocity < 0.0f)
+        ? std::clamp(-verticalVelocity / 7.2f, 0.0f, 1.0f) : 0.0f;
+    actions.landing_amount = landingAmount;
+    MfPlayerPoseV2 pose{};
+    // Combat timing remains authoritative when visual animation rendering is disabled.
+    minefade_player_compute_pose_v2(&state, &actions, animationQuality, 1u,
+        fluidState, walkPhase + animationTime, &pose);
+    return std::isfinite(pose.hit_window)
+        ? std::clamp(pose.hit_window, 0.0f, 1.0f) : 0.0f;
+}
+
 void Player::AppendMesh(std::vector<WorldVertex>& output, const Inventory* inventory) const {
     const Vec3 anchor = position;
     if(contactShadows)

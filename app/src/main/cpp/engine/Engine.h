@@ -144,6 +144,7 @@ private:
     bool CraftRecipe(const std::string& recipe);
     void UpdateMining(float deltaSeconds);
     bool TryAttackTarget(bool showMiss);
+    void UpdatePendingMeleeAttack(float deltaSeconds);
     bool TryEatSelectedFood();
     void SetTargetBlock(const std::string& name, float progress);
     Vec3 ViewPosition() const;
@@ -363,6 +364,12 @@ private:
     double firstPersonSwitchStarted_{0.0};
     double firstPersonActionStarted_{0.0};
     int firstPersonActionKind_{0};
+    bool pendingMeleeAttack_{false};
+    bool pendingMeleeAttackResolved_{false};
+    bool pendingMeleeShowMiss_{false};
+    float pendingMeleeElapsed_{0.0f};
+    float pendingMeleeDamage_{2.0f};
+    std::uint16_t pendingMeleeItemId_{0xffffu};
     std::uint16_t lastQuickbarSelection_{0xffffu};
     double selectedItemToastUntil_{0.0};
     std::vector<WorldVertex> entityMesh_;

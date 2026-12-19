@@ -52,6 +52,7 @@ public:
     // Keeps saved player positions out of solid blocks and finds nearby open ground.
     bool ResolveSafeSpawn(const VoxelWorld& world);
     void Update(const VoxelWorld& world, float deltaSeconds);
+    float AttackHitWindow() const;
     // Appends an animated, yaw-oriented voxel character mesh for third-person view.
     void AppendMesh(std::vector<WorldVertex>& output, const Inventory* inventory = nullptr) const;
 };

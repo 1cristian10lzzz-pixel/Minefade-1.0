@@ -1555,3 +1555,17 @@ int main() {
     std::cout << "Minefade world smoke tests passed.\n";
     return 0;
 }
+
+
+    // Rust owns the impact envelope used by the visible player attack.
+    Player attackWindowPlayer;
+    attackWindowPlayer.actionKind = 1u;
+    attackWindowPlayer.actionAmount = 0.62f;
+    assert(attackWindowPlayer.AttackHitWindow() > 0.55f);
+    attackWindowPlayer.actionAmount = 0.95f;
+    assert(attackWindowPlayer.AttackHitWindow() == 0.0f);
+    attackWindowPlayer.actionAmount = 0.10f;
+    assert(attackWindowPlayer.AttackHitWindow() == 0.0f);
+    attackWindowPlayer.actionKind = 0u;
+    attackWindowPlayer.actionAmount = 0.62f;
+    assert(attackWindowPlayer.AttackHitWindow() == 0.0f);

@@ -64,3 +64,8 @@ Los nombres sound.* permitidos se traducen a las máscaras existentes de SoundEf
 ## Mod de demostración MFMod v1 — Frontier Demo
 
 Se añade `examples/frontier_demo` como fuente original de un paquete canónico `.mfmod` v1. Contiene una mena de cristal con textura RGBA 16×16, dos objetos, una receta de refinado y un evento declarativo `block.break` que puede soltar fragmentos. No utiliza scripts, GLSL, permisos de sistema ni APIs no admitidas. El test de Rust comprueba las referencias del registro; el test de herramientas construye el ZIP y verifica hashes, capacidades y la textura de 1024 bytes. Todavía falta instalarlo y activarlo en la aplicación Android real.
+
+
+### Fase 3 — sincronización del impacto con la animación
+
+El combate del jugador ya no aplica daño al iniciar el toque. Engine registra un ataque pendiente y consulta `Player::AttackHitWindow()`, que reutiliza el evaluador Rust de poses v2. El daño y el desgaste del objeto se aplican una sola vez al cruzar el umbral de impacto. Si el objetivo deja el alcance durante la preparación, el ataque no aplica daño. El desgaste se conserva solo para el objeto que inició el golpe. La resolución se ejecuta en el hilo de simulación, no en el renderizador.

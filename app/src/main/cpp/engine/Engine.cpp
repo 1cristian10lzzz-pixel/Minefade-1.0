@@ -2116,6 +2116,7 @@ void Engine::Render() {
         const bool wasGrounded = player_.grounded;
         const float incomingVerticalVelocity = player_.verticalVelocity;
         player_.Update(world_, safeDelta);
+        UpdatePendingMeleeAttack(safeDelta);
         for (SurfaceParticle& particle : surfaceParticles_) {
             particle.age += safeDelta;
             particle.position.x += particle.velocity.x * safeDelta;
@@ -3109,10 +3110,11 @@ void Engine::CyclePerspective() {
 }
 
 bool Engine::TryAttackTarget(bool showMiss) {
-    if (gameMode_ == 1) return false;
+    if (gameMode_ == 1 || dead_) return false;
+    if (pendingMeleeAttack_) return true;
     float damage = 2.0f;
-    const BlockDefinition* held = GetBlockDefinition(
-        static_cast<BlockId>(inventory_.SelectedItemId()));
+    const std::uint16_t selectedItem = inventory_.SelectedItemId();
+    const BlockDefinition* held = GetBlockDefinition(static_cast<BlockId>(selectedItem));
     if (held != nullptr) {
         const std::string_view key(held->key);
         if (key.find("_sword") != std::string_view::npos) damage = 6.0f;
@@ -3121,33 +3123,68 @@ bool Engine::TryAttackTarget(bool showMiss) {
         if (held->attackDamage > 0.0f)
             damage = std::clamp(held->attackDamage, 0.0f, 100.0f);
     }
-    bool defeated = false;
-    int defeatedKind = -1;
-    Vec3 defeatedPosition{};
-    if (!entities_.DamageNearest(player_.CameraPosition(), player_.Forward(),
-                                 3.25f, damage, &defeated, &defeatedKind, &defeatedPosition)) {
-        if (showMiss) ui_.SetChatMessage("No hay ninguna entidad hostil frente a ti.");
-        return false;
-    }
+    // Damage is deferred until the Rust-evaluated hit window, so the visible
+    // swing and the authoritative impact share one timing source.
+    pendingMeleeAttack_ = true;
+    pendingMeleeAttackResolved_ = false;
+    pendingMeleeShowMiss_ = showMiss;
+    pendingMeleeElapsed_ = 0.0f;
+    pendingMeleeDamage_ = damage;
+    pendingMeleeItemId_ = selectedItem;
     firstPersonActionStarted_ = ElapsedSeconds();
     firstPersonActionKind_ = 1;
     player_.actionKind = 1u;
     player_.actionAmount = 1.0f;
-    if (inventory_.DamageSelectedItem(1u)) RefreshInventoryUi();
-    if (defeated) {
-        AddProgressionXp(20u);
-        const char* loot = defeatedKind == 5 ? "minefade_iron_ingot" : "minefade_stick";
-        if (const BlockDefinition* drop = FindBlockDefinition(loot))
-            droppedItems_.Spawn(defeatedPosition, static_cast<std::uint16_t>(drop->id), 1u);
-        ui_.SetChatMessage(defeatedKind == 5
-            ? "Has derrotado a un esqueleto."
-            : "Has derrotado a un zombi.");
-    } else {
-        ui_.SetChatMessage("Impacto · daño " + std::to_string(static_cast<int>(damage)));
-    }
-    RebuildEntityMesh();
-    UploadEntityMesh();
+    if (thirdPerson_) { RebuildEntityMesh(); UploadEntityMesh(); }
     return true;
+}
+
+void Engine::UpdatePendingMeleeAttack(float deltaSeconds) {
+    if (!pendingMeleeAttack_) return;
+    if (dead_ || gameMode_ == 1) {
+        pendingMeleeAttack_ = false;
+        return;
+    }
+    pendingMeleeElapsed_ = std::min(0.75f, pendingMeleeElapsed_ +
+        std::clamp(deltaSeconds, 0.0f, 0.05f));
+    if (!pendingMeleeAttackResolved_ && player_.AttackHitWindow() >= 0.55f) {
+        pendingMeleeAttackResolved_ = true;
+        bool defeated = false;
+        int defeatedKind = -1;
+        Vec3 defeatedPosition{};
+        const bool hit = entities_.DamageNearest(player_.CameraPosition(), player_.Forward(),
+            3.25f, pendingMeleeDamage_, &defeated, &defeatedKind, &defeatedPosition);
+        if (!hit) {
+            if (pendingMeleeShowMiss_)
+                ui_.SetChatMessage("No hay ninguna entidad hostil frente a ti.");
+        } else {
+            if (pendingMeleeItemId_ != 0xffffu &&
+                inventory_.SelectedItemId() == pendingMeleeItemId_ &&
+                inventory_.DamageSelectedItem(1u)) RefreshInventoryUi();
+            if (defeated) {
+                AddProgressionXp(20u);
+                const char* loot = defeatedKind == 5 ? "minefade_iron_ingot" : "minefade_stick";
+                if (const BlockDefinition* drop = FindBlockDefinition(loot))
+                    droppedItems_.Spawn(defeatedPosition, static_cast<std::uint16_t>(drop->id), 1u);
+                ui_.SetChatMessage(defeatedKind == 5
+                    ? "Has derrotado a un esqueleto."
+                    : "Has derrotado a un zombi.");
+            } else {
+                ui_.SetChatMessage("Impacto · daño " +
+                    std::to_string(static_cast<int>(pendingMeleeDamage_)));
+            }
+            RebuildEntityMesh();
+            UploadEntityMesh();
+        }
+    }
+    if (pendingMeleeElapsed_ >= 0.75f ||
+        (player_.actionAmount <= 0.001f && pendingMeleeAttackResolved_)) {
+        pendingMeleeAttack_ = false;
+        pendingMeleeAttackResolved_ = false;
+        pendingMeleeShowMiss_ = false;
+        pendingMeleeElapsed_ = 0.0f;
+        pendingMeleeItemId_ = 0xffffu;
+    }
 }
 
 bool Engine::TryEatSelectedFood() {
