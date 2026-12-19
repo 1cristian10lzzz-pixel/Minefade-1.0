@@ -346,8 +346,8 @@ public final class ModManager {
                     !expectedHash.matches("[0-9a-f]{64}") ||
                     !expectedHash.equals(sha256(gameplayBytes))) return null;
 
-            File checkRoot = new File(modsDirectory, "." + id + "-" + System.nanoTime() + ".part");
-            if (!checkRoot.mkdirs()) return null;
+            File checkRoot = createModStagingDirectory(id);
+            if (checkRoot == null) return null;
             temporaryRoot = checkRoot;
             File dataDirectory = new File(checkRoot, "data");
             if (!dataDirectory.mkdirs()) return null;
@@ -368,15 +368,9 @@ public final class ModManager {
                 output.getFD().sync();
             }
             if (!convertLegacyPackageToV1(checkRoot, 2)) return null;
-
-            for (ModInfo existing : listMods()) {
-                if (existing.id.equalsIgnoreCase(id)) return existing;
-            }
-            File destination = new File(modsDirectory, id);
-            if (destination.exists()) return null;
-            Os.rename(checkRoot.getAbsolutePath(), destination.getAbsolutePath());
-            temporaryRoot = null;
-            return readV1(destination);
+            ModInfo committed = commitStagedV1Package(checkRoot, id);
+            if (committed != null) temporaryRoot = null;
+            return committed;
         } catch (Exception ignored) {
             return null;
         } finally {
@@ -496,14 +490,9 @@ public final class ModManager {
             if (validated == null || !id.equals(validated.id) || !name.equals(validated.name) ||
                     !"false".equals(validated.settings.get("enabled"))) return null;
             if (!convertLegacyPackageToV1(checkRoot, 3)) return null;
-            for (ModInfo existing : listMods()) {
-                if (existing.id.equalsIgnoreCase(id)) return existing;
-            }
-            File destination = new File(modsDirectory, id);
-            if (destination.exists()) return null;
-            Os.rename(checkRoot.getAbsolutePath(), destination.getAbsolutePath());
-            temporaryRoot = null;
-            return readV1(destination);
+            ModInfo committed = commitStagedV1Package(checkRoot, id);
+            if (committed != null) temporaryRoot = null;
+            return committed;
         } catch (Exception ignored) {
             return null;
         } finally {
@@ -1318,7 +1307,7 @@ public final class ModManager {
     }
 
     private ModInfo importModV1(Uri uri) {
-        File installed = null;
+        File stagingRoot = null;
         try (InputStream input = context.getContentResolver().openInputStream(uri);
              ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
             if (input == null) return null;
@@ -1340,29 +1329,139 @@ public final class ModManager {
                 recordDiagnostic("No se pudo leer el ID del manifiesto MFMod v1.");
                 return null;
             }
+
+            // Rust installs into a private staging root; the live mods/ folder
+            // is not changed until the package has passed canonical validation.
+            stagingRoot = createModStagingDirectory("mfmod-v1");
             String installError = NativeBridge.nativeInstallModPackage(
-                    packageBytes, modsDirectory.getAbsolutePath());
+                    packageBytes, stagingRoot.getAbsolutePath());
             if (installError != null && !installError.isEmpty()) {
                 recordDiagnostic(installError);
                 return null;
             }
-            installed = new File(modsDirectory, packageId);
-            String contentError = validateInstalledV1Content(installed, packageId);
+            File stagedPackage = new File(stagingRoot, packageId);
+            return commitStagedV1Package(stagedPackage, packageId);
+        } catch (Exception error) {
+            recordDiagnostic("No se pudo importar MFMod v1: " + error.getMessage());
+            return null;
+        } finally {
+            if (stagingRoot != null) deleteTree(stagingRoot);
+        }
+    }
+
+    /**
+     * Returns a private staging directory outside mods/. It shares filesDir's
+     * filesystem so publishing the new folder and preserving the old one use
+     * atomic directory renames.
+     */
+    private File createModStagingDirectory(String prefix) throws IOException {
+        File base = new File(context.getFilesDir(), "mod-staging");
+        if (!base.isDirectory() && !base.mkdirs())
+            throw new IOException("No se pudo crear files/mod-staging.");
+        File stage = new File(base, prefix.replaceAll("[^a-zA-Z0-9._-]", "_")
+                + "-" + System.nanoTime());
+        if (!stage.mkdirs()) throw new IOException("No se pudo crear el directorio temporal del mod.");
+        return stage;
+    }
+
+    /**
+     * Publishes only a canonical MFMod v1 directory. A previous installation
+     * remains outside mods/ until the replacement passes content, manifest,
+     * active-state and Rust dependency checks. Failed updates restore the backup.
+     */
+    private ModInfo commitStagedV1Package(File stagedPackage, String packageId) {
+        File destination = new File(modsDirectory, packageId);
+        File backup = null;
+        boolean previousEnabled = false;
+        try {
+            if (stagedPackage == null || !stagedPackage.isDirectory() ||
+                    !packageId.matches("[a-z0-9][a-z0-9_.-]{0,63}")) {
+                recordDiagnostic("El staging MFMod no contiene un directorio de paquete válido.");
+                return null;
+            }
+            String contentError = validateInstalledV1Content(stagedPackage, packageId);
             if (!contentError.isEmpty()) {
-                deleteTree(installed);
                 recordDiagnostic(contentError);
                 return null;
             }
-            ModInfo result = readV1(installed);
-            if (result == null) {
-                deleteTree(installed);
-                recordDiagnostic("El paquete se instaló, pero no superó la comprobación posterior.");
+            ModInfo stagedInfo = readV1(stagedPackage);
+            if (stagedInfo == null || !packageId.equals(stagedInfo.id)) {
+                recordDiagnostic("El paquete no superó la validación canónica posterior a la instalación.");
                 return null;
             }
-            return result;
+
+            if (destination.exists()) {
+                ModInfo previous = readV1(destination);
+                if (previous == null) {
+                    recordDiagnostic("Ya existe una carpeta con ese ID, pero no es un MFMod v1 íntegro. No se sobrescribió.");
+                    return null;
+                }
+                int versionOrder = compareVersions(stagedInfo.version, previous.version);
+                if (versionOrder == 0) {
+                    recordDiagnostic("El mod " + packageId + " ya tiene la versión " + previous.version
+                            + ". No se reemplazó con el mismo SemVer; incrementa la versión para actualizar.");
+                    return previous;
+                }
+                if (versionOrder < 0) {
+                    recordDiagnostic("Se rechazó la versión antigua " + stagedInfo.version + " de " + packageId
+                            + "; la instalada es " + previous.version + ".");
+                    return null;
+                }
+                previousEnabled = previous.enabled;
+                File backupRoot = new File(context.getFilesDir(), "mod-backups");
+                if (!backupRoot.isDirectory() && !backupRoot.mkdirs())
+                    throw new IOException("No se pudo preparar files/mod-backups.");
+                backup = new File(backupRoot, packageId + "-" + previous.version + "-"
+                        + System.currentTimeMillis() + "-" + System.nanoTime());
+                Os.rename(destination.getAbsolutePath(), backup.getAbsolutePath());
+                if (!backup.isDirectory())
+                    throw new IOException("No se pudo crear el respaldo atómico del mod anterior.");
+            }
+
+            Os.rename(stagedPackage.getAbsolutePath(), destination.getAbsolutePath());
+            if (!destination.isDirectory())
+                throw new IOException("No se pudo publicar la nueva carpeta MFMod.");
+            if (previousEnabled && !writeAtomically(new File(destination, ".enabled"),
+                    "true\n".getBytes(StandardCharsets.UTF_8))) {
+                throw new IOException("No se pudo conservar el estado activo del mod actualizado.");
+            }
+
+            ModInfo committed = readV1(destination);
+            if (committed == null) throw new IOException("La nueva instalación no superó readV1.");
+            contentError = validateInstalledV1Content(destination, packageId);
+            if (!contentError.isEmpty()) throw new IOException(contentError);
+            if (previousEnabled) {
+                String dependencyError = dependencyError(committed);
+                if (!dependencyError.isEmpty())
+                    throw new IOException("Las dependencias no son compatibles: " + dependencyError);
+            }
+            if (backup != null) {
+                recordDiagnostic("Mod " + packageId + " actualizado de forma transaccional. "
+                        + "Respaldo conservado en files/mod-backups/" + backup.getName()
+                        + "; revisa la compatibilidad del mundo antes de entrar.");
+            }
+            return committed;
         } catch (Exception error) {
-            if (installed != null) deleteTree(installed);
-            recordDiagnostic("No se pudo importar MFMod v1: " + error.getMessage());
+            if (destination.exists()) deleteTree(destination);
+            if (backup != null && backup.exists()) {
+                try {
+                    if (!destination.exists()) Os.rename(backup.getAbsolutePath(), destination.getAbsolutePath());
+                    if (!destination.isDirectory()) {
+                        recordDiagnostic("ERROR CRÍTICO: no se pudo restaurar " + packageId
+                                + ". El respaldo permanece en " + backup.getAbsolutePath()
+                                + ". Motivo: " + error.getMessage());
+                    } else {
+                        recordDiagnostic("Actualización de " + packageId
+                                + " revertida al respaldo anterior. " + error.getMessage());
+                    }
+                } catch (Exception restoreError) {
+                    recordDiagnostic("ERROR CRÍTICO: no se pudo restaurar " + packageId
+                            + ". Respaldo preservado en " + backup.getAbsolutePath()
+                            + ". Motivo: " + restoreError.getMessage());
+                }
+            } else {
+                recordDiagnostic("No se pudo instalar MFMod " + packageId + ": " + error.getMessage());
+            }
             return null;
         }
     }
@@ -1498,7 +1597,7 @@ public final class ModManager {
             if (!writeAtomically(manifestFile, canonical.toString().getBytes(StandardCharsets.UTF_8)))
                 return false;
             if (!writeAtomically(new File(root, ".enabled"),
-                    (wasEnabled ? "true\\n" : "false\\n").getBytes(StandardCharsets.UTF_8)))
+                    (wasEnabled ? "true\n" : "false\n").getBytes(StandardCharsets.UTF_8)))
                 return false;
             return true;
         } catch (Exception error) {
