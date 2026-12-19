@@ -98,14 +98,18 @@ def test_renderer_draws_transparent_only_chunks_and_keeps_near_vegetation():
 
 
 
-def test_pause_menu_uses_mobile_first_hierarchy_and_large_touch_targets():
+def test_pause_menu_uses_compact_action_only_hierarchy_and_large_touch_targets():
     rml = (CPP / "ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
-    pause = rml[rml.index("/* Pause menu redesign"):rml.index("</style>", rml.index("/* Pause menu redesign"))]
-    assert "#pause-panel .pause-columns" in pause
-    assert "flex-direction: column" in pause
-    assert "#pause-panel .pause-main-actions" in pause and "width: 100%" in pause
-    assert "min-height: 54dp" in pause
-    assert "El mundo se reanuda cuando vuelvas a la partida" in rml
+    marker = "/* Compact pause screen: the pause overlay shows only the four working actions. */"
+    pause = rml[rml.index(marker):rml.index("</style>", rml.index(marker))]
+    assert "#pause-panel .pause-main-actions" in pause
+    assert "flex-wrap: wrap" in pause
+    assert "align-items: center" in pause
+    assert "min-height: 58dp" in pause
+    for action_id in ("resume", "pause-settings", "mod-ui-open", "save-exit"):
+        assert f'id="{action_id}"' in rml
+    assert "Partida en pausa" not in rml
+    assert "El mundo se reanuda cuando vuelvas a la partida" not in rml
     assert "Tu mundo está a salvo" not in rml
 
 
