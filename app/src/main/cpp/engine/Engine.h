@@ -123,7 +123,7 @@ private:
     void UpdateMining(float deltaSeconds);
     bool TryAttackTarget(bool showMiss);
     bool TryEatSelectedFood();
-    void SetTargetBlock(const std::string& name, float progress);
+    void SetTargetBlock(const std::string& name, float progress, std::uint16_t blockId = 0u);
     Vec3 ViewPosition() const;
     Vec3 ViewTarget() const;
     Vec3 ViewDirection() const;
