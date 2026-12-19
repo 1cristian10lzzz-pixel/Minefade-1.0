@@ -546,6 +546,7 @@ fn validate_manifest(m: &Manifest) -> Result<(), String> {
     const CAPS: &[&str] = &[
         "blocks", "items", "recipes", "entities", "biomes", "structures", "textures",
         "models", "animations", "sounds", "ui", "loot", "progression", "fluids", "particles", "events",
+        "resource_overrides",
     ];
     let mut capabilities = BTreeSet::new();
     for capability in &m.capabilities {
@@ -571,6 +572,8 @@ fn validate_manifest(m: &Manifest) -> Result<(), String> {
             "data/loot.json" => Some("loot"),
             "data/progression.json" => Some("progression"),
             "data/events.json" => Some("events"),
+            // API 1 packages used overrides before the capability was formalized; preserve them.
+            "data/overrides.json" if m.api.max >= 2 => Some("resource_overrides"),
             _ if path.starts_with("assets/textures/") => Some("textures"),
             _ if path.starts_with("assets/models/") => Some("models"),
             _ if path.starts_with("assets/animations/") => Some("animations"),
@@ -661,6 +664,30 @@ mod tests {
             writer.finish().unwrap();
         }
         cursor.into_inner()
+    }
+
+    fn manifest_with_overrides(api_min: u32, api_max: u32, capability: &str) -> Manifest {
+        let payload = b"[]";
+        let hash = format!("{:x}", Sha256::digest(payload));
+        let raw = format!(
+            r#"{{"format":"MFMod","format_version":1,"id":"override_test","name":"Override Test","version":"1.0.0","engine":{{"min":"1.1.5","max":"1.1.99"}},"api":{{"min":{},"max":{}}},"scope":"world","capabilities":["{}"],"files":{{"data/overrides.json":{{"size":{},"sha256":"{}"}}}}}}"#,
+            api_min, api_max, capability, payload.len(), hash
+        );
+        serde_json::from_str(&raw).unwrap()
+    }
+
+    #[test]
+    fn preserves_resource_overrides_from_legacy_api_v1_packages() {
+        let manifest = manifest_with_overrides(1, 1, "resource_overrides");
+        assert!(validate_manifest(&manifest).is_ok());
+    }
+
+    #[test]
+    fn api_v2_requires_the_resource_overrides_capability() {
+        let missing = manifest_with_overrides(2, 2, "textures");
+        assert!(validate_manifest(&missing).unwrap_err().contains("capability resource_overrides"));
+        let declared = manifest_with_overrides(2, 2, "resource_overrides");
+        assert!(validate_manifest(&declared).is_ok());
     }
 
     #[test]

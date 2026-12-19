@@ -1516,7 +1516,8 @@ public final class ModManager {
                 {"entities", "data/entities.json"},
                 {"biomes", "data/biomes.json"},
                 {"structures", "data/structures.json"},
-                {"events", "data/events.json"}
+                {"events", "data/events.json"},
+                {"overrides", "data/overrides.json"}
             };
             for (String[] category : categories) {
                 File file = new File(root, category[1].replace("/", File.separator));
