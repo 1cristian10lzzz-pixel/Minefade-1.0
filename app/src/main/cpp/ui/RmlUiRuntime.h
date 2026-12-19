@@ -47,8 +47,8 @@ public:
                 element->SetProperty("display", visible ? "block" : "none");
         }
     }
-    void SetTargetBlock(const std::string& name, float progress);
-    void SetPickupToast(const std::string& text);
+    void SetTargetBlock(const std::string& name, float progress, int blockId = 0);
+    void SetPickupToast(const std::string& text, int itemId = 0);
     void SetSelectedItem(const std::string& markup);
     void SetPerspectiveEnabled(bool enabled);
     void SetCrouchEnabled(bool enabled);
