@@ -6,6 +6,7 @@
 #include <android/log.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -14,7 +15,6 @@
 #include <fstream>
 #include <sstream>
 #include <cctype>
-#include <cmath>
 #include <set>
 #include <limits>
 #include <string>
