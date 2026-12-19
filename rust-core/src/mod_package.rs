@@ -155,7 +155,7 @@ pub fn verify_installed_package(root: &std::path::Path) -> Result<(), String> {
 
 /// Revalidates the installed MFMod v3 tree before the C++ content registry
 /// consumes it. The manifest's exact file set and SHA-256 records are authoritative.
-pub fn verify_installed_v3_package(root: &std::path::Path) -> Result<(), String> {
+pub fn verify_installed_v3_package(root: &std::path::Path, engine_version: &str) -> Result<(), String> {
     const MAX_V3_MANIFEST: u64 = 64 * 1024;
     const MAX_V3_FILES: usize = 256;
     const MAX_V3_EXPANDED: u64 = 32 * 1024 * 1024;
@@ -209,13 +209,14 @@ pub fn verify_installed_v3_package(root: &std::path::Path) -> Result<(), String>
     let max_version = Version::parse(engine_max)
         .map_err(|_| "engine_max MFMod v3 no es semver.".to_string())?;
     Version::parse(version).map_err(|_| "Versión MFMod v3 no es semver.".to_string())?;
-    let current_engine = Version::parse("1.1.5").expect("Minefade 1.1.5 is a valid semver version");
+    let current_engine = Version::parse(engine_version)
+        .map_err(|_| "La versión real del motor no es SemVer válida.".to_string())?;
     if !valid_id(id) || name.trim().is_empty() || name.len() > 96
         || description.len() > 512 || min_version > max_version {
         return Err("Los metadatos MFMod v3 instalados no son válidos.".into());
     }
     if current_engine < min_version || current_engine > max_version {
-        return Err("El paquete MFMod v3 no es compatible con Minefade 1.1.5.".into());
+        return Err(format!("El paquete MFMod v3 no es compatible con Minefade {engine_version}."));
     }
 
     let capabilities = manifest.get("capabilities")
@@ -1036,7 +1037,7 @@ mod installed_v3_integrity_tests {
             .replace("\"engine_min\":\"1.1.5\"", "\"engine_min\":\"1.1.6\"")
             .replace("\"engine_max\":\"1.1.5\"", "\"engine_max\":\"1.2.0\"");
         std::fs::write(&manifest_path, manifest).unwrap();
-        let error = verify_installed_v3_package(&root).unwrap_err();
+        let error = verify_installed_v3_package(&root, "1.1.5").unwrap_err();
         assert!(error.contains("no es compatible"), "unexpected error: {error}");
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -1049,8 +1050,23 @@ mod installed_v3_integrity_tests {
         install_v3_fixture(&root);
         std::fs::remove_file(root.join(".enabled")).unwrap();
         symlink("manifest.json", root.join(".enabled")).unwrap();
-        let error = verify_installed_v3_package(&root).unwrap_err();
+        let error = verify_installed_v3_package(&root, "1.1.5").unwrap_err();
         assert!(error.contains("marcador .enabled"), "unexpected error: {error}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn installed_v3_verifier_uses_the_version_supplied_by_the_build() {
+        let root = fresh_root();
+        install_v3_fixture(&root);
+        let manifest_path = root.join("manifest.json");
+        let manifest = std::fs::read_to_string(&manifest_path).unwrap()
+            .replace("\"engine_min\":\"1.1.5\"", "\"engine_min\":\"1.2.0\"")
+            .replace("\"engine_max\":\"1.1.5\"", "\"engine_max\":\"1.2.0\"");
+        std::fs::write(&manifest_path, manifest).unwrap();
+        assert!(verify_installed_v3_package(&root, "1.2.0").is_ok());
+        let old_engine = verify_installed_v3_package(&root, "1.1.5").unwrap_err();
+        assert!(old_engine.contains("Minefade 1.1.5"), "unexpected error: {old_engine}");
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1058,18 +1074,18 @@ mod installed_v3_integrity_tests {
     fn installed_v3_verifier_accepts_exact_tree_then_rejects_modified_or_extra_files() {
         let root = fresh_root();
         let original = install_v3_fixture(&root);
-        assert!(verify_installed_v3_package(&root).is_ok());
+        assert!(verify_installed_v3_package(&root, "1.1.5").is_ok());
 
         let mut tampered_bytes = original.clone();
         tampered_bytes[0] = if tampered_bytes[0] == b'x' { b'y' } else { b'x' };
         std::fs::write(root.join("data/gameplay.mfmod"), tampered_bytes).unwrap();
-        let tampered = verify_installed_v3_package(&root).unwrap_err();
+        let tampered = verify_installed_v3_package(&root, "1.1.5").unwrap_err();
         assert!(tampered.contains("SHA-256"), "unexpected error: {tampered}");
 
         std::fs::write(root.join("data/gameplay.mfmod"), &original).unwrap();
         std::fs::create_dir_all(root.join("assets/test")).unwrap();
         std::fs::write(root.join("assets/test/extra.json"), b"{}").unwrap();
-        let unexpected = verify_installed_v3_package(&root).unwrap_err();
+        let unexpected = verify_installed_v3_package(&root, "1.1.5").unwrap_err();
         assert!(unexpected.contains("no declarado"), "unexpected error: {unexpected}");
 
         let _ = std::fs::remove_dir_all(&root);
