@@ -160,7 +160,7 @@ bool AnimationController::Evaluate(const ModelData& model,const EntityAnimationS
     std::vector<AnimatedBonePose> previous;
     std::uint32_t previousClip=0u;
     const bool hasPrevious=state.previousCondition!=state.condition &&
-        EvaluateCondition(model,state.previousCondition,state.time,previous,&previousClip,nullptr);
+        EvaluateCondition(model,state.previousCondition,state.previousTime,previous,&previousClip,nullptr);
     if (hasPrevious) {
         const float blendOut=model.clips[previousClip].blendOut;
         blendDuration=GetTransitionDuration(model,previousClip,currentClip,

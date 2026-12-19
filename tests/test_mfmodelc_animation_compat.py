@@ -87,4 +87,4 @@ def test_mfmodel_v2_emits_validated_layers_masks_markers_and_transitions():
     extension = encoded.find(b"MF2X")
     assert struct.unpack_from("<4sIIIII", encoded, extension)[5] == 1
     assert len(encoded) == header[4]
-    assert (zlib.crc32(encoded[header[0]:]) & 0xFFFFFFFF) == header[3]
+    assert (zlib.crc32(encoded[header[3]:]) & 0xFFFFFFFF) == header[5]

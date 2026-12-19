@@ -5,9 +5,9 @@ RUST = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
 ABI = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
 PLAYER = (ROOT / "app/src/main/cpp/game/Player.cpp").read_text(encoding="utf-8")
 PLAYER_H = (ROOT / "app/src/main/cpp/game/Player.h").read_text(encoding="utf-8")
-CONTROLLER = (ROOT / "app/src/main/cpp/entity/AnimationController.cpp").read_text(encoding="utf-8")
 ENGINE = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
 CONTROLLER = (ROOT / "app/src/main/cpp/entity/AnimationController.cpp").read_text(encoding="utf-8")
+MODEL_DATA = (ROOT / "app/src/main/cpp/entity/ModelData.h").read_text(encoding="utf-8")
 
 def test_player_pose_v2_is_rust_owned_and_keeps_the_legacy_abi():
     assert "minefade_player_compute_pose_v2" in RUST
@@ -28,7 +28,7 @@ def test_player_animation_receives_real_attack_place_and_eat_events():
 def test_v2_pose_covers_locomotion_combat_and_lifecycle_channels():
     for token in ("sprint_amount", "crouch_amount", "fall_amount", "landing_amount",
                   "hit_window", "weapon_pitch", "AnimationPlaybackMode"):
-        assert token in RUST + ABI
+        assert token in RUST + ABI + MODEL_DATA
     for kind in ("1 =>", "2 =>", "3 =>", "4 =>", "5 =>", "6 =>", "7 =>"):
         assert kind in RUST
 

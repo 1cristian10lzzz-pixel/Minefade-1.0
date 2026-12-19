@@ -50,7 +50,8 @@ def test_phase3_water_and_lava_movement_have_distinct_swim_physics():
     assert "minefade_player_apply_fluid_pose" in ABI
     assert "fluidState" in PLAYER_H
     assert "minefade_player_swim_up(&state, fluidState)" in PLAYER_CPP
-    assert "minefade_player_apply_fluid_pose(fluidState" in PLAYER_CPP
+    assert "minefade_player_compute_pose_v2(" in PLAYER_CPP
+    assert "minefade_player_apply_fluid_pose(fluid_kind, animation_phase, &mut base)" in RUST
     assert "BlockId::FlowingWater" in PLAYER_CPP and "BlockId::FlowingLava" in PLAYER_CPP
 
 

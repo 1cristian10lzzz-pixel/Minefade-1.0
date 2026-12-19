@@ -63,7 +63,7 @@ class ModPackV3Tests(unittest.TestCase):
         self.temp.cleanup()
 
     def create_valid(self):
-        return create_package(self.mod, self.package, "1.1.5", "1.1.99",
+        return create_package(self.mod, self.package, "1.1.5", ENGINE_VERSION,
                               version="1.0.0", description="Paquete de prueba")
 
     def test_create_and_validate_blocks_items_recipes_package(self):
