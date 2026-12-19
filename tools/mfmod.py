@@ -80,6 +80,27 @@ def _version_key(value: str) -> tuple[int, int, int, int, str]:
     return major, minor, patch, 0 if prerelease else 1, prerelease
 
 
+def _parse_version_requirement(value: Any) -> None:
+    """Validate the SemVer requirements accepted by Rust's semver crate."""
+    if not isinstance(value, str) or not value or len(value) > 128:
+        raise ValueError("rango de dependencia inválido")
+    if value == "*":
+        return
+    for raw_part in value.split(","):
+        part = raw_part.strip()
+        if not part:
+            raise ValueError("rango de dependencia inválido")
+        comparator = ""
+        for prefix in (">=", "<=", ">", "<", "=", "^", "~"):
+            if part.startswith(prefix):
+                comparator = prefix
+                part = part[len(prefix):].strip()
+                break
+        if not part or part == "*" or "*" in part or "x" in part.lower():
+            raise ValueError("comodines de dependencia no admitidos; usa SemVer explícito")
+        _parse_version(part)
+
+
 def _safe_path(value: str) -> bool:
     if not isinstance(value, str) or not value or len(value) > 240:
         return False
@@ -141,7 +162,12 @@ def _validate_manifest(manifest: dict[str, Any], payloads: dict[str, bytes]) -> 
     unknown = manifest.keys() - ALLOWED_MANIFEST_KEYS
     if missing or unknown:
         raise ValueError(f"manifest.json: faltan {sorted(missing)}; sobran {sorted(unknown)}")
-    if manifest["format"] != "MFMod" or manifest["format_version"] != 1:
+    if (
+        manifest["format"] != "MFMod"
+        or isinstance(manifest["format_version"], bool)
+        or not isinstance(manifest["format_version"], int)
+        or manifest["format_version"] != 1
+    ):
         raise ValueError("solo se admite el paquete canónico MFMod format_version 1")
     mod_id = manifest["id"]
     if not isinstance(mod_id, str) or not ID_RE.fullmatch(mod_id):
@@ -215,7 +241,7 @@ def _validate_manifest(manifest: dict[str, Any], payloads: dict[str, bytes]) -> 
     if (
         not isinstance(capabilities, list)
         or any(not isinstance(item, str) or item not in ALLOWED_CAPABILITIES for item in capabilities)
-        or len(set(capabilities)) != len(capabilities)
+        or len(capabilities) != len(set(capabilities))
     ):
         raise ValueError("capabilities desconocidas o duplicadas")
     if manifest.get("permissions", []) != []:
@@ -311,11 +337,12 @@ def build_package(root: Path, output: Path) -> dict[str, Any]:
     if not manifest_path.is_file() or manifest_path.is_symlink():
         raise ValueError("falta manifest.json regular en la carpeta fuente")
     manifest = _read_json(manifest_path.read_bytes(), str(manifest_path))
+    output_resolved = output.expanduser().resolve()
     payloads: dict[str, bytes] = {}
     for source in sorted(root.rglob("*")):
         if source.is_symlink():
             raise ValueError(f"no se permiten enlaces simbólicos: {source}")
-        if not source.is_file() or source == manifest_path:
+        if not source.is_file() or source == manifest_path or source.resolve() == output_resolved:
             continue
         relative = source.relative_to(root).as_posix()
         if not _safe_path(relative):
@@ -346,7 +373,7 @@ def build_package(root: Path, output: Path) -> dict[str, Any]:
     }
     _validate_manifest(manifest, payloads)
 
-    output = output.expanduser().resolve()
+    output = output_resolved
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary: Path | None = None
     try:

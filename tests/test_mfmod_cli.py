@@ -76,3 +76,63 @@ def test_rejects_corrupted_hash_and_traversal(tmp_path):
 def test_engine_version_is_read_from_gradle_not_duplicated():
     source = (ROOT / "app" / "build.gradle.kts").read_text(encoding="utf-8")
     assert mfmod.current_engine_version() in source
+
+
+
+def test_dependency_semver_requirements_are_validated(tmp_path):
+    project = tmp_path / "deps"
+    mfmod.init_project(project, "depender_mod", "Depender", "world", "Tester")
+    manifest_path = project / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["dependencies"] = [
+        {"id": "core_mod", "version": "^1.2.3"},
+        {"id": "optional_mod", "version": ">=2.0.0, <3.0.0", "optional": True},
+    ]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    package = tmp_path / "deps.mfmod"
+    mfmod.build_package(project, package)
+    checked, _ = mfmod.validate_package(package)
+    assert len(checked["dependencies"]) == 2
+
+    manifest["dependencies"][0]["version"] = "not-semver"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    try:
+        mfmod.build_package(project, tmp_path / "bad.mfmod")
+        raise AssertionError("invalid dependency version unexpectedly passed")
+    except ValueError as error:
+        assert "SemVer" in str(error) or "dependencia" in str(error)
+
+
+def test_builder_does_not_include_previous_output_inside_source(tmp_path):
+    project = tmp_path / "self_pack"
+    mfmod.init_project(project, "self_pack_mod", "Self Pack", "world", "Tester")
+    output = project / "build.mfmod"
+    mfmod.build_package(project, output)
+    manifest, payloads = mfmod.validate_package(output)
+    assert set(payloads) == {"data/gameplay.json"}
+
+
+def test_validator_rejects_path_traversal_even_with_matching_hash(tmp_path):
+    import hashlib
+
+    project = tmp_path / "traversal"
+    mfmod.init_project(project, "traversal_mod", "Traversal", "world", "Tester")
+    package = tmp_path / "traversal.mfmod"
+    mfmod.build_package(project, package)
+    with zipfile.ZipFile(package, "r") as source:
+        entries = {entry.filename: source.read(entry) for entry in source.infolist()}
+    manifest = json.loads(entries["manifest.json"].decode("utf-8"))
+    payload = entries.pop("data/gameplay.json")
+    entries["../escape.json"] = payload
+    record = manifest["files"].pop("data/gameplay.json")
+    manifest["files"]["../escape.json"] = record
+    manifest["files"]["../escape.json"]["sha256"] = hashlib.sha256(payload).hexdigest()
+    entries["manifest.json"] = json.dumps(manifest).encode("utf-8")
+    with zipfile.ZipFile(package, "w", compression=zipfile.ZIP_DEFLATED) as target:
+        for name, data in entries.items():
+            target.writestr(name, data)
+    try:
+        mfmod.validate_package(package)
+        raise AssertionError("traversal package unexpectedly passed")
+    except ValueError as error:
+        assert "ruta insegura" in str(error) or "ruta de recurso" in str(error)
