@@ -84,7 +84,7 @@ jobs:
 
       - name: Run Rust tests under Miri
         working-directory: rust-core
-        run: cargo miri test -- --skip mod_package::
+        run: "cargo miri test -- --skip mod_package::"
 
   native-analysis:
     name: C++ static diagnostics
