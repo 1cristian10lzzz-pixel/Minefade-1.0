@@ -1910,7 +1910,7 @@ void Engine::Render() {
             const char* pickedName = pickedDefinition != nullptr ? pickedDefinition->nameEs : "Objeto";
             pickupToastText_ = std::string(pickedName) + " ×" + std::to_string(pickedCount);
             pickupToastUntil_ = now + std::chrono::milliseconds(1400);
-            ui_.SetPickupToast(pickupToastText_);
+            ui_.SetPickupToast(pickupToastText_, static_cast<int>(pickedItemId));
             soundEvents_.fetch_or(8u, std::memory_order_release);
         }
         if (!pickupToastText_.empty() && now >= pickupToastUntil_) {
@@ -3834,10 +3834,10 @@ bool Engine::SaveContainers() const {
     }
 }
 
-void Engine::SetTargetBlock(const std::string& name, float progress) {
+void Engine::SetTargetBlock(const std::string& name, float progress, std::uint16_t blockId) {
     targetBlockName_ = name;
     targetBlockProgress_ = name.empty() ? 0.0f : std::clamp(progress, 0.0f, 1.0f);
-    ui_.SetTargetBlock(targetBlockName_, targetBlockProgress_);
+    ui_.SetTargetBlock(targetBlockName_, targetBlockProgress_, static_cast<int>(blockId));
 }
 
 void Engine::UpdateMining(float deltaSeconds) {
@@ -3859,7 +3859,7 @@ void Engine::UpdateMining(float deltaSeconds) {
                 protection_.CanUseContainer(playerIdentity_, static_cast<int>(target.x),
                                              static_cast<int>(target.z));
             ui_.SetChestButtonVisible(usableChest);
-            SetTargetBlock(definition != nullptr ? definition->nameEs : "", 0.0f);
+            SetTargetBlock(definition != nullptr ? definition->nameEs : "", 0.0f, static_cast<std::uint16_t>(targetType));
         } else {
             ui_.SetChestButtonVisible(false);
             SetTargetBlock({}, 0.0f);
@@ -3905,7 +3905,7 @@ void Engine::UpdateMining(float deltaSeconds) {
     }
 
     if (definition->hardness < 0.0f) {
-        SetTargetBlock(definition->nameEs, 0.0f);
+        SetTargetBlock(definition->nameEs, 0.0f, static_cast<std::uint16_t>(targetType));
         return;
     }
 
@@ -3950,7 +3950,7 @@ void Engine::UpdateMining(float deltaSeconds) {
                          std::clamp(modMiningSpeed_, 0.5f, 3.0f), 0.12f, 10.0f);
     miningElapsed_ += std::clamp(deltaSeconds, 0.0f, 0.05f);
     const float progress = std::clamp(miningElapsed_ / miningRequired_, 0.0f, 1.0f);
-    SetTargetBlock(definition->nameEs, progress);
+    SetTargetBlock(definition->nameEs, progress, static_cast<std::uint16_t>(targetType));
     if (progress < 1.0f) return;
 
     if (!protection_.CanBuild(playerIdentity_, static_cast<int>(target.x), static_cast<int>(target.z))) {
