@@ -1580,19 +1580,22 @@ int main() {
     assert(registry.Load(frontierModsDirectory, baseAtlas.data(), baseAtlas.size(),
         static_cast<int>(kBlockAtlasWidth), static_cast<int>(kBlockAtlasHeight),
         expandedAtlas, expandedAtlasWidth, expandedAtlasHeight, frontierError));
-    const BlockDefinition* frontierOre = FindBlockDefinition("frontier_demo:crystal_ore");
-    const BlockDefinition* crystalShard = FindBlockDefinition("frontier_demo:crystal_shard");
+    const BlockId frontierOreId = ResolveModBlockId("frontier_demo:crystal_ore");
+    const BlockId crystalShardId = ResolveModBlockId("frontier_demo:crystal_shard");
+    assert(frontierOreId != BlockId::Air && crystalShardId != BlockId::Air);
+    const BlockDefinition* frontierOre = GetBlockDefinition(frontierOreId);
+    const BlockDefinition* crystalShard = GetBlockDefinition(crystalShardId);
     assert(frontierOre != nullptr && crystalShard != nullptr);
     assert(frontierOre->tileTop >= kBlockAtlasTileCount);
     assert(registry.PackageRoots().size() == 1u);
     assert(registry.FindRecipe("frontier_demo:polished_crystal_recipe") != nullptr);
-    const auto* crystalEvents = registry.BlockBreakEvents(frontierOre->id);
+    const auto* crystalEvents = registry.BlockBreakEvents(frontierOreId);
     assert(crystalEvents != nullptr && crystalEvents->size() == 1u);
-    assert(crystalEvents->front().itemId == static_cast<std::uint16_t>(crystalShard->id));
+    assert(crystalEvents->front().itemId == static_cast<std::uint16_t>(crystalShardId));
     assert(expandedAtlasWidth == static_cast<int>(kBlockAtlasWidth));
     assert(expandedAtlas.size() >= baseAtlas.size());
     registry.Clear();
-    assert(FindBlockDefinition("frontier_demo:crystal_ore") == nullptr);
+    assert(ResolveModBlockId("frontier_demo:crystal_ore") == BlockId::Air);
 
     std::cout << "Minefade world smoke tests passed.\n";
     return 0;
