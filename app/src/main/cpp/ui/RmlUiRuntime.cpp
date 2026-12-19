@@ -15,6 +15,7 @@
 #include <limits>
 #include <new>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace minefade {
@@ -1627,7 +1628,7 @@ void RmlUiRuntime::SetPickupToast(const std::string& text, int itemId) {
     if (document_ == nullptr) return;
     if (Rml::Element* element = document_->GetElementById("pickup")) {
         if (text.empty()) {
-            element->SetInnerRML({});
+            element->SetInnerRML("");
             element->SetProperty("display", "none");
             return;
         }
