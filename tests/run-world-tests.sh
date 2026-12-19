@@ -2,6 +2,11 @@
 set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+MINEFADE_ENGINE_VERSION="$(grep '^val minefadeVersionName = ' "$ROOT/app/build.gradle.kts" | cut -d '"' -f 2)"
+if [ -z "$MINEFADE_ENGINE_VERSION" ]; then
+  echo "Could not resolve Minefade version from app/build.gradle.kts." >&2
+  exit 1
+fi
 BIN="${TMPDIR:-/tmp}/minefade-world-smoke-tests"
 RUST_TARGET_DIR="${TMPDIR:-/tmp}/minefade-rust-target"
 RUST_LIB="$RUST_TARGET_DIR/release/libminefade_core.a"
@@ -23,6 +28,7 @@ test -s "$RUST_LIB"
 
 echo "[3/3] Running native C++ world, player and catalog regression tests"
 c++ -std=c++20 -O2 -Wall -Wextra -Wpedantic -Wconversion -Wshadow \
+  -DMINEFADE_ENGINE_VERSION="\"$MINEFADE_ENGINE_VERSION\"" \
   -I "$ROOT/rust-core/include" \
   "$ROOT/tests/WorldSmokeTests.cpp" \
   "$ROOT/app/src/main/cpp/world/VoxelWorld.cpp" \
