@@ -1373,6 +1373,7 @@ public final class ModManager {
         File destination = new File(modsDirectory, packageId);
         File backup = null;
         boolean previousEnabled = false;
+        boolean newPackagePublished = false;
         try {
             if (stagedPackage == null || !stagedPackage.isDirectory() ||
                     !packageId.matches("[a-z0-9][a-z0-9_.-]{0,63}")) {
@@ -1400,7 +1401,7 @@ public final class ModManager {
                 if (versionOrder == 0) {
                     recordDiagnostic("El mod " + packageId + " ya tiene la versión " + previous.version
                             + ". No se reemplazó con el mismo SemVer; incrementa la versión para actualizar.");
-                    return previous;
+                    return null;
                 }
                 if (versionOrder < 0) {
                     recordDiagnostic("Se rechazó la versión antigua " + stagedInfo.version + " de " + packageId
@@ -1421,6 +1422,7 @@ public final class ModManager {
             Os.rename(stagedPackage.getAbsolutePath(), destination.getAbsolutePath());
             if (!destination.isDirectory())
                 throw new IOException("No se pudo publicar la nueva carpeta MFMod.");
+            newPackagePublished = true;
             if (previousEnabled && !writeAtomically(new File(destination, ".enabled"),
                     "true\n".getBytes(StandardCharsets.UTF_8))) {
                 throw new IOException("No se pudo conservar el estado activo del mod actualizado.");
@@ -1442,7 +1444,7 @@ public final class ModManager {
             }
             return committed;
         } catch (Exception error) {
-            if (destination.exists()) deleteTree(destination);
+            if (newPackagePublished && destination.exists()) deleteTree(destination);
             if (backup != null && backup.exists()) {
                 try {
                     if (!destination.exists()) Os.rename(backup.getAbsolutePath(), destination.getAbsolutePath());
