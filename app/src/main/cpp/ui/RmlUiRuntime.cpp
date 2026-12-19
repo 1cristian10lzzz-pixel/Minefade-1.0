@@ -23,6 +23,22 @@ constexpr const char* kTag = "MinefadeRmlUi";
 const auto kStartTime = std::chrono::steady_clock::now();
 std::string gLastRmlLogMessage;
 
+std::string EscapeRmlText(std::string_view value) {
+    std::string escaped;
+    escaped.reserve(value.size());
+    for (const char ch : value) {
+        switch (ch) {
+            case '&': escaped += "&amp;"; break;
+            case '<': escaped += "&lt;"; break;
+            case '>': escaped += "&gt;"; break;
+            case '"': escaped += "&quot;"; break;
+            case 39: escaped += "&#39;"; break;
+            default: escaped.push_back(ch); break;
+        }
+    }
+    return escaped;
+}
+
 // RmlUi uses GLES state directly. Isolate that state once per UI frame so
 // blend/scissor/viewport/texture/VAO changes cannot leak into the world pass.
 class ScopedRmlUiGlState {
@@ -211,12 +227,15 @@ button:active { background: #47789b; }
 #crafting-recipes { height: 68%; }
 #pause-panel button { min-width: 104dp; }
 .panel h1, .panel p { display: none; }
-#target { position: absolute; z-index: 4; left: 50%; top: 57%; margin-left: -75dp; min-width: 150dp; text-align: center; color: #ffffff; font-size: 11dp; text-shadow: 0dp 1dp 3dp #000000; display: none; pointer-events: none; }
+#target { position: absolute; z-index: 4; left: 50%; top: 57%; margin-left: -90dp; min-width: 180dp; text-align: center; color: #ffffff; font-size: 11dp; text-shadow: 0dp 1dp 3dp #000000; display: none; pointer-events: none; }
+#target-name { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6dp; min-height: 24dp; }
+#target-name img { width: 24dp; height: 24dp; }
 #target-progress { width: 100dp; height: 4dp; margin: 5dp auto 0dp auto; background: #ffffff33; border-radius: 4dp; overflow: hidden; }
 #target-progress-fill { height: 4dp; width: 0%; background: #b9f27c; border-radius: 4dp; }
 #selected-item { position: absolute; z-index: 6; left: 50%; bottom: 59dp; margin-left: -95dp; width: 190dp; max-width: 82%; padding: 4dp 8dp; display: none; flex-direction: row; align-items: center; justify-content: center; gap: 6dp; color: #ffffff; font-size: 10dp; text-shadow: 0dp 1dp 3dp #000000; background: #171c22d9; border: 1dp #aeb8c255; border-radius: 4dp; pointer-events: none; }
 #selected-item img { width: 32dp; height: 32dp; }
-#pickup { position: absolute; z-index: 5; right: 12dp; bottom: 54dp; color: #ffffff; font-size: 11dp; text-shadow: 0dp 1dp 3dp #000000; background: #102131bb; border: 1dp #d9e9a455; border-radius: 9dp; padding: 6dp 9dp; pointer-events: none; }
+#pickup { position: absolute; z-index: 5; right: 12dp; bottom: 54dp; display: none; flex-direction: row; align-items: center; gap: 6dp; color: #ffffff; font-size: 11dp; text-shadow: 0dp 1dp 3dp #000000; background: #102131bb; border: 1dp #d9e9a455; border-radius: 9dp; padding: 6dp 9dp; pointer-events: none; }
+#pickup img { width: 26dp; height: 26dp; }
 
 #inventory-panel { z-index: 9; }
 #starter-chest-panel { z-index: 11; width: 92%; max-width: 520dp; max-height: 82%; margin-left: -46%; padding: 10dp; background: #17293cf5; border: 2dp #8ca8c5; border-radius: 10dp; overflow-y: auto; }
@@ -475,7 +494,7 @@ button:active { background: #a77b48; }
 #world-map-grid .map-tile { width: 22dp; height: 22dp; }
 #world-map-coords { color: #4b3827; font-size: 10dp; margin: 8dp 0dp; }
 
-/* Pause menu redesign: Minecraft Java-inspired layout, keeping the existing action IDs. */
+/* Compact pause screen: the pause overlay shows only the four working actions. */
 #pause-panel {
   position: absolute; left: 0dp; top: 0dp; width: 100%; height: 100%;
   margin: 0dp; padding: 0dp; border: 0dp transparent; border-radius: 0dp;
@@ -486,80 +505,34 @@ button:active { background: #a77b48; }
   background: rgba(5, 9, 15, 0.76);
 }
 #pause-panel .pause-shell {
-  position: absolute; left: 50%; top: 7%; bottom: 7%; width: 92%;
-  max-width: 560dp; margin-left: -46%; padding: 15dp;
+  position: absolute; left: 50%; top: 50%; width: 92%; max-width: 560dp;
+  height: 174dp; margin-left: -46%; margin-top: -87dp; padding: 12dp;
+  box-sizing: border-box; display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
   background: #202b38f5; border: 2dp #9aabb8; border-radius: 10dp;
-  overflow-y: auto;
-}
-#pause-panel .pause-heading {
-  padding: 4dp 5dp 13dp 5dp; border-bottom: 2dp #718596;
-}
-#pause-panel .pause-kicker {
-  color: #c3d4df; font-size: 8dp; letter-spacing: 1dp; font-weight: bold;
-}
-#pause-panel .pause-title {
-  color: #ffffff; font-size: 23dp; font-weight: bold; margin-top: 4dp;
-  text-shadow: 0dp 2dp 2dp #000000;
-}
-#pause-panel .pause-subtitle {
-  color: #c5d1da; font-size: 10dp; margin-top: 4dp;
-}
-#pause-panel .pause-columns {
-  display: flex; flex-direction: column; gap: 10dp; padding-top: 12dp;
+  overflow: hidden;
 }
 #pause-panel .pause-main-actions {
-  width: 100%; display: flex; flex-direction: column; gap: 8dp;
+  width: 100%; display: flex; flex-direction: row; flex-wrap: wrap;
+  align-items: center; justify-content: center; gap: 9dp;
 }
 #pause-panel .pause-main-actions button {
-  width: 100%; min-height: 54dp; margin: 0dp; padding: 8dp 12dp;
-  display: flex; flex-direction: column; align-items: flex-start;
-  justify-content: center; text-align: left;
+  width: 48%; min-width: 120dp; max-width: 250dp; min-height: 58dp;
+  margin: 0dp; padding: 8dp; display: flex; flex-direction: row;
+  align-items: center; justify-content: center; text-align: center;
   background: #34495b; border: 2dp #879aaa; border-radius: 5dp;
-  color: #ffffff;
+  color: #ffffff; font-size: 12dp; font-weight: bold;
 }
 #pause-panel .pause-main-actions button:hover {
   background: #536a7e; border-color: #d5e0e7;
 }
-#pause-panel .pause-main-actions button:active {
-  background: #71879a;
-}
+#pause-panel .pause-main-actions button:active { background: #71879a; }
 #pause-panel .pause-main-actions .pause-primary {
   background: #456b48; border-color: #a7c5a0;
 }
 #pause-panel .pause-main-actions .pause-exit {
   background: #65433d; border-color: #c69a8e;
 }
-#pause-panel .pause-button-title {
-  color: #ffffff; font-size: 12dp; font-weight: bold;
-}
-#pause-panel .pause-button-note {
-  color: #d3dce3; font-size: 8dp; margin-top: 2dp;
-}
-#pause-panel .pause-side {
-  width: 100%; display: flex; flex-direction: column; gap: 8dp;
-}
-#pause-panel .pause-side-title {
-  color: #d5e2eb; font-size: 9dp; font-weight: bold;
-  padding: 3dp 2dp; border-bottom: 1dp #718596;
-}
-#pause-panel .pause-info-card {
-  background: #172330; border: 1dp #526778; border-radius: 4dp;
-  padding: 8dp;
-}
-#pause-panel .pause-info-label {
-  color: #9fb5c5; font-size: 7dp; font-weight: bold;
-}
-#pause-panel .pause-info-value {
-  color: #f0f5f8; font-size: 10dp; font-weight: bold; margin-top: 4dp;
-}
-#pause-panel .pause-info-note {
-  color: #b8c6d0; font-size: 8dp; margin-top: 3dp;
-}
-#pause-panel .pause-footer {
-  color: #93a7b6; font-size: 7dp; margin-top: auto; padding-top: 8dp;
-}
-
-
 /* Minefade 1.x mobile inventory rebuild: 9 fixed columns, readable slots, warm pixel-art panels. */
 #inventory-panel, #crafting-panel {
   left: 2%; top: 3%; width: 96%; height: 94%; flex-direction: column;
@@ -809,24 +782,11 @@ button:active { background: #a77b48; }
 <div id="pause-panel" class="panel">
   <div class="pause-dim"></div>
   <div class="pause-shell">
-    <div class="pause-heading">
-      <div class="pause-kicker">MINEFADE · MENÚ DEL JUEGO</div>
-      <div class="pause-title">Partida en pausa</div>
-      <div class="pause-subtitle">El mundo está detenido. ¿Qué quieres hacer?</div>
-    </div>
-    <div class="pause-columns">
-      <div class="pause-main-actions">
-        <button id="resume" class="pause-primary"><span class="pause-button-title">Volver al juego</span><span class="pause-button-note">Continuar tu aventura</span></button>
-        <button id="pause-settings"><span class="pause-button-title">Ajustes</span><span class="pause-button-note">Gráficos y opciones rápidas</span></button>
-        <button id="mod-ui-open"><span class="pause-button-title">Interfaces de mods</span><span class="pause-button-note">Abrir paneles disponibles</span></button>
-        <button id="save-exit" class="pause-exit"><span class="pause-button-title">Guardar y salir</span><span class="pause-button-note">Guardar el mundo y volver al inicio</span></button>
-      </div>
-      <div class="pause-side">
-        <div class="pause-side-title">EN ESTA PARTIDA</div>
-        <div class="pause-info-card"><div class="pause-info-label">PROGRESO</div><div class="pause-info-value">En pausa</div><div class="pause-info-note">El mundo se reanuda cuando vuelvas a la partida</div></div>
-        <div class="pause-info-card"><div class="pause-info-label">CONTROLES</div><div class="pause-info-value">Controles táctiles</div><div class="pause-info-note">Los botones mantienen sus acciones y áreas táctiles amplias</div></div>
-        <div class="pause-footer">MINEFADE · AVENTURA A TU RITMO</div>
-      </div>
+    <div class="pause-main-actions">
+      <button id="resume" class="pause-primary">Volver al juego</button>
+      <button id="pause-settings">Ajustes</button>
+      <button id="mod-ui-open">Interfaces de mods</button>
+      <button id="save-exit" class="pause-exit">Guardar y salir</button>
     </div>
   </div>
 </div>
@@ -1633,7 +1593,7 @@ void RmlUiRuntime::SetStatus(const std::string& status) {
     if (Rml::Element* element = document_->GetElementById("stats")) element->SetInnerRML(status);
 }
 
-void RmlUiRuntime::SetTargetBlock(const std::string& name, float progress) {
+void RmlUiRuntime::SetTargetBlock(const std::string& name, float progress, int blockId) {
     if (document_ == nullptr) return;
     Rml::Element* target = document_->GetElementById("target");
     Rml::Element* label = document_->GetElementById("target-name");
@@ -1643,7 +1603,13 @@ void RmlUiRuntime::SetTargetBlock(const std::string& name, float progress) {
         target->SetProperty("display", "none");
         return;
     }
-    label->SetInnerRML(name);
+    std::string markup;
+    if (blockId > 0) {
+        markup = "<img class='target-icon' src='minefade://block/" +
+            std::to_string(blockId) + "'/>";
+    }
+    markup += "<span>" + EscapeRmlText(name) + "</span>";
+    label->SetInnerRML(markup);
     target->SetProperty("display", "block");
     const float percent = std::clamp(progress, 0.0f, 1.0f) * 100.0f;
     fill->SetProperty("width", std::to_string(percent) + "%");
@@ -1657,11 +1623,22 @@ void RmlUiRuntime::SetSelectedItem(const std::string& markup) {
     }
 }
 
-void RmlUiRuntime::SetPickupToast(const std::string& text) {
+void RmlUiRuntime::SetPickupToast(const std::string& text, int itemId) {
     if (document_ == nullptr) return;
     if (Rml::Element* element = document_->GetElementById("pickup")) {
-        element->SetInnerRML(text);
-        element->SetProperty("display", text.empty() ? "none" : "block");
+        if (text.empty()) {
+            element->SetInnerRML({});
+            element->SetProperty("display", "none");
+            return;
+        }
+        std::string markup;
+        if (itemId > 0) {
+            markup = "<img class='pickup-icon' src='minefade://block/" +
+                std::to_string(itemId) + "'/>";
+        }
+        markup += "<span>" + EscapeRmlText(text) + "</span>";
+        element->SetInnerRML(markup);
+        element->SetProperty("display", "flex");
     }
 }
 
