@@ -56,3 +56,18 @@ def test_runtime_consumes_model_events_once_per_entity_state():
 def test_animation_crossfade_uses_previous_clip_local_clock():
     assert "previousTime" in CONTROLLER
     assert "state.previousTime" in CONTROLLER
+
+
+
+def test_animation_layers_use_blend_envelopes_and_weighted_overlays():
+    assert "ClipBlendWeight" in CONTROLLER
+    assert "clip.blendIn" in CONTROLLER
+    assert "clip.blendOut" in CONTROLLER
+    assert "BlendPose(output[bone],sampled[bone],layerWeight)" in CONTROLLER
+
+
+def test_disabling_animations_does_not_queue_stale_events():
+    visual = (ROOT / "app/src/main/cpp/entity/EntityVisualSystem.cpp").read_text(encoding="utf-8")
+    assert "if (!animationsEnabled_)" in visual
+    assert "entity.animationEventClock = currentTime" in visual
+    assert "eventScratch_" in visual

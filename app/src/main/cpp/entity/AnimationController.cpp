@@ -80,9 +80,22 @@ void EvaluateClip(const ModelData& model,std::uint32_t clipIndex,float time,
 }
 
 void BlendPose(AnimatedBonePose& target,const AnimatedBonePose& source,float weight) {
-    target.translation=Lerp(target.translation,source.translation,weight);
-    target.rotation=Skeleton::Slerp(target.rotation,source.rotation,weight);
-    target.scale=Lerp(target.scale,source.scale,weight);
+    const float bounded=std::clamp(weight,0.0f,1.0f);
+    target.translation=Lerp(target.translation,source.translation,bounded);
+    target.rotation=Skeleton::Slerp(target.rotation,source.rotation,bounded);
+    target.scale=Lerp(target.scale,source.scale,bounded);
+}
+
+float ClipBlendWeight(const ModelAnimationClip& clip,float time) {
+    float weight=1.0f;
+    if (clip.blendIn>1.0e-4f && time<clip.blendIn)
+        weight=std::min(weight,std::clamp(time/clip.blendIn,0.0f,1.0f));
+    if (clip.playbackMode==AnimationPlaybackMode::Once &&
+        clip.blendOut>1.0e-4f && time>clip.duration-clip.blendOut) {
+        weight=std::min(weight,std::clamp(
+            (clip.duration-time)/clip.blendOut,0.0f,1.0f));
+    }
+    return weight;
 }
 
 bool EvaluateCondition(const ModelData& model,std::uint8_t condition,float time,
@@ -110,20 +123,23 @@ bool EvaluateCondition(const ModelData& model,std::uint8_t condition,float time,
         std::vector<AnimatedBonePose> sampled(model.bones.size(),AnimatedBonePose{});
         std::vector<std::uint8_t> touched(model.bones.size(),0u);
         EvaluateClip(model,clipIndex,time,sampled,touched);
+        const float layerWeight=ClipBlendWeight(clip,time);
+        if (layerWeight<=1.0e-4f) continue;
         for (std::size_t bone=0;bone<sampled.size();++bone) {
             if (touched[bone]==0u) continue;
             if (clip.layer==AnimationLayer::Additive) {
-                output[bone].translation.x+=sampled[bone].translation.x;
-                output[bone].translation.y+=sampled[bone].translation.y;
-                output[bone].translation.z+=sampled[bone].translation.z;
-                output[bone].rotation=Multiply(output[bone].rotation,sampled[bone].rotation);
-                output[bone].scale.x*=sampled[bone].scale.x;
-                output[bone].scale.y*=sampled[bone].scale.y;
-                output[bone].scale.z*=sampled[bone].scale.z;
-            } else if (clip.layer==AnimationLayer::Base || accumulated[bone]==0u) {
-                output[bone]=sampled[bone];
+                output[bone].translation.x+=sampled[bone].translation.x*layerWeight;
+                output[bone].translation.y+=sampled[bone].translation.y*layerWeight;
+                output[bone].translation.z+=sampled[bone].translation.z*layerWeight;
+                const ModelQuaternion identity{};
+                const ModelQuaternion weightedRotation=Skeleton::Slerp(
+                    identity,sampled[bone].rotation,layerWeight);
+                output[bone].rotation=Multiply(output[bone].rotation,weightedRotation);
+                output[bone].scale.x*=1.0f+(sampled[bone].scale.x-1.0f)*layerWeight;
+                output[bone].scale.y*=1.0f+(sampled[bone].scale.y-1.0f)*layerWeight;
+                output[bone].scale.z*=1.0f+(sampled[bone].scale.z-1.0f)*layerWeight;
             } else {
-                BlendPose(output[bone],sampled[bone],1.0f);
+                BlendPose(output[bone],sampled[bone],layerWeight);
             }
             accumulated[bone]=1u;
         }

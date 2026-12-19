@@ -180,10 +180,17 @@ void EntityVisualSystem::CollectAnimationEvents(
     std::vector<Entity>& entities,
     std::vector<EntityAnimationEventDispatch>& output) const {
     output.clear();
-    if (!animationsEnabled_) return;
-    std::vector<ModelAnimationEvent> crossedEvents;
-    crossedEvents.reserve(8u);
     for (Entity& entity : entities) {
+        const float currentTime = std::clamp(entity.animationStateClock, 0.0f, 4096.0f);
+        if (!std::isfinite(currentTime)) {
+            entity.animationEventClock = 0.0f;
+            continue;
+        }
+        if (!animationsEnabled_) {
+            entity.animationEventState = entity.visualState;
+            entity.animationEventClock = currentTime;
+            continue;
+        }
         const ModelData* model = nullptr;
         if (entity.kind == 0 && sheepValidated_ && legacyAdapter_.UseMaes(sheepValidated_)) {
             model = &sheepModel_;
@@ -191,28 +198,27 @@ void EntityVisualSystem::CollectAnimationEvents(
             const auto found = modModels_.find(entity.kind);
             if (found != modModels_.end()) model = &found->second;
         }
-        if (model == nullptr || model->animationEvents.empty()) continue;
+        if (model == nullptr || model->animationEvents.empty()) {
+            entity.animationEventState = entity.visualState;
+            entity.animationEventClock = currentTime;
+            continue;
+        }
         if (entity.animationEventState != entity.visualState) {
             entity.animationEventState = entity.visualState;
             entity.animationEventClock = 0.0f;
-        }
-        const float currentTime = std::clamp(entity.animationStateClock, 0.0f, 4096.0f);
-        if (!std::isfinite(currentTime)) {
-            entity.animationEventClock = 0.0f;
-            continue;
         }
         if (currentTime + 1.0e-5f < entity.animationEventClock) {
             entity.animationEventClock = currentTime;
             continue;
         }
-        crossedEvents.clear();
+        eventScratch_.clear();
         for (const ModelAnimationState& state : model->states) {
             if (static_cast<std::uint8_t>(state.condition) != entity.visualState ||
                 state.clipIndex >= model->clips.size()) continue;
             AnimationController::CollectEvents(*model, state.clipIndex,
-                entity.animationEventClock, currentTime, crossedEvents);
+                entity.animationEventClock, currentTime, eventScratch_);
         }
-        for (const ModelAnimationEvent& event : crossedEvents)
+        for (const ModelAnimationEvent& event : eventScratch_)
             output.push_back({entity.kind, entity.position, event.name});
         entity.animationEventClock = currentTime;
     }
