@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, "release/**", "work/**", "chore/minefade-dev-tools-1.1.5"]
   pull_request:
-    branches: [main, "release/**", "work/**"]
+    branches: [main, "release/**"]
   workflow_dispatch:
 
 permissions:
