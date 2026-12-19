@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cmath>
 #include <string_view>
 #include <limits>
 #include <cstddef>
@@ -570,8 +571,9 @@ Rml::TextureHandle RmlUiOpenGLES::LoadTexture(Rml::Vector2i& textureDimensions,c
     const std::size_t tileSize = kBlockAtlasTileSize;
     if (x0 + tileSize > static_cast<std::size_t>(blockAtlasWidth_) ||
         y0 + tileSize > static_cast<std::size_t>(blockAtlasHeight_)) {
-        UI_LOGE("Block %d atlas tile %zu exceeds manifest dimensions", blockId, tile);
-        return 0;
+        UI_LOGE("Block %d atlas tile %zu exceeds manifest dimensions; generating a fallback icon",
+                blockId, tile);
+        return createFallbackIcon();
     }
 
     std::vector<Rml::byte> pixels(tileSize * tileSize * 4u);
