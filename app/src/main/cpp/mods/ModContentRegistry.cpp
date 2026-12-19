@@ -3,6 +3,10 @@
 #include "../blocks/BlockAtlasManifest.h"
 #include "minefade_core.h"
 
+#ifndef MINEFADE_ENGINE_VERSION
+#error "MINEFADE_ENGINE_VERSION must be supplied by the Android/CI build"
+#endif
+
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -340,8 +344,10 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
         } else if (IsV3Manifest(manifest)) {
             const std::string rootPath = root.string();
             std::array<std::uint8_t, 512u> integrityError{};
+            constexpr std::string_view engineVersion{MINEFADE_ENGINE_VERSION};
             const std::uint32_t integrityStatus = minefade_mod_verify_installed_v3(
                 reinterpret_cast<const std::uint8_t*>(rootPath.data()), rootPath.size(),
+                reinterpret_cast<const std::uint8_t*>(engineVersion.data()), engineVersion.size(),
                 integrityError.data(), integrityError.size());
             if (integrityStatus != 0u) {
                 error = "MFMod v3 instalado rechazado por integridad: " +
