@@ -25,7 +25,6 @@ def repository_engine_version() -> str:
     return version
 
 
-ENGINE_VERSION = repository_engine_version()
 MAX_ENTRIES = 256
 MAX_MANIFEST = 64 * 1024
 MAX_JSON = 1024 * 1024
@@ -61,6 +60,9 @@ def version_tuple(value: str) -> tuple[int, int, int]:
     if not isinstance(value, str) or not VERSION_RE.fullmatch(value):
         raise ValueError(f"versión semántica inválida: {value!r}")
     return tuple(int(part) for part in value.split("."))
+
+
+ENGINE_VERSION = repository_engine_version()
 
 
 def namespaced_id(value: Any, mod_id: str, field: str) -> str:

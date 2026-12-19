@@ -804,6 +804,10 @@ pub unsafe extern "C" fn minefade_player_compute_pose(
 }
 
 /// Evaluates third-person locomotion and action poses without changing the legacy pose ABI.
+///
+/// # Safety
+/// The state and output pointers must be null or point to valid values for this call;
+/// the actions pointer must be null or point to a readable MfPlayerActionState.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_player_compute_pose_v2(
     state: *const MfPlayerState,

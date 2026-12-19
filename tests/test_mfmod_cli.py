@@ -60,7 +60,9 @@ def test_rejects_corrupted_hash_and_traversal(tmp_path):
     mfmod.build_package(project, package)
     with zipfile.ZipFile(package, "r") as source:
         entries = {entry.filename: source.read(entry) for entry in source.infolist()}
-    entries["manifest.json"] = entries["manifest.json"].replace(b'"size":20', b'"size":21')
+    manifest = json.loads(entries["manifest.json"].decode("utf-8"))
+    manifest["files"]["data/gameplay.json"]["sha256"] = "0" * 64
+    entries["manifest.json"] = json.dumps(manifest).encode("utf-8")
     with zipfile.ZipFile(package, "w", compression=zipfile.ZIP_DEFLATED) as target:
         for name, payload in entries.items():
             target.writestr(name, payload)
