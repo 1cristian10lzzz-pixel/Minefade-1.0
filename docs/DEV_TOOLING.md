@@ -8,7 +8,7 @@ El flujo existente `.github/workflows/android-apk.yml` sigue siendo el único fl
 
 El flujo `.github/workflows/dev-tooling.yml` añade tareas diferentes:
 
-- **rustfmt y Clippy:** formato y análisis estático del código Rust.
+- **rustfmt:** informa las diferencias de formato ya existentes sin bloquear el resto del análisis durante la migración inicial; no reescribe archivos automáticamente. Cuando se normalice la base, se podrá convertir en requisito obligatorio. **Clippy** sí bloquea si encuentra advertencias.
 - **cargo-audit y cargo-deny:** vulnerabilidades conocidas, licencias y procedencia de dependencias.
 - **cargo-machete:** dependencias Rust declaradas que no se usan.
 - **Miri:** detección de comportamiento indefinido en rutas de código Rust inseguro; las pruebas de instalación de paquetes que dependen del sistema de archivos se excluyen de Miri, pero siguen cubiertas por las pruebas normales.
