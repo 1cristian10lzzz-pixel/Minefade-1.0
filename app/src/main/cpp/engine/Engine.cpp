@@ -1,4 +1,5 @@
 #include "Engine.h"
+#include "../blocks/BlockAtlasManifest.h"
 #include "minefade_core.h"
 #include "../mods/ModContentRegistry.h"
 
@@ -13,6 +14,7 @@
 #include <fstream>
 #include <sstream>
 #include <cctype>
+#include <cmath>
 #include <set>
 #include <limits>
 #include <string>
@@ -28,6 +30,127 @@ std::string gWorldShaderDiagnostic;
 #define ENGINE_LOGI(...) __android_log_print(ANDROID_LOG_INFO, kTag, __VA_ARGS__)
 #define ENGINE_LOGE(...) __android_log_print(ANDROID_LOG_ERROR, kTag, __VA_ARGS__)
 #define ENGINE_LOGW(...) __android_log_print(ANDROID_LOG_WARN, kTag, __VA_ARGS__)
+
+void ApplyTextureRefinements(std::vector<std::uint8_t>& atlas, int width, int height) {
+    if (width != static_cast<int>(kBlockAtlasWidth) ||
+        height != static_cast<int>(kBlockAtlasHeight) ||
+        atlas.size() < kBlockAtlasByteCount) return;
+
+    const auto paintMaterial = [&](BlockId id, std::string_view material) {
+        const BlockDefinition* definition = GetBlockDefinition(id);
+        if (definition == nullptr) return;
+        const std::array<std::uint16_t, 3> tiles{{
+            definition->tileTop, definition->tileSide, definition->tileBottom
+        }};
+        for (std::size_t face = 0; face < tiles.size(); ++face) {
+            const std::size_t tile = tiles[face];
+            if (tile >= kBlockAtlasTileCount) continue;
+            const std::size_t originX =
+                (tile % kBlockAtlasColumns) * kBlockAtlasCellSize + kBlockAtlasPadding;
+            const std::size_t originY =
+                (tile / kBlockAtlasColumns) * kBlockAtlasCellSize + kBlockAtlasPadding;
+            for (int y = 0; y < 16; ++y) {
+                for (int x = 0; x < 16; ++x) {
+                    const int noise = ((x * 17 + y * 11 +
+                        static_cast<int>(tile % 29u) * 3) % 19) - 9;
+                    std::array<int, 3> color{{112, 112, 112}};
+                    if (material == "grass") {
+                        if (face == 0u) {
+                            const int cluster = (x * 7 + y * 13 + (x * y) % 11) % 17;
+                            color = cluster < 3 ? std::array<int,3>{{48, 109, 39}} :
+                                cluster < 7 ? std::array<int,3>{{91, 157, 55}} :
+                                              std::array<int,3>{{76, 139, 47}};
+                        } else if (face == 1u && y < 4 + ((x * 5) % 2)) {
+                            color = ((x * 3 + y * 7) % 9 < 3)
+                                ? std::array<int,3>{{105, 169, 65}}
+                                : std::array<int,3>{{75, 143, 48}};
+                        } else {
+                            const int soil = (x * 13 + y * 5 + tile) % 23;
+                            color = soil < 4 ? std::array<int,3>{{91, 61, 41}} :
+                                soil > 19 ? std::array<int,3>{{147, 103, 66}} :
+                                            std::array<int,3>{{124, 84, 54}};
+                        }
+                    } else if (material == "dirt") {
+                        const int fleck = (x * 13 + y * 17 + tile) % 29;
+                        color = fleck < 4 ? std::array<int,3>{{88, 59, 39}} :
+                            fleck > 24 ? std::array<int,3>{{151, 108, 70}} :
+                                         std::array<int,3>{{126, 88, 57}};
+                    } else if (material == "stone") {
+                        const int seam = (x + y * 3 + static_cast<int>(tile)) % 13;
+                        color = seam < 2 ? std::array<int,3>{{77, 79, 83}} :
+                            seam > 10 ? std::array<int,3>{{151, 151, 148}} :
+                                        std::array<int,3>{{119, 120, 121}};
+                    } else if (material == "cobblestone") {
+                        const int edge = (x % 6 == 0) || (y % 5 == 0) ||
+                            ((x + y + static_cast<int>(tile)) % 17 == 0);
+                        color = edge ? std::array<int,3>{{76, 78, 80}} :
+                            ((x / 3 + y / 4) % 3 == 0)
+                                ? std::array<int,3>{{143, 143, 139}}
+                                : std::array<int,3>{{112, 113, 112}};
+                    } else if (material == "sand") {
+                        const int grain = (x * 19 + y * 23 + static_cast<int>(tile)) % 31;
+                        color = grain < 4 ? std::array<int,3>{{177, 153, 100}} :
+                            grain > 26 ? std::array<int,3>{{231, 210, 151}} :
+                                         std::array<int,3>{{211, 190, 133}};
+                    } else if (material == "planks") {
+                        const int grain = (y + static_cast<int>(tile)) % 5;
+                        color = grain == 0 ? std::array<int,3>{{103, 69, 39}} :
+                            grain == 1 ? std::array<int,3>{{177, 126, 76}} :
+                                         std::array<int,3>{{145, 99, 57}};
+                        if ((x == 4 || x == 12) && (y == 4 || y == 11))
+                            color = {{94, 61, 37}};
+                    } else if (material == "log") {
+                        if (face != 1u) {
+                            const int dx = x - 7, dy = y - 7;
+                            const int ring = (static_cast<int>(std::sqrt(
+                                static_cast<float>(dx * dx + dy * dy)) * 1.3f) +
+                                static_cast<int>(tile)) % 5;
+                            color = ring == 0 ? std::array<int,3>{{181, 135, 88}} :
+                                ring == 2 ? std::array<int,3>{{105, 70, 43}} :
+                                            std::array<int,3>{{146, 101, 61}};
+                        } else {
+                            const int grain = (x * 3 + y + static_cast<int>(tile)) % 11;
+                            color = grain < 3 ? std::array<int,3>{{108, 72, 43}} :
+                                grain > 8 ? std::array<int,3>{{177, 127, 77}} :
+                                            std::array<int,3>{{146, 99, 58}};
+                        }
+                    } else if (material == "gravel") {
+                        const int grain = (x * 7 + y * 17 + static_cast<int>(tile)) % 23;
+                        color = grain < 5 ? std::array<int,3>{{103, 101, 94}} :
+                            grain > 18 ? std::array<int,3>{{178, 171, 153}} :
+                                         std::array<int,3>{{139, 134, 122}};
+                    }
+                    for (int channel = 0; channel < 3; ++channel) {
+                        const std::size_t offset =
+                            ((originY + static_cast<std::size_t>(y)) *
+                             static_cast<std::size_t>(width) +
+                             originX + static_cast<std::size_t>(x)) * 4u +
+                            static_cast<std::size_t>(channel);
+                        atlas[offset] = static_cast<std::uint8_t>(
+                            std::clamp(color[static_cast<std::size_t>(channel)] +
+                                       (material == "grass" && face == 0u ? noise / 2 : noise / 3),
+                                       0, 255));
+                    }
+                    const std::size_t alphaOffset =
+                        ((originY + static_cast<std::size_t>(y)) *
+                         static_cast<std::size_t>(width) +
+                         originX + static_cast<std::size_t>(x)) * 4u + 3u;
+                    atlas[alphaOffset] = 255u;
+                }
+            }
+        }
+    };
+
+    // First-person target/inventory textures should read like familiar voxel materials.
+    paintMaterial(BlockId::Grass, "grass");
+    paintMaterial(BlockId::Dirt, "dirt");
+    paintMaterial(BlockId::Stone, "stone");
+    paintMaterial(BlockId::Cobblestone, "cobblestone");
+    paintMaterial(BlockId::Sand, "sand");
+    paintMaterial(BlockId::Gravel, "gravel");
+    paintMaterial(BlockId::Planks, "planks");
+    paintMaterial(BlockId::Log, "log");
+}
 
 constexpr char kWorldVertexShader[] = R"(#version 300 es
 precision highp float;
@@ -652,6 +775,16 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     lastInitError_.clear();
     dead_ = false;
     paused_ = false;
+    std::vector<std::uint8_t> correctedAtlas;
+    if (atlasPixels != nullptr &&
+        atlasWidth == static_cast<int>(kBlockAtlasWidth) &&
+        atlasHeight == static_cast<int>(kBlockAtlasHeight) &&
+        atlasBytes >= kBlockAtlasByteCount) {
+        correctedAtlas.assign(atlasPixels, atlasPixels + kBlockAtlasByteCount);
+        ApplyTextureRefinements(correctedAtlas, atlasWidth, atlasHeight);
+        atlasPixels = correctedAtlas.data();
+        atlasBytes = correctedAtlas.size();
+    }
     const auto glString = [](GLenum name) {
         const GLubyte* value = glGetString(name);
         return value != nullptr ? reinterpret_cast<const char*>(value) : "no disponible";
@@ -1223,6 +1356,15 @@ bool Engine::RestoreGlContext(float displayDensity, const std::uint8_t* atlasPix
     if (atlasPixels == nullptr || atlasWidth <= 0 || atlasHeight <= 0) {
         lastInitError_ = "No se pudo restaurar el atlas de bloques tras recrear OpenGL.";
         return false;
+    }
+    std::vector<std::uint8_t> correctedAtlas;
+    if (atlasWidth == static_cast<int>(kBlockAtlasWidth) &&
+        atlasHeight == static_cast<int>(kBlockAtlasHeight) &&
+        atlasBytes >= kBlockAtlasByteCount) {
+        correctedAtlas.assign(atlasPixels, atlasPixels + kBlockAtlasByteCount);
+        ApplyTextureRefinements(correctedAtlas, atlasWidth, atlasHeight);
+        atlasPixels = correctedAtlas.data();
+        atlasBytes = correctedAtlas.size();
     }
     const bool wasPaused = paused_;
     if ((!multiplayerMode_ || multiplayerSlot_ == 0) && !storagePath_.empty())
