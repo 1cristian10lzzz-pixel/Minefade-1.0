@@ -344,6 +344,9 @@ def build_package(root: Path, output: Path) -> dict[str, Any]:
             raise ValueError(f"no se permiten enlaces simbólicos: {source}")
         if not source.is_file() or source == manifest_path or source.resolve() == output_resolved:
             continue
+        # README.md documents the source project and is not a runtime resource.
+        if source.parent == root and source.name.lower() == "readme.md":
+            continue
         relative = source.relative_to(root).as_posix()
         if not _safe_path(relative):
             raise ValueError(f"ruta no permitida: {relative}")

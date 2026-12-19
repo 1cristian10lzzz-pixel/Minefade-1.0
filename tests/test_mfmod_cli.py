@@ -152,3 +152,15 @@ def test_frontier_demo_builds_as_canonical_installable_mfmod_v1(tmp_path):
     assert {"data/blocks.json", "data/items.json", "data/recipes.json", "data/events.json",
             "assets/textures/frontier_crystal.rgba"} <= set(payloads)
     assert len(payloads["assets/textures/frontier_crystal.rgba"]) == 1024
+
+
+
+def test_builder_keeps_project_readme_out_of_runtime_package(tmp_path):
+    project = tmp_path / "documented_mod"
+    mfmod.init_project(project, "documented_mod", "Documented Mod", "world", "Tester")
+    (project / "README.md").write_text("# Author notes\n", encoding="utf-8")
+    package = tmp_path / "documented_mod.mfmod"
+    mfmod.build_package(project, package)
+    manifest, payloads = mfmod.validate_package(package)
+    assert "README.md" not in payloads
+    assert "README.md" not in manifest["files"]
