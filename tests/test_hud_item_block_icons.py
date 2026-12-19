@@ -32,3 +32,8 @@ assert "pickup-icon" in runtime
 assert "BuildFallbackBlockIcon" in renderer
 assert "generating a procedural icon" in renderer
 assert "syntheticItem ? definition->tileTop : definition->tileSide" in renderer
+assert 'key.rfind("minefade_", 0u)' in engine
+assert "std::array<std::uint16_t, 3> itemTiles" in engine
+assert "definition->tileBottom" in engine
+assert "for (const std::uint16_t tile : itemTiles)" in engine
+assert "std::copy(pixel.begin(), pixel.end()" in engine
