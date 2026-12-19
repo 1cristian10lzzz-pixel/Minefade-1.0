@@ -1,5 +1,6 @@
 #include "../app/src/main/cpp/world/VoxelWorld.h"
 #include "../app/src/main/cpp/game/Player.h"
+#include "../app/src/main/cpp/game/EquipmentAttachmentSystem.h"
 #include "../app/src/main/cpp/entity/ModelLoader.h"
 #include "../app/src/main/cpp/entity/ModelValidator.h"
 #include "../app/src/main/cpp/entity/EntityDefinition.h"
@@ -1209,6 +1210,98 @@ int main() {
         maxZ = std::max(maxZ, vertex.z);
     }
     assert((maxX - minX) > (maxZ - minZ) * 1.35f);
+
+    // Phase 2: extreme-pose mesh validation with four armour slots, a held
+    // sword and a second sheathed sword. This runs the actual mesh builder.
+    Inventory equippedInventory;
+    equippedInventory.equippedArmor = {{
+        static_cast<std::uint16_t>(BlockId::MinefadeDiamondHelmet),
+        static_cast<std::uint16_t>(BlockId::MinefadeDiamondChestplate),
+        static_cast<std::uint16_t>(BlockId::MinefadeDiamondLeggings),
+        static_cast<std::uint16_t>(BlockId::MinefadeDiamondBoots)
+    }};
+    equippedInventory.selectedSlot = 0u;
+    equippedInventory.counts[0] =
+        static_cast<std::uint32_t>(BlockId::MinefadeDiamondSword) * 1000u + 1u;
+    equippedInventory.counts[1] =
+        static_cast<std::uint32_t>(BlockId::MinefadeIronSword) * 1000u + 1u;
+    assert(EquipmentRegistry::HasEquippedArmor(&equippedInventory));
+    EquipmentVisualProfile armorProfile, heldProfile, stowedProfile;
+    const std::array<std::string_view,4> armorKeySuffixes{{
+        "_helmet", "_chestplate", "_leggings", "_boots"
+    }};
+    for (std::size_t slot = 0; slot < equippedInventory.equippedArmor.size(); ++slot) {
+        assert(EquipmentRegistry::ResolveArmor(&equippedInventory, slot, armorProfile));
+        assert(armorProfile.valid && armorProfile.definition != nullptr);
+        assert(armorProfile.key.find(armorKeySuffixes[slot]) != std::string_view::npos);
+    }
+    assert(EquipmentRegistry::ResolveHeldWeapon(&equippedInventory, heldProfile));
+    assert(EquipmentRegistry::ResolveStowedSword(&equippedInventory, stowedProfile));
+    const Vec3 leftHandSocket = AttachmentSystem::Socket(EquipmentSocket::LeftHand);
+    const Vec3 rightHandSocket = AttachmentSystem::Socket(EquipmentSocket::RightHand);
+    const Vec3 headSocket = AttachmentSystem::Socket(EquipmentSocket::Head);
+    const Vec3 backSocket = AttachmentSystem::Socket(EquipmentSocket::Back);
+    assert(leftHandSocket.x < 0.0f && rightHandSocket.x > 0.0f);
+    assert(headSocket.y > backSocket.y);
+    assert(AttachmentSystem::LeftLegPivot().y >
+           AttachmentSystem::Socket(EquipmentSocket::LeftFoot).y);
+
+    Player equippedPlayer;
+    equippedPlayer.position = {3.0f, 8.0f, 5.0f};
+    equippedPlayer.yaw = 0.61f;
+    equippedPlayer.grounded = true;
+    equippedPlayer.SetAppearance(std::array<int,6>{{2,3,1,2,4,2}});
+    std::vector<WorldVertex> equippedMesh;
+    equippedPlayer.AppendMesh(equippedMesh, &equippedInventory);
+    assert(!equippedMesh.empty() && equippedMesh.size() % 3u == 0u);
+    for (const WorldVertex& vertex : equippedMesh) {
+        assert(std::isfinite(vertex.x) && std::isfinite(vertex.y) &&
+               std::isfinite(vertex.z) && std::isfinite(vertex.nx) &&
+               std::isfinite(vertex.ny) && std::isfinite(vertex.nz));
+        assert(std::abs(vertex.x - equippedPlayer.position.x) < 3.0f);
+        assert(std::abs(vertex.y - equippedPlayer.position.y) < 3.0f);
+        assert(std::abs(vertex.z - equippedPlayer.position.z) < 3.0f);
+    }
+
+    Player extremePosePlayer;
+    extremePosePlayer.position = {2.0f, 5.0f, 2.0f};
+    extremePosePlayer.contactShadows = false;
+    const auto assertFinitePoseMesh = [&]() {
+        std::vector<WorldVertex> poseMesh;
+        extremePosePlayer.AppendMesh(poseMesh, &equippedInventory);
+        assert(!poseMesh.empty() && poseMesh.size() % 3u == 0u);
+        for (const WorldVertex& vertex : poseMesh) {
+            assert(std::isfinite(vertex.x) && std::isfinite(vertex.y) &&
+                   std::isfinite(vertex.z) && std::isfinite(vertex.nx) &&
+                   std::isfinite(vertex.ny) && std::isfinite(vertex.nz));
+            assert(std::abs(vertex.x - extremePosePlayer.position.x) < 3.0f);
+            assert(std::abs(vertex.y - extremePosePlayer.position.y) < 3.0f);
+            assert(std::abs(vertex.z - extremePosePlayer.position.z) < 3.0f);
+        }
+    };
+    extremePosePlayer.grounded = true;
+    extremePosePlayer.movementY = 1.0f;
+    extremePosePlayer.speedMultiplier = 1.6f; // sprint
+    assertFinitePoseMesh();
+    extremePosePlayer.speedMultiplier = 1.0f;
+    extremePosePlayer.crouching = true;
+    assertFinitePoseMesh();
+    extremePosePlayer.crouching = false;
+    extremePosePlayer.grounded = false;
+    extremePosePlayer.verticalVelocity = -9.0f; // fall
+    assertFinitePoseMesh();
+    extremePosePlayer.grounded = true;
+    extremePosePlayer.verticalVelocity = 0.0f;
+    extremePosePlayer.landingAmount = 1.0f; // landing
+    assertFinitePoseMesh();
+    extremePosePlayer.landingAmount = 0.0f;
+    extremePosePlayer.actionKind = 1u;
+    extremePosePlayer.actionAmount = 1.0f; // attack
+    assertFinitePoseMesh();
+    extremePosePlayer.actionKind = 0u;
+    extremePosePlayer.actionAmount = 0.0f;
+    extremePosePlayer.deathProgress = 1.0f; // death
+    assertFinitePoseMesh();
 
     VoxelWorld collisionWorld(44u);
     collisionWorld.GenerateAround(8, 8, 1);

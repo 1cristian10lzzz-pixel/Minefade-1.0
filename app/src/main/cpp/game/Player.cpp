@@ -443,7 +443,7 @@ void Player::AppendMesh(std::vector<WorldVertex>& output, const Inventory* inven
     AppendPlayerBox(output, anchor, yaw, {-0.22f,1.32f,0.0f},{0.13f,0.08f,0.205f},trim);
     AppendPlayerBox(output, anchor, yaw, {0.22f,1.32f,0.0f},{0.13f,0.08f,0.205f},trim);
 
-    if(appearance[4]>0 && !EquipmentRegistry::HasEquippedArmor(inventory)) {
+    if(appearance[4]>0 && !hasChestplate) {
         AppendPlayerBox(output,anchor,yaw,{0.0f,1.08f,0.205f},{0.30f,0.25f,0.045f},armour);
         AppendPlayerBox(output,anchor,yaw,{-0.43f,1.34f,0.0f},{0.17f,0.12f,0.18f},armour);
         AppendPlayerBox(output,anchor,yaw,{0.43f,1.34f,0.0f},{0.17f,0.12f,0.18f},armour);

@@ -136,3 +136,19 @@ def test_validator_rejects_path_traversal_even_with_matching_hash(tmp_path):
         raise AssertionError("traversal package unexpectedly passed")
     except ValueError as error:
         assert "ruta insegura" in str(error) or "ruta de recurso" in str(error)
+
+
+
+def test_frontier_demo_builds_as_canonical_installable_mfmod_v1(tmp_path):
+    source = ROOT / "examples/frontier_demo"
+    package = tmp_path / "minefade_frontier_demo.mfmod"
+    summary = mfmod.build_package(source, package)
+    manifest, payloads = mfmod.validate_package(package)
+    assert summary["format"] == "MFMod v1"
+    assert manifest["id"] == "frontier_demo"
+    assert manifest["format_version"] == 1
+    assert manifest["api"] == {"min": 1, "max": 1}
+    assert {"blocks", "items", "recipes", "events", "textures"} <= set(manifest["capabilities"])
+    assert {"data/blocks.json", "data/items.json", "data/recipes.json", "data/events.json",
+            "assets/textures/frontier_crystal.rgba"} <= set(payloads)
+    assert len(payloads["assets/textures/frontier_crystal.rgba"]) == 1024

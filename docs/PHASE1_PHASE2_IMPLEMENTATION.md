@@ -59,3 +59,8 @@ Los modelos de armadura y herramientas siguen siendo primitivas procedurales por
 Los eventos de MFModel 2.0 ya tienen un consumidor integrado en EntityVisualSystem y Engine. Cada entidad mantiene un reloj local de su estado de animación y un cursor de eventos, ambos de solo ejecución y nunca serializados. Al cambiar de estado se reinicia el reloj del clip y del cursor; al evaluar un fundido se utiliza además el reloj retenido de la pose anterior. El consumidor recorre las pistas activas del estado, recoge los marcadores cruzados y avanza el cursor una sola vez por paso.
 
 Los nombres sound.* permitidos se traducen a las máscaras existentes de SoundEffects.java, sin añadir un segundo mezclador. Los marcadores particle.footstep, particle.dust y particle.impact reutilizan el pool limitado de partículas que ya existe; no abren un pase GPU nuevo. Los eventos desconocidos se ignoran sin ejecutar código del mod. Los marcadores se entregan desde el hilo de actualización, no desde el renderizador. La integración con daño real/ventanas de golpe, muerte de criaturas y loot sigue pendiente.
+
+
+## Mod de demostración MFMod v1 — Frontier Demo
+
+Se añade `examples/frontier_demo` como fuente original de un paquete canónico `.mfmod` v1. Contiene una mena de cristal con textura RGBA 16×16, dos objetos, una receta de refinado y un evento declarativo `block.break` que puede soltar fragmentos. No utiliza scripts, GLSL, permisos de sistema ni APIs no admitidas. El test de Rust comprueba las referencias del registro; el test de herramientas construye el ZIP y verifica hashes, capacidades y la textura de 1024 bytes. Todavía falta instalarlo y activarlo en la aplicación Android real.

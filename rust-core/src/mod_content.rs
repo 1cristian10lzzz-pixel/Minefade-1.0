@@ -345,6 +345,36 @@ mod tests {
     }
 
     #[test]
+    fn minefade_frontier_demo_is_a_real_v1_content_registry_fixture() {
+        let blocks: serde_json::Value = serde_json::from_str(include_str!(
+            "../../examples/frontier_demo/data/blocks.json"
+        )).unwrap();
+        let items: serde_json::Value = serde_json::from_str(include_str!(
+            "../../examples/frontier_demo/data/items.json"
+        )).unwrap();
+        let recipes: serde_json::Value = serde_json::from_str(include_str!(
+            "../../examples/frontier_demo/data/recipes.json"
+        )).unwrap();
+        let events: serde_json::Value = serde_json::from_str(include_str!(
+            "../../examples/frontier_demo/data/events.json"
+        )).unwrap();
+        let registry = serde_json::json!({
+            "blocks": blocks,
+            "items": items,
+            "recipes": recipes,
+            "events": events,
+            "resources": ["assets/textures/frontier_crystal.rgba"]
+        });
+        let bytes = serde_json::to_vec(&registry).unwrap();
+        let summary = validate_content("frontier_demo", &bytes).unwrap();
+        assert_eq!(summary.blocks, 1);
+        assert_eq!(summary.items, 2);
+        assert_eq!(summary.recipes, 1);
+        assert_eq!(summary.events, 1);
+        assert_eq!(summary.resources, 1);
+    }
+
+    #[test]
     fn rejects_traversal_and_unbounded_definitions() {
         let unsafe_resource = br#"{"resources":["assets/../../private"]}"#;
         assert!(validate_content("addon", unsafe_resource).is_err());

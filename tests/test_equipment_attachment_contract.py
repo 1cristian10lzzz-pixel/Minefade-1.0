@@ -43,3 +43,9 @@ def test_equipped_armor_masks_covered_base_mesh_regions():
     assert "if (!hasLeggings)" in PLAYER
     assert "if (!hasBoots)" in PLAYER
     assert "if (!hasHelmet)" in PLAYER
+
+
+
+def test_equipped_cosmetic_chest_armour_is_masked_per_slot_not_globally():
+    assert "if(appearance[4]>0 && !hasChestplate)" in PLAYER
+    assert "EquipmentRegistry::HasEquippedArmor(inventory)" not in PLAYER
