@@ -464,13 +464,15 @@ def build_model(geometry: dict[str,Any], animations: dict[str,Any], controller: 
             raw_duration = inferred
         duration=finite_number(raw_duration,f"{clip_name}.animation_length")
         if duration<=0 or duration>120: fail(f"{clip_name} duration outside 0..120 seconds")
-        legacy_loop=clip.get("loop",False) in (True,"true","hold_on_last_frame")
+        raw_loop=clip.get("loop",False)
+        legacy_loop=raw_loop in (True,"true","hold_on_last_frame")
+        default_mode = "hold" if raw_loop == "hold_on_last_frame" else ("loop" if legacy_loop else "once")
         options=clip.get("minefade",{})
         if not isinstance(options,dict):
             fail(f"{clip_name}.minefade must be an object")
         if format_version == 1 and options:
             fail(f"{clip_name} has v2 metadata; compile with --format-version 2")
-        mode_name=str(options.get("mode","loop" if legacy_loop else "once")).lower()
+        mode_name=str(options.get("mode",default_mode)).lower()
         layer_name=str(options.get("layer","base")).lower()
         playback_modes={"loop":0,"once":1,"hold":2}
         layers={"base":0,"lower_body":1,"upper_body":2,"additive":3}

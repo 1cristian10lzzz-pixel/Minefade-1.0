@@ -1345,6 +1345,49 @@ mod tests {
     }
 
     #[test]
+    fn player_pose_v2_animates_sprint_combat_guard_and_death() {
+        let state = MfPlayerState {
+            movement_y: 1.0, walk_phase: 1.2, animation_time: 2.0,
+            vertical_velocity: -4.0, grounded: 0, ..Default::default()
+        };
+        let mut actions = MfPlayerActionState {
+            kind: 1, flags: 1, amount: 0.6, fall_amount: 0.55, ..Default::default()
+        };
+        let mut pose = MfPlayerPoseV2::default();
+        unsafe { minefade_player_compute_pose_v2(&state, &actions, 2, 1, 0, 1.2, &mut pose) };
+        assert!(pose.base.right_arm_pitch < 0.0);
+        assert!(pose.sprint_amount > 0.0);
+        assert!((0.0..=1.0).contains(&pose.hit_window));
+        assert!(pose.weapon_pitch.is_finite() && pose.torso_roll.is_finite());
+        actions.kind = 6;
+        unsafe { minefade_player_compute_pose_v2(&state, &actions, 2, 1, 0, 1.2, &mut pose) };
+        assert!(pose.left_arm_roll < 0.0 && pose.right_arm_roll > 0.0);
+        actions.kind = 0;
+        actions.death_progress = 0.75;
+        unsafe { minefade_player_compute_pose_v2(&state, &actions, 2, 1, 0, 1.2, &mut pose) };
+        assert!(pose.base.torso_pitch > 0.0);
+        assert_eq!(pose.hit_window, 0.0);
+        unsafe { minefade_player_compute_pose_v2(&state, &actions, 2, 0, 0, 0.0, &mut pose) };
+        assert_eq!(pose, MfPlayerPoseV2::default());
+    }
+
+    #[test]
+    fn player_pose_v2_crouch_and_landing_are_bounded() {
+        let grounded = MfPlayerState { movement_y: 0.4, grounded: 1, ..Default::default() };
+        let actions = MfPlayerActionState { flags: 2, landing_amount: 0.8, ..Default::default() };
+        let mut pose = MfPlayerPoseV2::default();
+        unsafe { minefade_player_compute_pose_v2(&grounded, &actions, 2, 1, 0, 0.0, &mut pose) };
+        assert_eq!(pose.crouch_amount, 1.0);
+        assert!(pose.base.torso_pitch > 0.0);
+        assert!(pose.foot_lift.is_finite());
+        let airborne = MfPlayerState { vertical_velocity: -8.0, grounded: 0, ..Default::default() };
+        let falling = MfPlayerActionState { fall_amount: 1.0, ..Default::default() };
+        unsafe { minefade_player_compute_pose_v2(&airborne, &falling, 2, 1, 0, 0.0, &mut pose) };
+        assert!(pose.foot_lift > 0.0);
+    }
+
+
+    #[test]
     fn eating_pose_holds_legs_and_animates_head_bites() {
         let mut pose = MfEntityPose::default();
         unsafe { minefade_entity_compute_pose(0, 2.4, 3.1, 2, 2, 1, &mut pose) };

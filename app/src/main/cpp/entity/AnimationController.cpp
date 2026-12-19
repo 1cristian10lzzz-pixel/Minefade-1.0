@@ -62,6 +62,8 @@ void EvaluateClip(const ModelData& model,std::uint32_t clipIndex,float time,
                   std::vector<AnimatedBonePose>& output,std::vector<std::uint8_t>& touched) {
     if (clipIndex>=model.clips.size()) return;
     const ModelAnimationClip& clip=model.clips[clipIndex];
+    // Once releases its tracks after a single pass; Hold keeps the final pose; Loop wraps.
+    if (clip.playbackMode==AnimationPlaybackMode::Once && time>clip.duration) return;
     const float localTime=ClipTime(clip,time);
     const std::size_t end=std::min<std::size_t>(
         static_cast<std::size_t>(clip.firstTrack)+clip.trackCount,model.tracks.size());
@@ -128,10 +130,10 @@ bool EvaluateCondition(const ModelData& model,std::uint8_t condition,float time,
         if (clip.layer==AnimationLayer::Base && !baseFound) {
             baseFound=true;
             if (primaryClip) *primaryClip=clipIndex;
-            if (primaryBlend) *primaryBlend=definition->blendDuration;
+            if (primaryBlend) *primaryBlend=std::max(definition->blendDuration,clip.blendIn);
         } else if (!baseFound && primaryClip) {
             *primaryClip=clipIndex;
-            if (primaryBlend) *primaryBlend=definition->blendDuration;
+            if (primaryBlend) *primaryBlend=std::max(definition->blendDuration,clip.blendIn);
         }
     }
     return true;
@@ -160,7 +162,9 @@ bool AnimationController::Evaluate(const ModelData& model,const EntityAnimationS
     const bool hasPrevious=state.previousCondition!=state.condition &&
         EvaluateCondition(model,state.previousCondition,state.time,previous,&previousClip,nullptr);
     if (hasPrevious) {
-        blendDuration=GetTransitionDuration(model,previousClip,currentClip,blendDuration);
+        const float blendOut=model.clips[previousClip].blendOut;
+        blendDuration=GetTransitionDuration(model,previousClip,currentClip,
+            std::max(blendDuration,blendOut));
         if (blendDuration>1e-4f) {
             const float blend=std::clamp(state.transitionSeconds/blendDuration,0.0f,1.0f);
             for (std::size_t i=0;i<current.size();++i) {

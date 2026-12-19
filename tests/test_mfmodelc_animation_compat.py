@@ -50,6 +50,7 @@ def test_bedrock_two_value_cuboid_uv_maps_all_six_faces():
 
 
 def test_mfmodel_v2_emits_validated_layers_masks_markers_and_transitions():
+    import struct
     import json
     import sys
     import zlib
@@ -66,7 +67,11 @@ def test_mfmodel_v2_emits_validated_layers_masks_markers_and_transitions():
 
     bone = geometry["minecraft:geometry"][0]["bones"][0]["name"]
     clip = next(iter(animations["animations"]))
-    animations["minefade"] = {"bone_masks": {"upper_body": [bone]}, "transitions": []}
+    other_clip = next(name for name in animations["animations"] if name != clip)
+    animations["minefade"] = {
+        "bone_masks": {"upper_body": [bone]},
+        "transitions": [{"from": clip, "to": other_clip, "duration": 0.18}]
+    }
     animations["animations"][clip]["minefade"] = {
         "mode": "hold", "layer": "upper_body", "priority": 5,
         "mask": "upper_body", "blend_in": 0.2, "blend_out": 0.25,
@@ -79,5 +84,7 @@ def test_mfmodel_v2_emits_validated_layers_masks_markers_and_transitions():
     assert header[1:3] == (2, 0)
     assert encoded.find(b"MF2X") > 0
     assert b"upper_body" in encoded and b"animation.start" in encoded
+    extension = encoded.find(b"MF2X")
+    assert struct.unpack_from("<4sIIIII", encoded, extension)[5] == 1
     assert len(encoded) == header[4]
     assert (zlib.crc32(encoded[header[0]:]) & 0xFFFFFFFF) == header[3]
