@@ -27,7 +27,9 @@ bool ModelValidator::Validate(const ModelData& model, std::string& error) {
         error = "model material count must be 1..64"; return false;
     }
     if (model.locators.size() > 128u || model.clips.size() > 64u ||
-        model.tracks.size() > 512u || model.states.size() > 32u) {
+        model.tracks.size() > 512u || model.states.size() > 32u ||
+        model.boneMasks.size() > 128u || model.animationEvents.size() > 4096u ||
+        model.transitions.size() > 1024u) {
         error = "model section count exceeds validated limits"; return false;
     }
     if (!Finite(model.boundsMin) || !Finite(model.boundsMax) ||
@@ -105,8 +107,39 @@ bool ModelValidator::Validate(const ModelData& model, std::string& error) {
     for (std::size_t clipIndex = 0; clipIndex < model.clips.size(); ++clipIndex) {
         const ModelAnimationClip& clip = model.clips[clipIndex];
         if (clip.name.empty() || !std::isfinite(clip.duration) || clip.duration <= 0.0f ||
-            static_cast<std::size_t>(clip.firstTrack) + clip.trackCount > model.tracks.size()) {
-            error = "animation clip has invalid duration or track range"; return false;
+            static_cast<std::size_t>(clip.firstTrack) + clip.trackCount > model.tracks.size() ||
+            static_cast<std::uint8_t>(clip.playbackMode) > static_cast<std::uint8_t>(AnimationPlaybackMode::Hold) ||
+            static_cast<std::uint8_t>(clip.layer) > static_cast<std::uint8_t>(AnimationLayer::Additive) ||
+            (clip.boneMaskIndex != 0xFFFFFFFFu && clip.boneMaskIndex >= model.boneMasks.size()) ||
+            !std::isfinite(clip.blendIn) || !std::isfinite(clip.blendOut) ||
+            clip.blendIn < 0.0f || clip.blendIn > 2.0f ||
+            clip.blendOut < 0.0f || clip.blendOut > 2.0f) {
+            error = "animation clip has invalid playback metadata or track range"; return false;
+        }
+    }
+    for (const ModelBoneMask& mask : model.boneMasks) {
+        if (mask.name.empty() || mask.boneIndices.empty()) {
+            error = "bone mask is missing its name or bone list"; return false;
+        }
+        std::unordered_set<std::uint32_t> seenBones;
+        for (const std::uint32_t boneIndex : mask.boneIndices) {
+            if (boneIndex >= model.bones.size() || !seenBones.insert(boneIndex).second) {
+                error = "bone mask contains an invalid or duplicate index"; return false;
+            }
+        }
+    }
+    for (const ModelAnimationEvent& event : model.animationEvents) {
+        if (event.clipIndex >= model.clips.size() || event.name.empty() ||
+            event.name.size() > 96u || !std::isfinite(event.time) ||
+            event.time < 0.0f || event.time > model.clips[event.clipIndex].duration) {
+            error = "animation event has an invalid clip, name or timestamp"; return false;
+        }
+    }
+    for (const ModelAnimationTransition& transition : model.transitions) {
+        if (transition.fromClip >= model.clips.size() || transition.toClip >= model.clips.size() ||
+            transition.fromClip == transition.toClip || !std::isfinite(transition.duration) ||
+            transition.duration < 0.0f || transition.duration > 2.0f) {
+            error = "animation transition has an invalid clip or duration"; return false;
         }
     }
     for (const ModelTrack& track : model.tracks) {
@@ -128,6 +161,7 @@ bool ModelValidator::Validate(const ModelData& model, std::string& error) {
     }
     for (const ModelAnimationState& state : model.states) {
         if (state.name.empty() || state.clipIndex >= model.clips.size() ||
+            static_cast<std::uint32_t>(state.condition) > static_cast<std::uint32_t>(AnimationCondition::Dead) ||
             !std::isfinite(state.blendDuration) || state.blendDuration < 0.0f ||
             state.blendDuration > 2.0f) {
             error = "controller state has invalid clip or blend duration"; return false;

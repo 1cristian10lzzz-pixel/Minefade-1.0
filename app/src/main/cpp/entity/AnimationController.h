@@ -24,6 +24,10 @@ class AnimationController {
 public:
     static bool Evaluate(const ModelData& model, const EntityAnimationState& state,
                          std::vector<AnimatedBonePose>& output);
+    // Reports marker events crossed between two monotonically advancing clip times.
+    static void CollectEvents(const ModelData& model, std::uint32_t clipIndex,
+                              float previousTime, float currentTime,
+                              std::vector<ModelAnimationEvent>& output);
 };
 
 } // namespace minefade

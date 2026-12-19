@@ -64,18 +64,49 @@ struct ModelTrack {
     std::vector<ModelKeyframe> keyframes;
 };
 
+enum class AnimationPlaybackMode : std::uint8_t {
+    Loop = 0, Once = 1, Hold = 2
+};
+
+enum class AnimationLayer : std::uint8_t {
+    Base = 0, LowerBody = 1, UpperBody = 2, Additive = 3
+};
+
 struct ModelAnimationClip {
     std::string name;
-    bool loop{false};
+    bool loop{false}; // Retained for v1 compatibility.
     float duration{0.0f};
     std::uint32_t firstTrack{0};
     std::uint32_t trackCount{0};
+    AnimationPlaybackMode playbackMode{AnimationPlaybackMode::Once};
+    AnimationLayer layer{AnimationLayer::Base};
+    std::int16_t priority{0};
+    std::uint32_t boneMaskIndex{0xFFFFFFFFu};
+    float blendIn{0.15f};
+    float blendOut{0.15f};
+};
+
+struct ModelBoneMask {
+    std::string name;
+    std::vector<std::uint32_t> boneIndices;
+};
+
+struct ModelAnimationEvent {
+    std::uint32_t clipIndex{0};
+    float time{0.0f};
+    std::string name;
+};
+
+struct ModelAnimationTransition {
+    std::uint32_t fromClip{0};
+    std::uint32_t toClip{0};
+    float duration{0.15f};
 };
 
 enum class AnimationCondition : std::uint32_t {
-    Idle = 0,
-    Moving = 1,
-    Eating = 2
+    Idle = 0, Moving = 1, Eating = 2, Running = 3, Sprinting = 4,
+    Jumping = 5, Falling = 6, Landing = 7, Attacking = 8,
+    Blocking = 9, Dodging = 10, Damage = 11, Stunned = 12, Dead = 13
 };
 
 struct ModelAnimationState {
@@ -97,6 +128,9 @@ struct ModelData {
     std::vector<ModelAnimationClip> clips;
     std::vector<ModelTrack> tracks;
     std::vector<ModelAnimationState> states;
+    std::vector<ModelBoneMask> boneMasks;
+    std::vector<ModelAnimationEvent> animationEvents;
+    std::vector<ModelAnimationTransition> transitions;
 };
 
 } // namespace minefade

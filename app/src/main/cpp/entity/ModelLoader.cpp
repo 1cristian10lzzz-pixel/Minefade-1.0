@@ -146,8 +146,8 @@ bool ModelLoader::Load(const std::uint8_t* bytes, std::size_t size,
         error = "model version header is truncated";
         return false;
     }
-    if (major != 1u || minor > 0u) {
-        error = "unsupported .mfmodel version";
+    if (!((major == 1u && minor == 0u) || (major == 2u && minor == 0u))) {
+        error = "unsupported .mfmodel version (supported: 1.0 and 2.0)";
         return false;
     }
 
@@ -369,13 +369,113 @@ bool ModelLoader::Load(const std::uint8_t* bytes, std::size_t size,
             error = "invalid or truncated animation controller state";
             return false;
         }
-        if (condition > static_cast<std::uint32_t>(AnimationCondition::Eating)) {
+        if ((major == 1u && condition > static_cast<std::uint32_t>(AnimationCondition::Eating)) ||
+            condition > static_cast<std::uint32_t>(AnimationCondition::Dead)) {
             error = "animation controller condition is unsupported";
             return false;
         }
         state.clipIndex = clipIndex;
         state.condition = static_cast<AnimationCondition>(condition);
         parsed.states.push_back(std::move(state));
+    }
+
+    if (major == 2u) {
+        std::array<std::uint8_t, 4> extensionMagic{};
+        std::array<std::uint32_t, 5> counts{};
+        if (!reader.ReadBytes(extensionMagic.data(), extensionMagic.size()) ||
+            extensionMagic != std::array<std::uint8_t, 4>{{'M', 'F', '2', 'X'}}) {
+            error = "MFModel v2 extension header is missing or invalid";
+            return false;
+        }
+        for (std::uint32_t& count : counts) {
+            if (!reader.ReadU32(count)) {
+                error = "MFModel v2 extension counts are truncated";
+                return false;
+            }
+        }
+        const std::uint32_t clipExtensions = counts[0];
+        const std::uint32_t maskCount = counts[1];
+        const std::uint32_t maskBoneCount = counts[2];
+        const std::uint32_t eventCount = counts[3];
+        const std::uint32_t transitionCount = counts[4];
+        if (clipExtensions != clipCount || maskCount > 128u ||
+            maskBoneCount > 16384u || eventCount > 4096u || transitionCount > 1024u) {
+            error = "MFModel v2 extension exceeds validated section limits";
+            return false;
+        }
+        for (std::uint32_t i = 0; i < clipExtensions; ++i) {
+            std::uint8_t mode = 0u, layer = 0u;
+            std::uint16_t priority = 0u;
+            ModelAnimationClip& clip = parsed.clips[i];
+            if (!reader.ReadBytes(&mode, 1u) || !reader.ReadBytes(&layer, 1u) ||
+                !reader.ReadU16(priority) || !reader.ReadU32(clip.boneMaskIndex) ||
+                !reader.ReadF32(clip.blendIn) || !reader.ReadF32(clip.blendOut)) {
+                error = "MFModel v2 clip metadata is truncated";
+                return false;
+            }
+            if (mode > static_cast<std::uint8_t>(AnimationPlaybackMode::Hold) ||
+                layer > static_cast<std::uint8_t>(AnimationLayer::Additive)) {
+                error = "MFModel v2 clip uses an unsupported playback mode or layer";
+                return false;
+            }
+            clip.playbackMode = static_cast<AnimationPlaybackMode>(mode);
+            clip.loop = clip.playbackMode == AnimationPlaybackMode::Loop;
+            clip.layer = static_cast<AnimationLayer>(layer);
+            clip.priority = static_cast<std::int16_t>(priority);
+        }
+        struct RawMask { std::uint32_t nameOffset, firstBone, boneCount; };
+        std::vector<RawMask> rawMasks;
+        rawMasks.reserve(maskCount);
+        for (std::uint32_t i = 0; i < maskCount; ++i) {
+            RawMask mask{};
+            if (!reader.ReadU32(mask.nameOffset) || !reader.ReadU32(mask.firstBone) ||
+                !reader.ReadU32(mask.boneCount) || mask.boneCount == 0u ||
+                static_cast<std::uint64_t>(mask.firstBone) + mask.boneCount > maskBoneCount) {
+                error = "MFModel v2 bone mask has an invalid range";
+                return false;
+            }
+            rawMasks.push_back(mask);
+        }
+        std::vector<std::uint32_t> maskBones(maskBoneCount);
+        for (std::uint32_t& boneIndex : maskBones) {
+            if (!reader.ReadU32(boneIndex)) {
+                error = "MFModel v2 bone mask indices are truncated";
+                return false;
+            }
+        }
+        for (const RawMask& raw : rawMasks) {
+            ModelBoneMask mask;
+            if (!GetString(strings, raw.nameOffset, mask.name)) {
+                error = "MFModel v2 bone mask name is invalid";
+                return false;
+            }
+            const auto begin = maskBones.begin() + static_cast<std::ptrdiff_t>(raw.firstBone);
+            mask.boneIndices.assign(begin, begin + static_cast<std::ptrdiff_t>(raw.boneCount));
+            parsed.boneMasks.push_back(std::move(mask));
+        }
+        for (std::uint32_t i = 0; i < eventCount; ++i) {
+            ModelAnimationEvent event;
+            std::uint32_t nameOffset = 0u;
+            if (!reader.ReadU32(event.clipIndex) || !reader.ReadF32(event.time) ||
+                !reader.ReadU32(nameOffset) || !GetString(strings, nameOffset, event.name)) {
+                error = "MFModel v2 animation event is truncated or invalid";
+                return false;
+            }
+            parsed.animationEvents.push_back(std::move(event));
+        }
+        for (std::uint32_t i = 0; i < transitionCount; ++i) {
+            ModelAnimationTransition transition;
+            if (!reader.ReadU32(transition.fromClip) || !reader.ReadU32(transition.toClip) ||
+                !reader.ReadF32(transition.duration)) {
+                error = "MFModel v2 transition is truncated";
+                return false;
+            }
+            parsed.transitions.push_back(transition);
+        }
+    } else {
+        for (ModelAnimationClip& clip : parsed.clips) {
+            clip.playbackMode = clip.loop ? AnimationPlaybackMode::Loop : AnimationPlaybackMode::Once;
+        }
     }
 
     if (reader.Remaining() != 0u) {

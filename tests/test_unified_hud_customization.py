@@ -109,7 +109,8 @@ def test_mfmod_v3_integrity_runs_before_enabled_marker_and_checks_engine_range()
     end = registry.index("packages.push_back(root);", start) + len("packages.push_back(root);")
     branch = registry[start:end]
     assert branch.index("minefade_mod_verify_installed_v3") < branch.index("ReadPackageEnabled")
-    assert 'Version::parse("1.1.5")' in rust
+    assert 'Version::parse(engine_version)' in rust
+    assert "engine_version: &str" in rust
     assert "current_engine < min_version || current_engine > max_version" in rust
     assert "installed_v3_verifier_rejects_engine_ranges_that_exclude_115" in rust
     assert "installed_v3_verifier_rejects_symlinked_enabled_marker" in rust

@@ -72,7 +72,9 @@ def test_pause_menu_lists_real_documents_and_engine_checks_indices():
     assert "mod-ui-empty" in RUNTIME
     assert "width: 36dp; height: 42dp" in RUNTIME
     assert "versionCode = 54" in APP_GRADLE
-    assert 'versionName = "1.1.5"' in APP_GRADLE
+    assert 'val minefadeVersionName = "1.1.5"' in APP_GRADLE
+    assert "versionName = minefadeVersionName" in APP_GRADLE
+    assert "-DMINEFADE_ENGINE_VERSION=${minefadeVersionName}" in APP_GRADLE
     assert '"mod-ui-open:" + std::to_string(index)' in RUNTIME
     assert "ModContentRegistry::Instance().UiDocuments()" in ENGINE
     assert 'action.rfind("mod-ui-open:", 0u)' in ENGINE

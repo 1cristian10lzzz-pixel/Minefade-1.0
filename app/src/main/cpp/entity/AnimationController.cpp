@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace minefade {
 namespace {
@@ -12,16 +13,18 @@ ModelVec3 Lerp(const ModelVec3& a,const ModelVec3& b,float t) {
     return {a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t};
 }
 
-std::uint32_t FindState(const ModelData& model,std::uint8_t condition) {
-    for (const ModelAnimationState& state : model.states) {
-        if (static_cast<std::uint32_t>(state.condition)==condition) return state.clipIndex;
-    }
-    return model.states.empty()?0u:model.states.front().clipIndex;
+ModelQuaternion Multiply(const ModelQuaternion& a,const ModelQuaternion& b) {
+    return {
+        a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,
+        a.w*b.y-a.x*b.z+a.y*b.w+a.z*b.x,
+        a.w*b.z+a.x*b.y-a.y*b.x+a.z*b.w,
+        a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z
+    };
 }
 
 float ClipTime(const ModelAnimationClip& clip,float time) {
     if (clip.duration<=0.0f) return 0.0f;
-    if (clip.loop) {
+    if (clip.playbackMode==AnimationPlaybackMode::Loop || clip.loop) {
         float wrapped=std::fmod(time,clip.duration);
         if (wrapped<0.0f) wrapped+=clip.duration;
         return wrapped;
@@ -48,8 +51,15 @@ ModelKeyframe SampleTrack(const ModelTrack& track,float time) {
     return track.keyframes.back();
 }
 
+bool BoneAllowed(const ModelData& model,const ModelAnimationClip& clip,std::uint32_t bone) {
+    if (clip.boneMaskIndex==0xFFFFFFFFu) return true;
+    if (clip.boneMaskIndex>=model.boneMasks.size()) return false;
+    const auto& indices=model.boneMasks[clip.boneMaskIndex].boneIndices;
+    return std::find(indices.begin(),indices.end(),bone)!=indices.end();
+}
+
 void EvaluateClip(const ModelData& model,std::uint32_t clipIndex,float time,
-                  std::vector<AnimatedBonePose>& output) {
+                  std::vector<AnimatedBonePose>& output,std::vector<std::uint8_t>& touched) {
     if (clipIndex>=model.clips.size()) return;
     const ModelAnimationClip& clip=model.clips[clipIndex];
     const float localTime=ClipTime(clip,time);
@@ -57,13 +67,82 @@ void EvaluateClip(const ModelData& model,std::uint32_t clipIndex,float time,
         static_cast<std::size_t>(clip.firstTrack)+clip.trackCount,model.tracks.size());
     for (std::size_t i=clip.firstTrack;i<end;++i) {
         const ModelTrack& track=model.tracks[i];
-        if (track.boneIndex>=output.size()) continue;
+        if (track.boneIndex>=output.size() || !BoneAllowed(model,clip,track.boneIndex)) continue;
         const ModelKeyframe key=SampleTrack(track,localTime);
-        AnimatedBonePose& pose=output[track.boneIndex];
+        auto& pose=output[track.boneIndex];
         pose.translation=key.translation;
         pose.rotation=key.rotation;
         pose.scale=key.scale;
+        touched[track.boneIndex]=1u;
     }
+}
+
+void BlendPose(AnimatedBonePose& target,const AnimatedBonePose& source,float weight) {
+    target.translation=Lerp(target.translation,source.translation,weight);
+    target.rotation=Skeleton::Slerp(target.rotation,source.rotation,weight);
+    target.scale=Lerp(target.scale,source.scale,weight);
+}
+
+bool EvaluateCondition(const ModelData& model,std::uint8_t condition,float time,
+                       std::vector<AnimatedBonePose>& output,
+                       std::uint32_t* primaryClip=nullptr,float* primaryBlend=nullptr) {
+    std::vector<const ModelAnimationState*> matching;
+    for (const ModelAnimationState& state:model.states) {
+        if (static_cast<std::uint32_t>(state.condition)==condition &&
+            state.clipIndex<model.clips.size()) matching.push_back(&state);
+    }
+    if (matching.empty()) return false;
+    std::stable_sort(matching.begin(),matching.end(),[&](const auto* a,const auto* b) {
+        const auto& ca=model.clips[a->clipIndex];
+        const auto& cb=model.clips[b->clipIndex];
+        if (ca.layer!=cb.layer) return static_cast<std::uint8_t>(ca.layer)<static_cast<std::uint8_t>(cb.layer);
+        if (ca.priority!=cb.priority) return ca.priority<cb.priority;
+        return a->name<b->name;
+    });
+    output.assign(model.bones.size(),AnimatedBonePose{});
+    std::vector<std::uint8_t> accumulated(model.bones.size(),0u);
+    bool baseFound=false;
+    for (const ModelAnimationState* definition:matching) {
+        const std::uint32_t clipIndex=definition->clipIndex;
+        const ModelAnimationClip& clip=model.clips[clipIndex];
+        std::vector<AnimatedBonePose> sampled(model.bones.size(),AnimatedBonePose{});
+        std::vector<std::uint8_t> touched(model.bones.size(),0u);
+        EvaluateClip(model,clipIndex,time,sampled,touched);
+        for (std::size_t bone=0;bone<sampled.size();++bone) {
+            if (touched[bone]==0u) continue;
+            if (clip.layer==AnimationLayer::Additive) {
+                output[bone].translation.x+=sampled[bone].translation.x;
+                output[bone].translation.y+=sampled[bone].translation.y;
+                output[bone].translation.z+=sampled[bone].translation.z;
+                output[bone].rotation=Multiply(output[bone].rotation,sampled[bone].rotation);
+                output[bone].scale.x*=sampled[bone].scale.x;
+                output[bone].scale.y*=sampled[bone].scale.y;
+                output[bone].scale.z*=sampled[bone].scale.z;
+            } else if (clip.layer==AnimationLayer::Base || accumulated[bone]==0u) {
+                output[bone]=sampled[bone];
+            } else {
+                BlendPose(output[bone],sampled[bone],1.0f);
+            }
+            accumulated[bone]=1u;
+        }
+        if (clip.layer==AnimationLayer::Base && !baseFound) {
+            baseFound=true;
+            if (primaryClip) *primaryClip=clipIndex;
+            if (primaryBlend) *primaryBlend=definition->blendDuration;
+        } else if (!baseFound && primaryClip) {
+            *primaryClip=clipIndex;
+            if (primaryBlend) *primaryBlend=definition->blendDuration;
+        }
+    }
+    return true;
+}
+
+float GetTransitionDuration(const ModelData& model,std::uint32_t fromClip,
+                            std::uint32_t toClip,float fallback) {
+    for (const ModelAnimationTransition& item:model.transitions) {
+        if (item.fromClip==fromClip && item.toClip==toClip) return item.duration;
+    }
+    return fallback;
 }
 
 } // namespace
@@ -71,40 +150,53 @@ void EvaluateClip(const ModelData& model,std::uint32_t clipIndex,float time,
 bool AnimationController::Evaluate(const ModelData& model,const EntityAnimationState& state,
                                    std::vector<AnimatedBonePose>& output) {
     if (model.bones.empty() || model.clips.empty() || model.states.empty()) return false;
-    const std::uint32_t currentClip=FindState(model,state.condition);
-    const std::uint32_t previousClip=FindState(model,state.previousCondition);
-    if (currentClip>=model.clips.size() || previousClip>=model.clips.size()) return false;
-
-    const auto resetPose=[&](std::vector<AnimatedBonePose>& pose) {
-        pose.assign(model.bones.size(),AnimatedBonePose{});
-    };
     std::vector<AnimatedBonePose> current;
-    resetPose(current);
-    EvaluateClip(model,currentClip,state.time,current);
-
+    std::uint32_t currentClip=0u;
     float blendDuration=0.0f;
-    for (const ModelAnimationState& definition : model.states) {
-        if (definition.clipIndex==currentClip) {
-            blendDuration=definition.blendDuration;
-            break;
-        }
-    }
-    float blend=1.0f;
-    if (previousClip!=currentClip && blendDuration>1e-4f)
-        blend=std::clamp(state.transitionSeconds/blendDuration,0.0f,1.0f);
+    if (!EvaluateCondition(model,state.condition,state.time,current,&currentClip,&blendDuration)) return false;
 
-    if (blend<1.0f) {
-        std::vector<AnimatedBonePose> previous;
-        resetPose(previous);
-        EvaluateClip(model,previousClip,state.time,previous);
-        for (std::size_t i=0;i<current.size();++i) {
-            current[i].translation=Lerp(previous[i].translation,current[i].translation,blend);
-            current[i].rotation=Skeleton::Slerp(previous[i].rotation,current[i].rotation,blend);
-            current[i].scale=Lerp(previous[i].scale,current[i].scale,blend);
+    std::vector<AnimatedBonePose> previous;
+    std::uint32_t previousClip=0u;
+    const bool hasPrevious=state.previousCondition!=state.condition &&
+        EvaluateCondition(model,state.previousCondition,state.time,previous,&previousClip,nullptr);
+    if (hasPrevious) {
+        blendDuration=GetTransitionDuration(model,previousClip,currentClip,blendDuration);
+        if (blendDuration>1e-4f) {
+            const float blend=std::clamp(state.transitionSeconds/blendDuration,0.0f,1.0f);
+            for (std::size_t i=0;i<current.size();++i) {
+                current[i].translation=Lerp(previous[i].translation,current[i].translation,blend);
+                current[i].rotation=Skeleton::Slerp(previous[i].rotation,current[i].rotation,blend);
+                current[i].scale=Lerp(previous[i].scale,current[i].scale,blend);
+            }
         }
     }
     output=std::move(current);
     return true;
+}
+
+void AnimationController::CollectEvents(const ModelData& model,std::uint32_t clipIndex,
+                                        float previousTime,float currentTime,
+                                        std::vector<ModelAnimationEvent>& output) {
+    if (clipIndex>=model.clips.size() || !std::isfinite(previousTime) ||
+        !std::isfinite(currentTime) || currentTime<=previousTime) return;
+    const ModelAnimationClip& clip=model.clips[clipIndex];
+    if (clip.duration<=0.0f) return;
+    for (const ModelAnimationEvent& event:model.animationEvents) {
+        if (event.clipIndex!=clipIndex || event.time<0.0f || event.time>clip.duration) continue;
+        bool crossed=false;
+        if (clip.playbackMode==AnimationPlaybackMode::Loop || clip.loop) {
+            const double start=previousTime, end=currentTime, duration=clip.duration;
+            const auto first=static_cast<std::int64_t>(std::floor(start/duration));
+            const auto last=static_cast<std::int64_t>(std::floor(end/duration));
+            for (std::int64_t cycle=first;cycle<=last && cycle-first<=64;++cycle) {
+                const double eventTime=static_cast<double>(cycle)*duration+event.time;
+                if (eventTime>start && eventTime<=end) { crossed=true; break; }
+            }
+        } else {
+            crossed=event.time>previousTime && event.time<=std::min(currentTime,clip.duration);
+        }
+        if (crossed) output.push_back(event);
+    }
 }
 
 } // namespace minefade
