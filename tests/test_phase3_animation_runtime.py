@@ -5,6 +5,7 @@ RUST = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
 ABI = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
 PLAYER = (ROOT / "app/src/main/cpp/game/Player.cpp").read_text(encoding="utf-8")
 PLAYER_H = (ROOT / "app/src/main/cpp/game/Player.h").read_text(encoding="utf-8")
+CONTROLLER = (ROOT / "app/src/main/cpp/entity/AnimationController.cpp").read_text(encoding="utf-8")
 ENGINE = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
 CONTROLLER = (ROOT / "app/src/main/cpp/entity/AnimationController.cpp").read_text(encoding="utf-8")
 
@@ -39,3 +40,19 @@ def test_model_controller_supports_once_hold_masks_events_and_layer_order():
 def test_zero_time_marker_fires_on_first_clock_advance():
     assert "previousTime <= 0.0f && event.time == 0.0f && currentTime > 0.0f" in CONTROLLER
     assert "CollectEvents" in CONTROLLER
+
+
+def test_runtime_consumes_model_events_once_per_entity_state():
+    visual = (ROOT / "app/src/main/cpp/entity/EntityVisualSystem.cpp").read_text(encoding="utf-8")
+    assert "CollectAnimationEvents" in visual
+    assert "animationEventClock" in PLAYER_H
+    assert "animationStateClock" in PLAYER_H
+    assert "entities_.MutableEntities()" in ENGINE
+    assert 'name == "sound.footstep"' in ENGINE
+    assert 'name == "particle.impact"' in ENGINE
+    assert "entity.animationEventClock = currentTime" in visual
+
+
+def test_animation_crossfade_uses_previous_clip_local_clock():
+    assert "previousTime" in CONTROLLER
+    assert "state.previousTime" in CONTROLLER

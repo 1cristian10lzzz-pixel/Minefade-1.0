@@ -9,6 +9,7 @@ namespace minefade {
 
 struct EntityAnimationState {
     float time{0.0f};
+    float previousTime{0.0f};
     std::uint8_t condition{0}; // 0 idle, 1 moving, 2 eating
     std::uint8_t previousCondition{0};
     float transitionSeconds{0.0f};

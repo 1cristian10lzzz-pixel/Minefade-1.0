@@ -1060,13 +1060,22 @@ void EntitySystem::Update(const VoxelWorld& world, const Player& player, float d
             entity.verticalVelocity = 0.0f;
             entity.knockbackVelocity = {};
             entity.movementAmount = 0.0f;
-            entity.visualState = 0u;
+            if (entity.visualState != 0u) {
+                entity.previousVisualState = entity.visualState;
+                entity.visualState = 0u;
+                entity.previousAnimationStateClock = entity.animationStateClock;
+                entity.animationStateClock = 0.0f;
+                entity.animationEventClock = 0.0f;
+                entity.animationEventState = 0u;
+                entity.visualTransitionSeconds = 0.0f;
+            }
             entity.behavior = 0;
             continue;
         }
         const Vec3 previousPosition = entity.position;
         const std::uint8_t previousVisualState = entity.visualState;
         entity.animationClock = std::fmod(entity.animationClock + dt, 4096.0f);
+        entity.animationStateClock = std::min(4096.0f, entity.animationStateClock + dt);
         entity.hitCooldown = std::max(0.0f, entity.hitCooldown - dt);
         const float towardX = player.position.x - entity.position.x;
         const float towardZ = player.position.z - entity.position.z;
@@ -1233,6 +1242,10 @@ void EntitySystem::Update(const VoxelWorld& world, const Player& player, float d
             : (entity.movementAmount > 0.035f ? 1u : 0u);
         if (nextVisualState != previousVisualState) {
             entity.previousVisualState = previousVisualState;
+            entity.previousAnimationStateClock = entity.animationStateClock;
+            entity.animationStateClock = 0.0f;
+            entity.animationEventClock = 0.0f;
+            entity.animationEventState = nextVisualState;
             entity.visualState = nextVisualState;
             entity.visualTransitionSeconds = 0.0f;
         } else {

@@ -176,6 +176,48 @@ void EntityVisualSystem::Clear() {
     sheepDiagnostic_.clear();
 }
 
+void EntityVisualSystem::CollectAnimationEvents(
+    std::vector<Entity>& entities,
+    std::vector<EntityAnimationEventDispatch>& output) const {
+    output.clear();
+    if (!animationsEnabled_) return;
+    std::vector<ModelAnimationEvent> crossedEvents;
+    crossedEvents.reserve(8u);
+    for (Entity& entity : entities) {
+        const ModelData* model = nullptr;
+        if (entity.kind == 0 && sheepValidated_ && legacyAdapter_.UseMaes(sheepValidated_)) {
+            model = &sheepModel_;
+        } else {
+            const auto found = modModels_.find(entity.kind);
+            if (found != modModels_.end()) model = &found->second;
+        }
+        if (model == nullptr || model->animationEvents.empty()) continue;
+        if (entity.animationEventState != entity.visualState) {
+            entity.animationEventState = entity.visualState;
+            entity.animationEventClock = 0.0f;
+        }
+        const float currentTime = std::clamp(entity.animationStateClock, 0.0f, 4096.0f);
+        if (!std::isfinite(currentTime)) {
+            entity.animationEventClock = 0.0f;
+            continue;
+        }
+        if (currentTime + 1.0e-5f < entity.animationEventClock) {
+            entity.animationEventClock = currentTime;
+            continue;
+        }
+        crossedEvents.clear();
+        for (const ModelAnimationState& state : model->states) {
+            if (static_cast<std::uint8_t>(state.condition) != entity.visualState ||
+                state.clipIndex >= model->clips.size()) continue;
+            AnimationController::CollectEvents(*model, state.clipIndex,
+                entity.animationEventClock, currentTime, crossedEvents);
+        }
+        for (const ModelAnimationEvent& event : crossedEvents)
+            output.push_back({entity.kind, entity.position, event.name});
+        entity.animationEventClock = currentTime;
+    }
+}
+
 void EntityVisualSystem::AppendMesh(const std::vector<Entity>& entities,
                                     std::vector<WorldVertex>& output,
                                     const CameraFrustum* frustum,
@@ -198,7 +240,8 @@ void EntityVisualSystem::AppendMesh(const std::vector<Entity>& entities,
                                  std::uint16_t atlasTile) {
         if (!IsVisible(entity, model, frustum)) return;
         EntityAnimationState animation;
-        animation.time=entity.animationClock;
+        animation.time=entity.animationStateClock;
+        animation.previousTime=entity.previousAnimationStateClock + entity.visualTransitionSeconds;
         animation.condition=entity.visualState;
         animation.previousCondition=entity.previousVisualState;
         animation.transitionSeconds=entity.visualTransitionSeconds;
@@ -209,9 +252,11 @@ void EntityVisualSystem::AppendMesh(const std::vector<Entity>& entities,
             animation.transitionSeconds = 1.0f;
         } else if (animationQuality_ == 0u) {
             animation.time *= 0.60f;
+            animation.previousTime *= 0.60f;
             animation.transitionSeconds *= 0.60f;
         } else if (animationQuality_ == 1u) {
             animation.time *= 0.82f;
+            animation.previousTime *= 0.82f;
             animation.transitionSeconds *= 0.82f;
         }
 

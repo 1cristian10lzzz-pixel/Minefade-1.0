@@ -52,3 +52,10 @@ Los marcadores se exponen mediante `AnimationController::CollectEvents`; el cons
 La composición de equipo ahora determina cuatro máscaras de cuerpo a partir de los slots reales de inventario. Con casco, se ocultan pelo/cabello base; con peto, la túnica y la geometría base de ambos brazos se omiten; con leggings, se omiten los pantalones base; con botas, se omite el calzado base. Las manos y la cara permanecen, y el primer-persona sigue usando el `FirstPersonRenderer` existente. Esto evita superponer las capas base que quedan cubiertas por armadura.
 
 Los modelos de armadura y herramientas siguen siendo primitivas procedurales por color de material; no son aún modelos UV/texturizados .mfmodel individuales. La vista en suelo y los perfiles completos de enfundado/desenfundado tampoco están terminados. Las pruebas de esta entrega verifican el contrato de máscaras a nivel de fuente; todavía falta una escena de poses extremas y validación visual real en el emulador con todas las piezas combinadas.
+
+
+### Fase 3 — consumo de eventos en runtime
+
+Los eventos de MFModel 2.0 ya tienen un consumidor integrado en EntityVisualSystem y Engine. Cada entidad mantiene un reloj local de su estado de animación y un cursor de eventos, ambos de solo ejecución y nunca serializados. Al cambiar de estado se reinicia el reloj del clip y del cursor; al evaluar un fundido se utiliza además el reloj retenido de la pose anterior. El consumidor recorre las pistas activas del estado, recoge los marcadores cruzados y avanza el cursor una sola vez por paso.
+
+Los nombres sound.* permitidos se traducen a las máscaras existentes de SoundEffects.java, sin añadir un segundo mezclador. Los marcadores particle.footstep, particle.dust y particle.impact reutilizan el pool limitado de partículas que ya existe; no abren un pase GPU nuevo. Los eventos desconocidos se ignoran sin ejecutar código del mod. Los marcadores se entregan desde el hilo de actualización, no desde el renderizador. La integración con daño real/ventanas de golpe, muerte de criaturas y loot sigue pendiente.

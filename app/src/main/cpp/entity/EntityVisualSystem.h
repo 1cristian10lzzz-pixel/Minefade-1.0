@@ -16,6 +16,12 @@ namespace minefade {
 
 struct Entity;
 
+struct EntityAnimationEventDispatch {
+    int entityKind{0};
+    Vec3 position{};
+    std::string name;
+};
+
 class EntityVisualSystem {
 public:
     bool LoadSheepModel(const std::uint8_t* bytes, std::size_t size, std::string& error);
@@ -28,6 +34,8 @@ public:
     bool IsModEntityReady(int kind) const { return modModels_.find(kind) != modModels_.end(); }
     const std::string& SheepDiagnostic() const { return sheepDiagnostic_; }
 
+    void CollectAnimationEvents(std::vector<Entity>& entities,
+                                std::vector<EntityAnimationEventDispatch>& output) const;
     void AppendMesh(const std::vector<Entity>& entities,
                     std::vector<WorldVertex>& output,
                     const CameraFrustum* frustum,

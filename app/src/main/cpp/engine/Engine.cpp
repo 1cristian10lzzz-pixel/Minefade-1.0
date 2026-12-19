@@ -2269,6 +2269,59 @@ void Engine::Render() {
             hostileSpawnTimer_ = 0.0f;
         }
         entities_.Update(world_, player_, safeDelta);
+        entityVisuals_.CollectAnimationEvents(entities_.MutableEntities(), animationEventScratch_);
+        for (const EntityAnimationEventDispatch& event : animationEventScratch_) {
+            const std::string_view name(event.name);
+            std::uint32_t soundMask = 0u;
+            if (name == "sound.block_break") soundMask = 1u;
+            else if (name == "sound.block_place") soundMask = 2u;
+            else if (name == "sound.ui_click") soundMask = 4u;
+            else if (name == "sound.item_pickup") soundMask = 8u;
+            else if (name == "sound.jump") soundMask = 16u;
+            else if (name == "sound.footstep") soundMask = 32u;
+            else if (name == "sound.block_stone") soundMask = 64u;
+            else if (name == "sound.block_wood") soundMask = 128u;
+            else if (name == "sound.block_dirt") soundMask = 256u;
+            else if (name == "sound.block_leaves") soundMask = 512u;
+            else if (name == "sound.sheep_call") soundMask = 1024u;
+            else if (name == "sound.cow_call") soundMask = 2048u;
+            else if (name == "sound.bird_call") soundMask = 4096u;
+            else if (name == "sound.pig_call") soundMask = 8192u;
+            else if (name == "sound.zombie_call") soundMask = 16384u;
+            else if (name == "sound.skeleton_call") soundMask = 32768u;
+            else if (name == "sound.rabbit_call") soundMask = 65536u;
+            else if (name == "sound.chest_open") soundMask = 131072u;
+            else if (name == "sound.command_success") soundMask = 262144u;
+            else if (name == "sound.water_splash") soundMask = 524288u;
+            else if (name == "sound.thunder") soundMask = 1u << 20u;
+            if (soundMask != 0u)
+                soundEvents_.fetch_or(soundMask, std::memory_order_release);
+            if (surfaceParticlesEnabled_ && graphicsQuality_ > 0 &&
+                (name == "particle.footstep" || name == "particle.dust" ||
+                 name == "particle.impact")) {
+                const int count = name == "particle.impact" ? 3 :
+                    (particleQuality_ >= 2 ? 3 : (particleQuality_ == 1 ? 2 : 1));
+                for (int i = 0; i < count; ++i) {
+                    if (surfaceParticles_.size() >= 192u) {
+                        surfaceParticles_.erase(surfaceParticles_.begin(),
+                            surfaceParticles_.begin() + static_cast<std::ptrdiff_t>(
+                                surfaceParticles_.size() - 191u));
+                    }
+                    const float angle = static_cast<float>(++particleSequence_) * 2.39996323f;
+                    SurfaceParticle particle;
+                    particle.position = event.position;
+                    particle.velocity = {std::cos(angle) * 0.26f,
+                        name == "particle.impact" ? 0.48f : 0.24f,
+                        std::sin(angle) * 0.26f};
+                    particle.color = name == "particle.footstep"
+                        ? std::array<float,3>{{0.43f,0.36f,0.27f}}
+                        : std::array<float,3>{{0.58f,0.53f,0.45f}};
+                    particle.lifetime = name == "particle.impact" ? 0.28f : 0.36f;
+                    particle.size = 0.025f;
+                    surfaceParticles_.push_back(particle);
+                }
+            }
+        }
         minimapAccumulator_ += safeDelta;
         if (minimapAccumulator_ >= 0.5f) {
             minimapAccumulator_ = std::fmod(minimapAccumulator_, 0.5f);

@@ -362,6 +362,7 @@ private:
     double selectedItemToastUntil_{0.0};
     std::vector<WorldVertex> entityMesh_;
     std::vector<SurfaceParticle> surfaceParticles_;
+    std::vector<EntityAnimationEventDispatch> animationEventScratch_;
     std::vector<WorldVertex> maesEntityMesh_;
     std::vector<WorldVertex> modEntityMesh_;
     std::vector<WorldVertex> itemMesh_;
