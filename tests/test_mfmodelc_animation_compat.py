@@ -47,3 +47,37 @@ def test_bedrock_two_value_cuboid_uv_maps_all_six_faces():
     assert rects["down"] == [42, 8, 8, 6]
     assert rects["south"] == [34, 14, 8, 16]
     assert rects["north"] == [48, 14, 8, 16]
+
+
+def test_mfmodel_v2_emits_validated_layers_masks_markers_and_transitions():
+    import json
+    import sys
+    import zlib
+    sys.path.insert(0, str(ROOT / "tools"))
+    import mfmodelc
+
+    assets = ROOT / "app/src/main/assets/entities/sheep"
+    geometry = json.loads((assets / "sheep.geo.json").read_text(encoding="utf-8"))
+    animations = json.loads((assets / "sheep.animations.json").read_text(encoding="utf-8"))
+    controller = json.loads((assets / "sheep.controller.json").read_text(encoding="utf-8"))
+    entity = json.loads((assets / "sheep.mfentity.json").read_text(encoding="utf-8"))
+    texture = json.loads((assets / "sheep.texture.json").read_text(encoding="utf-8"))
+    width, height, rgba, _ = mfmodelc.make_texture(texture)
+
+    bone = geometry["minecraft:geometry"][0]["bones"][0]["name"]
+    clip = next(iter(animations["animations"]))
+    animations["minefade"] = {"bone_masks": {"upper_body": [bone]}, "transitions": []}
+    animations["animations"][clip]["minefade"] = {
+        "mode": "hold", "layer": "upper_body", "priority": 5,
+        "mask": "upper_body", "blend_in": 0.2, "blend_out": 0.25,
+        "events": [{"time": 0.0, "name": "animation.start"}]
+    }
+    encoded = mfmodelc.build_model(
+        geometry, animations, controller, entity, rgba, width, height, format_version=2
+    )
+    header = mfmodelc.HEADER.unpack_from(encoded)
+    assert header[1:3] == (2, 0)
+    assert encoded.find(b"MF2X") > 0
+    assert b"upper_body" in encoded and b"animation.start" in encoded
+    assert len(encoded) == header[4]
+    assert (zlib.crc32(encoded[header[0]:]) & 0xFFFFFFFF) == header[3]

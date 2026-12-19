@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile a validated Bedrock-geometry subset and clips into Minefade .mfmodel v1.
+"""Compile validated Bedrock geometry and clips into Minefade .mfmodel v1 or v2.
 
 The converter intentionally supports a small, explicit subset of Bedrock geometry:
 bones, parent hierarchy, pivots, rotations, cuboids, per-face UV rectangles,
@@ -32,6 +32,12 @@ CLIP = struct.Struct("<IIfII")
 TRACK = struct.Struct("<IIII")
 KEY = struct.Struct("<11f")
 STATE = struct.Struct("<IIIf")
+CLIP_EXTRA = struct.Struct("<BBhIff")
+EXTENSION_HEADER = struct.Struct("<4sIIIII")
+BONE_MASK = struct.Struct("<III")
+MASK_BONE = struct.Struct("<I")
+ANIMATION_EVENT = struct.Struct("<IfI")
+ANIMATION_TRANSITION = struct.Struct("<IIf")
 
 MAGIC = b"MFMODEL\0"
 MAJOR = 1
@@ -49,7 +55,11 @@ MAX_STRINGS = 65536
 MAX_FILE_BYTES = 8 * 1024 * 1024
 
 FACE_ORDER = ("east", "west", "up", "down", "south", "north")
-CONDITION = {"idle": 0, "moving": 1, "eating": 2}
+CONDITION = {
+    "idle": 0, "moving": 1, "eating": 2, "running": 3, "sprinting": 4,
+    "jumping": 5, "falling": 6, "landing": 7, "attacking": 8,
+    "blocking": 9, "dodging": 10, "damage": 11, "stunned": 12, "dead": 13,
+}
 
 
 def fail(message: str) -> None:
@@ -351,7 +361,10 @@ def sample_channel(channel: Any, time: float, default: tuple[float,...]) -> tupl
 
 
 def build_model(geometry: dict[str,Any], animations: dict[str,Any], controller: dict[str,Any],
-                entity: dict[str,Any], rgba: bytes, tex_w: int, tex_h: int) -> bytes:
+                entity: dict[str,Any], rgba: bytes, tex_w: int, tex_h: int,
+                format_version: int = 1) -> bytes:
+    if format_version not in (1, 2):
+        fail("format_version must be 1 or 2")
     geometries=geometry.get("minecraft:geometry")
     if not isinstance(geometries,list) or len(geometries)!=1:
         fail("geometry source must contain exactly one minecraft:geometry entry")
@@ -424,7 +437,14 @@ def build_model(geometry: dict[str,Any], animations: dict[str,Any], controller: 
         fail("animations file has no clips")
     if len(animation_list)>MAX_CLIPS: fail("too many animation clips")
     clips=[]; tracks=[]; keys=[]
+    clip_extensions=[]
+    pending_events=[]
     clip_indices={}
+    advanced_metadata=animations.get("minefade",{})
+    if not isinstance(advanced_metadata,dict):
+        fail("animations.minefade metadata must be an object")
+    if format_version == 1 and advanced_metadata:
+        fail("advanced animation metadata requires --format-version 2")
     for clip_name,clip in animation_list.items():
         raw_duration = clip.get("animation_length")
         if raw_duration is None:
@@ -444,7 +464,34 @@ def build_model(geometry: dict[str,Any], animations: dict[str,Any], controller: 
             raw_duration = inferred
         duration=finite_number(raw_duration,f"{clip_name}.animation_length")
         if duration<=0 or duration>120: fail(f"{clip_name} duration outside 0..120 seconds")
-        loop=clip.get("loop",False) in (True,"true","hold_on_last_frame")
+        legacy_loop=clip.get("loop",False) in (True,"true","hold_on_last_frame")
+        options=clip.get("minefade",{})
+        if not isinstance(options,dict):
+            fail(f"{clip_name}.minefade must be an object")
+        if format_version == 1 and options:
+            fail(f"{clip_name} has v2 metadata; compile with --format-version 2")
+        mode_name=str(options.get("mode","loop" if legacy_loop else "once")).lower()
+        layer_name=str(options.get("layer","base")).lower()
+        playback_modes={"loop":0,"once":1,"hold":2}
+        layers={"base":0,"lower_body":1,"upper_body":2,"additive":3}
+        if mode_name not in playback_modes:
+            fail(f"{clip_name} has unsupported playback mode: {mode_name}")
+        if layer_name not in layers:
+            fail(f"{clip_name} has unsupported animation layer: {layer_name}")
+        if mode_name == "loop":
+            legacy_loop=True
+        elif mode_name in ("once","hold"):
+            legacy_loop=False
+        priority_value=options.get("priority",0)
+        if isinstance(priority_value,bool) or not isinstance(priority_value,int) or not -32768 <= priority_value <= 32767:
+            fail(f"{clip_name}.priority must be an integer in -32768..32767")
+        blend_in=finite_number(options.get("blend_in",0.15),f"{clip_name}.blend_in")
+        blend_out=finite_number(options.get("blend_out",0.15),f"{clip_name}.blend_out")
+        if not 0 <= blend_in <= 2 or not 0 <= blend_out <= 2:
+            fail(f"{clip_name} blend times must be in 0..2 seconds")
+        mask_name=options.get("mask")
+        if mask_name is not None and not isinstance(mask_name,str):
+            fail(f"{clip_name}.mask must name a bone mask")
         clip_index=len(clips); clip_indices[str(clip_name)]=clip_index
         track_first=len(tracks)
         bone_channels=clip.get("bones",{})
@@ -487,8 +534,77 @@ def build_model(geometry: dict[str,Any], animations: dict[str,Any], controller: 
                 if len(keys)>MAX_KEYS: fail("too many animation keyframes")
             tracks.append((clip_index,bone_index[bone_name],key_first,len(times)))
             if len(tracks)>MAX_TRACKS: fail("too many animation tracks")
-        clips.append((add_string(strings,string_offsets,str(clip_name)),1 if loop else 0,
+        clips.append((add_string(strings,string_offsets,str(clip_name)),1 if legacy_loop else 0,
                       duration,track_first,len(tracks)-track_first))
+        clip_extensions.append((playback_modes[mode_name],layers[layer_name],priority_value,
+                                mask_name,blend_in,blend_out))
+        if format_version == 2:
+            raw_events=options.get("events",[])
+            if not isinstance(raw_events,list):
+                fail(f"{clip_name}.events must be an array")
+            for event in raw_events:
+                if not isinstance(event,dict):
+                    fail(f"{clip_name} event must be an object")
+                event_time=finite_number(event.get("time"),f"{clip_name} event time")
+                event_name=str(event.get("name",""))
+                if not event_name or len(event_name.encode("utf-8"))>96 or event_time<0 or event_time>duration:
+                    fail(f"{clip_name} event has an invalid name or time")
+                pending_events.append((clip_index,event_time,event_name))
+
+    mask_records=[]
+    mask_bone_indices=[]
+    mask_indices={}
+    if format_version == 2:
+        raw_masks=advanced_metadata.get("bone_masks",{})
+        if not isinstance(raw_masks,dict) or len(raw_masks)>128:
+            fail("animations.minefade.bone_masks must be an object with at most 128 masks")
+        for mask_name,raw_bones in raw_masks.items():
+            mask_name=str(mask_name)
+            if not mask_name or not isinstance(raw_bones,list) or not raw_bones:
+                fail(f"bone mask {mask_name} must contain at least one bone name")
+            indices=[]
+            for bone_name in raw_bones:
+                if str(bone_name) not in bone_index:
+                    fail(f"bone mask {mask_name} references unknown bone {bone_name}")
+                index=bone_index[str(bone_name)]
+                if index in indices:
+                    fail(f"bone mask {mask_name} repeats bone {bone_name}")
+                indices.append(index)
+            mask_indices[mask_name]=len(mask_records)
+            first=len(mask_bone_indices)
+            mask_bone_indices.extend(indices)
+            mask_records.append((add_string(strings,string_offsets,mask_name),first,len(indices)))
+        if len(mask_bone_indices)>16384:
+            fail("too many bone mask entries")
+
+    resolved_clip_extensions=[]
+    for mode,layer,priority,mask_name,blend_in,blend_out in clip_extensions:
+        if mask_name is not None and mask_name not in mask_indices:
+            fail(f"clip references unknown bone mask: {mask_name}")
+        mask_index=0xFFFFFFFF if mask_name is None else mask_indices[mask_name]
+        resolved_clip_extensions.append((mode,layer,priority,mask_index,blend_in,blend_out))
+
+    events=[]
+    for clip_index,event_time,event_name in pending_events:
+        events.append((clip_index,event_time,add_string(strings,string_offsets,event_name)))
+    if len(events)>4096:
+        fail("too many animation events")
+    transitions=[]
+    if format_version == 2:
+        raw_transitions=advanced_metadata.get("transitions",[])
+        if not isinstance(raw_transitions,list) or len(raw_transitions)>1024:
+            fail("animations.minefade.transitions must be an array with at most 1024 items")
+        for item in raw_transitions:
+            if not isinstance(item,dict):
+                fail("animation transition must be an object")
+            source=str(item.get("from",""))
+            target=str(item.get("to",""))
+            if source not in clip_indices or target not in clip_indices or source==target:
+                fail("animation transition references a missing or identical clip")
+            duration_value=finite_number(item.get("duration",0.15),"transition duration")
+            if duration_value<0 or duration_value>2:
+                fail("transition duration must be in 0..2 seconds")
+            transitions.append((clip_indices[source],clip_indices[target],duration_value))
 
     controller_states=controller.get("states",{})
     if not isinstance(controller_states,dict) or not controller_states:
@@ -524,6 +640,21 @@ def build_model(geometry: dict[str,Any], animations: dict[str,Any], controller: 
         payload.extend(KEY.pack(*key))
     for name_off,clip_index,condition,blend in states:
         payload.extend(STATE.pack(name_off,clip_index,condition,blend))
+    if format_version == 2:
+        payload.extend(EXTENSION_HEADER.pack(
+            b"MF2X",len(resolved_clip_extensions),len(mask_records),
+            len(mask_bone_indices),len(events),len(transitions)
+        ))
+        for mode,layer,priority,mask_index,blend_in,blend_out in resolved_clip_extensions:
+            payload.extend(CLIP_EXTRA.pack(mode,layer,priority,mask_index,blend_in,blend_out))
+        for name_off,first_bone,bone_count in mask_records:
+            payload.extend(BONE_MASK.pack(name_off,first_bone,bone_count))
+        for bone_index_value in mask_bone_indices:
+            payload.extend(MASK_BONE.pack(bone_index_value))
+        for clip_index,event_time,name_off in events:
+            payload.extend(ANIMATION_EVENT.pack(clip_index,event_time,name_off))
+        for from_clip,to_clip,transition_time in transitions:
+            payload.extend(ANIMATION_TRANSITION.pack(from_clip,to_clip,transition_time))
 
     header_bytes=HEADER.size
     total_bytes=header_bytes+len(payload)
@@ -533,7 +664,7 @@ def build_model(geometry: dict[str,Any], animations: dict[str,Any], controller: 
         fail("model contains no geometry")
     bounds=tuple(bounds_min+bounds_max)
     header=HEADER.pack(
-        MAGIC,MAJOR,MINOR,header_bytes,total_bytes,crc,
+        MAGIC,format_version,MINOR,header_bytes,total_bytes,crc,
         len(bones),len(cubes),len(material_records),len(locators),
         len(clips),len(tracks),len(keys),len(states),len(strings),*bounds
     )
@@ -551,6 +682,8 @@ def main() -> int:
     parser.add_argument("--controller",type=Path,default=SHEEP/"sheep.controller.json")
     parser.add_argument("--entity",type=Path,default=SHEEP/"sheep.mfentity.json")
     parser.add_argument("--output",type=Path,default=DEFAULT_OUTPUT)
+    parser.add_argument("--format-version",type=int,choices=(1,2),default=1,
+                        help="emit legacy-compatible v1 or layered animation v2")
     parser.add_argument("--check",action="store_true",help="compile to memory and validate without writing")
     args=parser.parse_args()
     try:
@@ -565,7 +698,7 @@ def main() -> int:
         geo=load_json(args.geometry)
         anim=load_json(args.animations)
         ctrl=load_json(args.controller)
-        model=build_model(geo,anim,ctrl,entity,rgba,width,height)
+        model=build_model(geo,anim,ctrl,entity,rgba,width,height,args.format_version)
         if not args.check:
             args.output.parent.mkdir(parents=True,exist_ok=True)
             args.output.write_bytes(model)
@@ -574,7 +707,7 @@ def main() -> int:
             write_png(args.output.with_name("sheep.png"),width,height,rgba)
         header=HEADER.unpack_from(model)
         print(
-            f"MAES sheep compiled: {len(model)} bytes, "
+            f"MAES sheep v{args.format_version} compiled: {len(model)} bytes, "
             f"{header[6]} bones, {header[7]} cubes, {header[10]} clips, "
             f"{header[11]} tracks, {header[12]} keyframes, CRC32={header[5]:08x}"
         )

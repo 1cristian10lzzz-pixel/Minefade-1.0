@@ -36,3 +36,12 @@ El shell y sus contenedores reciben anchos numéricos calculados en DP, evitando
 ## Validación de release
 
 No marcar como release hasta pasar Python, Rust, C++, Android build, verificación de firma, instalación y apertura/pausa/reanudación/reentrada a mundo en el emulador. El APK candidato anterior no contiene esta revisión y no debe presentarse como el APK actualizado.
+
+
+## Animaciones MFModel 2.0 (fase 3)
+
+El formato `.mfmodel` 1.0 se mantiene y continúa siendo el valor predeterminado del compilador. La versión 2.0 conserva las secciones binarias 1.0 y añade una extensión final `MF2X`, cubierta por el CRC del archivo. La extensión define modos loop/once/hold, capas base/inferior/superior/aditiva, prioridades, fundidos, máscaras óseas, marcadores temporizados y transiciones dirigidas.
+
+Los metadatos avanzados viven en `animations.json` dentro de `minefade`; cada clip puede incluir `mode`, `layer`, `priority`, `mask`, `blend_in`, `blend_out` y `events` con `time` y `name`. El bloque global acepta `bone_masks` y `transitions`. Se compila mediante `python tools/mfmodelc.py --format-version 2`. El compilador rechaza metadatos v2 si se solicita v1 para no perder datos silenciosamente.
+
+Los marcadores se exponen mediante `AnimationController::CollectEvents`; el consumidor debe guardar un reloj previo por entidad y consumir cada intervalo solo una vez. La definición de un marcador no implica que todos los mods ya conecten automáticamente sonido, partículas o ventanas de impacto; esa integración debe validarse en el juego.
