@@ -31,3 +31,15 @@ def test_armor_and_held_items_follow_animated_player_pivots():
 def test_local_third_person_receives_inventory_without_replacing_first_person_renderer():
     assert "player_.AppendMesh(entityMesh_, &inventory_);" in ENGINE
     assert "firstPersonRenderer_.Build(player_, selected, definition, leftHandedControls_);" in ENGINE
+
+
+
+def test_equipped_armor_masks_covered_base_mesh_regions():
+    assert "hasHelmet = EquipmentRegistry::ResolveArmor" in PLAYER
+    assert "hasChestplate = EquipmentRegistry::ResolveArmor" in PLAYER
+    assert "hasLeggings = EquipmentRegistry::ResolveArmor" in PLAYER
+    assert "hasBoots = EquipmentRegistry::ResolveArmor" in PLAYER
+    assert "if (!hasChestplate)" in PLAYER
+    assert "if (!hasLeggings)" in PLAYER
+    assert "if (!hasBoots)" in PLAYER
+    assert "if (!hasHelmet)" in PLAYER

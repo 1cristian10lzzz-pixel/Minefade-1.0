@@ -45,3 +45,10 @@ El formato `.mfmodel` 1.0 se mantiene y continúa siendo el valor predeterminado
 Los metadatos avanzados viven en `animations.json` dentro de `minefade`; cada clip puede incluir `mode`, `layer`, `priority`, `mask`, `blend_in`, `blend_out` y `events` con `time` y `name`. El bloque global acepta `bone_masks` y `transitions`. Se compila mediante `python tools/mfmodelc.py --format-version 2`. El compilador rechaza metadatos v2 si se solicita v1 para no perder datos silenciosamente.
 
 Los marcadores se exponen mediante `AnimationController::CollectEvents`; el consumidor debe guardar un reloj previo por entidad y consumir cada intervalo solo una vez. La definición de un marcador no implica que todos los mods ya conecten automáticamente sonido, partículas o ventanas de impacto; esa integración debe validarse en el juego.
+
+
+## Fase 2 — máscara de geometría base del jugador
+
+La composición de equipo ahora determina cuatro máscaras de cuerpo a partir de los slots reales de inventario. Con casco, se ocultan pelo/cabello base; con peto, la túnica y la geometría base de ambos brazos se omiten; con leggings, se omiten los pantalones base; con botas, se omite el calzado base. Las manos y la cara permanecen, y el primer-persona sigue usando el `FirstPersonRenderer` existente. Esto evita superponer las capas base que quedan cubiertas por armadura.
+
+Los modelos de armadura y herramientas siguen siendo primitivas procedurales por color de material; no son aún modelos UV/texturizados .mfmodel individuales. La vista en suelo y los perfiles completos de enfundado/desenfundado tampoco están terminados. Las pruebas de esta entrega verifican el contrato de máscaras a nivel de fuente; todavía falta una escena de poses extremas y validación visual real en el emulador con todas las piezas combinadas.

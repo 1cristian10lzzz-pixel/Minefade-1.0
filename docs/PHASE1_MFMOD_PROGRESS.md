@@ -23,3 +23,15 @@ Además, el gestor único `ModManager.java` incorpora `data/overrides.json` a la
 ## Validación pendiente
 
 La rama base ya tenía pruebas Python, Rust y C++ que habían pasado en GitHub Actions. El análisis estático adicional detectó errores Clippy preexistentes en funciones FFI inseguras (documentación `# Safety` ausente y otras advertencias). Las nuevas pruebas y la nueva ejecución Android deben terminar antes de marcar esta parte de la fase 1 como completada.
+
+
+## Actualización incremental del 19 de diciembre de 2026
+
+La rama 1.1.5 incorpora:
+- El constructor/validador/inspector/diferenciador canónico `tools/mfmod.py` para `.mfmod` v1. Reutiliza la versión de Gradle, genera registros de tamaño y SHA-256, comprueba rutas, límites, capacidades, dependencias y compara recursos; Rust continúa siendo el validador final del runtime.
+- El adaptador de herramientas histórico `tools/mfmod3.py` obtiene el motor desde `minefadeVersionName` de Gradle, en lugar de una cadena de versión separada.
+- Se ha iniciado la extensión de `.mfmodel` 2.0 con bloque `MF2X`, conservando el formato 1.0 y su valor por defecto. Añade metadatos de modo loop/once/hold, capas, prioridad, máscaras, eventos y transiciones, con límites validados.
+- El avatar de tercera persona recibe de Rust una pose ampliada para sprint, agachado, caída, aterrizaje, ataque, uso/colocación, comer, esquiva, daño, bloqueo, aturdimiento y muerte. En el juego están conectadas por ahora las acciones que ya existían: ataque, minería/uso, colocación y comer; el resto son canales preparados, no controles de juego terminados.
+- El sistema de equipo oculta geometría corporal base donde una armadura equipada ya la cubre. El renderizador de entidades reutiliza buffers por pasada, y el recolector de eventos reconoce marcadores iniciales en tiempo cero.
+
+No se marca ninguna fase como terminada todavía. La importación transaccional aún necesita prueba de integración con mods y mundos reales; la fase 2 necesita escena de poses extremas, primera/tercera persona y LAN; la fase 3 necesita consumidor runtime de eventos, mezcla ponderada real de capas, integración con audio/partículas, secuencias completas de muerte/loot y pruebas visuales de rigs equipados.
