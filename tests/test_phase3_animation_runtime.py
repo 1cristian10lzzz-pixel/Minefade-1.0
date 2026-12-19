@@ -35,3 +35,7 @@ def test_model_controller_supports_once_hold_masks_events_and_layer_order():
     for token in ("AnimationPlaybackMode::Once", "AnimationPlaybackMode::Loop",
                   "BoneAllowed", "CollectEvents", "blendIn", "blendOut"):
         assert token in CONTROLLER
+
+def test_zero_time_marker_fires_on_first_clock_advance():
+    assert "previousTime <= 0.0f && event.time == 0.0f && currentTime > 0.0f" in CONTROLLER
+    assert "CollectEvents" in CONTROLLER

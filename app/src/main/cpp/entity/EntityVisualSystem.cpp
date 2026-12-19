@@ -189,6 +189,10 @@ void EntityVisualSystem::AppendMesh(const std::vector<Entity>& entities,
                                     std::vector<WorldVertex>& modOutput,
                                     const CameraFrustum* frustum,
                                     bool textureAvailable) const {
+    std::vector<AnimatedBonePose> poseScratch;
+    std::vector<ModelVec3> translationsScratch, scalesScratch;
+    std::vector<ModelQuaternion> rotationsScratch;
+    std::vector<ModelMatrix> boneMatricesScratch;
     const auto appendModel = [&](std::vector<WorldVertex>& target, const ModelData& model,
                                  const Entity& entity, bool modelTextureAvailable,
                                  std::uint16_t atlasTile) {
@@ -211,27 +215,28 @@ void EntityVisualSystem::AppendMesh(const std::vector<Entity>& entities,
             animation.transitionSeconds *= 0.82f;
         }
 
-        std::vector<AnimatedBonePose> pose;
-        if(!AnimationController::Evaluate(model,animation,pose)) return;
-        std::vector<ModelVec3> translations;
-        std::vector<ModelQuaternion> rotations;
-        std::vector<ModelVec3> scales;
-        translations.reserve(pose.size());
-        rotations.reserve(pose.size());
-        scales.reserve(pose.size());
-        for(const AnimatedBonePose& bone:pose) {
-            translations.push_back(bone.translation);
-            rotations.push_back(bone.rotation);
-            scales.push_back(bone.scale);
+        if(poseScratch.capacity()<model.bones.size()) poseScratch.reserve(model.bones.size());
+        if(translationsScratch.capacity()<model.bones.size()) translationsScratch.reserve(model.bones.size());
+        if(rotationsScratch.capacity()<model.bones.size()) rotationsScratch.reserve(model.bones.size());
+        if(scalesScratch.capacity()<model.bones.size()) scalesScratch.reserve(model.bones.size());
+        if(boneMatricesScratch.capacity()<model.bones.size()) boneMatricesScratch.reserve(model.bones.size());
+        if(!AnimationController::Evaluate(model,animation,poseScratch)) return;
+        translationsScratch.clear();
+        rotationsScratch.clear();
+        scalesScratch.clear();
+        for(const AnimatedBonePose& bone:poseScratch) {
+            translationsScratch.push_back(bone.translation);
+            rotationsScratch.push_back(bone.rotation);
+            scalesScratch.push_back(bone.scale);
         }
-        std::vector<ModelMatrix> boneMatrices;
-        if(!Skeleton::BuildMatrices(model,translations,rotations,scales,boneMatrices)) return;
+        if(!Skeleton::BuildMatrices(model,translationsScratch,rotationsScratch,
+                                    scalesScratch,boneMatricesScratch)) return;
 
         for(const ModelCube& cube:model.cubes) {
-            if(cube.boneIndex>=boneMatrices.size() ||
+            if(cube.boneIndex>=boneMatricesScratch.size() ||
                cube.materialIndex>=model.materials.size()) continue;
             const ModelMaterial& material=model.materials[cube.materialIndex];
-            const ModelMatrix& boneMatrix=boneMatrices[cube.boneIndex];
+            const ModelMatrix& boneMatrix=boneMatricesScratch[cube.boneIndex];
             for(std::size_t face=0;face<6u;++face) {
                 const auto localCorners=FaceCorners(cube,face);
                 std::array<ModelVec3,4> worldCorners{};

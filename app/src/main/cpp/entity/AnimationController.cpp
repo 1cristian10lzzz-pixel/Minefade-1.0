@@ -187,8 +187,8 @@ void AnimationController::CollectEvents(const ModelData& model,std::uint32_t cli
     if (clip.duration<=0.0f) return;
     for (const ModelAnimationEvent& event:model.animationEvents) {
         if (event.clipIndex!=clipIndex || event.time<0.0f || event.time>clip.duration) continue;
-        bool crossed=false;
-        if (clip.playbackMode==AnimationPlaybackMode::Loop || clip.loop) {
+        bool crossed = previousTime <= 0.0f && event.time == 0.0f && currentTime > 0.0f;
+        if (!crossed && (clip.playbackMode==AnimationPlaybackMode::Loop || clip.loop)) {
             const double start=previousTime, end=currentTime, duration=clip.duration;
             const auto first=static_cast<std::int64_t>(std::floor(start/duration));
             const auto last=static_cast<std::int64_t>(std::floor(end/duration));
@@ -196,8 +196,9 @@ void AnimationController::CollectEvents(const ModelData& model,std::uint32_t cli
                 const double eventTime=static_cast<double>(cycle)*duration+event.time;
                 if (eventTime>start && eventTime<=end) { crossed=true; break; }
             }
-        } else {
-            crossed=event.time>previousTime && event.time<=std::min(currentTime,clip.duration);
+        } else if (!crossed) {
+            crossed=(event.time>previousTime || (previousTime<=0.0f && event.time==0.0f)) &&
+                    event.time<=std::min(currentTime,clip.duration);
         }
         if (crossed) output.push_back(event);
     }
