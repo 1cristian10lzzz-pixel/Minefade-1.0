@@ -388,6 +388,13 @@ Java_com_minefade_nativeengine_NativeBridge_nativeSetShaderOptions(
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_minefade_nativeengine_NativeBridge_nativeSetLightingOptions(
+        JNIEnv*, jclass, jfloat exposure, jint toneMapping) {
+    minefade::GetEngine().SetLightingOptions(static_cast<float>(exposure),
+                                              static_cast<int>(toneMapping));
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_minefade_nativeengine_NativeBridge_nativeSetInputOptions(
         JNIEnv*, jclass, jfloat sensitivityX, jfloat sensitivityY, jfloat joystickDeadzone,
         jboolean invertLookY, jboolean leftHanded, jint controlMode, jboolean autoJump) {

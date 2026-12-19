@@ -113,10 +113,20 @@ public final class ShaderPackManager {
         if (pack == null || pack.file == null || !pack.file.isFile()) return false;
         Map<String, String> values = pack.settings;
         float strength;
+        float exposure;
         try {
             strength = Float.parseFloat(values.getOrDefault("leaves.strength", "0.04"));
+            exposure = Float.parseFloat(values.getOrDefault("lighting.exposure", "1.0"));
         } catch (NumberFormatException invalid) {
             return false;
+        }
+        if (!Float.isFinite(exposure) || exposure < 0.65f || exposure > 1.50f) return false;
+        final int toneMapping;
+        switch (values.getOrDefault("lighting.tone_mapping", "aces").toLowerCase(Locale.ROOT)) {
+            case "none": toneMapping = 0; break;
+            case "reinhard": toneMapping = 1; break;
+            case "aces": toneMapping = 2; break;
+            default: return false;
         }
         preferences.edit()
                 .putString("shader_pack_active", pack.id)
@@ -124,6 +134,8 @@ public final class ShaderPackManager {
                 .putBoolean("lava_animations", Boolean.parseBoolean(values.getOrDefault("lava.animation", "true")))
                 .putBoolean("leaf_wind", Boolean.parseBoolean(values.getOrDefault("leaves.wind", "true")))
                 .putInt("leaf_wind_strength", Math.round(strength * 100.0f))
+                .putInt("lighting_exposure", Math.round(exposure * 100.0f))
+                .putInt("lighting_tone_mapping", toneMapping)
                 .apply();
         return true;
     }
@@ -131,7 +143,8 @@ public final class ShaderPackManager {
     public static void selectBuiltIn(SharedPreferences preferences) {
         preferences.edit().putString("shader_pack_active", "builtin-vibrant")
                 .putBoolean("water_waves", true).putBoolean("lava_animations", true)
-                .putBoolean("leaf_wind", true).putInt("leaf_wind_strength", 4).apply();
+                .putBoolean("leaf_wind", true).putInt("leaf_wind_strength", 4)
+                .putInt("lighting_exposure", 100).putInt("lighting_tone_mapping", 2).apply();
     }
 
     private PackInfo read(File file) {
@@ -174,6 +187,14 @@ public final class ShaderPackManager {
                     float strength = Float.parseFloat(value);
                     return Float.isFinite(strength) && strength >= 0.0f && strength <= 0.12f;
                 } catch (NumberFormatException ignored) { return false; }
+            case "lighting.exposure":
+                try {
+                    float exposure = Float.parseFloat(value);
+                    return Float.isFinite(exposure) && exposure >= 0.65f && exposure <= 1.50f;
+                } catch (NumberFormatException ignored) { return false; }
+            case "lighting.tone_mapping":
+                return "none".equalsIgnoreCase(value) || "reinhard".equalsIgnoreCase(value)
+                        || "aces".equalsIgnoreCase(value);
             default: return false;
         }
     }

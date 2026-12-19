@@ -60,6 +60,7 @@ public:
     void SetMultiplayerMode(bool enabled, int playerSlot);
     void SetGraphicsOptions(int quality, int renderDistanceChunks, bool waterWaves, float fieldOfView, bool contactShadows, bool lodEnabled);
     void SetShaderOptions(bool lavaAnimations, bool leafWind, float leafWindStrength);
+    void SetLightingOptions(float exposure, int toneMapping);
     void SetTargetFps(int fps);
     void SetParticleOptions(bool enabled, int quality);
     void SetInputOptions(float sensitivityX, float sensitivityY, float joystickDeadzone, bool invertLookY, bool leftHanded, int controlMode, bool autoJump);
@@ -168,6 +169,8 @@ private:
     GLint fogColorLocation_{-1};
     GLint fogNearLocation_{-1};
     GLint fogFarLocation_{-1};
+    GLint exposureLocation_{-1};
+    GLint toneMappingLocation_{-1};
     GLuint blockAtlasTexture_{0};
     GLuint sheepTexture_{0};
     GLuint entityVao_{0};
@@ -211,6 +214,8 @@ private:
     bool lavaAnimations_{true};
     bool leafWind_{true};
     float leafWindStrength_{0.04f};
+    float lightingExposure_{1.0f};
+    int lightingToneMapping_{2}; // 0 none, 1 Reinhard, 2 ACES
     bool pendingWaterWaves_{true};
     int targetFps_{60};
     bool surfaceParticlesEnabled_{true};

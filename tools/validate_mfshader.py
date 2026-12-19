@@ -7,7 +7,8 @@ import re
 from pathlib import Path
 
 MAX_BYTES, MAX_LINES = 64 * 1024, 128
-ALLOWED = {"format", "id", "name", "version", "water.waves", "lava.animation", "leaves.wind", "leaves.strength"}
+ALLOWED = {"format", "id", "name", "version", "water.waves", "lava.animation", "leaves.wind",
+           "leaves.strength", "lighting.exposure", "lighting.tone_mapping"}
 
 
 def parse_shader(path: Path) -> dict[str, str]:
@@ -43,6 +44,15 @@ def parse_shader(path: Path) -> dict[str, str]:
         raise ValueError("leaves.strength debe ser numérico") from error
     if not math.isfinite(strength) or not 0.0 <= strength <= 0.12:
         raise ValueError("leaves.strength fuera de rango 0..0.12")
+    try:
+        exposure = float(values.get("lighting.exposure", "1.0"))
+    except ValueError as error:
+        raise ValueError("lighting.exposure debe ser numérico") from error
+    if not math.isfinite(exposure) or not 0.65 <= exposure <= 1.50:
+        raise ValueError("lighting.exposure fuera de rango 0.65..1.50")
+    tone_mapping = values.get("lighting.tone_mapping", "aces").lower()
+    if tone_mapping not in {"none", "reinhard", "aces"}:
+        raise ValueError("lighting.tone_mapping debe ser none, reinhard o aces")
     return values
 
 

@@ -708,6 +708,9 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                             preferences.getBoolean("lava_animations", true),
                             preferences.getBoolean("leaf_wind", true),
                             preferences.getInt("leaf_wind_strength", 4) / 100.0f);
+                    NativeBridge.nativeSetLightingOptions(
+                            preferences.getInt("lighting_exposure", 100) / 100.0f,
+                            Math.max(0, Math.min(2, preferences.getInt("lighting_tone_mapping", 2))));
                     NativeBridge.nativeSetInputOptions(sensitivityX, sensitivityY, joystickDeadzone,
                             invertLookY, leftHanded, dPadOnlyControlMode,
                             preferences.getBoolean("auto_jump", true));

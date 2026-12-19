@@ -53,3 +53,17 @@ def test_native_runtime_revalidates_installed_v1_hashes_before_loading():
     assert "minefade_mod_verify_installed_v1" in header
     assert "integrityStatus != 0u" in registry
     assert "MFMod v1 instalado rechazado por integridad" in registry
+
+
+
+def test_world_mod_fingerprint_is_stable_and_lan_fails_closed():
+    manager = (ROOT / "app/src/main/java/com/minefade/nativeengine/ModManager.java").read_text(encoding="utf-8")
+    lan = (ROOT / "app/src/main/java/com/minefade/nativeengine/LanMultiplayerService.java").read_text(encoding="utf-8")
+    assert "enabledModsFingerprint()" in manager
+    assert "enabled.sort(Comparator.comparing(info -> info.id))" in manager
+    assert "calculateModHash(info)" in manager
+    assert "pinOrCompareWorldMods(String worldPath)" in manager
+    assert 'manifest.put("id_mapping", "stable-fnv1a16-v1")' in manager
+    assert "validFingerprint(fingerprint)" in lan
+    assert "!contentFingerprint.equals(fingerprint)" in lan
+    assert "No se pudo verificar la integridad de los mods activos." in manager

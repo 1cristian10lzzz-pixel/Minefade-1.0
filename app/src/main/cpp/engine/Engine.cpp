@@ -66,6 +66,12 @@ uniform int uLavaAnimations;
 uniform int uLeafWind;
 uniform float uLeafWindStrength;
 uniform vec3 uCameraPosition;
+vec3 SrgbToLinear(vec3 color) {
+    vec3 c = max(color, vec3(0.0));
+    vec3 low = c / 12.92;
+    vec3 high = pow((c + vec3(0.055)) / 1.055, vec3(2.4));
+    return mix(high, low, lessThanEqual(c, vec3(0.04045)));
+}
 out mediump vec3 vColor;
 out mediump vec2 vTexCoord;
 flat out highp int vAtlasTile;
@@ -123,23 +129,23 @@ void main() {
     vec3 daySky = vec3(0.70, 0.82, 1.00);
     vec3 nightGround = vec3(0.12, 0.13, 0.20);
     vec3 dayGround = vec3(0.60, 0.46, 0.32);
-    vec3 skyAmbient = mix(nightSky, daySky, daylight);
-    vec3 groundAmbient = mix(nightGround, dayGround, daylight);
+    vec3 skyAmbient = mix(SrgbToLinear(nightSky), SrgbToLinear(daySky), daylight);
+    vec3 groundAmbient = mix(SrgbToLinear(nightGround), SrgbToLinear(dayGround), daylight);
     vec3 hemisphere = mix(groundAmbient, skyAmbient, skyExposure);
     float horizonFill = (1.0 - abs(normal.y)) * 0.08;
     hemisphere *= 1.0 + horizonFill;
 
     float ambientStrength = mix(0.32, 0.40, qualityFactor);
     float directLight = diffuse * (0.10 + 0.68 * daylight);
-    vec3 moonToSunTint = mix(vec3(0.48, 0.58, 0.82),
-                             vec3(1.00, 0.93, 0.80),
+    vec3 moonToSunTint = mix(SrgbToLinear(vec3(0.48, 0.58, 0.82)),
+                             SrgbToLinear(vec3(1.00, 0.93, 0.80)),
                              smoothstep(0.05, 0.80, daylight));
     vec3 illumination = hemisphere * ambientStrength + moonToSunTint * directLight;
     illumination = clamp(illumination, vec3(0.19), vec3(1.18));
 
-    vec3 material = aColor;
-    if (fluidCode < -1.5) material = vec3(1.0, 0.43, 0.16);
-    else if (fluidCode < -0.5) material = vec3(0.36, 0.72, 0.91);
+    vec3 material = SrgbToLinear(max(aColor, vec3(0.0)));
+    if (fluidCode < -1.5) material = SrgbToLinear(vec3(1.0, 0.43, 0.16));
+    else if (fluidCode < -0.5) material = SrgbToLinear(vec3(0.36, 0.72, 0.91));
     vColor = material * illumination;
     vTexCoord = aTexCoord;
     vAtlasTile = int(aAtlasTile + 0.5);
@@ -161,7 +167,31 @@ uniform int uUseEntityTexture;
 uniform vec3 uFogColor;
 uniform highp float uFogNear;
 uniform highp float uFogFar;
+uniform highp float uExposure;
+uniform int uToneMapping;
 out vec4 outColor;
+vec3 SrgbToLinear(vec3 color) {
+    vec3 c = max(color, vec3(0.0));
+    vec3 low = c / 12.92;
+    vec3 high = pow((c + vec3(0.055)) / 1.055, vec3(2.4));
+    return mix(high, low, lessThanEqual(c, vec3(0.04045)));
+}
+vec3 LinearToSrgb(vec3 color) {
+    vec3 c = max(color, vec3(0.0));
+    vec3 low = c * 12.92;
+    vec3 high = 1.055 * pow(c, vec3(1.0 / 2.4)) - vec3(0.055);
+    return mix(high, low, lessThanEqual(c, vec3(0.0031308)));
+}
+vec3 ToneMap(vec3 color, int mode) {
+    vec3 exposed = max(color, vec3(0.0));
+    if (mode == 1) return exposed / (vec3(1.0) + exposed);
+    if (mode == 2) {
+        vec3 numerator = exposed * (2.51 * exposed + vec3(0.03));
+        vec3 denominator = exposed * (2.43 * exposed + vec3(0.59)) + vec3(0.14);
+        return clamp(numerator / max(denominator, vec3(0.0001)), 0.0, 1.0);
+    }
+    return clamp(exposed, 0.0, 1.0);
+}
 vec2 AtlasUv(vec2 localUv, int tile) {
     vec2 atlasSize = vec2(textureSize(uBlockAtlas, 0));
     float column = float(tile - (tile / 32) * 32);
@@ -176,15 +206,19 @@ void main() {
     vec4 texel = (uUseEntityTexture == 1)
         ? texture(uEntityTexture, vTexCoord)
         : ((uUseAtlas == 1) ? texture(uBlockAtlas, AtlasUv(vTexCoord, vAtlasTile)) : vec4(1.0));
-    vec3 litColor = texel.rgb * vColor;
-    // A restrained specular glint gives water depth and highlights the sun;
-    // lava keeps a small animated emissive contribution even in dark caves.
-    litColor += vec3(0.48, 0.73, 1.0) * vWaterGlint * 0.32;
-    litColor += vec3(1.0, 0.24, 0.045) * vLavaEmission;
+    // Texture bytes are stored as ordinary RGBA8/sRGB artwork rather than
+    // sRGB GL formats. Decode exactly once before lighting and fog blending.
+    vec3 texelLinear = SrgbToLinear(texel.rgb);
+    vec3 litColor = texelLinear * vColor;
+    litColor += SrgbToLinear(vec3(0.48, 0.73, 1.0)) * vWaterGlint * 0.32;
+    litColor += SrgbToLinear(vec3(1.0, 0.24, 0.045)) * vLavaEmission;
     highp float fogNearSquared = uFogNear * uFogNear;
     highp float fogFarSquared = uFogFar * uFogFar;
     highp float fog = smoothstep(fogNearSquared, fogFarSquared, max(vFogDistanceSquared, 0.0));
-    outColor = vec4(mix(litColor, uFogColor, fog), texel.a);
+    vec3 fogLinear = SrgbToLinear(uFogColor);
+    vec3 sceneLinear = mix(litColor, fogLinear, fog);
+    vec3 mapped = ToneMap(sceneLinear * clamp(uExposure, 0.65, 1.50), uToneMapping);
+    outColor = vec4(LinearToSrgb(mapped), texel.a);
 }
 )";
 
@@ -465,6 +499,8 @@ bool Engine::CreateWorldProgram() {
         fogColorLocation_ = glGetUniformLocation(worldProgram_, "uFogColor");
         fogNearLocation_ = glGetUniformLocation(worldProgram_, "uFogNear");
         fogFarLocation_ = glGetUniformLocation(worldProgram_, "uFogFar");
+        exposureLocation_ = glGetUniformLocation(worldProgram_, "uExposure");
+        toneMappingLocation_ = glGetUniformLocation(worldProgram_, "uToneMapping");
     };
 
     std::string fullDiagnostic;
@@ -476,7 +512,8 @@ bool Engine::CreateWorldProgram() {
             entityTextureLocation_ >= 0 && useEntityTextureLocation_ >= 0 &&
             timeLocation_ >= 0 && qualityLocation_ >= 0 &&
             waterWavesLocation_ >= 0 && cameraLocation_ >= 0 &&
-            fogColorLocation_ >= 0 && fogNearLocation_ >= 0 && fogFarLocation_ >= 0) {
+            fogColorLocation_ >= 0 && fogNearLocation_ >= 0 && fogFarLocation_ >= 0 &&
+            exposureLocation_ >= 0 && toneMappingLocation_ >= 0) {
             glUseProgram(worldProgram_);
             glUniform1i(atlasLocation_, 0);
             glUniform1i(useAtlasLocation_, 1);
@@ -507,6 +544,12 @@ layout(location=4) in float aAtlasTile;
 uniform mat4 uMvp;
 uniform vec3 uLightDirection;
 uniform float uDaylight;
+vec3 SrgbToLinear(vec3 color) {
+    vec3 c = max(color, vec3(0.0));
+    vec3 low = c / 12.92;
+    vec3 high = pow((c + vec3(0.055)) / 1.055, vec3(2.4));
+    return mix(high, low, lessThanEqual(c, vec3(0.04045)));
+}
 out mediump vec3 vColor;
 out mediump vec3 vLighting;
 out mediump vec2 vTexCoord;
@@ -515,14 +558,18 @@ void main() {
     gl_Position = uMvp * vec4(aPosition, 1.0);
     float skyExposure = clamp(normalize(aNormal).y * 0.5 + 0.5, 0.0, 1.0);
     float daylight = clamp(uDaylight, 0.0, 1.0);
-    vec3 skyAmbient = mix(vec3(0.22, 0.29, 0.46), vec3(0.70, 0.82, 1.00), daylight);
-    vec3 groundAmbient = mix(vec3(0.12, 0.13, 0.20), vec3(0.60, 0.46, 0.32), daylight);
+    vec3 skyAmbient = mix(SrgbToLinear(vec3(0.22, 0.29, 0.46)),
+                          SrgbToLinear(vec3(0.70, 0.82, 1.00)), daylight);
+    vec3 groundAmbient = mix(SrgbToLinear(vec3(0.12, 0.13, 0.20)),
+                             SrgbToLinear(vec3(0.60, 0.46, 0.32)), daylight);
     vec3 hemisphere = mix(groundAmbient, skyAmbient, skyExposure) * 0.34;
     float diffuse = max(dot(normalize(aNormal), normalize(-uLightDirection)), 0.0);
-    vec3 sunTint = mix(vec3(0.48, 0.58, 0.82), vec3(1.00, 0.93, 0.80), daylight);
+    vec3 sunTint = mix(SrgbToLinear(vec3(0.48, 0.58, 0.82)),
+                       SrgbToLinear(vec3(1.00, 0.93, 0.80)), daylight);
     vLighting = clamp(hemisphere + sunTint * diffuse * (0.08 + 0.62 * daylight),
                       vec3(0.20), vec3(1.14));
-    vColor = aColor;
+    float fluidCode = aColor.r;
+    vColor = (fluidCode < -0.5) ? aColor : SrgbToLinear(max(aColor, vec3(0.0)));
     vTexCoord = aTexCoord;
     vAtlasTile = int(aAtlasTile + 0.5);
 }
@@ -537,7 +584,31 @@ uniform sampler2D uBlockAtlas;
 uniform int uUseAtlas;
 uniform sampler2D uEntityTexture;
 uniform int uUseEntityTexture;
+uniform highp float uExposure;
+uniform int uToneMapping;
 out vec4 outColor;
+vec3 SrgbToLinear(vec3 color) {
+    vec3 c = max(color, vec3(0.0));
+    vec3 low = c / 12.92;
+    vec3 high = pow((c + vec3(0.055)) / 1.055, vec3(2.4));
+    return mix(high, low, lessThanEqual(c, vec3(0.04045)));
+}
+vec3 LinearToSrgb(vec3 color) {
+    vec3 c = max(color, vec3(0.0));
+    vec3 low = c * 12.92;
+    vec3 high = 1.055 * pow(c, vec3(1.0 / 2.4)) - vec3(0.055);
+    return mix(high, low, lessThanEqual(c, vec3(0.0031308)));
+}
+vec3 ToneMap(vec3 color, int mode) {
+    vec3 exposed = max(color, vec3(0.0));
+    if (mode == 1) return exposed / (vec3(1.0) + exposed);
+    if (mode == 2) {
+        vec3 numerator = exposed * (2.51 * exposed + vec3(0.03));
+        vec3 denominator = exposed * (2.43 * exposed + vec3(0.59)) + vec3(0.14);
+        return clamp(numerator / max(denominator, vec3(0.0001)), 0.0, 1.0);
+    }
+    return clamp(exposed, 0.0, 1.0);
+}
 vec2 AtlasUv(vec2 localUv, int tile) {
     vec2 atlasSize = vec2(textureSize(uBlockAtlas, 0));
     float column = float(tile - (tile / 32) * 32);
@@ -553,12 +624,13 @@ void main() {
         ? texture(uEntityTexture, vTexCoord)
         : ((uUseAtlas == 1) ? texture(uBlockAtlas, AtlasUv(vTexCoord, vAtlasTile)) : vec4(1.0));
     vec3 material = vColor;
-    // Fluid tags are encoded in the red component by the mesh builder. The
-    // conservative shader must decode them too; multiplying the negative tag
-    // directly by the atlas turns water/lava black on fallback-only drivers.
-    if (vColor.r < -1.5) material = vec3(1.0, 0.43, 0.16);
-    else if (vColor.r < -0.5) material = vec3(0.36, 0.72, 0.91);
-    outColor = vec4(texel.rgb * material * vLighting, texel.a);
+    // Fluid tags are encoded in the red component by the mesh builder. Decode
+    // their actual palette values while keeping the conservative GLES path.
+    if (vColor.r < -1.5) material = SrgbToLinear(vec3(1.0, 0.43, 0.16));
+    else if (vColor.r < -0.5) material = SrgbToLinear(vec3(0.36, 0.72, 0.91));
+    vec3 linearScene = SrgbToLinear(texel.rgb) * material * vLighting;
+    vec3 mapped = ToneMap(linearScene * clamp(uExposure, 0.65, 1.50), uToneMapping);
+    outColor = vec4(LinearToSrgb(mapped), texel.a);
 }
 )";
     std::string fallbackDiagnostic;
@@ -572,7 +644,8 @@ void main() {
     }
     fetchLocations();
     if (mvpLocation_ < 0 || atlasLocation_ < 0 || useAtlasLocation_ < 0 ||
-        entityTextureLocation_ < 0 || useEntityTextureLocation_ < 0) {
+        entityTextureLocation_ < 0 || useEntityTextureLocation_ < 0 ||
+        exposureLocation_ < 0 || toneMappingLocation_ < 0) {
         fallbackDiagnostic = "El shader alternativo enlazó, pero faltan uniforms obligatorios.";
         gWorldShaderDiagnostic = "Shader principal: " + fullDiagnostic +
                 "\nShader alternativo: " + fallbackDiagnostic;
@@ -2598,6 +2671,10 @@ void Engine::Render() {
         glUseProgram(worldProgram_);
         glUniformMatrix4fv(mvpLocation_, 1, GL_FALSE, mvp.v.data());
         glUniform3f(lightLocation_, sun[0], sun[1], sun[2]);
+        if (exposureLocation_ >= 0)
+            glUniform1f(exposureLocation_, std::clamp(lightingExposure_, 0.65f, 1.50f));
+        if (toneMappingLocation_ >= 0)
+            glUniform1i(toneMappingLocation_, std::clamp(lightingToneMapping_, 0, 2));
         glUniform1f(daylightLocation_, environment_.Daylight());
         glUniform1f(timeLocation_, static_cast<float>(ElapsedSeconds()));
         glUniform1f(qualityLocation_, static_cast<float>(graphicsQuality_));
@@ -6285,6 +6362,11 @@ void Engine::SetShaderOptions(bool lavaAnimations, bool leafWind, float leafWind
     lavaAnimations_ = lavaAnimations;
     leafWind_ = leafWind;
     leafWindStrength_ = std::clamp(leafWindStrength, 0.0f, 0.12f);
+}
+
+void Engine::SetLightingOptions(float exposure, int toneMapping) {
+    lightingExposure_ = std::isfinite(exposure) ? std::clamp(exposure, 0.65f, 1.50f) : 1.0f;
+    lightingToneMapping_ = std::clamp(toneMapping, 0, 2);
 }
 
 void Engine::SetTargetFps(int fps) {
