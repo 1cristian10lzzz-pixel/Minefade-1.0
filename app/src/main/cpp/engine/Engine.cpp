@@ -2926,6 +2926,8 @@ void Engine::Touch(int action, int pointerId, float x, float y) {
                 });
                 firstPersonActionStarted_ = ElapsedSeconds();
                 firstPersonActionKind_ = 2; // PLACE: only after a successful world edit.
+                player_.actionKind = 2u;
+                player_.actionAmount = 1.0f;
                 if (gameMode_ != 1) inventory_.ConsumeSelected();
                 if (progressionBlocksPlaced_ < 10000000u) ++progressionBlocksPlaced_;
                 if (gameMode_ != 1) AddProgressionXp(1u);
@@ -2999,6 +3001,8 @@ bool Engine::TryAttackTarget(bool showMiss) {
     }
     firstPersonActionStarted_ = ElapsedSeconds();
     firstPersonActionKind_ = 1;
+    player_.actionKind = 1u;
+    player_.actionAmount = 1.0f;
     if (inventory_.DamageSelectedItem(1u)) RefreshInventoryUi();
     if (defeated) {
         AddProgressionXp(20u);
@@ -3031,6 +3035,8 @@ bool Engine::TryEatSelectedFood() {
     if (!inventory_.ConsumeSelected(1u)) { ui_.SetChatMessage("No quedan unidades de ese alimento."); return false; }
     firstPersonActionStarted_ = ElapsedSeconds();
     firstPersonActionKind_ = 3;
+    player_.actionKind = 3u;
+    player_.actionAmount = 1.0f;
     playerHunger_ = std::min(20.0f, playerHunger_ + restored);
     hungerExhaustion_ = 0.0f;
     RefreshInventoryUi();
@@ -4678,6 +4684,8 @@ void Engine::UpdateMining(float deltaSeconds) {
         }
         firstPersonActionStarted_ = ElapsedSeconds();
         firstPersonActionKind_ = 1; // MINE: a block was actually broken.
+        player_.actionKind = 2u;
+        player_.actionAmount = 0.8f;
         pendingBlockEdits_.insert(pendingBlockEdits_.end(), {
             static_cast<int>(broken.x), static_cast<int>(broken.y), static_cast<int>(broken.z),
             static_cast<int>(BlockId::Air)

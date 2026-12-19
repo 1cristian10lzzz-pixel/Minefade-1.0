@@ -34,6 +34,7 @@ public:
     float actionAmount{0.0f};
     std::uint8_t actionKind{0};
     float deathProgress{0.0f};
+    float landingAmount{0.0f}; // one-shot landing compression; runtime-only
 
     Vec3 Forward() const;
     Vec3 CameraPosition() const;

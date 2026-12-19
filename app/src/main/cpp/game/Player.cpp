@@ -8,6 +8,8 @@ static_assert(sizeof(MfDroppedItemState) == 28u, "Rust/C dropped-item ABI mismat
 
 static_assert(sizeof(MfPlayerState) == 44u, "Rust/C player state ABI mismatch");
 static_assert(sizeof(MfPlayerPose) == 40u, "Rust/C player pose ABI mismatch");
+static_assert(sizeof(MfPlayerActionState) == 20u, "Rust/C player action ABI mismatch");
+static_assert(sizeof(MfPlayerPoseV2) == 72u, "Rust/C player pose v2 ABI mismatch");
 static_assert(sizeof(MfEntityState) == 24u, "Rust/C entity state ABI mismatch");
 static_assert(sizeof(MfEntityPose) == 44u, "Rust/C entity pose ABI mismatch");
 static_assert(sizeof(MfEnvironmentState) == 8u, "Rust/C environment ABI mismatch");
@@ -334,23 +336,20 @@ void Player::AppendMesh(std::vector<WorldVertex>& output, const Inventory* inven
     const Vec3 anchor = position;
     if(contactShadows)
         AppendContactShadow(output,{anchor.x,anchor.y-0.98f,anchor.z},0.48f,0.34f,1.0f);
-    MfPlayerPose pose{};
     const MfPlayerState state = ToRustPlayerState(*this);
-    minefade_player_compute_pose(&state, animationQuality, animationsEnabled ? 1u : 0u, &pose);
-    minefade_player_apply_fluid_pose(fluidState, walkPhase + animationTime, &pose);
-    const float death = std::clamp(deathProgress, 0.0f, 1.0f);
-    const float action = std::clamp(actionAmount, 0.0f, 1.0f);
-    if (death > 0.0f) {
-        pose.torso_pitch += 0.48f * death;
-        pose.head_pitch += 0.62f * death;
-        pose.left_arm_pitch = -0.95f * death;
-        pose.right_arm_pitch = -0.95f * death;
-        pose.left_leg_pitch *= 1.0f - death;
-        pose.right_leg_pitch *= 1.0f - death;
-    } else if (action > 0.0f && actionKind != 0u) {
-        pose.right_arm_pitch += action * (actionKind == 3u ? -0.95f : -1.35f);
-        if (actionKind == 3u) pose.head_pitch -= 0.22f * action;
-    }
+    MfPlayerActionState actions{};
+    actions.kind = actionKind;
+    actions.flags = static_cast<std::uint8_t>(
+        ((speedMultiplier >= 1.22f && !crouching) ? 1u : 0u) | (crouching ? 2u : 0u));
+    actions.amount = actionAmount;
+    actions.death_progress = deathProgress;
+    actions.fall_amount = (!grounded && verticalVelocity < 0.0f)
+        ? std::clamp(-verticalVelocity / 7.2f, 0.0f, 1.0f) : 0.0f;
+    actions.landing_amount = landingAmount;
+    MfPlayerPoseV2 animated{};
+    minefade_player_compute_pose_v2(&state, &actions, animationQuality,
+        animationsEnabled ? 1u : 0u, fluidState, walkPhase + animationTime, &animated);
+    MfPlayerPose& pose = animated.base;
     const float stride = pose.left_leg_pitch * 0.45f;
     // Original Minefade adventurer silhouette: boots, trousers, tunic, arms, hands,
     // face and hair. Every part is transformed by the player's yaw, not world axes.
@@ -370,23 +369,23 @@ void Player::AppendMesh(std::vector<WorldVertex>& output, const Inventory* inven
 
     AppendPlayerBoxAnimated(output, anchor, yaw,
         {0.0f, 1.08f + pose.torso_bob, 0.0f}, {0.32f, 0.40f, 0.19f}, tunic,
-        {0.0f, 1.08f, 0.0f}, {pose.torso_pitch, 0.0f, 0.0f});
+        {0.0f, 1.08f, 0.0f}, {pose.torso_pitch, 0.0f, animated.torso_roll});
     AppendPlayerBoxAnimated(output, anchor, yaw,
         {0.0f, 1.37f + pose.torso_bob, 0.0f}, {0.33f, 0.10f, 0.195f}, trim,
-        {0.0f, 1.37f, 0.0f}, {pose.torso_pitch * 0.6f, 0.0f, 0.0f});
+        {0.0f, 1.37f, 0.0f}, {pose.torso_pitch * 0.6f, 0.0f, animated.torso_roll * 0.6f});
 
     const float torsoOffset = pose.torso_bob;
     AppendPlayerBoxAnimated(output,anchor,yaw,{-0.43f,1.08f+torsoOffset,0.0f},{0.145f,0.34f,0.145f},tunic,
-        {-0.43f,1.38f,0.0f},{pose.left_arm_pitch,0.0f,0.0f});
+        {-0.43f,1.38f,0.0f},{pose.left_arm_pitch,animated.left_arm_roll,0.0f});
     AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,1.08f+torsoOffset,0.0f},{0.145f,0.34f,0.145f},tunic,
-        {0.43f,1.38f,0.0f},{pose.right_arm_pitch,0.0f,0.0f});
+        {0.43f,1.38f,0.0f},{pose.right_arm_pitch,animated.right_arm_roll,0.0f});
     const Vec3 leftArmPivot = AttachmentSystem::LeftArmPivot();
     const Vec3 rightArmPivot = AttachmentSystem::RightArmPivot();
     // Hands share the upper-arm pivots, keeping tool grips aligned during animation.
     AppendPlayerBoxAnimated(output,anchor,yaw,{-0.43f,0.68f+torsoOffset,0.0f},
-        {0.135f,0.12f,0.14f},skin,leftArmPivot,{pose.left_arm_pitch,0.0f,0.0f});
+        {0.135f,0.12f,0.14f},skin,leftArmPivot,{pose.left_arm_pitch,animated.left_arm_roll,0.0f});
     AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,0.68f+torsoOffset,0.0f},
-        {0.135f,0.12f,0.14f},skin,rightArmPivot,{pose.right_arm_pitch,0.0f,0.0f});
+        {0.135f,0.12f,0.14f},skin,rightArmPivot,{pose.right_arm_pitch,animated.right_arm_roll,0.0f});
 
     AppendPlayerBoxAnimated(output,anchor,yaw,{-0.17f,0.43f+stride,0.0f},{0.16f,0.37f,0.16f},trousers,
         {-0.17f,0.80f,0.0f},{pose.left_leg_pitch,0.0f,0.0f});
@@ -475,10 +474,10 @@ void Player::AppendMesh(std::vector<WorldVertex>& output, const Inventory* inven
         const Vec3 wood{0.48f,0.31f,0.16f};
         const Vec3 rightPivot = AttachmentSystem::RightArmPivot();
         AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,0.51f,0.10f},
-            {0.035f,0.17f,0.035f},{wood.x,wood.y,wood.z},rightPivot,{pose.right_arm_pitch,0.0f,0.0f});
+            {0.035f,0.17f,0.035f},{wood.x,wood.y,wood.z},rightPivot,{pose.right_arm_pitch + animated.weapon_pitch,animated.right_arm_roll,0.0f});
         if (equipment.key.find("_sword") != std::string_view::npos) {
             AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,0.25f,0.10f},
-                {0.045f,0.20f,0.028f},equipment.material,rightPivot,{pose.right_arm_pitch,0.0f,0.0f});
+                {0.045f,0.20f,0.028f},equipment.material,rightPivot,{pose.right_arm_pitch + animated.weapon_pitch,animated.right_arm_roll,0.0f});
             AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,0.43f,0.10f},
                 {0.09f,0.025f,0.04f},equipment.material,rightPivot,{pose.right_arm_pitch,0.0f,0.0f});
         } else if (equipment.key.find("_pickaxe") != std::string_view::npos) {
@@ -526,6 +525,13 @@ void Player::Update(const VoxelWorld& world, float deltaSeconds) {
         (bodyBlock == BlockId::Water || bodyBlock == BlockId::FlowingWater) ? 1u :
         (bodyBlock == BlockId::Lava || bodyBlock == BlockId::FlowingLava) ? 2u : 0u;
     fluidState = inFluid;
+    const bool wasGrounded = grounded;
+    const float incomingFallSpeed = std::max(0.0f, -verticalVelocity);
+    const float safeDelta = std::clamp(deltaSeconds, 0.0f, 0.05f);
+    if (actionAmount > 0.0f) {
+        actionAmount = std::max(0.0f, actionAmount - safeDelta * 4.2f);
+        if (actionAmount <= 0.001f) { actionAmount = 0.0f; actionKind = 0u; }
+    }
     MfPlayerState state = ToRustPlayerState(*this);
     const float inputX = state.movement_x;
     const float inputY = state.movement_y;
@@ -560,6 +566,11 @@ void Player::Update(const VoxelWorld& world, float deltaSeconds) {
     minefade_player_update(&state, deltaSeconds, inFluid, WorldSolidForRust,
                            const_cast<VoxelWorld*>(&world));
     ApplyRustPlayerState(*this, state);
+    if (!wasGrounded && grounded && incomingFallSpeed > 0.45f) {
+        landingAmount = std::clamp(incomingFallSpeed / 8.0f, 0.0f, 1.0f);
+    } else {
+        landingAmount = std::max(0.0f, landingAmount - safeDelta * 3.8f);
+    }
     // Preserve the raw joystick intent; the speed multiplier is applied each
     // simulation step so toggling crouch on/off never leaves stale movement.
     movementX = inputX;
