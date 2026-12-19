@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: minefade-dev-tooling-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   rust-quality:
     name: Rust formatting, lint and dependency security
