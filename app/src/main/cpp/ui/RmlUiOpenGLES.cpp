@@ -5,7 +5,9 @@
 #include <android/log.h>
 
 #include <algorithm>
+#include <array>
 #include <charconv>
+#include <string_view>
 #include <limits>
 #include <cstddef>
 #include <string>
@@ -15,6 +17,173 @@
 namespace minefade {
 namespace {
 constexpr const char* kTag = "MinefadeRmlUi";
+
+using IconColor = std::array<std::uint8_t, 3>;
+
+std::vector<std::uint8_t> BuildFallbackBlockIcon(std::string_view key) {
+    std::vector<std::uint8_t> pixels(16u * 16u * 4u, 0u);
+    const auto contains = [key](std::string_view value) {
+        return key.find(value) != std::string_view::npos;
+    };
+    IconColor material{124u, 127u, 132u};
+    if (contains("wood") || contains("plank") || contains("log") ||
+        contains("stick") || contains("chest")) material = {151u, 101u, 55u};
+    if (contains("copper")) material = {191u, 112u, 72u};
+    if (contains("iron")) material = {184u, 193u, 199u};
+    if (contains("gold")) material = {242u, 190u, 57u};
+    if (contains("diamond")) material = {73u, 207u, 219u};
+    if (contains("emerald")) material = {53u, 181u, 100u};
+    if (contains("coal")) material = {70u, 72u, 77u};
+    if (contains("redstone")) material = {177u, 57u, 48u};
+    if (contains("lapis")) material = {48u, 87u, 175u};
+    if (contains("sand") || contains("sandstone")) material = {211u, 190u, 133u};
+    if (contains("dirt") || contains("mud") || contains("grass")) material = {124u, 84u, 54u};
+
+    const IconColor outline{32u, 31u, 34u};
+    const IconColor highlight{
+        static_cast<std::uint8_t>(std::min(255, static_cast<int>(material[0]) + 48)),
+        static_cast<std::uint8_t>(std::min(255, static_cast<int>(material[1]) + 48)),
+        static_cast<std::uint8_t>(std::min(255, static_cast<int>(material[2]) + 48))
+    };
+    const auto put = [&pixels](int x, int y, IconColor color, std::uint8_t alpha = 255u) {
+        if (x < 0 || x >= 16 || y < 0 || y >= 16) return;
+        const std::size_t offset = (static_cast<std::size_t>(y) * 16u +
+                                    static_cast<std::size_t>(x)) * 4u;
+        pixels[offset] = color[0];
+        pixels[offset + 1u] = color[1];
+        pixels[offset + 2u] = color[2];
+        pixels[offset + 3u] = alpha;
+    };
+    const auto rect = [&put](int x0, int y0, int x1, int y1, IconColor color) {
+        for (int y = y0; y <= y1; ++y)
+            for (int x = x0; x <= x1; ++x) put(x, y, color);
+    };
+    const auto line = [&put](int x0, int y0, int x1, int y1,
+                             IconColor color, int thickness) {
+        const int steps = std::max(std::abs(x1 - x0), std::abs(y1 - y0));
+        for (int step = 0; step <= std::max(steps, 1); ++step) {
+            const float t = static_cast<float>(step) / static_cast<float>(std::max(steps, 1));
+            const int x = static_cast<int>(std::lround(x0 + (x1 - x0) * t));
+            const int y = static_cast<int>(std::lround(y0 + (y1 - y0) * t));
+            for (int oy = -thickness; oy <= thickness; ++oy)
+                for (int ox = -thickness; ox <= thickness; ++ox)
+                    if (ox * ox + oy * oy <= thickness * thickness + 1)
+                        put(x + ox, y + oy, color);
+        }
+    };
+
+    const bool item = key.rfind("minefade_", 0u) == 0u;
+    if (item) {
+        const bool armor = contains("helmet") || contains("chestplate") ||
+                           contains("leggings") || contains("boots");
+        if (contains("stick")) {
+            line(3, 13, 12, 3, outline, 1);
+            line(4, 12, 12, 4, {157u, 106u, 59u}, 0);
+            put(10, 5, highlight);
+        } else if (armor) {
+            if (contains("helmet")) {
+                rect(3, 5, 12, 8, outline);
+                rect(4, 4, 11, 7, material);
+                rect(2, 8, 13, 9, material);
+                put(5, 5, highlight); put(10, 5, highlight);
+            } else if (contains("chestplate")) {
+                rect(4, 3, 11, 12, outline);
+                rect(5, 4, 10, 11, material);
+                rect(3, 5, 4, 10, material);
+                rect(11, 5, 12, 10, material);
+                rect(6, 4, 7, 6, highlight);
+            } else if (contains("leggings")) {
+                rect(3, 2, 12, 7, outline);
+                rect(4, 3, 11, 6, material);
+                rect(4, 7, 7, 13, outline);
+                rect(9, 7, 12, 13, outline);
+                rect(5, 8, 6, 12, material);
+                rect(10, 8, 11, 12, material);
+            } else {
+                rect(2, 7, 7, 13, outline); rect(9, 7, 14, 13, outline);
+                rect(3, 8, 6, 12, material); rect(10, 8, 13, 12, material);
+                put(4, 8, highlight); put(11, 8, highlight);
+            }
+        } else if (contains("ingot") || contains("raw_") ||
+                   contains("_diamond") || contains("_emerald")) {
+            for (int y = 3; y <= 12; ++y) {
+                const int half = y <= 7 ? y - 2 : 12 - y;
+                const int left = 7 - std::min(5, half);
+                const int right = 8 + std::min(5, half);
+                for (int x = left; x <= right; ++x) put(x, y, outline);
+            }
+            for (int y = 4; y <= 11; ++y) {
+                const int half = y <= 7 ? y - 3 : 11 - y;
+                const int left = 7 - std::min(4, half);
+                const int right = 8 + std::min(4, half);
+                for (int x = left; x <= right; ++x)
+                    put(x, y, ((x + y) % 5 == 0) ? highlight : material);
+            }
+            put(7, 5, highlight); put(8, 6, highlight);
+        } else {
+            // All five tools share a clear wooden handle, with a distinct material head.
+            line(4, 13, 11, 6, outline, 1);
+            line(5, 12, 11, 7, {151u, 101u, 55u}, 0);
+            if (contains("pickaxe")) {
+                line(3, 5, 13, 4, outline, 2);
+                line(4, 5, 12, 4, material, 1);
+                put(4, 4, highlight); put(12, 3, highlight);
+            } else if (contains("axe")) {
+                rect(3, 3, 7, 8, outline);
+                rect(4, 4, 7, 7, material);
+                put(5, 4, highlight);
+            } else if (contains("shovel")) {
+                line(9, 5, 13, 2, outline, 2);
+                line(9, 5, 12, 3, material, 1);
+                put(12, 3, highlight);
+            } else if (contains("hoe")) {
+                line(8, 5, 13, 3, outline, 1);
+                line(9, 5, 12, 3, material, 0);
+                put(12, 3, highlight);
+            } else {
+                line(8, 7, 13, 2, outline, 2);
+                line(9, 6, 12, 3, material, 1);
+                line(7, 8, 10, 7, outline, 1);
+                line(7, 8, 9, 7, {196u, 151u, 92u}, 0);
+            }
+        }
+        return pixels;
+    }
+
+    // A deterministic, tile-sized fallback for blocks when the atlas cannot be read.
+    for (int y = 0; y < 16; ++y) {
+        for (int x = 0; x < 16; ++x) {
+            const int variation = ((x * 13 + y * 7 +
+                static_cast<int>(key.size()) * 3) % 17) - 8;
+            IconColor shade{
+                static_cast<std::uint8_t>(std::clamp(static_cast<int>(material[0]) + variation, 0, 255)),
+                static_cast<std::uint8_t>(std::clamp(static_cast<int>(material[1]) + variation, 0, 255)),
+                static_cast<std::uint8_t>(std::clamp(static_cast<int>(material[2]) + variation, 0, 255))
+            };
+            if (key == "grass") {
+                shade = y < 4 ? IconColor{82u, 151u, 55u} :
+                                 IconColor{static_cast<std::uint8_t>(124 + variation),
+                                           static_cast<std::uint8_t>(84 + variation),
+                                           static_cast<std::uint8_t>(54 + variation)};
+                if (y < 4 && (x + y * 3) % 7 == 0) shade = {113u, 177u, 69u};
+                if (y >= 4 && (x * 7 + y * 5) % 19 == 0) shade = {91u, 61u, 41u};
+            } else if (contains("ore") || contains("ancient_debris")) {
+                const int fleck = (x * 7 + y * 11 + static_cast<int>(key.size())) % 23;
+                if (fleck < 4) shade = highlight;
+                else if (fleck == 4 || fleck == 5) shade = outline;
+            } else if (contains("log")) {
+                if (y < 3 || y > 12) shade = highlight;
+                if ((x + static_cast<int>(key.size())) % 5 == 0) shade = outline;
+            } else if (contains("leaves")) {
+                if ((x * 5 + y * 9) % 13 < 3) shade = highlight;
+                if ((x * 7 + y * 3) % 17 == 0) shade = outline;
+            }
+            put(x, y, shade);
+        }
+    }
+    return pixels;
+}
+
 #define UI_LOGE(...) __android_log_print(ANDROID_LOG_ERROR, kTag, __VA_ARGS__)
 
 constexpr char kVertexShader[] = R"(
@@ -328,13 +497,6 @@ Rml::TextureHandle RmlUiOpenGLES::LoadTexture(Rml::Vector2i& textureDimensions,c
         }
         return handle;
     }
-    if (blockAtlasPixels_.empty() ||
-        blockAtlasWidth_ != static_cast<int>(kBlockAtlasWidth) ||
-        blockAtlasHeight_ != static_cast<int>(kBlockAtlasHeight)) {
-        UI_LOGE("RmlUi block icon requested without a valid atlas manifest-backed texture");
-        return 0;
-    }
-
     const char* begin = uri.data() + (sizeof(prefix) - 1u);
     const char* end = uri.data() + uri.size();
     int blockId = -1;
@@ -350,26 +512,55 @@ Rml::TextureHandle RmlUiOpenGLES::LoadTexture(Rml::Vector2i& textureDimensions,c
         return 0;
     }
 
-    const std::size_t tile = definition->tileSide;
-    const std::size_t tileLimit = GetBlockDefinitionCount() * 3u;
-    if (tile >= tileLimit || tile >= kBlockAtlasTileCount) {
-        UI_LOGE("Block %d maps to invalid atlas tile %zu", blockId, tile);
-        return 0;
-    }
-
     const std::string cacheKey = std::to_string(blockAtlasVersion_) + "|" + uri;
     const auto cached = textureCache_.find(cacheKey);
     if (cached != textureCache_.end()) {
         const auto resource = textures_.find(cached->second);
         if (resource != textures_.end()) {
             ++resource->second.references;
-            textureDimensions = {
-                static_cast<int>(kBlockAtlasTileSize),
-                static_cast<int>(kBlockAtlasTileSize)
-            };
+            textureDimensions = {static_cast<int>(kBlockAtlasTileSize),
+                                 static_cast<int>(kBlockAtlasTileSize)};
             return static_cast<Rml::TextureHandle>(cached->second);
         }
         textureCache_.erase(cached);
+    }
+
+    const auto createFallbackIcon = [&]() -> Rml::TextureHandle {
+        std::vector<std::uint8_t> fallback = BuildFallbackBlockIcon(
+            definition->key != nullptr ? std::string_view(definition->key) : std::string_view("unknown"));
+        textureDimensions = {16, 16};
+        const Rml::TextureHandle fallbackHandle = CreateTexture(
+            Rml::Span<const Rml::byte>(
+                reinterpret_cast<const Rml::byte*>(fallback.data()), fallback.size()),
+            textureDimensions, GL_NEAREST);
+        if (fallbackHandle == 0) {
+            UI_LOGE("Unable to create fallback icon for block %d (%s)",
+                    blockId, source.c_str());
+            return 0;
+        }
+        const auto resource = textures_.find(static_cast<std::uintptr_t>(fallbackHandle));
+        if (resource != textures_.end()) {
+            resource->second.cacheKey = cacheKey;
+            textureCache_[cacheKey] = static_cast<std::uintptr_t>(fallbackHandle);
+        }
+        return fallbackHandle;
+    };
+
+    if (blockAtlasPixels_.empty() ||
+        blockAtlasWidth_ != static_cast<int>(kBlockAtlasWidth) ||
+        blockAtlasHeight_ != static_cast<int>(kBlockAtlasHeight)) {
+        UI_LOGE("RmlUi atlas unavailable for %s; generating a procedural icon", source.c_str());
+        return createFallbackIcon();
+    }
+
+    const bool syntheticItem = definition->key != nullptr &&
+        std::string_view(definition->key).rfind("minefade_", 0u) == 0u;
+    const std::size_t tile = syntheticItem ? definition->tileTop : definition->tileSide;
+    const std::size_t tileLimit = GetBlockDefinitionCount() * 3u;
+    if (tile >= tileLimit || tile >= kBlockAtlasTileCount) {
+        UI_LOGE("Block %d maps to invalid atlas tile %zu; generating a fallback icon",
+                blockId, tile);
+        return createFallbackIcon();
     }
 
     const std::size_t column = tile % kBlockAtlasColumns;
@@ -399,7 +590,10 @@ Rml::TextureHandle RmlUiOpenGLES::LoadTexture(Rml::Vector2i& textureDimensions,c
     const Rml::TextureHandle handle = CreateTexture(
         Rml::Span<const Rml::byte>(pixels.data(), pixels.size()),
         textureDimensions, GL_NEAREST);
-    if (handle == 0) return 0;
+    if (handle == 0) {
+        UI_LOGE("Atlas tile upload failed for block %d; generating a fallback icon", blockId);
+        return createFallbackIcon();
+    }
 
     const auto resource = textures_.find(static_cast<std::uintptr_t>(handle));
     if (resource != textures_.end()) {
