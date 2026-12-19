@@ -34,6 +34,28 @@ typedef struct MfPlayerPose {
     float jump_amount;
 } MfPlayerPose;
 
+typedef struct MfPlayerActionState {
+    uint8_t kind;
+    uint8_t flags;
+    uint8_t reserved[2];
+    float amount;
+    float death_progress;
+    float fall_amount;
+    float landing_amount;
+} MfPlayerActionState;
+
+typedef struct MfPlayerPoseV2 {
+    MfPlayerPose base;
+    float torso_roll;
+    float left_arm_roll;
+    float right_arm_roll;
+    float weapon_pitch;
+    float hit_window;
+    float foot_lift;
+    float crouch_amount;
+    float sprint_amount;
+} MfPlayerPoseV2;
+
 typedef struct MfEntityState {
     float x, y, z;
     float phase;
@@ -252,6 +274,14 @@ void minefade_player_compute_pose(
     uint8_t animation_quality,
     uint8_t animations_enabled,
     MfPlayerPose* output);
+void minefade_player_compute_pose_v2(
+    const MfPlayerState* state,
+    const MfPlayerActionState* actions,
+    uint8_t animation_quality,
+    uint8_t animations_enabled,
+    uint8_t fluid_kind,
+    float animation_phase,
+    MfPlayerPoseV2* output);
 
 void minefade_entity_update(
     MfEntityState* state,

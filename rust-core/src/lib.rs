@@ -225,6 +225,32 @@ pub struct MfPlayerPose {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct MfPlayerActionState {
+    pub kind: u8,
+    pub flags: u8,
+    pub reserved: [u8; 2],
+    pub amount: f32,
+    pub death_progress: f32,
+    pub fall_amount: f32,
+    pub landing_amount: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct MfPlayerPoseV2 {
+    pub base: MfPlayerPose,
+    pub torso_roll: f32,
+    pub left_arm_roll: f32,
+    pub right_arm_roll: f32,
+    pub weapon_pitch: f32,
+    pub hit_window: f32,
+    pub foot_lift: f32,
+    pub crouch_amount: f32,
+    pub sprint_amount: f32,
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MfEntityState {
     pub x: f32,
@@ -775,6 +801,130 @@ pub unsafe extern "C" fn minefade_player_compute_pose(
         eyelid: blink.clamp(0.0, 1.0),
         jump_amount: jump,
     };
+}
+
+/// Evaluates third-person locomotion and action poses without changing the legacy pose ABI.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_player_compute_pose_v2(
+    state: *const MfPlayerState,
+    actions: *const MfPlayerActionState,
+    animation_quality: u8,
+    animations_enabled: u8,
+    fluid_kind: u8,
+    animation_phase: f32,
+    output: *mut MfPlayerPoseV2,
+) {
+    let Some(output) = (unsafe { output.as_mut() }) else { return };
+    *output = MfPlayerPoseV2::default();
+    let Some(state) = (unsafe { state.as_ref() }) else { return };
+    let mut base = MfPlayerPose::default();
+    unsafe {
+        minefade_player_compute_pose(state, animation_quality, animations_enabled, &mut base);
+        minefade_player_apply_fluid_pose(fluid_kind, animation_phase, &mut base);
+    }
+    output.base = base;
+    if animations_enabled == 0 { return; }
+    let Some(actions) = (unsafe { actions.as_ref() }) else { return };
+
+    let amount = finite_or(actions.amount, 0.0).clamp(0.0, 1.0);
+    let death = finite_or(actions.death_progress, 0.0).clamp(0.0, 1.0);
+    let fall = finite_or(actions.fall_amount, 0.0).clamp(0.0, 1.0);
+    let landing = finite_or(actions.landing_amount, 0.0).clamp(0.0, 1.0);
+    let moving = (state.movement_x * state.movement_x + state.movement_y * state.movement_y)
+        .sqrt().clamp(0.0, 1.0);
+    let sprint = if actions.flags & 1 != 0 && moving > 0.05 { moving } else { 0.0 };
+    let crouch = if actions.flags & 2 != 0 && state.grounded != 0 { 1.0 } else { 0.0 };
+    output.sprint_amount = sprint;
+    output.crouch_amount = crouch;
+
+    if sprint > 0.0 {
+        output.base.left_leg_pitch *= 1.32;
+        output.base.right_leg_pitch *= 1.32;
+        output.base.left_arm_pitch *= 1.18;
+        output.base.right_arm_pitch *= 1.18;
+        output.base.torso_pitch += 0.08 * sprint;
+        output.base.torso_bob *= 1.24;
+    }
+    if crouch > 0.0 {
+        output.base.left_leg_pitch *= 0.52;
+        output.base.right_leg_pitch *= 0.52;
+        output.base.torso_pitch += 0.22;
+        output.base.torso_bob -= 0.025;
+        output.foot_lift -= 0.035;
+    }
+    if state.grounded == 0 {
+        output.base.left_arm_pitch -= 0.28 * fall;
+        output.base.right_arm_pitch -= 0.28 * fall;
+        output.base.left_leg_pitch += 0.16 * fall;
+        output.base.right_leg_pitch += 0.16 * fall;
+        output.foot_lift += 0.06 * fall;
+        output.base.torso_pitch += 0.06 * fall;
+    }
+    if landing > 0.0 {
+        let compression = landing * (1.0 - landing * 0.35);
+        output.base.left_leg_pitch -= 0.35 * compression;
+        output.base.right_leg_pitch -= 0.35 * compression;
+        output.base.torso_pitch += 0.24 * compression;
+        output.base.torso_bob -= 0.035 * compression;
+        output.foot_lift -= 0.025 * compression;
+    }
+
+    match actions.kind {
+        1 => {
+            output.base.right_arm_pitch -= 1.18 * amount;
+            output.base.torso_pitch -= 0.12 * amount;
+            output.right_arm_roll += 0.14 * amount;
+            output.weapon_pitch -= 0.72 * amount;
+            let windup = ((amount - 0.26) / 0.24).clamp(0.0, 1.0);
+            let recovery = ((0.88 - amount) / 0.30).clamp(0.0, 1.0);
+            output.hit_window = (windup * recovery).clamp(0.0, 1.0);
+        }
+        2 => { output.base.right_arm_pitch -= 0.82 * amount; output.weapon_pitch -= 0.18 * amount; }
+        3 => { output.base.right_arm_pitch -= 0.94 * amount; output.base.head_pitch -= 0.18 * amount; }
+        4 => {
+            output.torso_roll = 0.58 * amount;
+            output.base.left_leg_pitch -= 0.18 * amount;
+            output.base.right_leg_pitch += 0.18 * amount;
+        }
+        5 => {
+            output.base.torso_pitch += 0.34 * amount;
+            output.base.head_pitch += 0.22 * amount;
+            output.base.left_arm_pitch -= 0.38 * amount;
+            output.base.right_arm_pitch -= 0.38 * amount;
+        }
+        6 => {
+            output.base.left_arm_pitch -= 0.88 * amount;
+            output.base.right_arm_pitch -= 0.88 * amount;
+            output.left_arm_roll -= 0.18 * amount;
+            output.right_arm_roll += 0.18 * amount;
+            output.base.torso_pitch += 0.08 * amount;
+        }
+        7 => {
+            let sway = (finite_or(state.animation_time, 0.0) * 9.0).sin() * amount;
+            output.torso_roll = sway * 0.22;
+            output.base.head_yaw += sway * 0.12;
+            output.base.left_arm_pitch -= 0.22 * amount;
+            output.base.right_arm_pitch -= 0.22 * amount;
+        }
+        _ => {}
+    }
+
+    if death > 0.0 {
+        output.base.torso_pitch += 0.48 * death;
+        output.base.head_pitch += 0.62 * death;
+        output.base.left_arm_pitch = -0.95 * death;
+        output.base.right_arm_pitch = -0.95 * death;
+        output.base.left_leg_pitch *= 1.0 - death;
+        output.base.right_leg_pitch *= 1.0 - death;
+        output.torso_roll *= 1.0 - death;
+        output.hit_window = 0.0;
+    }
+    let quality = quality_scale(animation_quality.min(2));
+    output.torso_roll *= quality;
+    output.left_arm_roll *= quality;
+    output.right_arm_roll *= quality;
+    output.weapon_pitch *= quality;
+    output.foot_lift = finite_or(output.foot_lift, 0.0).clamp(-0.12, 0.16);
 }
 
 #[no_mangle]
