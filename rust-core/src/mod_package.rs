@@ -401,7 +401,7 @@ pub fn validate_package(bytes: &[u8]) -> Result<(), String> {
     }
     let mut zip = ZipArchive::new(Cursor::new(bytes))
         .map_err(|_| "El archivo no es un ZIP válido.".to_string())?;
-    if zip.len() == 0 || zip.len() > MAX_ENTRIES {
+    if zip.is_empty() || zip.len() > MAX_ENTRIES {
         return Err("Cantidad de entradas ZIP fuera del límite.".into());
     }
 
@@ -798,7 +798,7 @@ pub fn install_package(bytes: &[u8], mods_root: &std::path::Path) -> Result<std:
     validate_package(bytes)?;
     let mut archive = ZipArchive::new(Cursor::new(bytes))
         .map_err(|_| "El archivo ZIP dejó de ser legible.".to_string())?;
-    let mut manifest_file = archive.by_name("manifest.json")
+    let manifest_file = archive.by_name("manifest.json")
         .map_err(|_| "Falta manifest.json.".to_string())?;
     let mut manifest_bytes = Vec::new();
     manifest_file.take(MAX_MANIFEST + 1).read_to_end(&mut manifest_bytes)
@@ -883,7 +883,7 @@ pub fn install_package(bytes: &[u8], mods_root: &std::path::Path) -> Result<std:
         let _ = std::fs::remove_dir_all(&stage);
         return Err(error);
     }
-    if let Err(_) = std::fs::write(stage.join(".enabled"), b"false\n") {
+    if std::fs::write(stage.join(".enabled"), b"false\n").is_err() {
         let _ = std::fs::remove_dir_all(&stage);
         return Err("No se pudo inicializar el estado del mod.".into());
     }
@@ -891,7 +891,7 @@ pub fn install_package(bytes: &[u8], mods_root: &std::path::Path) -> Result<std:
         let _ = std::fs::remove_dir_all(&stage);
         return Err(format!("El destino {} ya existe.", manifest.id));
     }
-    if let Err(_) = std::fs::rename(&stage, &destination) {
+    if std::fs::rename(&stage, &destination).is_err() {
         let _ = std::fs::remove_dir_all(&stage);
         return Err("No se pudo confirmar la instalación; se revirtió el paquete.".into());
     }

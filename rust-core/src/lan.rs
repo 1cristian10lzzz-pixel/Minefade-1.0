@@ -6,7 +6,7 @@ pub struct PlayerState {
 }
 
 pub fn validate_player_state(id: i32, state: PlayerState) -> bool {
-    id >= 0 && id <= 1_000_000
+    (0..=1_000_000).contains(&id)
         && state.x.is_finite() && state.y.is_finite() && state.z.is_finite()
         && state.yaw.is_finite() && state.move_x.is_finite() && state.move_y.is_finite()
         && state.x.abs() <= 1_000_000.0 && state.z.abs() <= 1_000_000.0
@@ -16,7 +16,7 @@ pub fn validate_player_state(id: i32, state: PlayerState) -> bool {
 }
 
 pub fn validate_block_edit(x: i32, y: i32, z: i32, block_id: i32) -> bool {
-    x >= -1_000_000 && x <= 1_000_000 && z >= -1_000_000 && z <= 1_000_000
+    (-1_000_000..=1_000_000).contains(&x) && (-1_000_000..=1_000_000).contains(&z)
         && (0..96).contains(&y) && (0..=65_535).contains(&block_id)
 }
 
