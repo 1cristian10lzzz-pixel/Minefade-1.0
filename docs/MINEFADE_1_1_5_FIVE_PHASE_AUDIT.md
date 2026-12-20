@@ -1,7 +1,7 @@
 # Auditoría de las cinco fases — Minefade 1.1.5 (Main integrado)
 
 **Repositorio principal:** `1cristian10lzzz-pixel/Minefade-1.0`  
-**Versión declarada en esta revisión:** `versionName=1.1.5`, `versionCode=41`  
+**Versión declarada en esta revisión:** `versionName=1.1.5`, `versionCode=55`  
 **applicationId:** `com.minefade.nativeengine`  
 **Release base:** etiqueta `Release`, commit `bd0fef54badbbbb5bd7dfe43ec1fc83a8bb28087`.  
 **Base de integración:** rama `main` en `ff53583bf892625c2569060c909e31acec1d2d72`, que ya descendía del commit Release y contenía 30 commits adicionales. Esta revisión se apila sobre ese main; no reinicia ni sustituye el historial posterior.
@@ -141,7 +141,7 @@
 ## Versionado de esta actualización
 
 - `versionName=1.1.5` alinea Main con la versión jugable solicitada.
-- `versionCode=41` aumenta el 40 del Main anterior. No se reduce a 39, que era el código del árbol fuente del tag Release.
+- `versionCode=55` aumenta el 40 del Main anterior. No se reduce a 39, que era el código del árbol fuente del tag Release.
 - Se mantiene `applicationId=com.minefade.nativeengine`.
 - La CI actualiza comprobaciones de package/version y el APK candidato se publica antes del smoke de emulador.
 - El APK generado por CI en ramas de trabajo es debug y no certifica actualización de producción.

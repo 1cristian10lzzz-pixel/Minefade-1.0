@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = (ROOT / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
 GRADLE = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
 BUILD_DOC = (ROOT / "docs/ANDROID_BUILD_AND_RELEASE.md").read_text(encoding="utf-8")
+SMOKE = (ROOT / "tools/android-emulator-smoke.sh").read_text(encoding="utf-8")
 
 
 def test_pull_requests_build_and_generated_assets_are_verified():
@@ -22,6 +23,10 @@ def test_pull_requests_build_and_generated_assets_are_verified():
     assert "Minefade-1.1.5-APK-CANDIDATE" in WORKFLOW
     assert "Minefade-1.1.5-validation.zip" in WORKFLOW
     assert "Package APK and verification evidence as ZIP" in WORKFLOW
+    assert "script: bash tools/android-emulator-smoke.sh" in WORKFLOW
+    assert "capture_diagnostics() {" in SMOKE
+    assert "adb install -r app/build/outputs/apk/debug/app-debug.apk" in SMOKE
+    assert "MainActivity" in SMOKE
 
 
 def test_write_permission_is_isolated_to_signed_release_job():
@@ -45,11 +50,11 @@ def test_release_uses_persistent_signing_key_and_production_apk():
 
 
 def test_android_version_and_release_documentation_match():
-    assert "versionCode = 41" in GRADLE
+    assert "versionCode = 55" in GRADLE
     assert 'versionName = "1.1.5"' in GRADLE
-    assert "versionCode = 41" in BUILD_DOC
+    assert "versionCode = 55" in BUILD_DOC
     assert "la versión actual minefade 1.1.5" in BUILD_DOC.lower()
-    assert "versionCode: 41" in WORKFLOW
+    assert "versionCode: 55" in WORKFLOW
     assert "versionName: 1.1.5" in WORKFLOW
 
 

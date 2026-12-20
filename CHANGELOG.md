@@ -1,7 +1,7 @@
 # Minefade 1.1.5 — consolidación de Main y estabilidad (candidato)
 
 - Se conserva el historial de Main, que ya descendía de la etiqueta `Release` 1.1.5 y contenía 30 commits adicionales; no se reinicia el repositorio a una versión anterior.
-- Se alinea `versionName` a `1.1.5` y se incrementa `versionCode` a `41`, manteniendo `applicationId = com.minefade.nativeengine`.
+- Se alinea `versionName` a `1.1.5` y se incrementa `versionCode` a `55`, manteniendo `applicationId = com.minefade.nativeengine`.
 - El guardado MFVOX sincroniza el archivo temporal y el directorio tras la sustitución. El formato de mundos no cambia y el cargador conserva MFVOX001–004.
 - Los botones Guardar y Guardar y salir ya no anuncian éxito ni cierran la partida cuando falla `SaveWorld()`.
 - El renderer móvil mantiene hasta dos trabajos de meshing asíncronos en vuelo, con snapshots inmutables y verificación de revisiones del chunk y de sus cuatro vecinos antes de publicar una malla.

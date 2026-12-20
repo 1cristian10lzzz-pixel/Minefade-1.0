@@ -82,7 +82,7 @@ jobs:
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee dist/signature-verification.txt
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$APK" > dist/apk-badging.txt
           grep -q "package: name='com.minefade.nativeengine'" dist/apk-badging.txt
-          grep -q "versionCode='41'" dist/apk-badging.txt
+          grep -q "versionCode='55'" dist/apk-badging.txt
           grep -q "versionName='1.1.5'" dist/apk-badging.txt
           cp "$APK" dist/Minefade-1.1.5.apk
           sha256sum dist/Minefade-1.1.5.apk > dist/SHA256SUMS.txt

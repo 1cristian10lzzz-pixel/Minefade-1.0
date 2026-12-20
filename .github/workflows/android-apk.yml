@@ -133,7 +133,7 @@ jobs:
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee dist/signature-verification.txt
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$APK" > dist/apk-badging.txt
           grep -q "package: name='com.minefade.nativeengine'" dist/apk-badging.txt
-          grep -q "versionCode='41'" dist/apk-badging.txt
+          grep -q "versionCode='55'" dist/apk-badging.txt
           grep -q "versionName='1.1.5'" dist/apk-badging.txt
           if [[ "$BUILD_KIND" == "release" ]] && grep -q "application-debuggable" dist/apk-badging.txt; then
             echo "::error::Release APK is marked debuggable."
@@ -163,15 +163,6 @@ jobs:
               dist/signature-verification.txt dist/apk-badging.txt dist/build-type.txt
           fi
 
-      - name: Upload signed Release APK artifact only
-        if: startsWith(github.ref, 'refs/heads/release/')
-        uses: actions/upload-artifact@v7
-        with:
-          name: Minefade-1.1.5-SIGNED-RELEASE
-          path: dist/*
-          if-no-files-found: error
-          retention-days: 90
-
       - name: Upload installable validation APK candidate before emulator smoke
         if: success() && !startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
@@ -184,6 +175,15 @@ jobs:
             dist/signature-verification.txt
             dist/apk-badging.txt
             dist/build-type.txt
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload signed Release APK candidate before emulator smoke
+        if: startsWith(github.ref, 'refs/heads/release/')
+        uses: actions/upload-artifact@v7
+        with:
+          name: Minefade-1.1.5-SIGNED-RELEASE
+          path: dist/*
           if-no-files-found: error
           retention-days: 90
 
@@ -200,55 +200,7 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          script: |
-            set -Eeuo pipefail
-            mkdir -p dist
-
-            # Always collect diagnostics, including when installation or launch fails.
-            capture_diagnostics() {
-              adb logcat -b all -d -t 12000 > dist/emulator-logcat.txt 2>&1 || true
-              adb logcat -b crash -d > dist/emulator-crash-buffer.txt 2>&1 || true
-              adb shell dumpsys activity activities > dist/emulator-activities.txt 2>&1 || true
-              adb shell dumpsys meminfo com.minefade.nativeengine > dist/emulator-meminfo.txt 2>&1 || true
-              adb shell dumpsys window windows > dist/emulator-windows.txt 2>&1 || true
-            }
-            trap capture_diagnostics EXIT
-
-            adb logcat -c
-            adb install -r app/build/outputs/apk/debug/app-debug.apk > dist/emulator-install.txt 2>&1
-            adb shell am force-stop com.minefade.nativeengine || true
-
-            # Do not wait for the emulator compositor's fully-drawn signal.
-            # ColorBuffer errors can block the synchronous fully-drawn wait although ActivityManager
-            # may already have accepted the launch. Poll lifecycle state instead.
-            timeout 20s adb shell am start -n com.minefade.nativeengine/.MainActivity > dist/emulator-start.txt 2>&1
-
-            resumed=false
-            for attempt in $(seq 1 30); do
-              adb shell dumpsys activity activities > dist/emulator-activities.txt 2>&1 || true
-              if grep -Eq "ResumedActivity: ActivityRecord.*com.minefade.nativeengine/.MainActivity|topResumedActivity=ActivityRecord.*com.minefade.nativeengine/.MainActivity" dist/emulator-activities.txt; then
-                resumed=true
-                break
-              fi
-              sleep 2
-            done
-
-            capture_diagnostics
-            if [[ "$resumed" != "true" ]]; then
-              echo "Minefade MainActivity did not reach the resumed state within 60 seconds."
-              exit 1
-            fi
-
-            sleep 15
-            capture_diagnostics
-            if ! grep -Eq "ResumedActivity: ActivityRecord.*com.minefade.nativeengine/.MainActivity|topResumedActivity=ActivityRecord.*com.minefade.nativeengine/.MainActivity" dist/emulator-activities.txt; then
-              echo "Minefade MainActivity stopped being resumed during the stability window."
-              exit 1
-            fi
-            if grep -E "FATAL EXCEPTION|Fatal signal|ANR in com.minefade.nativeengine|Process: com.minefade.nativeengine" dist/emulator-logcat.txt; then
-              echo "Minefade reported a fatal startup error."
-              exit 1
-            fi
+          script: bash tools/android-emulator-smoke.sh
 
       - name: Upload emulator diagnostics
         if: always()
@@ -289,7 +241,7 @@ jobs:
             Minefade 1.1.5 — primera publicación Release firmada de la nueva línea Minefade 1.0.
 
             Application ID: com.minefade.nativeengine
-            versionCode: 41
+            versionCode: 55
             versionName: 1.1.5
             ABI: arm64-v8a + armeabi-v7a
 
