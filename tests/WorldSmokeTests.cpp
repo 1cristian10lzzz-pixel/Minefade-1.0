@@ -174,18 +174,34 @@ int main() {
     assert(*parsedModJson.Find("id")->String() == "testmod:basalt");
     assert(!ParseJson(R"({"id":"one","id":"two"})", parsedModJson, jsonDiagnostic));
 
-    // MFMod v3 optional data sections may be absent, but a present malformed
-    // section must fail the load instead of silently disabling that feature.
-    const std::filesystem::path modJsonRoot = "/tmp/minefade-mod-v3-json-test";
+    // The canonical MFMod v1 runtime validates its indexed package, then
+    // rejects malformed JSON even when the manifest carries the matching hash.
+    const std::filesystem::path modJsonRoot = "/tmp/minefade-mod-v1-json-test";
     const std::filesystem::path modJsonPackage = modJsonRoot / "runtime_test";
     std::filesystem::remove_all(modJsonRoot);
     std::filesystem::create_directories(modJsonPackage / "data");
+    const auto writeV1Manifest = [&](std::uintmax_t size, const char* hash) {
+        std::ofstream manifest(modJsonPackage / "manifest.json",
+                               std::ios::binary | std::ios::trunc);
+        manifest << "{\"format\":\"MFMod\",\"format_version\":1,"
+                 << "\"id\":\"runtime_test\",\"name\":\"Runtime Test\","
+                 << "\"version\":\"1.0.0\","
+                 << "\"engine\":{\"min\":\"1.0.0\",\"max\":\"1.1.5\"},"
+                 << "\"api\":{\"min\":1,\"max\":1},\"scope\":\"world\","
+                 << "\"modules\":[{\"type\":\"data\",\"path\":\"data/\"}],"
+                 << "\"dependencies\":[],\"conflicts\":[],\"load_after\":[],"
+                 << "\"capabilities\":[\"blocks\"],\"permissions\":[],"
+                 << "\"files\":{\"data/blocks.json\":{\"size\":" << size
+                 << ",\"sha256\":\"" << hash << "\"}}}";
+        assert(manifest.good());
+    };
     {
-        std::ofstream manifest(modJsonPackage / "manifest.json", std::ios::binary);
-        manifest << R"({"format":3,"id":"runtime_test"})";
-        std::ofstream gameplay(modJsonPackage / "data" / "gameplay.mfmod", std::ios::binary);
-        gameplay << "id=runtime_test\nname=Runtime Test\nversion=1.0\nenabled=true\n";
+        std::ofstream blocks(modJsonPackage / "data" / "blocks.json", std::ios::binary);
+        blocks << "[]";
+        std::ofstream enabled(modJsonPackage / ".enabled", std::ios::binary);
+        enabled << "true\n";
     }
+    writeV1Manifest(2u, "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945");
     std::vector<std::uint8_t> baseModAtlas(kBlockAtlasByteCount, 0u);
     std::vector<std::uint8_t> expandedModAtlas;
     int expandedModAtlasWidth = 0;
@@ -197,13 +213,15 @@ int main() {
         expandedModAtlas, expandedModAtlasWidth, expandedModAtlasHeight, modRuntimeError));
     modRegistry.Clear();
     {
-        std::ofstream malformed(modJsonPackage / "data" / "blocks.json", std::ios::binary);
+        std::ofstream malformed(modJsonPackage / "data" / "blocks.json",
+                                 std::ios::binary | std::ios::trunc);
         assert(malformed.good());
         malformed << "{ invalid json";
     }
+    writeV1Manifest(14u, "3e50cc60bb91d4883c32909de3ccea07181a3744f0d163fdada16522746fa8f0");
     const std::filesystem::path malformedBlocks = modJsonPackage / "data" / "blocks.json";
     assert(std::filesystem::is_regular_file(malformedBlocks));
-    assert(std::filesystem::file_size(malformedBlocks) > 0u);
+    assert(std::filesystem::file_size(malformedBlocks) == 14u);
     JsonValue invalidOptionalJson;
     assert(!ParseJson("{ invalid json", invalidOptionalJson, jsonDiagnostic));
     const bool corruptedModAccepted = modRegistry.Load(modJsonRoot, baseModAtlas.data(), baseModAtlas.size(),
