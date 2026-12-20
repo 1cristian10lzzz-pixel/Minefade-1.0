@@ -1038,25 +1038,25 @@ button:active { background: #a77b48; }
 </div>
 <div id="pause-panel" class="panel">
   <div class="pause-dim"></div>
-  <div class="pause-shell">
-    <div class="pause-heading">
+  <div id="pause-shell" class="pause-shell">
+    <div id="pause-heading" class="pause-heading">
       <div class="pause-kicker">MINEFADE · MENÚ DEL JUEGO</div>
       <div class="pause-title">Partida en pausa</div>
       <div class="pause-subtitle">El mundo está detenido. ¿Qué quieres hacer?</div>
     </div>
-    <div class="pause-columns">
-      <div class="pause-main-actions">
-        <button id="resume" class="pause-primary"><span class="pause-button-title">Volver al juego</span><span class="pause-button-note">Continuar tu aventura</span></button>
-        <button id="pause-settings"><span class="pause-button-title">Ajustes</span><span class="pause-button-note">Gráficos y opciones rápidas</span></button>
-        <button id="hud-layout-open"><span class="pause-button-title">Personalizar controles</span><span class="pause-button-note">Mueve y coloca los botones a tu gusto</span></button>
-        <button id="mod-ui-open"><span class="pause-button-title">Interfaces de mods</span><span class="pause-button-note">Abrir paneles disponibles</span></button>
-        <button id="save-exit" class="pause-exit"><span class="pause-button-title">Guardar y salir</span><span class="pause-button-note">Guardar el mundo y volver al inicio</span></button>
+    <div id="pause-columns" class="pause-columns">
+      <div id="pause-main-actions" class="pause-main-actions">
+        <button id="resume" class="pause-primary"><span id="pause-resume-title" class="pause-button-title">Volver al juego</span><span id="pause-resume-note" class="pause-button-note">Continuar tu aventura</span></button>
+        <button id="pause-settings"><span id="pause-settings-title" class="pause-button-title">Ajustes</span><span id="pause-settings-note" class="pause-button-note">Gráficos y opciones rápidas</span></button>
+        <button id="hud-layout-open"><span id="pause-layout-title" class="pause-button-title">Personalizar controles</span><span id="pause-layout-note" class="pause-button-note">Mueve y coloca los botones a tu gusto</span></button>
+        <button id="mod-ui-open"><span id="pause-mods-title" class="pause-button-title">Interfaces de mods</span><span id="pause-mods-note" class="pause-button-note">Abrir paneles disponibles</span></button>
+        <button id="save-exit" class="pause-exit"><span id="pause-exit-title" class="pause-button-title">Guardar y salir</span><span id="pause-exit-note" class="pause-button-note">Guardar el mundo y volver al inicio</span></button>
       </div>
-      <div class="pause-side">
-        <div class="pause-side-title">EN ESTA PARTIDA</div>
-        <div class="pause-info-card"><div class="pause-info-label">PROGRESO</div><div class="pause-info-value">En pausa</div><div class="pause-info-note">El mundo se reanuda cuando vuelvas a la partida</div></div>
-        <div class="pause-info-card"><div class="pause-info-label">CONTROLES</div><div class="pause-info-value">Controles táctiles</div><div class="pause-info-note">Los botones mantienen sus acciones y áreas táctiles amplias</div></div>
-        <div class="pause-footer">MINEFADE · AVENTURA A TU RITMO</div>
+      <div id="pause-side" class="pause-side">
+        <div id="pause-side-title" class="pause-side-title">EN ESTA PARTIDA</div>
+        <div id="pause-progress-card" class="pause-info-card"><div id="pause-progress-label" class="pause-info-label">PROGRESO</div><div id="pause-progress-value" class="pause-info-value">En pausa</div><div id="pause-progress-note" class="pause-info-note">El mundo se reanuda cuando vuelvas a la partida</div></div>
+        <div id="pause-controls-card" class="pause-info-card"><div id="pause-controls-label" class="pause-info-label">CONTROLES</div><div id="pause-controls-value" class="pause-info-value">Controles táctiles</div><div id="pause-controls-note" class="pause-info-note">Los botones mantienen sus acciones y áreas táctiles amplias</div></div>
+        <div id="pause-footer" class="pause-footer">MINEFADE · AVENTURA A TU RITMO</div>
       </div>
     </div>
   </div>
@@ -1964,6 +1964,77 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
     if (Rml::Element* right = document_->GetElementById("inventory-right")) {
         right->SetProperty("width", wideLandscape ? "63%" : "100%");
         right->SetProperty("height", wideLandscape ? "100%" : "47%");
+    }
+
+    // RmlUi's flex percentage sizing can resolve to the minimum intrinsic text
+    // width on some Android landscape surfaces. Give the pause dialog a real
+    // pixel-density-aware block width so its title, actions and resume target
+    // stay full-width at 1794px/1920px window-to-EGL configurations.
+    const float pauseShellWidthDp = std::min(
+        560.0f, std::max(220.0f, effectiveWidthDp - 2.0f * kSafeMarginDp));
+    const float pauseContentWidthDp = std::max(186.0f, pauseShellWidthDp - 34.0f);
+    const float pauseShellLeftDp = std::max(0.0f, (effectiveWidthDp - pauseShellWidthDp) * 0.5f);
+    const float pauseShellTopDp = surfaceHeightDp * 0.07f;
+    const float pauseShellHeightDp = std::max(180.0f, surfaceHeightDp * 0.86f);
+    if (Rml::Element* pausePanel = document_->GetElementById("pause-panel")) {
+        pausePanel->SetProperty("left", "0dp");
+        pausePanel->SetProperty("top", "0dp");
+        pausePanel->SetProperty("width", std::to_string(surfaceWidthDp) + "dp");
+        pausePanel->SetProperty("height", std::to_string(surfaceHeightDp) + "dp");
+    }
+    if (Rml::Element* pauseShell = document_->GetElementById("pause-shell")) {
+        pauseShell->SetProperty("display", "block");
+        pauseShell->SetProperty("position", "absolute");
+        pauseShell->SetProperty("left", std::to_string(pauseShellLeftDp) + "dp");
+        pauseShell->SetProperty("right", "auto");
+        pauseShell->SetProperty("top", std::to_string(pauseShellTopDp) + "dp");
+        pauseShell->SetProperty("bottom", "auto");
+        pauseShell->SetProperty("width", std::to_string(pauseShellWidthDp) + "dp");
+        pauseShell->SetProperty("min-width", std::to_string(pauseShellWidthDp) + "dp");
+        pauseShell->SetProperty("max-width", std::to_string(pauseShellWidthDp) + "dp");
+        pauseShell->SetProperty("height", std::to_string(pauseShellHeightDp) + "dp");
+        pauseShell->SetProperty("margin-left", "0dp");
+        pauseShell->SetProperty("margin-top", "0dp");
+        pauseShell->SetProperty("box-sizing", "border-box");
+        pauseShell->SetProperty("overflow-y", "auto");
+    }
+    const auto setPauseBlockWidth = [pauseContentWidthDp](Rml::Element* element) {
+        if (element == nullptr) return;
+        const std::string width = std::to_string(pauseContentWidthDp) + "dp";
+        element->SetProperty("display", "block");
+        element->SetProperty("width", width);
+        element->SetProperty("min-width", width);
+        element->SetProperty("max-width", width);
+        element->SetProperty("box-sizing", "border-box");
+    };
+    setPauseBlockWidth(document_->GetElementById("pause-heading"));
+    setPauseBlockWidth(document_->GetElementById("pause-columns"));
+    setPauseBlockWidth(document_->GetElementById("pause-main-actions"));
+    setPauseBlockWidth(document_->GetElementById("pause-side"));
+    const char* pauseInfoIds[] = {
+        "pause-side-title", "pause-progress-card", "pause-progress-label",
+        "pause-progress-value", "pause-progress-note", "pause-controls-card",
+        "pause-controls-label", "pause-controls-value", "pause-controls-note",
+        "pause-footer"
+    };
+    for (const char* id : pauseInfoIds)
+        setPauseBlockWidth(document_->GetElementById(id));
+    const char* pauseTextIds[] = {
+        "pause-resume-title", "pause-resume-note", "pause-settings-title",
+        "pause-settings-note", "pause-layout-title", "pause-layout-note",
+        "pause-mods-title", "pause-mods-note", "pause-exit-title", "pause-exit-note"
+    };
+    for (const char* id : pauseTextIds)
+        setPauseBlockWidth(document_->GetElementById(id));
+    const char* pauseActionIds[] = {
+        "resume", "pause-settings", "hud-layout-open", "mod-ui-open", "save-exit"
+    };
+    for (const char* id : pauseActionIds) {
+        if (Rml::Element* action = document_->GetElementById(id)) {
+            setPauseBlockWidth(action);
+            action->SetProperty("min-height", "54dp");
+            action->SetProperty("pointer-events", "auto");
+        }
     }
 }
 

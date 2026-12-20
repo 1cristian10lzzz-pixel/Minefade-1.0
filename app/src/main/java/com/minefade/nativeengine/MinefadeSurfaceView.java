@@ -33,6 +33,8 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
     private static final int ATLAS_HEIGHT = 702;
     private static final int ATLAS_TILE_COUNT = 1242;
     private volatile boolean nativeReady;
+    private volatile int nativeSurfaceWidthPixels;
+    private volatile int nativeSurfaceHeightPixels;
     private final InitializationListener initializationListener;
     private final SharedPreferences preferences;
     private final Object blockIconLock = new Object();
@@ -223,11 +225,27 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
         }
     }
 
+    private float toNativeTouchX(float viewX) {
+        int viewWidth = getWidth();
+        int nativeWidth = nativeSurfaceWidthPixels;
+        if (viewWidth <= 0 || nativeWidth <= 0 || viewWidth == nativeWidth) return viewX;
+        return viewX * ((float) nativeWidth / (float) viewWidth);
+    }
+
+    private float toNativeTouchY(float viewY) {
+        int viewHeight = getHeight();
+        int nativeHeight = nativeSurfaceHeightPixels;
+        if (viewHeight <= 0 || nativeHeight <= 0 || viewHeight == nativeHeight) return viewY;
+        return viewY * ((float) nativeHeight / (float) viewHeight);
+    }
+
     /** Forward fallback overlay touches onto the same GL thread as the simulation. */
     public void dispatchFallbackTouch(int action, int pointerId, float x, float y) {
         if (!nativeReady) return;
+        final float nativeX = toNativeTouchX(x);
+        final float nativeY = toNativeTouchY(y);
         queueEvent(() -> {
-            if (nativeReady) NativeBridge.nativeTouch(action, pointerId, x, y);
+            if (nativeReady) NativeBridge.nativeTouch(action, pointerId, nativeX, nativeY);
         });
     }
 
@@ -247,8 +265,8 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
         if (action == MotionEvent.ACTION_MOVE) {
             for (int i = 0; i < event.getPointerCount(); ++i) {
                 final int pointerId = event.getPointerId(i);
-                final float x = event.getX(i);
-                final float y = event.getY(i);
+                final float x = toNativeTouchX(event.getX(i));
+                final float y = toNativeTouchY(event.getY(i));
                 queueEvent(() -> NativeBridge.nativeTouch(2, pointerId, x, y));
             }
             return true;
@@ -261,8 +279,8 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
             final float[] pointerYs = new float[pointerCount];
             for (int i = 0; i < pointerCount; ++i) {
                 pointerIds[i] = event.getPointerId(i);
-                pointerXs[i] = event.getX(i);
-                pointerYs[i] = event.getY(i);
+                pointerXs[i] = toNativeTouchX(event.getX(i));
+                pointerYs[i] = toNativeTouchY(event.getY(i));
             }
             queueEvent(() -> {
                 if (!nativeReady) return;
@@ -274,8 +292,8 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
         }
 
         final int pointerId = event.getPointerId(actionIndex);
-        final float x = event.getX(actionIndex);
-        final float y = event.getY(actionIndex);
+        final float x = toNativeTouchX(event.getX(actionIndex));
+        final float y = toNativeTouchY(event.getY(actionIndex));
         final int nativeAction;
         switch (action) {
             case MotionEvent.ACTION_DOWN:
@@ -794,6 +812,15 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
 
         @Override
         public void onSurfaceChanged(javax.microedition.khronos.opengles.GL10 gl, int width, int height) {
+            nativeSurfaceWidthPixels = Math.max(0, width);
+            nativeSurfaceHeightPixels = Math.max(0, height);
+            int viewWidth = getWidth();
+            int viewHeight = getHeight();
+            if (viewWidth > 0 && viewHeight > 0 &&
+                    (viewWidth != width || viewHeight != height)) {
+                Log.i(TAG, "Touch coordinates mapped from view " + viewWidth + "x" + viewHeight
+                        + " to GL surface " + width + "x" + height);
+            }
             if (!nativeReady) return;
             try {
                 CrashDiagnostics.mark(getContext(), "GL_SURFACE_RESIZED", width + "x" + height);

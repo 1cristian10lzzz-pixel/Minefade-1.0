@@ -45,13 +45,13 @@ def test_release_uses_persistent_signing_key_and_production_apk():
 
 
 def test_android_version_and_release_documentation_match():
-    assert "versionCode = 54" in GRADLE
-    assert 'versionName = "1.1.5"' in GRADLE
+    assert "versionCode = 55" in GRADLE
+    assert 'versionName = "1.1.6"' in GRADLE
     assert "versionCode = 53" in BUILD_DOC
     assert "versionCode = 54" in BUILD_DOC
     assert "versionName = 1.1.5" in BUILD_DOC
-    assert "versionCode='54'" in WORKFLOW
-    assert "versionName='1.1.5'" in WORKFLOW
+    assert "versionCode='55'" in WORKFLOW
+    assert "versionName='1.1.6'" in WORKFLOW
 
 
 def test_release_artifact_contains_apk_and_zip_package_with_symbols_separate():
@@ -69,13 +69,13 @@ def test_release_artifact_contains_apk_and_zip_package_with_symbols_separate():
 
     assert apk_step > emulator_step
     assert "if: success() && startsWith(github.ref, 'refs/heads/release/')" in apk_upload
-    assert "dist/Minefade-1.1.5-release.apk" in apk_upload
-    assert "dist/Minefade-1.1.5-RELEASE-APK.zip" in apk_upload
+    assert "dist/Minefade-1.1.6-release.apk" in apk_upload
+    assert "dist/Minefade-1.1.6-RELEASE-APK.zip" in apk_upload
     assert "dist/PACKAGE-SHA256.txt" in apk_upload
     assert "path: dist/*" not in apk_upload
-    assert "Minefade-1.1.5-NATIVE-SYMBOLS" in symbols_upload
+    assert "Minefade-1.1.6-NATIVE-SYMBOLS" in symbols_upload
     assert "path: app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip" in symbols_upload
-    assert "files: |\n            dist/Minefade-1.1.5-release.apk\n            dist/Minefade-1.1.5-RELEASE-APK.zip\n            dist/PACKAGE-SHA256.txt" in draft
+    assert "files: |\n            dist/Minefade-1.1.6-release.apk\n            dist/Minefade-1.1.6-RELEASE-APK.zip\n            dist/PACKAGE-SHA256.txt" in draft
     assert "SHA256SUMS.txt" not in draft
     assert "signature-verification.txt" not in draft
 
@@ -85,11 +85,16 @@ def test_apk_zip_candidate_is_uploaded_before_emulator_smoke():
     emulator_step = WORKFLOW.index("- name: Install and launch Minefade in Android emulator")
     assert package_step < candidate_step < emulator_step
     assert "unzip -t" in WORKFLOW
-    assert "Minefade-1.1.5-APK-ZIP-CANDIDATE" in WORKFLOW
-    assert "Minefade-1.1.5-VALIDATION-APK.zip" in WORKFLOW
-    assert "Minefade-1.1.5-RELEASE-APK.zip" in WORKFLOW
+    assert "Minefade-1.1.6-APK-ZIP-CANDIDATE" in WORKFLOW
+    assert "Minefade-1.1.6-VALIDATION-APK.zip" in WORKFLOW
+    assert "Minefade-1.1.6-RELEASE-APK.zip" in WORKFLOW
 
 
 if __name__ == "__main__":
     import pytest
     raise SystemExit(pytest.main([__file__, "-q"]))
+
+
+
+def test_current_phase_continuation_branch_runs_android_validation():
+    assert '"work/1.1.6-five-phase-continuation"' in WORKFLOW

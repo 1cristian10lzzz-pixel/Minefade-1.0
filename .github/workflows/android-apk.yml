@@ -2,7 +2,7 @@ name: Minefade 1.x Android validation and signed release
 
 on:
   push:
-    branches: [main, "release/**", "work/1.1.5-hud-controls-repair", "work/three-phase-upgrade"]
+    branches: [main, "release/**", "work/1.1.5-hud-controls-repair", "work/three-phase-upgrade", "work/1.1.6-five-phase-continuation"]
   pull_request:
     branches: [main, "release/**"]
   workflow_dispatch:
@@ -196,19 +196,19 @@ jobs:
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee dist/signature-verification.txt
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$APK" > dist/apk-badging.txt
           grep -q "package: name='com.minefade.nativeengine'" dist/apk-badging.txt
-          grep -q "versionCode='54'" dist/apk-badging.txt
-          grep -q "versionName='1.1.5'" dist/apk-badging.txt
+          grep -q "versionCode='55'" dist/apk-badging.txt
+          grep -q "versionName='1.1.6'" dist/apk-badging.txt
           if [[ "$BUILD_KIND" == "release" ]] && grep -q "application-debuggable" dist/apk-badging.txt; then
             echo "::error::Release APK is marked debuggable."
             exit 1
           fi
           echo "$BUILD_KIND" > dist/build-type.txt
           if [[ "$BUILD_KIND" == "release" ]]; then
-            cp "$APK" dist/Minefade-1.1.5-release.apk
-            sha256sum dist/Minefade-1.1.5-release.apk > dist/SHA256SUMS.txt
+            cp "$APK" dist/Minefade-1.1.6-release.apk
+            sha256sum dist/Minefade-1.1.6-release.apk > dist/SHA256SUMS.txt
           else
-            cp "$APK" dist/Minefade-1.1.5-validation.apk
-            sha256sum dist/Minefade-1.1.5-validation.apk > dist/SHA256SUMS.txt
+            cp "$APK" dist/Minefade-1.1.6-validation.apk
+            sha256sum dist/Minefade-1.1.6-validation.apk > dist/SHA256SUMS.txt
           fi
 
       - name: Package APK and verification evidence into ZIP
@@ -216,12 +216,12 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
-            APK_NAME="Minefade-1.1.5-release.apk"
-            PACKAGE_NAME="Minefade-1.1.5-RELEASE-APK.zip"
+            APK_NAME="Minefade-1.1.6-release.apk"
+            PACKAGE_NAME="Minefade-1.1.6-RELEASE-APK.zip"
             printf '%s\n' "Signed Release candidate. Emulator and physical-device validation must still pass before stable publication." > dist/BUILD-STATUS.txt
           else
-            APK_NAME="Minefade-1.1.5-validation.apk"
-            PACKAGE_NAME="Minefade-1.1.5-VALIDATION-APK.zip"
+            APK_NAME="Minefade-1.1.6-validation.apk"
+            PACKAGE_NAME="Minefade-1.1.6-VALIDATION-APK.zip"
             printf '%s\n' "Debug validation APK. Installable for testing, but not a production update and not signed with the persistent Release key." > dist/BUILD-STATUS.txt
           fi
           test -s "dist/$APK_NAME"
@@ -233,9 +233,9 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.1.5-APK-ZIP-CANDIDATE
+          name: Minefade-1.1.6-APK-ZIP-CANDIDATE
           path: |
-            dist/Minefade-1.1.5-*-APK.zip
+            dist/Minefade-1.1.6-*-APK.zip
             dist/PACKAGE-SHA256.txt
           if-no-files-found: error
           retention-days: 90
@@ -299,10 +299,10 @@ jobs:
         if: success() && startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.1.5-SIGNED-RELEASE
+          name: Minefade-1.1.6-SIGNED-RELEASE
           path: |
-            dist/Minefade-1.1.5-release.apk
-            dist/Minefade-1.1.5-RELEASE-APK.zip
+            dist/Minefade-1.1.6-release.apk
+            dist/Minefade-1.1.6-RELEASE-APK.zip
             dist/PACKAGE-SHA256.txt
           if-no-files-found: error
           retention-days: 90
@@ -311,7 +311,7 @@ jobs:
         if: always() && startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.1.5-NATIVE-SYMBOLS
+          name: Minefade-1.1.6-NATIVE-SYMBOLS
           path: app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip
           if-no-files-found: warn
           retention-days: 90
@@ -320,10 +320,10 @@ jobs:
         if: success() && !startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.1.5-VALIDATED-APK
+          name: Minefade-1.1.6-VALIDATED-APK
           path: |
-            dist/Minefade-1.1.5-validation.apk
-            dist/Minefade-1.1.5-VALIDATION-APK.zip
+            dist/Minefade-1.1.6-validation.apk
+            dist/Minefade-1.1.6-VALIDATION-APK.zip
             dist/PACKAGE-SHA256.txt
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
@@ -335,7 +335,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Minefade-1.1.5-emulator-diagnostics
+          name: Minefade-1.1.6-emulator-diagnostics
           path: dist/emulator-*
           if-no-files-found: warn
           retention-days: 14
@@ -351,7 +351,7 @@ jobs:
       - name: Download signed APK
         uses: actions/download-artifact@v7
         with:
-          name: Minefade-1.1.5-SIGNED-RELEASE
+          name: Minefade-1.1.6-SIGNED-RELEASE
           path: dist
 
       - name: Create draft release
@@ -363,8 +363,8 @@ jobs:
           draft: true
           prerelease: true
           files: |
-            dist/Minefade-1.1.5-release.apk
-            dist/Minefade-1.1.5-RELEASE-APK.zip
+            dist/Minefade-1.1.6-release.apk
+            dist/Minefade-1.1.6-RELEASE-APK.zip
             dist/PACKAGE-SHA256.txt
           body: |
             Minefade 1.1.5 — terreno V2 versionado, carga diferida de chunks, memoria GPU limitada y shader GLES validado.

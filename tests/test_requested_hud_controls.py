@@ -4,6 +4,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HUD = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
 ENGINE = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
 FALLBACK = (ROOT / "app/src/main/java/com/minefade/nativeengine/MainActivity.java").read_text(encoding="utf-8")
+SURFACE = (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeSurfaceView.java").read_text(encoding="utf-8")
 
 
 def test_quickbar_uses_item_icons_and_counts_without_slot_numbers():
@@ -107,3 +108,17 @@ def test_core_game_hud_actions_are_registered_for_direct_tap_dispatch():
     assert "action == \"jump\"" in ENGINE
     assert "action == \"inventory\"" in ENGINE
     assert "action == \"pause\"" in ENGINE
+
+
+
+def test_android_touch_coordinates_are_mapped_to_native_gl_surface_pixels():
+    assert "nativeSurfaceWidthPixels = Math.max(0, width);" in SURFACE
+    assert "nativeSurfaceHeightPixels = Math.max(0, height);" in SURFACE
+    assert "return viewX * ((float) nativeWidth / (float) viewWidth);" in SURFACE
+    assert "return viewY * ((float) nativeHeight / (float) viewHeight);" in SURFACE
+    assert "toNativeTouchX(event.getX(i))" in SURFACE
+    assert "toNativeTouchY(event.getY(i))" in SURFACE
+    assert "toNativeTouchX(event.getX(actionIndex))" in SURFACE
+    assert "toNativeTouchY(event.getY(actionIndex))" in SURFACE
+    assert "final float nativeX = toNativeTouchX(x);" in SURFACE
+    assert "final float nativeY = toNativeTouchY(y);" in SURFACE

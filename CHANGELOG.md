@@ -1,3 +1,10 @@
+# Minefade 1.1.6 — HUD táctil y pausa adaptable
+
+- Convierte las coordenadas de todos los gestos Android al espacio real de la superficie GLES, incluida la ruta de respaldo.
+- Recalcula en Rust/C++ nativo el ancho útil del panel de pausa en dp y fija dimensiones completas para encabezado, columnas y acciones; evita que los textos y el botón «Volver al juego» colapsen a su ancho intrínseco.
+- Conserva los IDs de acciones, catálogo, MFVOX, guardados, assets y contenido previo.
+- Android versionCode 55 / versionName 1.1.6. La compilación CI, el smoke test de pausa/reanudación y las pruebas de dispositivo siguen siendo obligatorios antes de Release.
+
 ## Minefade 1.1.5 — protección de pila al abrir mundos
 
 - Mueve el volumen de bloques de cada chunk (24.576 bloques) desde el interior del objeto C++ a almacenamiento dinámico en el heap; los objetos Chunk y las copias de snapshots dejan de reservar ese volumen dentro de cada frame de pila.
