@@ -1,24 +1,23 @@
-# MFMod v1 — formato único de mods de Minefade
+# MFMod v1: formato único de mods de Minefade
 
-**Estado en esta rama:** instalación transaccional Rust, migración Android, registro nativo de contenido y validación Rust conectados. La API de eventos v1 añade acciones declarativas acotadas; las capacidades sin runtime siguen sin activarse.
+Estado de Minefade 1.1.5 build 56: un único runtime activo MFMod v1. Rust es la autoridad para validar manifiestos, archivos, límites, hashes, dependencias e instalación. Los archivos planos históricos y los paquetes MFMod v2/v3 son formatos de importación/migración, nunca cargadores activos.
 
-## Decisión
+## Decisión de arquitectura
 
-- Un único archivo .mfmod.
-- ZIP con manifest.json canónico.
-- format: "MFMod" y format_version: 1.
-- Un único validador Rust.
-- Solo contenido declarativo y recursos en v1. No DEX, JAR, SO, APK, WASM ni scripts ejecutables.
-- Los formatos históricos solo se aceptan en importador de migración. Nunca se cargan directamente en el runtime nuevo.
+- La extensión .mfmod identifica el paquete ZIP canónico MFMod v1.
+- Solo un paquete v1 instalado en su carpeta de ID, con marcador .enabled en true y árbol validado por Rust, puede entrar en el runtime.
+- Ningún loader nativo lee directamente archivos antiguos gameplay.mfmod.
+- Los formatos antiguos se convierten durante la importación a MFMod v1. La migración preserva los ajustes y copia los datos históricos fuera de la carpeta activa.
+- Los creadores deben publicar nuevas versiones de sus mods con el manifiesto y la API v1 y declarar el rango de motor compatible.
+- No se ejecutan DEX, JAR, SO, APK, WASM, scripts ni código arbitrario.
 
-La extensión .mfmod queda reservada al paquete canónico ZIP. El importador heredado debe identificar los archivos antiguos por contenido/extensión y convertirlos antes de instalarlos. No borrar los originales durante la conversión.
-
-## Estructura
+## Estructura de paquete
 
     Example.mfmod
     ├── manifest.json
+    ├── .enabled
     ├── data/
-    │   ├── gameplay.mfmod (legacy migration payload only; not canonical v1 content)
+    │   ├── gameplay.json
     │   ├── blocks.json
     │   ├── items.json
     │   ├── recipes.json
@@ -26,8 +25,8 @@ La extensión .mfmod queda reservada al paquete canónico ZIP. El importador her
     │   ├── biomes.json
     │   ├── structures.json
     │   ├── events.json
-    │   ├── loot.json (reservado; runtime pendiente)
-    │   └── progression.json (reservado; runtime pendiente)
+    │   ├── loot.json
+    │   └── progression.json
     ├── assets/
     │   ├── textures/
     │   ├── models/
@@ -37,9 +36,9 @@ La extensión .mfmod queda reservada al paquete canónico ZIP. El importador her
     │   └── ui/
     └── locales/
 
-Carpetas opcionales; cada archivo incluido debe estar indexado en files.
+Carpetas y archivos opcionales. Cada archivo que se incluya debe aparecer una sola vez en el objeto files del manifiesto. El manifiesto no se indexa a sí mismo; .enabled es el único metadato de ejecución fuera de files.
 
-## Manifiesto de referencia
+## Manifiesto mínimo de referencia
 
     {
       "format": "MFMod",
@@ -47,7 +46,7 @@ Carpetas opcionales; cada archivo incluido debe estar indexado en files.
       "id": "cristales",
       "name": "Cristales",
       "version": "1.0.0",
-      "engine": { "min": "1.0.0", "max": "1.9.99" },
+      "engine": { "min": "1.1.5", "max": "1.1.5" },
       "api": { "min": 1, "max": 1 },
       "scope": "world",
       "author": "Creador",
@@ -55,76 +54,67 @@ Carpetas opcionales; cada archivo incluido debe estar indexado en files.
       "license": "MIT",
       "modules": [
         { "type": "data", "path": "data/" },
-        { "type": "assets", "path": "assets/" },
-        { "type": "localization", "path": "locales/" }
+        { "type": "assets", "path": "assets/" }
       ],
-      "dependencies": [
-        { "id": "base_api", "version": ">=1.0.0,<2.0.0", "optional": false }
-      ],
+      "dependencies": [],
       "conflicts": [],
       "load_after": [],
-      "capabilities": ["blocks", "items", "recipes", "textures", "events"],
+      "capabilities": ["blocks", "items", "gameplay"],
       "permissions": [],
       "files": {
         "data/gameplay.json": {
-          "size": 15,
+          "size": 65,
           "sha256": "HASH_SHA256_REAL_DEL_CONTENIDO"
         }
       }
     }
 
-El hash es un marcador y debe reemplazarse por SHA-256 real. files debe indexar exactamente todos los archivos, excepto manifest.json. Los registros JSON canónicos del runtime actual son arrays en data/blocks.json, items.json, recipes.json, entities.json, biomes.json, structures.json y events.json. El formato por carpetas con un JSON por definición queda reservado y no se debe anunciar como cargable hasta añadir su agregador.
+Reemplaza los valores de ejemplo por los valores reales. Cada entrada de files contiene size y SHA-256 del contenido exacto. Rust rechaza índices incompletos, recursos extra, archivos duplicados, tamaños o hashes incorrectos y rutas inseguras.
 
+## Ajustes de gameplay canónicos
 
-## API declarativa de eventos MFMod v1
+data/gameplay.json es un objeto JSON de valores numéricos. Solo admite estas claves:
 
-El paquete puede incluir data/events.json y declarar la capability events. En esta implementación inicial solo existe el evento block.break y la acción drop_item; el motor los ejecuta después de confirmar que el bloque se rompió.
+- Spawn: spawn.sheep, spawn.cow, spawn.bird, spawn.pig, spawn.rabbit, spawn.zombie, spawn.skeleton.
+- Jugador: player.speed, player.jump, player.crouch_speed.
+- Entidades: entity.speed, entity.passive_speed, entity.hostile_speed, entity.flee_radius, entity.alert_radius, entity.spawn_radius.
+- Mundo: world.day_speed, world.entity_cap, world.spawn_interval, world.spawn_distance, world.passive_cap.
+- Drops y minería: drops.pickup_radius, drops.lifetime, drops.quantity, mining.speed.
 
 Ejemplo:
 
-```json
-[
-  {
-    "id": "cristales:ore_extra_drop",
-    "event": "block.break",
-    "block": "cristales:crystal_ore",
-    "actions": [
-      { "type": "drop_item", "item": "cristales:crystal", "count": 2, "chance": 0.35 }
-    ]
-  }
-]
-```
+    {
+      "player.jump": 1.2,
+      "mining.speed": 1.25,
+      "world.spawn_interval": 90
+    }
 
-Límites: 128 reglas por paquete, 8 acciones por regla, cantidad 1–16, probabilidad 0–1, IDs namespaced y referencias locales/vanilla permitidas. No hay ejecución de scripts ni llamadas arbitrarias. loot, progression, fluids, scripting, eventos de entidad y eventos de UI siguen sin runtime y no deben considerarse habilitados solo por aparecer en un manifiesto.
+La capability gameplay debe declararse al incluir data/gameplay.json. Rust rechaza claves desconocidas, valores no numéricos, infinitos, rangos inválidos y más de 24 ajustes. El motor lee los valores después de que el registro nativo haya recibido la lista de carpetas MFMod v1 aprobadas por Rust.
 
-## Presupuestos iniciales
+## Migración de formatos anteriores
 
-Valores de diseño para validar y ajustar con mediciones Android; no son garantías universales.
+- Los archivos planos antiguos .mfmod se reconocen solo al importar o migrar una instalación previa.
+- MFMod v2 y v3 se validan como formatos heredados y se convierten a v1.
+- Los ajustes del payload antiguo gameplay.mfmod se convierten a data/gameplay.json.
+- El conversor actualiza el manifiesto, el índice SHA-256, las capabilities y el marcador .enabled.
+- El payload antiguo se guarda fuera de la carpeta activa tras una conversión correcta; si falla la escritura del manifiesto, se intenta restaurar el original.
+- El runtime no lee esas copias de respaldo ni activa esos formatos directamente.
 
-| Recurso | Límite inicial |
-|---|---:|
-| ZIP comprimido | 128 MiB |
-| Total expandido | 256 MiB |
-| Entradas | 4.096 |
-| Manifiesto | 256 KiB |
-| Archivo individual | 32 MiB |
-| Ratio de compresión | 200:1 |
+## Capacidades activas y pendientes
 
-El validador comprueba tamaño real al descomprimir, rutas, duplicados, symlinks, índice exacto, hashes y extensiones ejecutables prohibidas. El runtime debe añadir presupuestos de memoria decodificada para texturas, modelos y audio.
+Las capabilities declaradas deben coincidir con los datos que el runtime realmente procesa. La declaración por sí sola no activa funciones no implementadas. Las capacidades de loot, progression, fluids, scripting, eventos de entidad o de UI siguen sin considerarse activas mientras el motor no tenga su correspondiente consumidor y pruebas.
 
-## Identidad y dependencias
+## Límites y seguridad
 
-IDs minúsculos estables, SemVer para cada mod, rangos separados de motor/API, grafo acíclico y orden topológico determinista. Los conflictos se notifican; no se permite sobrescritura silenciosa. El fingerprint de mods activos y su lockfile deben persistirse por mundo.
+- ZIP comprimido: 128 MiB.
+- Total expandido: 256 MiB.
+- Entradas: 4.096.
+- Manifiesto: 256 KiB.
+- Archivo individual: 32 MiB.
+- Ratio de compresión: 200:1.
+- Se rechazan rutas absolutas, traversal, backslash, colon, duplicados, symlinks, tipos de archivo no regulares y extensiones ejecutables.
+- La instalación usa staging, validación, sincronización y rename transaccional.
 
-## Seguridad y límites de v1
+## Actualización para creadores de mods
 
-- Rechazar rutas absolutas, traversal, backslash, colon, rutas ambiguas, duplicados y symlinks.
-- No cargar código nativo, DEX/JAR, APK, scripts o WASM.
-- No permitir acceso directo a filesystem, red, JNI ni GLES desde mods.
-- Una capability declarada no activa una función si el runtime no la implementa.
-- Instalación futura: staging, validación completa, fsync y rename atómico; rollback sin tocar el paquete anterior.
-- La recarga de assets/configuración puede ser transaccional; cambios de IDs/worldgen requieren reinicio o migración.
-
-## Implementación actual de esta rama
-
-Rust valida ZIP, manifiesto, SemVer, rutas, límites, symlinks, ejecutables, índice y SHA-256; resuelve dependencias, conflictos, ciclos y orden determinista; instala por staging y rename; y valida bloques, objetos, recetas, entidades, biomas, estructuras y eventos. Android importa mediante SAF y migra formatos históricos a MFMod v1. El runtime nativo consume bloques, objetos, recetas, biomas, estructuras, entidades, UI y eventos block.break/drop_item. Pendiente: verificar hashes de todo el árbol en cada arranque, soporte completo de archivos por carpetas, loot/progression y demás eventos, editor visual completo, scripting aislado si se decide añadirlo y pruebas físicas.
+La API activa es MFMod v1. Los paquetes antiguos deben importarse y convertirse. Para evitar errores, el creador debe volver a empaquetar su mod con manifest.json v1, listar todos los recursos con size y SHA-256, declarar capabilities y dependencies correctas, usar data/gameplay.json para ajustes y fijar engine.min/engine.max a versiones que realmente haya probado.
