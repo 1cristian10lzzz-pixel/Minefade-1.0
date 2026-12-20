@@ -14,7 +14,7 @@ def test_mfmod_v1_is_the_only_shipped_mod_format():
     for old_name in ("importMod2", "importMod3", ".mfmod2", ".mfmod3",
                      "convertLegacyFlatFile", "convertLegacyPackageToV1",
                      "migrateInstalledLegacyPackages", "isValidInstalledV2Package",
-                     "isValidInstalledV3Package"):
+                     "isValidInstalledV3Package", "MFMod v3", "isSafeMod3Entry", "gameplay.mfmod"):
         assert old_name not in manager
 
 

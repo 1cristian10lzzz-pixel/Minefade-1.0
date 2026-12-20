@@ -28,6 +28,11 @@ def test_android_has_exactly_one_mod_import_path_and_rejects_old_formats():
     assert "migrateInstalledLegacyPackages" not in manager
     assert "private ModInfo read(File file)" not in manager
     assert "private ModInfo readV1(File root)" in manager
+    assert "MFMod v3" not in manager
+    assert "isSafeMod3Entry" not in manager
+    assert "maxMod3EntryBytes" not in manager
+    assert 'optInt("format", -1) == 3' not in manager
+    assert "gameplay.mfmod" not in manager
     assert "private ModInfo importModV1(Uri uri)" in manager
     assert "private ModInfo readV1(File root)" in manager
     assert ".mfmod2" not in manager and ".mfmod3" not in manager

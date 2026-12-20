@@ -212,75 +212,53 @@ public final class ModManager {
     }
 
     private String calculateModHash(ModInfo info) throws Exception {
+        if (info == null || info.file == null || !info.file.isDirectory())
+            throw new IOException("El mod instalado no es un paquete MFMod v1.");
+        File packageManifest = packageManifestFor(info.file);
+        if (packageManifest == null) throw new IOException("Falta el manifiesto MFMod v1.");
+        byte[] manifestBytes = readModPackageFileBounded(packageManifest, 256 * 1024);
+        JSONObject manifest = new JSONObject(new String(manifestBytes, StandardCharsets.UTF_8));
+        if (!"MFMod".equals(manifest.optString("format", "")) ||
+                manifest.optInt("format_version", -1) != 1)
+            throw new IOException("Formato de mod no compatible: se requiere MFMod v1.");
+
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         digest.update(info.id.getBytes(StandardCharsets.UTF_8));
         digest.update((byte)0);
         digest.update(info.version.getBytes(StandardCharsets.UTF_8));
         digest.update((byte)0);
-        File packageManifest = packageManifestFor(info.file);
-        if (packageManifest == null) {
-            updateDigestFile(digest, info.file, 1024 * 1024);
-        } else {
-            byte[] manifestBytes = readModPackageFileBounded(packageManifest, 65536);
-            digest.update(manifestBytes);
-            JSONObject manifest = new JSONObject(new String(manifestBytes, StandardCharsets.UTF_8));
-            if ("MFMod".equals(manifest.optString("format", "")) &&
-                    manifest.optInt("format_version", -1) == 1) {
-                JSONObject index = manifest.getJSONObject("files");
-                if (index.length() > 4096) throw new IOException("Índice MFMod v1 demasiado grande.");
-                ArrayList<String> names = new ArrayList<>();
-                Iterator<String> iterator = index.keys();
-                while (iterator.hasNext()) names.add(iterator.next());
-                Collections.sort(names);
-                File root = packageManifest.getParentFile();
-                String rootPath = root.getCanonicalPath() + File.separator;
-                for (String relative : names) {
-                    if (relative.isEmpty() || relative.startsWith("/") || relative.contains("..") ||
-                            relative.indexOf('\\') >= 0 || relative.indexOf(':') >= 0)
-                        throw new IOException("Ruta MFMod v1 inválida.");
-                    File asset = new File(root, relative.replace("/", File.separator));
-                    if (!asset.getCanonicalPath().startsWith(rootPath) || !asset.isFile())
-                        throw new IOException("Falta un recurso instalado del mod.");
-                    JSONObject record = index.getJSONObject(relative);
-                    long size = record.getLong("size");
-                    if (size < 0L || size > 32L * 1024L * 1024L ||
-                            asset.length() != size || !sha256File(asset, 32 * 1024 * 1024)
-                            .equals(record.getString("sha256")))
-                        throw new IOException("Un recurso MFMod v1 no coincide con su hash.");
-                    digest.update(relative.getBytes(StandardCharsets.UTF_8));
-                    digest.update((byte)0);
-                    updateDigestFile(digest, asset, 32 * 1024 * 1024);
-                }
-            } else if (manifest.optInt("format", -1) == 3) {
-                JSONObject index = manifest.getJSONObject("files");
-                if (index.length() > 256) throw new IOException("Índice de archivos de mod inválido.");
-                ArrayList<String> names = new ArrayList<>();
-                Iterator<String> iterator = index.keys();
-                while (iterator.hasNext()) names.add(iterator.next());
-                Collections.sort(names);
-                File root = packageManifest.getParentFile();
-                String rootPath = root.getCanonicalPath() + File.separator;
-                for (String relative : names) {
-                    if (!isSafeMod3Entry(relative)) throw new IOException("Ruta de recurso de mod inválida.");
-                    File asset = new File(root, relative.replace("/", File.separator));
-                    if (!asset.getCanonicalPath().startsWith(rootPath) || !asset.isFile())
-                        throw new IOException("Falta un recurso instalado del mod.");
-                    JSONObject record = index.getJSONObject(relative);
-                    int maximum = maxMod3EntryBytes(relative);
-                    if (maximum <= 0 || asset.length() != record.getLong("size") ||
-                            !sha256File(asset, maximum).equals(record.getString("sha256")))
-                        throw new IOException("Un recurso instalado no coincide con su hash.");
-                    digest.update(relative.getBytes(StandardCharsets.UTF_8));
-                    digest.update((byte)0);
-                    updateDigestFile(digest, asset, maximum);
-                }
-            } else {
-                updateDigestFile(digest, info.file, 1024 * 1024);
-            }
+        digest.update(manifestBytes);
+
+        JSONObject index = manifest.getJSONObject("files");
+        if (index.length() > 4096) throw new IOException("Índice MFMod v1 demasiado grande.");
+        ArrayList<String> names = new ArrayList<>();
+        Iterator<String> iterator = index.keys();
+        while (iterator.hasNext()) names.add(iterator.next());
+        Collections.sort(names);
+        File root = packageManifest.getParentFile();
+        String rootPath = root.getCanonicalPath() + File.separator;
+        for (String relative : names) {
+            if (relative.isEmpty() || relative.startsWith("/") || relative.contains("..") ||
+                    relative.indexOf('\\') >= 0 || relative.indexOf(':') >= 0)
+                throw new IOException("Ruta MFMod v1 inválida.");
+            File asset = new File(root, relative.replace("/", File.separator));
+            if (!asset.getCanonicalPath().startsWith(rootPath) || !asset.isFile())
+                throw new IOException("Falta un recurso instalado del mod.");
+            JSONObject record = index.getJSONObject(relative);
+            long size = record.getLong("size");
+            String expectedHash = record.getString("sha256");
+            if (size < 0L || size > 32L * 1024L * 1024L ||
+                    asset.length() != size || !expectedHash.matches("[0-9a-fA-F]{64}") ||
+                    !sha256File(asset, 32 * 1024 * 1024).equalsIgnoreCase(expectedHash))
+                throw new IOException("Un recurso MFMod v1 no coincide con su hash.");
+            digest.update(relative.getBytes(StandardCharsets.UTF_8));
+            digest.update((byte)0);
+            updateDigestFile(digest, asset, 32 * 1024 * 1024);
         }
         byte[] result = digest.digest();
         StringBuilder hex = new StringBuilder(result.length * 2);
-        for (byte value : result) hex.append(String.format(Locale.ROOT, "%02x", value & 0xff));
+        for (byte value : result)
+            hex.append(String.format(Locale.ROOT, "%02x", value & 0xff));
         return hex.toString();
     }
 
@@ -305,7 +283,7 @@ public final class ModManager {
         return manifest.toString();
     }
 
-    /** Fingerprints active mods and verifies every resource listed in MFMod v3 manifests. */
+    /** Fingerprints active MFMod v1 packages and verifies every indexed resource. */
     public synchronized String enabledModsFingerprint() {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -375,16 +353,9 @@ public final class ModManager {
         }
     }
 
-    private static File packageManifestFor(File gameplayFile) {
-        if (gameplayFile == null) return null;
-        if (gameplayFile.isDirectory()) {
-            File direct = new File(gameplayFile, "manifest.json");
-            return direct.isFile() ? direct : null;
-        }
-        if (gameplayFile.getParentFile() == null ||
-                !"data".equals(gameplayFile.getParentFile().getName()) ||
-                gameplayFile.getParentFile().getParentFile() == null) return null;
-        File manifest = new File(gameplayFile.getParentFile().getParentFile(), "manifest.json");
+    private static File packageManifestFor(File packageRoot) {
+        if (packageRoot == null || !packageRoot.isDirectory()) return null;
+        File manifest = new File(packageRoot, "manifest.json");
         return manifest.isFile() ? manifest : null;
     }
 
