@@ -71,7 +71,7 @@ def test_release_artifact_contains_only_apk_and_symbols_are_separate():
     assert "if: success() && startsWith(github.ref, 'refs/heads/release/')" in apk_upload
     assert "path: dist/Minefade-1.1.6-release.apk" in apk_upload
     assert "path: dist/*" not in apk_upload
-    assert "Minefade-1.1.5-NATIVE-SYMBOLS" in symbols_upload
+    assert "Minefade-1.1.6-NATIVE-SYMBOLS" in symbols_upload
     assert "path: app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip" in symbols_upload
     assert "files: |\n            dist/Minefade-1.1.5-release.apk" in draft
     assert "SHA256SUMS.txt" not in draft
