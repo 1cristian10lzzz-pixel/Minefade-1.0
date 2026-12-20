@@ -1251,10 +1251,10 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
     if (transparentOutput != nullptr) transparentOutput->clear();
     if (chunkRanges != nullptr) chunkRanges->clear();
 
-    // The low-quality gameplay path builds one dirty chunk asynchronously. It
-    // snapshots only the source chunk and its four neighbours, then compiles
-    // one immutable mesh away from the GL thread. Balanced/high profiles use
-    // the bounded multiworker batch path below.
+    // The low-quality gameplay path keeps up to two dirty chunks in flight.
+    // Each worker reads an immutable source + four-neighbour snapshot, and its
+    // result is committed only when all five live revisions still match.
+    // Balanced/high profiles use the bounded multiworker batch path below.
     const bool useBackgroundSingleChunk = meshBuildBudget == 1u && !collectMergedMesh &&
         transparentOutput == nullptr && chunkRanges == nullptr &&
         !asyncMeshBuildDisabled_;
