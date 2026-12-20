@@ -87,12 +87,20 @@ jobs:
           cp "$APK" dist/Minefade-1.1.5.apk
           sha256sum dist/Minefade-1.1.5.apk > dist/SHA256SUMS.txt
 
+      - name: Package APK and verification evidence as ZIP
+        run: |
+          set -euo pipefail
+          zip -j dist/Minefade-1.1.5.zip \
+            dist/Minefade-1.1.5.apk dist/SHA256SUMS.txt \
+            dist/signature-verification.txt dist/apk-badging.txt
+
       - name: Publish installable APK artifact
         uses: actions/upload-artifact@v7
         with:
           name: Minefade-1.1.5-APK-INSTALLABLE
           path: |
             dist/Minefade-1.1.5.apk
+            dist/Minefade-1.1.5.zip
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
             dist/apk-badging.txt
