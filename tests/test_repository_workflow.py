@@ -10,11 +10,15 @@ BUILD_DOC = (ROOT / "docs/ANDROID_BUILD_AND_RELEASE.md").read_text(encoding="utf
 
 def test_pull_requests_build_and_generated_assets_are_verified():
     assert "pull_request:" in WORKFLOW
-    assert "branches: [main]" in WORKFLOW
+    assert 'branches: [main, "release/**", "work/**"]' in WORKFLOW
     assert "Verify deterministic generated assets" in WORKFLOW
     assert "git diff --cached --quiet" in WORKFLOW
     assert "git push origin HEAD:main" not in WORKFLOW
     assert "contents: read" in WORKFLOW
+    candidate = WORKFLOW.index("Upload installable validation APK candidate before emulator smoke")
+    smoke = WORKFLOW.index("Build x86_64 emulator smoke APK")
+    assert candidate < smoke
+    assert "Minefade-1.0.1-APK-CANDIDATE" in WORKFLOW
 
 
 def test_write_permission_is_isolated_to_signed_release_job():
@@ -46,9 +50,20 @@ def test_android_version_and_release_documentation_match():
     assert "versionName: 1.0.1" in WORKFLOW
 
 
+
+def test_validation_apk_is_preserved_when_emulator_smoke_fails():
+    start = WORKFLOW.index("Upload installable validation APK candidate before emulator smoke")
+    end = WORKFLOW.index("Build x86_64 emulator smoke APK", start)
+    candidate = WORKFLOW[start:end]
+    assert "if: success()" in candidate
+    assert "uses: actions/upload-artifact@v7" in candidate
+    assert "retention-days: 90" in candidate
+
+
 if __name__ == "__main__":
     test_pull_requests_build_and_generated_assets_are_verified()
     test_write_permission_is_isolated_to_signed_release_job()
     test_release_uses_persistent_signing_key_and_production_apk()
     test_android_version_and_release_documentation_match()
+    test_validation_apk_is_preserved_when_emulator_smoke_fails()
     print("Minefade repository workflow checks passed.")
