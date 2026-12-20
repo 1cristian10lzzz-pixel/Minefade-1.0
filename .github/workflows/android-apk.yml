@@ -148,6 +148,20 @@ jobs:
             sha256sum dist/Minefade-1.1.5-validation.apk > dist/SHA256SUMS.txt
           fi
 
+      - name: Package APK and verification evidence as ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$BUILD_KIND" == "release" ]]; then
+            zip -j dist/Minefade-1.1.5-release.zip \
+              dist/Minefade-1.1.5-release.apk dist/SHA256SUMS.txt \
+              dist/signature-verification.txt dist/apk-badging.txt dist/build-type.txt
+          else
+            zip -j dist/Minefade-1.1.5-validation.zip \
+              dist/Minefade-1.1.5-validation.apk dist/SHA256SUMS.txt \
+              dist/signature-verification.txt dist/apk-badging.txt dist/build-type.txt
+          fi
+
       - name: Upload signed Release APK artifact only
         if: startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-artifact@v7
@@ -164,6 +178,7 @@ jobs:
           name: Minefade-1.1.5-APK-CANDIDATE
           path: |
             dist/Minefade-1.1.5-validation.apk
+            dist/Minefade-1.1.5-validation.zip
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
             dist/apk-badging.txt
