@@ -224,7 +224,7 @@ jobs:
             dist/SHA256SUMS.txt
             dist/signature-verification.txt
           body: |
-            Minefade 1.1.6 — primera publicación Release firmada de la nueva línea Minefade 1.0.
+            Minefade 1.1.6 — actualización de la línea Minefade, versionCode 41.
 
             Application ID: com.minefade.nativeengine
             versionCode: 41
