@@ -339,6 +339,7 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
         AppendJsonString(resolverInput, version);
         resolverInput += ",\"dependencies\":[";
         bool firstDependency = true;
+        // Rust resolver validates the complete SemVer requirements before returning this v1 order.
         if (const JsonValue* dependencies = manifest.Find("dependencies")) {
             if (isV1) {
                 const auto* required = dependencies->Items();

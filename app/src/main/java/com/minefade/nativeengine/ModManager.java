@@ -1041,6 +1041,55 @@ public final class ModManager {
      * Pins exact mod IDs, versions, resource hashes and the stable runtime ID mapping to a world.
      * Legacy fingerprint-only sidecars remain readable and are upgraded if they match.
      */
+    private String buildWorldModsManifest(String fingerprint) throws Exception {
+        ArrayList<ModInfo> enabled = new ArrayList<>();
+        for (ModInfo info : listMods()) if (info.enabled) enabled.add(info);
+        enabled.sort(Comparator.comparing(info -> info.id));
+        JSONArray mods = new JSONArray();
+        for (ModInfo info : enabled) {
+            JSONObject item = new JSONObject();
+            item.put("id", info.id);
+            item.put("name", info.name);
+            item.put("version", info.version);
+            item.put("sha256", calculateModHash(info));
+            mods.put(item);
+        }
+        JSONObject manifest = new JSONObject();
+        manifest.put("format", 1);
+        manifest.put("fingerprint", fingerprint);
+        manifest.put("id_mapping", "stable-fnv1a16-v1");
+        manifest.put("mods", mods);
+        return manifest.toString();
+    }
+
+    /** Fingerprints active mods and verifies every resource listed in canonical MFMod v1 packages. */
+    public synchronized String enabledModsFingerprint() {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            ArrayList<ModInfo> enabled = new ArrayList<>();
+            for (ModInfo info : listMods()) if (info.enabled) enabled.add(info);
+            enabled.sort(Comparator.comparing(info -> info.id));
+            for (ModInfo info : enabled) {
+                digest.update(info.id.getBytes(StandardCharsets.UTF_8));
+                digest.update((byte)0);
+                digest.update(info.version.getBytes(StandardCharsets.UTF_8));
+                digest.update((byte)0);
+                digest.update(calculateModHash(info).getBytes(StandardCharsets.UTF_8));
+                digest.update((byte)0xff);
+            }
+            byte[] result = digest.digest();
+            StringBuilder hex = new StringBuilder(result.length * 2);
+            for (byte value : result) hex.append(String.format(Locale.ROOT, "%02x", value & 0xff));
+            return hex.toString();
+        } catch (Exception error) {
+            return "";
+        }
+    }
+
+    /**
+     * Pins exact mod IDs, versions, resource hashes and the stable runtime ID mapping to a world.
+     * Legacy fingerprint-only sidecars remain readable and are upgraded if they match.
+     */
     public synchronized String pinOrCompareWorldMods(String worldPath) {
         if (worldPath == null || worldPath.trim().isEmpty()) return "";
         String fingerprint = enabledModsFingerprint();
