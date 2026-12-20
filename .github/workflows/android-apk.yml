@@ -157,6 +157,20 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+      - name: Upload installable validation APK candidate before emulator smoke
+        if: success() && !startsWith(github.ref, 'refs/heads/release/')
+        uses: actions/upload-artifact@v7
+        with:
+          name: Minefade-1.0.1-APK-CANDIDATE
+          path: |
+            dist/Minefade-1.0.1-validation.apk
+            dist/SHA256SUMS.txt
+            dist/signature-verification.txt
+            dist/apk-badging.txt
+            dist/build-type.txt
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Build x86_64 emulator smoke APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug -PminefadeEmulator=true
 
@@ -187,19 +201,6 @@ jobs:
               echo "Minefade reported a fatal startup error."
               exit 1
             fi
-
-      - name: Upload validated installable APK
-        if: success() && !startsWith(github.ref, 'refs/heads/release/')
-        uses: actions/upload-artifact@v7
-        with:
-          name: Minefade-1.0.1-VALIDATED-APK
-          path: |
-            dist/Minefade-1.0.1-validation.apk
-            dist/SHA256SUMS.txt
-            dist/signature-verification.txt
-            dist/apk-badging.txt
-          if-no-files-found: error
-          retention-days: 90
 
       - name: Upload emulator diagnostics
         if: always()
