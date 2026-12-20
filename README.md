@@ -2,33 +2,27 @@
 
 Repositorio principal: `1cristian10lzzz-pixel/Minefade-1.0`.
 
-## Versión y compatibilidad Android
+## Base de código verificada
 
-- Versión del juego: **1.1.5**.
-- Android `versionCode`: **41** (incremental respecto al 40 de Main).
-- `applicationId`: `com.minefade.nativeengine`.
-- ABI de publicación: `arm64-v8a` y `armeabi-v7a`.
-- Base conservada: etiqueta `Release`, Minefade 1.1.5, commit `bd0fef54badbbbb5bd7dfe43ec1fc83a8bb28087`.
-- La rama `main` ya incluía 30 commits posteriores a ese commit de Release; las actualizaciones se aplican sobre ese historial, sin resetearlo.
+- APK oficial de referencia: `Minefade-1.1.5-release.apk`.
+- SHA-256 oficial: `9f9a04712d3f2c672c60c19dfcb865aad0a00d26863cdae5132087ecadb2b0d3`.
+- Commit exacto que produjo el APK: `bba1cff855509fe7a6dceea2b2052ec79986dbf8`.
+- Versión publicada: `versionName=1.1.5`, `versionCode=55`.
+- Esta rama parte directamente de ese commit y prepara el siguiente build como `versionName=1.1.5`, `versionCode=56`.
+- `applicationId=com.minefade.nativeengine`; se conserva la firma de distribución persistente y las ABI `arm64-v8a` y `armeabi-v7a`.
 
-## Estado de desarrollo
+La etiqueta Git llamada `Release` apunta a un árbol antiguo y no representa el código fuente de la APK actual. La base se identifica por los bytes de la APK oficial, su SHA-256 y el commit que la produjo.
 
-Esta revisión integra mejoras de seguridad del guardado, rechazo de salida cuando falla el guardado, scheduler de meshing de chunks acotado y validación de mallas por revisiones del chunk y sus vecinos. El registro detallado de las fases 1–5 está en [docs/MINEFADE_1_1_5_FIVE_PHASE_AUDIT.md](docs/MINEFADE_1_1_5_FIVE_PHASE_AUDIT.md).
+## Alcance de la actualización
 
-La versión 1.1.5 se considera una base jugable de continuidad, pero esta actualización sigue siendo candidata hasta que pasen los tests Python/Rust/C++, el build Android, el smoke de emulador y la instalación/guardado/reapertura en un dispositivo físico. No se deben presentar APK debug como actualizaciones de producción.
+- Conserva el guardado MFVOX reforzado y el meshing móvil asíncrono con snapshots inmutables y revisiones de chunks vecinos.
+- Consolida el runtime activo de mods en MFMod v1 instalado, habilitado y validado por Rust.
+- MFMod v2/v3 y archivos planos quedan como formatos de importación/migración; se convierten a v1 antes de activarse.
+- Los ajustes de gameplay heredados se migran a `data/gameplay.json`, indexado por SHA-256 dentro del paquete canónico.
+- El nombre visible del juego se alinea con Minefade 1.1.5.
 
-## Compilación
+## Conservación y validación
 
-Requisitos principales: JDK 17, Android SDK Platform 36, NDK `28.2.13676358`, CMake 3.22.1, Gradle 9.6.0 y Rust stable.
+No se renumeran IDs de bloques, ítems, herramientas, armaduras, entidades ni namespaces. Se mantiene compatibilidad con mundos MFVOX001–004. No se borra el historial útil ni el código fuente.
 
-```bash
-python3 -m pytest -q tests
-bash tests/run-world-tests.sh
-gradle --no-daemon :app:assembleDebug
-```
-
-El APK debug se genera en `app/build/outputs/apk/debug/app-debug.apk`. La publicación Release requiere la misma clave privada persistente y verificación de certificado, package, versionCode y SHA-256. Nunca se sube el keystore ni sus secretos a Git.
-
-## Conservación de datos
-
-No se deben renumerar IDs de bloques/ítems ni eliminar contenido existente. El cargador conserva compatibilidad con MFVOX001–004. No se activa expulsión regional de chunks modificados hasta tener journal, checksum y recuperación probados.
+La CI debe aprobar pruebas Python, Rust y C++, recursos generados, compilación Release, certificado, package/version, smoke de Android y hash del APK. La instalación sobre la versión publicada y la apertura/guardado/reapertura de mundos en un teléfono físico siguen siendo controles antes de declarar estable.

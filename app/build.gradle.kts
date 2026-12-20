@@ -14,7 +14,7 @@ android {
         applicationId = "com.minefade.nativeengine"
         minSdk = 24
         targetSdk = 36
-        versionCode = 55
+        versionCode = 56
         versionName = "1.1.5"
 
         ndk {

@@ -1,15 +1,12 @@
-# Minefade 1.1.5 — consolidación de Main y estabilidad (candidato)
+# Minefade 1.1.5 — continuidad de Release y runtime MFMod unificado
 
-- Se conserva el historial de Main, que ya descendía de la etiqueta `Release` 1.1.5 y contenía 30 commits adicionales; no se reinicia el repositorio a una versión anterior.
-- Se alinea `versionName` a `1.1.5` y se incrementa `versionCode` a `55`, manteniendo `applicationId = com.minefade.nativeengine`.
-- El guardado MFVOX sincroniza el archivo temporal y el directorio tras la sustitución. El formato de mundos no cambia y el cargador conserva MFVOX001–004.
-- Los botones Guardar y Guardar y salir ya no anuncian éxito ni cierran la partida cuando falla `SaveWorld()`.
-- El renderer móvil mantiene hasta dos trabajos de meshing asíncronos en vuelo, con snapshots inmutables y verificación de revisiones del chunk y de sus cuatro vecinos antes de publicar una malla.
-- Se añaden pruebas nativas para cambios de bloques en bordes de chunks durante el meshing y para impedir que una solicitud de guardado inválida sustituya el archivo válido.
-- CI ejecuta ramas `work/**` y conserva un APK debug candidato antes del smoke test de emulador.
-- Se añade una auditoría de las cinco fases que distingue lo existente, lo implementado y lo que requiere desarrollo o validación física.
-- **Estado:** candidato en validación. No se declara Release estable hasta que pasen CI, APK, instalación y pruebas físicas de guardado/reapertura.
-
+- Base exacta: commit `bba1cff855509fe7a6dceea2b2052ec79986dbf8`, que produjo el APK oficial 1.1.5 con SHA-256 `9f9a04712d3f2c672c60c19dfcb865aad0a00d26863cdae5132087ecadb2b0d3`.
+- Conserva `versionName=1.1.5` y avanza `versionCode=56` desde el build publicado 55; mantiene applicationId y firma persistente.
+- Corrige el nombre visible para mostrar Minefade 1.1.5.
+- Conserva las mejoras anteriores de guardado MFVOX y meshing móvil con snapshots/revisiones de vecinos.
+- Unifica el runtime en MFMod v1 validado por Rust. Los formatos v2/v3 y archivos planos solo se admiten por importación/migración, que los convierte a v1.
+- Migra ajustes de gameplay a `data/gameplay.json`, indexado y verificado con SHA-256.
+- **Estado:** candidata de actualización; requiere CI completa, firma Release, smoke Android y validación física de mundos.
 
 ---
 

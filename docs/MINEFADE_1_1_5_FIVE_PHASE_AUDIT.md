@@ -1,10 +1,10 @@
 # Auditoría de las cinco fases — Minefade 1.1.5 (Main integrado)
 
 **Repositorio principal:** `1cristian10lzzz-pixel/Minefade-1.0`  
-**Versión declarada en esta revisión:** `versionName=1.1.5`, `versionCode=55`  
+**Versión declarada en esta revisión:** `versionName=1.1.5`, `versionCode=56`  
 **applicationId:** `com.minefade.nativeengine`  
-**Release base:** etiqueta `Release`, commit `bd0fef54badbbbb5bd7dfe43ec1fc83a8bb28087`.  
-**Base de integración:** rama `main` en `ff53583bf892625c2569060c909e31acec1d2d72`, que ya descendía del commit Release y contenía 30 commits adicionales. Esta revisión se apila sobre ese main; no reinicia ni sustituye el historial posterior.
+**Release base verificada:** APK oficial Minefade 1.1.5, SHA-256 `9f9a04712d3f2c672c60c19dfcb865aad0a00d26863cdae5132087ecadb2b0d3`; commit fuente `bba1cff855509fe7a6dceea2b2052ec79986dbf8` (build 55).  
+**Base de actualización:** rama creada directamente desde el commit que produjo el APK oficial código 55; esta actualización conserva versionName 1.1.5 y avanza a versionCode 56 sin borrar historial ni recursos.
 
 ## Reglas no negociables
 
@@ -13,7 +13,7 @@
 - Mantener carga de mundos MFVOX001–004; las revisiones de chunks son datos de ejecución y no se serializan.
 - No activar expulsión de chunks modificados sin almacenamiento regional, checksum, journal y recuperación.
 - Conservar fallback real de C++/Android hasta validar equivalencia del sustituto Rust.
-- Mantener un único runtime canónico de mods. Los formatos antiguos solo pueden migrarse mediante importación explícita; no deben quedar varios loaders activos en el runtime final.
+- Mantener un único runtime canónico MFMod v1. Los formatos v2/v3 y archivos planos solo se aceptan en importación/migración, nunca como loaders activos.
 - Un APK debug es un candidato de pruebas, no una actualización de producción.
 - Ninguna fase se declara cerrada por documentación o compilación aislada. Exige tests, APK, instalación, guardado/reapertura y pruebas físicas donde corresponda.
 
@@ -130,7 +130,7 @@
 ### Pendiente
 - Unificar UI y comprobar cada botón con acción observable, estados vacíos/error y accesibilidad.
 - Ajustes persistentes completos: distancia de chunks, niebla, nubes, sol/luna, minimapa/coordenadas, días jugados, perspectiva, FPS, balanceo y permisos por mundo.
-- MFMod: mantener **un solo runtime canónico**. Auditar rutas antiguas y convertir formatos legacy en import-only mediante migración reversible; no cargar varios formatos históricos en runtime final. Resolver dependencias, conflictos, capabilities, lockfile/fingerprint por mundo y rollback transaccional.
+- MFMod: runtime unificado exclusivamente en v1 instalado, habilitado y validado por Rust. v2/v3 y archivos planos se convierten a v1; los ajustes migrados usan data/gameplay.json con SHA-256. Los autores deben adaptar paquetes a la API v1 y declarar rango de motor. Resolver dependencias, conflictos, capabilities, lockfile/fingerprint por mundo y rollback transaccional.
 - No borrar formatos heredados ni invalidar mods instalados hasta completar migrador y pruebas de recuperación.
 - LAN autoritativo: sincronización de bloques, chunks, inventario, jugadores, entidades, combate y guardado; permisos, timeout, reconexión y protección contra duplicación.
 - Probar LAN con dos Android reales y redes con latencia/pérdida.
@@ -141,7 +141,7 @@
 ## Versionado de esta actualización
 
 - `versionName=1.1.5` alinea Main con la versión jugable solicitada.
-- `versionCode=55` supera el candidato Release firmado anterior (versionCode 54); mantiene `versionName=1.1.5`. No se reduce a 39, que era el código del árbol fuente del tag Release.
+- `versionCode=56` supera el candidato Release firmado anterior (versionCode 54); mantiene `versionName=1.1.5`. No se reduce a 39, que era el código del árbol fuente del tag Release.
 - Se mantiene `applicationId=com.minefade.nativeengine`.
 - La CI actualiza comprobaciones de package/version y el APK candidato se publica antes del smoke de emulador.
 - El APK generado por CI en ramas de trabajo es debug y no certifica actualización de producción.
