@@ -17,6 +17,8 @@ public:
     float movementX{0.0f};
     float movementY{0.0f};
     bool grounded{false};
+    // 0=air, 1=water, 2=lava; transient state, never serialized.
+    std::uint8_t fluidState{0};
     bool crouching{false};
     float speedMultiplier{1.0f};
     float jumpMultiplier{1.0f};
@@ -89,10 +91,13 @@ struct Entity {
     // Runtime-only combat health; it is not part of MFVOX or the Rust ABI.
     float health{5.0f};
     float attackDamage{1.0f};
+    float hitCooldown{0.0f}; // Runtime-only hurt/invulnerability window.
+    Vec3 knockbackVelocity{}; // Runtime-only impulse; never serialized to MFVOX.
     float verticalVelocity{0.0f};
     bool grounded{true};
     bool hostile{false};
     bool modded{false};
+    bool carried{false}; // Transient local-player carry state; not serialized.
 
     // Visual-only data. These fields never enter the Rust ABI or world save format.
     float yaw{0.0f};
@@ -145,6 +150,8 @@ public:
     bool SpawnEntity(const Vec3& nearPosition, int kind, const VoxelWorld& world);
     bool SpawnModEntity(const Vec3& nearPosition, int kind, float health, float damage,
                         bool hostile, const VoxelWorld& world);
+    // Crouch-tap toggles carrying the nearest forward-facing passive entity.
+    bool ToggleCarry(const Player& player, const VoxelWorld& world, float maxDistance = 3.25f);
     // Damages the nearest forward-facing hostile. Returns true on a hit.
     bool DamageNearest(const Vec3& origin, const Vec3& direction, float maxDistance,
                        float damage, bool* defeated = nullptr, int* defeatedKind = nullptr,

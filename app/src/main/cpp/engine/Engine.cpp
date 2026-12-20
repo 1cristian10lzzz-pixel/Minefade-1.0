@@ -10,6 +10,8 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <fcntl.h>
+#include <unistd.h>
 #include <fstream>
 #include <sstream>
 #include <string_view>
@@ -826,7 +828,7 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     entityMeshAccumulator_ = 0.0f;
     itemMeshAccumulator_ = 0.0f;
     minimapAccumulator_ = 0.0f;
-    minimapSnapshot_.assign(49u, '.');
+    minimapSnapshot_.assign(32u * 32u, '.');
     minimapCenterX_ = minimapCenterZ_ = 0;
     playerHealth_ = 20.0f;
     playerHunger_ = 20.0f;
@@ -1515,27 +1517,15 @@ void Engine::Resize(int width, int height) {
 }
 
 void Engine::RebuildWorldMesh() {
-    // Update only dirty cache entries from immutable block snapshots. The normal
-    // play path deliberately skips flattening every cached chunk into one vector.
+    // Always use VoxelWorld's immutable one-chunk background path during
+    // gameplay. The old balanced/high path launched several parallel jobs
+    // and immediately waited for all of them in this GL/render thread, which
+    // caused visible frame stalls while exploring or editing dense chunks.
+    // GPU upload throughput still follows the selected graphics profile;
+    // CPU meshing is deliberately incremental until a persistent worker pool
+    // can provide parallelism without blocking the render thread.
+    constexpr std::size_t meshBudget = 1u;
     const auto buildStart = std::chrono::steady_clock::now();
-    // Scale CPU meshing throughput with the selected graphics profile. Low
-    // quality keeps one background job; balanced/high schedule more dirty
-    // chunks and let VoxelWorld's bounded two-worker mesher process them.
-    std::size_t meshBudget = graphicsQuality_ <= 0 ? 1u
-        : (graphicsQuality_ >= 2 ? 3u : 2u);
-    // Adapt meshing throughput to the measured recent p95 frame time. Under
-    // load, keep one background build in flight rather than stealing frame CPU;
-    // when the device has headroom, the selected quality profile can build more.
-    if (frameTimeSampleCount_ >= 12u) {
-        std::array<float, 120> sortedFrameTimes = frameTimeSamplesMs_;
-        std::sort(sortedFrameTimes.begin(),
-                  sortedFrameTimes.begin() + static_cast<std::ptrdiff_t>(frameTimeSampleCount_));
-        const std::size_t p95Index = std::min(frameTimeSampleCount_ - 1u,
-            static_cast<std::size_t>(std::ceil(0.95 * static_cast<double>(frameTimeSampleCount_))) - 1u);
-        const float recentP95Ms = sortedFrameTimes[p95Index];
-        if (recentP95Ms >= 30.0f) meshBudget = 1u;
-        else if (recentP95Ms >= 20.0f) meshBudget = std::min<std::size_t>(meshBudget, 2u);
-    }
     world_.BuildMesh(meshBuildScratch_, static_cast<int>(std::floor(player_.position.x)),
                      static_cast<int>(std::floor(player_.position.z)),
                      renderDistanceChunks_, nullptr, nullptr, meshBudget, false, lodEnabled_);
@@ -2079,6 +2069,18 @@ void Engine::Render() {
             SpawnFluidEntryParticles(false, std::max(0.45f, -incomingVerticalVelocity));
         wasInWater_ = inWater;
         wasInLava_ = inLava;
+
+        // Fluid simulation is intentionally slower than rendering and bounded
+        // per tick to avoid a full-world scan or frame-time spikes on mobile.
+        fluidSimulationAccumulator_ += safeDelta;
+        if (fluidSimulationAccumulator_ >= 0.24f) {
+            fluidSimulationAccumulator_ = std::fmod(fluidSimulationAccumulator_, 0.24f);
+            if (world_.StepFluids(bodyX, bodyY, bodyZ, 6, 24u) > 0u) {
+                RebuildWorldMesh();
+                UploadWorldMesh();
+                UploadTransparentWorldMesh();
+            }
+        }
         autoJumpCooldown_ = std::max(0.0f, autoJumpCooldown_ - safeDelta);
 
         if (gameMode_ != 1) {
@@ -2093,11 +2095,9 @@ void Engine::Render() {
                         GetBlockDefinition(static_cast<BlockId>(item));
                     if (armor != nullptr) modArmorProtection += armor->armorProtection;
                 }
-                const float armorFactor = modArmorProtection > 0u
-                    ? std::max(0.25f, 1.0f -
-                        static_cast<float>(std::min(modArmorProtection, 20u)) / 25.0f)
-                    : std::max(0.55f, 1.0f - 0.08f * static_cast<float>(armorPieces));
-                playerHealth_ = std::clamp(playerHealth_ - rawDamage * armorFactor, 0.0f, 20.0f);
+                const float resolvedDamage = minefade_combat_mitigate_damage(
+                    rawDamage, modArmorProtection, static_cast<std::uint32_t>(armorPieces));
+                playerHealth_ = std::clamp(playerHealth_ - resolvedDamage, 0.0f, 20.0f);
                 ui_.SetChatMessage(std::string(source) + " · Vida " +
                     std::to_string(static_cast<int>(std::ceil(playerHealth_))) + "/20");
                 if (playerHealth_ <= 0.0f && !dead_) {
@@ -2274,27 +2274,33 @@ void Engine::Render() {
             minimapAccumulator_ = std::fmod(minimapAccumulator_, 0.5f);
             const int playerX = static_cast<int>(std::floor(player_.position.x));
             const int playerZ = static_cast<int>(std::floor(player_.position.z));
-            const int centerX = static_cast<int>(std::floor(static_cast<float>(playerX) / 3.0f)) * 3;
-            const int centerZ = static_cast<int>(std::floor(static_cast<float>(playerZ) / 3.0f)) * 3;
+            const int centerX = playerX;
+            const int centerZ = playerZ;
             const Vec3 forward = player_.Forward();
             const float facingRadians = std::atan2(forward.x, -forward.z);
             int facingSector = static_cast<int>(std::lround(facingRadians / (kPi / 4.0f)));
             facingSector = (facingSector % 8 + 8) % 8;
+            // ASCII compass labels avoid missing Unicode arrow glyphs in RmlUi fonts.
             static constexpr const char* kFacingGlyphs[8] = {
-                "↑", "↗", "→", "↘", "↓", "↙", "←", "↖"
+                "N", "NE", "E", "SE", "S", "SW", "W", "NW"
             };
             const std::string coordinates = "X " + std::to_string(playerX) +
                 " · Z " + std::to_string(playerZ);
-            const std::uint64_t revision = world_.WorldRevision();
             const bool expanded = ui_.IsMapExpanded();
+            const bool compactVisible = minimapVisible_ && !ui_.IsOverlayPanelVisible();
+            const std::uint64_t revision = (expanded || compactVisible)
+                ? world_.MinimapRegionRevision(centerX, centerZ, 16) : 0u;
+            ui_.SetMapFacing(kFacingGlyphs[facingSector]);
             if (expanded) {
                 const bool needsBuild = !worldMapCacheValid_ || worldMapCenterX_ != centerX ||
-                    worldMapCenterZ_ != centerZ || worldMapWorldRevision_ != revision ||
-                    worldMapFacingSector_ != facingSector;
+                    worldMapCenterZ_ != centerZ || worldMapWorldRevision_ != revision;
                 if (needsBuild) {
                     constexpr int radius = 6;
                     constexpr int step = 4;
                     constexpr int size = radius * 2 + 1;
+                    // The expanded map is a 13x13 sampled overview.
+                    // Keep its radius local to this branch; the compact map
+                    // uses a separate half-open 32x32 window below.
                     const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
                     std::string markup, data;
                     markup.reserve(static_cast<std::size_t>(size * size) * 44u);
@@ -2303,9 +2309,7 @@ void Engine::Render() {
                         for (int dx = -radius; dx <= radius; ++dx) {
                             if (dx == 0 && dz == 0) {
                                 data.push_back('@');
-                                markup += "<div class=\"map-tile map-player\">";
-                                markup += kFacingGlyphs[facingSector];
-                                markup += "</div>";
+                                markup += "<div class=\"map-tile map-player\"></div>";
                                 continue;
                             }
                             MinimapSurfaceSample sample{};
@@ -2326,11 +2330,11 @@ void Engine::Render() {
                                 surface == BlockId::Basalt || surface == BlockId::Tuff;
                             const bool wet = surface == BlockId::Mud || surface == BlockId::Clay ||
                                 surface == BlockId::Gravel;
+                            data.push_back(sample.water ? '~' : sand ? 's' : snow ? '*' :
+                                rock ? '#' : wet ? ':' : delta >= 4 ? '^' : delta <= -4 ? ',' : '.');
                             const char* terrain = sample.water ? "map-water" : sand ? "map-sand" :
                                 snow ? "map-snow" : rock ? "map-rock" : wet ? "map-wet" :
                                 delta >= 4 ? "map-high" : delta <= -4 ? "map-low" : "map-mid";
-                            data.push_back(sample.water ? '~' : sand ? 's' : snow ? '*' :
-                                rock ? '#' : wet ? ':' : delta >= 4 ? '^' : delta <= -4 ? ',' : '.');
                             markup += "<div class=\"map-tile ";
                             markup += terrain;
                             markup += "\"></div>";
@@ -2340,38 +2344,33 @@ void Engine::Render() {
                     worldMapCenterX_ = centerX;
                     worldMapCenterZ_ = centerZ;
                     worldMapWorldRevision_ = revision;
-                    worldMapFacingSector_ = facingSector;
                     worldMapCacheValid_ = true;
                     ui_.SetWorldMap(markup, coordinates);
                 } else {
                     ui_.SetWorldMapCoordinates(coordinates);
                 }
-            } else if (minimapVisible_) {
+            } else if (minimapVisible_ && !ui_.IsOverlayPanelVisible()) {
                 const bool needsBuild = !minimapCacheValid_ || minimapCenterX_ != centerX ||
-                    minimapCenterZ_ != centerZ || minimapWorldRevision_ != revision ||
-                    minimapFacingSector_ != facingSector;
+                    minimapCenterZ_ != centerZ || minimapWorldRevision_ != revision;
                 if (needsBuild) {
-                    constexpr int radius = 3;
-                    constexpr int step = 3;
-                    constexpr int size = radius * 2 + 1;
+                    // 32 contiguous world blocks per side, centred on the player.
+                    // This caps the live HUD at 1,024 sampled tiles instead of 4,096.
+                    constexpr int size = 32;
+                    constexpr int half = size / 2;
+                    constexpr int step = 1;
                     const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
-                    std::string markup, data;
-                    markup.reserve(static_cast<std::size_t>(size * size) * 44u);
+                    std::string data;
                     data.reserve(static_cast<std::size_t>(size * size));
-                    for (int dz = -radius; dz <= radius; ++dz) {
-                        for (int dx = -radius; dx <= radius; ++dx) {
+                    for (int dz = -half; dz < half; ++dz) {
+                        for (int dx = -half; dx < half; ++dx) {
                             if (dx == 0 && dz == 0) {
                                 data.push_back('@');
-                                markup += "<div class=\"map-tile map-player\">";
-                                markup += kFacingGlyphs[facingSector];
-                                markup += "</div>";
                                 continue;
                             }
                             MinimapSurfaceSample sample{};
                             if (!world_.GetMinimapSurfaceSample(centerX + dx * step,
                                     centerZ + dz * step, sample)) {
                                 data.push_back('?');
-                                markup += "<div class=\"map-tile map-unknown\"></div>";
                                 continue;
                             }
                             const int delta = sample.height - centerHeight;
@@ -2385,23 +2384,17 @@ void Engine::Render() {
                                 surface == BlockId::Basalt || surface == BlockId::Tuff;
                             const bool wet = surface == BlockId::Mud || surface == BlockId::Clay ||
                                 surface == BlockId::Gravel;
-                            const char* terrain = sample.water ? "map-water" : sand ? "map-sand" :
-                                snow ? "map-snow" : rock ? "map-rock" : wet ? "map-wet" :
-                                delta >= 4 ? "map-high" : delta <= -4 ? "map-low" : "map-mid";
                             data.push_back(sample.water ? '~' : sand ? 's' : snow ? '*' :
                                 rock ? '#' : wet ? ':' : delta >= 4 ? '^' : delta <= -4 ? ',' : '.');
-                            markup += "<div class=\"map-tile ";
-                            markup += terrain;
-                            markup += "\"></div>";
                         }
                     }
+
+                    ui_.SetMinimap(data, coordinates);
                     minimapSnapshot_ = std::move(data);
                     minimapCenterX_ = centerX;
                     minimapCenterZ_ = centerZ;
                     minimapWorldRevision_ = revision;
-                    minimapFacingSector_ = facingSector;
                     minimapCacheValid_ = true;
-                    ui_.SetMinimap(markup, coordinates);
                 } else {
                     ui_.SetMinimapCoordinates(coordinates);
                 }
@@ -2655,15 +2648,32 @@ void Engine::Render() {
                     firstPersonActionKind_ = 0;
                 }
             }
+            // Subtle yaw sway gives the viewmodel weight without touching the
+            // world camera. Mirror the horizontal offset for left-handed players.
+            const float handSide = leftHandedControls_ ? -1.0f : 1.0f;
+            const float walkSway = std::sin(player_.walkPhase * 0.5f) *
+                0.026f * movementAmount;
+            const float idleSway = std::sin(player_.animationTime * 0.8f) * 0.004f;
+            const float yawSway = walkSway + idleSway;
+            const float yawCos = std::cos(yawSway);
+            const float yawSin = std::sin(yawSway);
+            const float pitchCos = std::cos(actionAngle);
+            const float pitchSin = std::sin(actionAngle);
             Mat4 viewModel{};
-            viewModel.v[0] = 1.0f;
-            viewModel.v[5] = std::cos(actionAngle);
-            viewModel.v[6] = std::sin(actionAngle);
-            viewModel.v[9] = -std::sin(actionAngle);
-            viewModel.v[10] = std::cos(actionAngle);
-            viewModel.v[15] = 1.0f;
-            viewModel.v[12] = std::sin(player_.walkPhase) * 0.008f * movementAmount;
+            // Ry(yawSway) * Rx(actionAngle), column-major OpenGL matrix.
+            viewModel.v[0] = yawCos;
+            viewModel.v[2] = -yawSin;
+            viewModel.v[4] = yawSin * pitchSin;
+            viewModel.v[5] = pitchCos;
+            viewModel.v[6] = yawCos * pitchSin;
+            viewModel.v[8] = yawSin * pitchCos;
+            viewModel.v[9] = -pitchSin;
+            viewModel.v[10] = yawCos * pitchCos;
+            viewModel.v[12] = handSide * 0.035f +
+                std::sin(player_.walkPhase) * 0.010f * movementAmount;
             viewModel.v[13] = walkBob + idleBob - switchDip + actionLift;
+            viewModel.v[14] = -0.045f;
+            viewModel.v[15] = 1.0f;
             const Mat4 viewModelProjection = Multiply(projection, viewModel);
             glEnable(GL_DEPTH_TEST);
             glEnable(GL_CULL_FACE);
@@ -2876,7 +2886,20 @@ void Engine::Touch(int action, int pointerId, float x, float y) {
     } else if (action == kUp || action == kCancel) {
         if (action == kUp && !state.moved &&
             ElapsedSeconds() - state.startedAt < 0.22) {
-            const bool tappedEntity = gameMode_ != 1 && TryAttackTarget(false);
+            bool tappedEntity = false;
+            if (crouching_ && entities_.ToggleCarry(player_, world_)) {
+                tappedEntity = true;
+                const bool carrying = std::any_of(
+                    entities_.Entities().begin(), entities_.Entities().end(),
+                    [](const Entity& entity) { return entity.carried; });
+                ui_.SetChatMessage(carrying
+                    ? "Has cargado al animal. Agáchate y tócalo otra vez para dejarlo."
+                    : "Has dejado al animal.");
+                RebuildEntityMesh();
+                UploadEntityMesh();
+            }
+            if (!tappedEntity)
+                tappedEntity = gameMode_ != 1 && TryAttackTarget(false);
             if (!tappedEntity) {
             Vec3 lookedBlock{};
             BlockId lookedType = BlockId::Air;
@@ -3066,8 +3089,12 @@ void Engine::HandleUiAction(const std::string& action) {
         SaveWorld();
     } else if (action == "map-toggle") {
         ui_.ToggleMap();
+        worldMapCacheValid_ = false;
+        minimapAccumulator_ = 0.5f;
     } else if (action == "map-close") {
         ui_.SetMapExpanded(false);
+        worldMapCacheValid_ = false;
+        minimapAccumulator_ = 0.5f;
     } else if (action == "chat") {
         chatRequested_.store(true, std::memory_order_release);
     } else if (action == "perspective") {
@@ -3179,9 +3206,11 @@ void Engine::HandleUiAction(const std::string& action) {
     } else if (action == "map-toggle") {
         ui_.ToggleMap();
         worldMapCacheValid_ = false;
+        minimapAccumulator_ = 0.5f;
     } else if (action == "map-close") {
         ui_.SetMapExpanded(false);
         worldMapCacheValid_ = false;
+        minimapAccumulator_ = 0.5f;
     } else if (action == "toggle-minimap") {
         minimapVisible_ = !minimapVisible_;
         ui_.SetMinimapVisible(minimapVisible_);
@@ -3483,6 +3512,31 @@ bool Engine::CraftRecipe(const std::string& recipe) {
         else if (inventory_.CountItem(log2) > 0u) addIngredient(log2, 1u);
         else { ui_.SetChatMessage("Necesitas un tronco para fabricar tablones."); return false; }
         outputId = findId("planks"); outputAmount = 4u;
+    } else if (recipe.rfind("redwood_", 0u) == 0u ||
+               recipe.rfind("autumn_", 0u) == 0u ||
+               recipe.rfind("alpine_", 0u) == 0u) {
+        const std::size_t split = recipe.find('_');
+        const std::string family = recipe.substr(0u, split);
+        const std::string part = recipe.substr(split + 1u);
+        const std::uint16_t planks = findId(family + "_planks");
+        if (part == "planks") {
+            const std::uint16_t log = findId(family + "_log");
+            const std::uint16_t stripped = findId(family + "_stripped_log");
+            if (inventory_.CountItem(log) > 0u) addIngredient(log, 1u);
+            else if (inventory_.CountItem(stripped) > 0u) addIngredient(stripped, 1u);
+            else return false;
+            outputAmount = 4u;
+        } else if (part == "stairs") { if (!addIngredient(planks, 6u)) return false; outputAmount=4u; needsTable=true; }
+        else if (part == "slab") { if (!addIngredient(planks, 3u)) return false; outputAmount=6u; needsTable=true; }
+        else if (part == "fence") { if (!addIngredient(planks,4u)||!addIngredient(findId("minefade_stick"),2u)) return false; outputAmount=3u; needsTable=true; }
+        else if (part == "fence_gate") { if (!addIngredient(planks,2u)||!addIngredient(findId("minefade_stick"),4u)) return false; needsTable=true; }
+        else if (part == "door") { if (!addIngredient(planks,6u)) return false; outputAmount=3u; needsTable=true; }
+        else if (part == "trapdoor") { if (!addIngredient(planks,6u)) return false; outputAmount=2u; needsTable=true; }
+        else if (part == "button") { if (!addIngredient(planks,1u)) return false; }
+        else if (part == "pressure_plate") { if (!addIngredient(planks,2u)) return false; }
+        else if (part == "standing_sign" || part == "wall_sign") { if (!addIngredient(planks,6u)||!addIngredient(findId("minefade_stick"),1u)) return false; outputAmount=3u; needsTable=true; }
+        else return false;
+        outputId = findId(recipe);
     } else if (recipe == "sticks") {
         addIngredient(findId("planks"), 2u);
         outputId = findId("minefade_stick"); outputAmount = 4u;
@@ -4913,6 +4967,19 @@ void Engine::RefreshCraftingUi() {
             else if (log2 > 0u && inventory_.CountItem(log2) > 0u) ingredients.emplace_back(log2, 1u);
             else if (log > 0u) ingredients.emplace_back(log, 1u);
             else if (log2 > 0u) ingredients.emplace_back(log2, 1u);
+        } else if (recipe.rfind("redwood_",0u)==0u || recipe.rfind("autumn_",0u)==0u || recipe.rfind("alpine_",0u)==0u) {
+            const std::size_t split=recipe.find('_'); const std::string family=recipe.substr(0u,split);
+            const std::string part=recipe.substr(split+1u);
+            if (part=="planks") { const std::string log=family+"_log", stripped=family+"_stripped_log";
+                if (inventory_.CountItem(findId(log))>0u) add(log,1u); else add(stripped,1u);
+            } else if (part=="stairs") add(family+"_planks",6u);
+            else if (part=="slab") add(family+"_planks",3u);
+            else if (part=="fence") { add(family+"_planks",4u); add("minefade_stick",2u); }
+            else if (part=="fence_gate") { add(family+"_planks",2u); add("minefade_stick",4u); }
+            else if (part=="door"||part=="trapdoor") add(family+"_planks",6u);
+            else if (part=="button") add(family+"_planks",1u);
+            else if (part=="pressure_plate") add(family+"_planks",2u);
+            else if (part=="standing_sign"||part=="wall_sign") { add(family+"_planks",6u); add("minefade_stick",1u); }
         } else if (recipe == "sticks") add("planks", 2u);
         else if (recipe == "table") add("planks", 4u);
         else if (recipe == "torch") { add("coal_ore", 1u); add("minefade_stick", 1u); }
@@ -5031,6 +5098,16 @@ void Engine::RefreshCraftingUi() {
             recipe.find("_stairs") != std::string::npos) return 4u;
         if (recipe == "rail") return 16u;
         if (recipe == "iron_bars" || recipe == "glass_pane") return 16u;
+        const std::size_t split=recipe.find('_');
+        if (split!=std::string::npos) {
+            const std::string family=recipe.substr(0u,split), part=recipe.substr(split+1u);
+            if (family=="redwood"||family=="autumn"||family=="alpine") {
+                if (part=="planks"||part=="stairs") return 4u;
+                if (part=="slab") return 6u;
+                if (part=="fence"||part=="door"||part=="standing_sign"||part=="wall_sign") return 3u;
+                if (part=="trapdoor") return 2u;
+            }
+        }
         return 1u;
     };
     const auto hasRequiredStation = [&](const std::string& recipe) {
@@ -5046,6 +5123,12 @@ void Engine::RefreshCraftingUi() {
         if (recipe == "stone_slab" || recipe == "stone_brick_stairs" ||
             recipe == "brick_stairs" || recipe == "nether_brick_stairs" ||
             recipe == "sandstone_stairs") return HasNearbyStonecutter();
+        const std::size_t split=recipe.find('_');
+        if (split!=std::string::npos) {
+            const std::string family=recipe.substr(0u,split), part=recipe.substr(split+1u);
+            if ((family=="redwood"||family=="autumn"||family=="alpine") &&
+                part!="planks"&&part!="button"&&part!="pressure_plate") return HasNearbyCraftingTable();
+        }
         return true;
     };
     const auto addRecipe = [&](const std::string& recipe, const std::string& label) {
@@ -5128,6 +5211,23 @@ void Engine::RefreshCraftingUi() {
     addRecipe("wooden_slab", "Losa de madera");
     addRecipe("oak_stairs", "Escaleras de madera");
     addRecipe("stone_stairs", "Escaleras de piedra");
+    const std::array<std::pair<const char*, const char*>, 3> phase2Wood{{
+        {"redwood", "Secuoya"}, {"autumn", "Otoñal"}, {"alpine", "Alpino"}
+    }};
+    for (const auto& family : phase2Wood) {
+        const std::string prefix=family.first, label=family.second;
+        addRecipe(prefix+"_planks","Tronco de "+label+" → Tablones");
+        addRecipe(prefix+"_stairs","Escaleras de "+label);
+        addRecipe(prefix+"_slab","Losa de "+label);
+        addRecipe(prefix+"_fence","Valla de "+label);
+        addRecipe(prefix+"_fence_gate","Puerta de valla de "+label);
+        addRecipe(prefix+"_door","Puerta de "+label);
+        addRecipe(prefix+"_trapdoor","Trampilla de "+label);
+        addRecipe(prefix+"_button","Botón de "+label);
+        addRecipe(prefix+"_pressure_plate","Placa de presión de "+label);
+        addRecipe(prefix+"_standing_sign","Cartel de "+label);
+        addRecipe(prefix+"_wall_sign","Cartel de pared de "+label);
+    }
 
     recipeCategory = 3;
     if (craftingFilter_ == 0 || craftingFilter_ == 3)
@@ -5746,8 +5846,22 @@ bool Engine::SaveMinimapPreferences() const {
         output.flush();
         if (!output) { output.close(); std::filesystem::remove(temporary, error); return false; }
     }
+    // Sidecar preferences must have the same crash-safe write ordering as the
+    // main MFVOX world: sync bytes before publishing the replacement.
+    const int tempFd = ::open(temporary.c_str(), O_RDONLY | O_CLOEXEC);
+    if (tempFd < 0) { std::filesystem::remove(temporary, error); return false; }
+    const int syncResult = ::fsync(tempFd);
+    const int closeResult = ::close(tempFd);
+    if (syncResult != 0 || closeResult != 0) {
+        std::filesystem::remove(temporary, error);
+        return false;
+    }
     std::filesystem::rename(temporary, path, error);
     if (error) { std::filesystem::remove(temporary, error); return false; }
+    const std::filesystem::path parent = path.has_parent_path()
+        ? path.parent_path() : std::filesystem::path(".");
+    const int directoryFd = ::open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (directoryFd >= 0) { (void)::fsync(directoryFd); (void)::close(directoryFd); }
     return true;
 }
 

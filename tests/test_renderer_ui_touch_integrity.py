@@ -178,7 +178,7 @@ def test_direction_pad_does_not_capture_invisible_gaps_and_crouch_is_centre_cont
     assert "return false;" in movement
     assert "bool RmlUiRuntime::CrouchButtonAt(" in movement
     assert '#movement-pad #crouch' in hud_document()
-    assert '<button id="crouch">' in hud_document()
+    assert '<button id="crouch" aria-label="Agacharse">' in hud_document()
     touch = ENGINE[ENGINE.index("void Engine::Touch(int action"):ENGINE.index("void Engine::HandleUiAction")]
     assert "if (ui_.CrouchButtonAt(x, y))" in touch
     assert 'HandleUiAction("crouch");' in touch
@@ -189,7 +189,7 @@ def test_hotbar_resizes_and_user_positions_update_live():
     assert "const float computedSlotWidth = (availableWidthDp - kFixedQuickbarDp) / kSlotCount" in RML
     assert "constexpr float kVitalsRailDp = 76.0f" in RML
     assert "constexpr float kVitalsGapDp = 8.0f" in RML
-    assert "surfaceWidthDp - 2.0f * kSafeMarginDp - kVitalsRailDp - kVitalsGapDp" in RML
+    assert "effectiveWidthDp - 2.0f * kSafeMarginDp - kVitalsRailDp - kVitalsGapDp" in RML
     assert "quickbarRange = std::max(0.0f, availableWidthDp - barWidth)" in RML
     assert "std::clamp(computedSlotWidth, 16.0f, 30.0f)" in RML
     assert "constexpr float kSafeMarginDp = 10.0f" in RML
@@ -204,7 +204,11 @@ def test_hotbar_resizes_and_user_positions_update_live():
     assert "positionX(0u, kPadSizeDp)" in RML
     assert "positionX(1u, kJumpSizeDp)" in RML
     assert "positionX(3u, kTopbarWidthDp)" in RML
-    assert "positionX(4u, kMinimapWidthDp)" in RML
+    assert "effectiveWidthDp - kMinimapWidthDp - kSafeMarginDp" in RML
+    assert "54.0f);" in RML
+    assert "landscapeNavigationInsetDp = width_ > height_ ? 48.0f : 0.0f" in RML
+    assert 'const float rightInsetDp = width_ > height_ ? 58.0f : 10.0f;' in RML
+    assert 'minimap->SetProperty("right", std::to_string(rightInsetDp) + "dp")' in RML
     assert "positionX(5u, kVitalsWidthDp)" in RML
     assert "final int slotWidthDp" in ACTIVITY
 
@@ -241,7 +245,7 @@ def test_transparent_triangles_are_sorted_across_chunk_boundaries():
 def test_android_hud_chat_is_not_duplicated_when_rmlui_is_live():
     assert "private TextView commandButton;" in ACTIVITY
     assert "commandButton.setVisibility(View.GONE)" in ACTIVITY
-    assert 'statusButton("CHAT", false)' in ACTIVITY
+    assert 'statusButton("▱", false)' in ACTIVITY
     assert "FALLBACK_TAG_CHAT" in ACTIVITY
     assert "else if (tag == FALLBACK_TAG_CHAT) showCommandDialog();" in ACTIVITY
 
@@ -358,7 +362,7 @@ def test_rmlui_failure_activates_only_the_android_recovery_hud():
     assert "kFallbackHud" not in runtime
     assert "El HUD principal RmlUi no pudo cargarse" in runtime
     assert "showFallbackTouchControls();" in ACTIVITY
-    assert 'statusButton("CHAT", false)' in ACTIVITY
+    assert 'statusButton("▱", false)' in ACTIVITY
     assert "HUD Android completo activado." in ACTIVITY
 
 

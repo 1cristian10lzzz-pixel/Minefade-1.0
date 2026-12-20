@@ -367,8 +367,330 @@ SYNTHETIC_ITEMS = {
     'minefade_diamond': {
         'minefade_item': True,
         'name_es': "Diamante"
-    }
+    },
+    'minefade_coal_helmet': {'minefade_item': True, 'name_es': "Casco de carbón"},
+    'minefade_coal_chestplate': {'minefade_item': True, 'name_es': "Pechera de carbón"},
+    'minefade_coal_leggings': {'minefade_item': True, 'name_es': "Grebas de carbón"},
+    'minefade_coal_boots': {'minefade_item': True, 'name_es': "Botas de carbón"},
+    'minefade_amethyst_helmet': {'minefade_item': True, 'name_es': "Casco de amatista"},
+    'minefade_amethyst_chestplate': {'minefade_item': True, 'name_es': "Pechera de amatista"},
+    'minefade_amethyst_leggings': {'minefade_item': True, 'name_es': "Grebas de amatista"},
+    'minefade_amethyst_boots': {'minefade_item': True, 'name_es': "Botas de amatista"},
+    'minefade_quartz_helmet': {'minefade_item': True, 'name_es': "Casco de cuarzo"},
+    'minefade_quartz_chestplate': {'minefade_item': True, 'name_es': "Pechera de cuarzo"},
+    'minefade_quartz_leggings': {'minefade_item': True, 'name_es': "Grebas de cuarzo"},
+    'minefade_quartz_boots': {'minefade_item': True, 'name_es': "Botas de cuarzo"},
+    'minefade_netherite_helmet': {'minefade_item': True, 'name_es': "Casco de netherita"},
+    'minefade_netherite_chestplate': {'minefade_item': True, 'name_es': "Pechera de netherita"},
+    'minefade_netherite_leggings': {'minefade_item': True, 'name_es': "Grebas de netherita"},
+    'minefade_netherite_boots': {'minefade_item': True, 'name_es': "Botas de netherita"},
+    'minefade_coal_fragment': {'minefade_item': True, 'name_es': "Fragmento de carbón"},
+    'minefade_copper_nugget': {'minefade_item': True, 'name_es': "Pepita de cobre"},
+    'minefade_iron_nugget': {'minefade_item': True, 'name_es': "Pepita de hierro"},
+    'minefade_gold_nugget': {'minefade_item': True, 'name_es': "Pepita de oro"},
+    'minefade_diamond_shard': {'minefade_item': True, 'name_es': "Fragmento de diamante"},
+    'minefade_emerald_shard': {'minefade_item': True, 'name_es': "Fragmento de esmeralda"},
+    'minefade_amethyst_shard': {'minefade_item': True, 'name_es': "Fragmento de amatista"},
+    'minefade_quartz_crystal': {'minefade_item': True, 'name_es': "Cristal de cuarzo"},
+    'minefade_netherite_scrap': {'minefade_item': True, 'name_es': "Chatarra de netherita"}
 }
+
+# Phase 2 wood families are appended after the legacy blocks AND synthetic items.
+# This deliberately preserves every pre-existing numeric block/item ID.
+PHASE2_WOOD_BLOCKS = {
+  'redwood_log': {
+    'name_es': 'Secuoya: tronco',
+    'textures': {
+      'up': 'redwood_log_top',
+      'down': 'redwood_log_top',
+      'side': 'redwood_log_side'
+    },
+    'sound': 'wood'
+  },
+  'redwood_stripped_log': {
+    'name_es': 'Secuoya: tronco descortezado',
+    'textures': {
+      'up': 'redwood_stripped_log_top',
+      'down': 'redwood_stripped_log_top',
+      'side': 'redwood_stripped_log_side'
+    },
+    'sound': 'wood'
+  },
+  'redwood_planks': {
+    'name_es': 'Secuoya: tablones',
+    'textures': 'redwood_planks',
+    'sound': 'wood'
+  },
+  'redwood_leaves': {
+    'name_es': 'Secuoya: hojas',
+    'textures': 'redwood_leaves',
+    'sound': 'wood'
+  },
+  'redwood_sapling': {
+    'name_es': 'Secuoya: brote',
+    'textures': 'redwood_sapling',
+    'sound': 'wood'
+  },
+  'redwood_stairs': {
+    'name_es': 'Secuoya: escaleras',
+    'textures': 'redwood_planks',
+    'sound': 'wood'
+  },
+  'redwood_slab': {
+    'name_es': 'Secuoya: losa',
+    'textures': 'redwood_planks',
+    'sound': 'wood'
+  },
+  'redwood_fence': {
+    'name_es': 'Secuoya: valla',
+    'textures': 'redwood_planks',
+    'sound': 'wood'
+  },
+  'redwood_fence_gate': {
+    'name_es': 'Secuoya: puerta de valla',
+    'textures': 'redwood_planks',
+    'sound': 'wood'
+  },
+  'redwood_door': {
+    'name_es': 'Secuoya: puerta',
+    'textures': {
+      'up': 'redwood_door',
+      'down': 'redwood_door',
+      'side': 'redwood_door'
+    },
+    'sound': 'wood'
+  },
+  'redwood_trapdoor': {
+    'name_es': 'Secuoya: trampilla',
+    'textures': 'redwood_trapdoor',
+    'sound': 'wood'
+  },
+  'redwood_button': {
+    'name_es': 'Secuoya: botón',
+    'textures': 'redwood_planks',
+    'sound': 'wood'
+  },
+  'redwood_pressure_plate': {
+    'name_es': 'Secuoya: placa de presión',
+    'textures': 'redwood_planks',
+    'sound': 'wood'
+  },
+  'redwood_standing_sign': {
+    'name_es': 'Secuoya: cartel',
+    'textures': 'redwood_sign',
+    'sound': 'wood'
+  },
+  'redwood_wall_sign': {
+    'name_es': 'Secuoya: cartel de pared',
+    'textures': 'redwood_sign',
+    'sound': 'wood'
+  },
+  'autumn_log': {
+    'name_es': 'Otoñal: tronco',
+    'textures': {
+      'up': 'autumn_log_top',
+      'down': 'autumn_log_top',
+      'side': 'autumn_log_side'
+    },
+    'sound': 'wood'
+  },
+  'autumn_stripped_log': {
+    'name_es': 'Otoñal: tronco descortezado',
+    'textures': {
+      'up': 'autumn_stripped_log_top',
+      'down': 'autumn_stripped_log_top',
+      'side': 'autumn_stripped_log_side'
+    },
+    'sound': 'wood'
+  },
+  'autumn_planks': {
+    'name_es': 'Otoñal: tablones',
+    'textures': 'autumn_planks',
+    'sound': 'wood'
+  },
+  'autumn_leaves': {
+    'name_es': 'Otoñal: hojas',
+    'textures': 'autumn_leaves',
+    'sound': 'wood'
+  },
+  'autumn_sapling': {
+    'name_es': 'Otoñal: brote',
+    'textures': 'autumn_sapling',
+    'sound': 'wood'
+  },
+  'autumn_stairs': {
+    'name_es': 'Otoñal: escaleras',
+    'textures': 'autumn_planks',
+    'sound': 'wood'
+  },
+  'autumn_slab': {
+    'name_es': 'Otoñal: losa',
+    'textures': 'autumn_planks',
+    'sound': 'wood'
+  },
+  'autumn_fence': {
+    'name_es': 'Otoñal: valla',
+    'textures': 'autumn_planks',
+    'sound': 'wood'
+  },
+  'autumn_fence_gate': {
+    'name_es': 'Otoñal: puerta de valla',
+    'textures': 'autumn_planks',
+    'sound': 'wood'
+  },
+  'autumn_door': {
+    'name_es': 'Otoñal: puerta',
+    'textures': {
+      'up': 'autumn_door',
+      'down': 'autumn_door',
+      'side': 'autumn_door'
+    },
+    'sound': 'wood'
+  },
+  'autumn_trapdoor': {
+    'name_es': 'Otoñal: trampilla',
+    'textures': 'autumn_trapdoor',
+    'sound': 'wood'
+  },
+  'autumn_button': {
+    'name_es': 'Otoñal: botón',
+    'textures': 'autumn_planks',
+    'sound': 'wood'
+  },
+  'autumn_pressure_plate': {
+    'name_es': 'Otoñal: placa de presión',
+    'textures': 'autumn_planks',
+    'sound': 'wood'
+  },
+  'autumn_standing_sign': {
+    'name_es': 'Otoñal: cartel',
+    'textures': 'autumn_sign',
+    'sound': 'wood'
+  },
+  'autumn_wall_sign': {
+    'name_es': 'Otoñal: cartel de pared',
+    'textures': 'autumn_sign',
+    'sound': 'wood'
+  },
+  'alpine_log': {
+    'name_es': 'Alpino: tronco',
+    'textures': {
+      'up': 'alpine_log_top',
+      'down': 'alpine_log_top',
+      'side': 'alpine_log_side'
+    },
+    'sound': 'wood'
+  },
+  'alpine_stripped_log': {
+    'name_es': 'Alpino: tronco descortezado',
+    'textures': {
+      'up': 'alpine_stripped_log_top',
+      'down': 'alpine_stripped_log_top',
+      'side': 'alpine_stripped_log_side'
+    },
+    'sound': 'wood'
+  },
+  'alpine_planks': {
+    'name_es': 'Alpino: tablones',
+    'textures': 'alpine_planks',
+    'sound': 'wood'
+  },
+  'alpine_leaves': {
+    'name_es': 'Alpino: hojas',
+    'textures': 'alpine_leaves',
+    'sound': 'wood'
+  },
+  'alpine_sapling': {
+    'name_es': 'Alpino: brote',
+    'textures': 'alpine_sapling',
+    'sound': 'wood'
+  },
+  'alpine_stairs': {
+    'name_es': 'Alpino: escaleras',
+    'textures': 'alpine_planks',
+    'sound': 'wood'
+  },
+  'alpine_slab': {
+    'name_es': 'Alpino: losa',
+    'textures': 'alpine_planks',
+    'sound': 'wood'
+  },
+  'alpine_fence': {
+    'name_es': 'Alpino: valla',
+    'textures': 'alpine_planks',
+    'sound': 'wood'
+  },
+  'alpine_fence_gate': {
+    'name_es': 'Alpino: puerta de valla',
+    'textures': 'alpine_planks',
+    'sound': 'wood'
+  },
+  'alpine_door': {
+    'name_es': 'Alpino: puerta',
+    'textures': {
+      'up': 'alpine_door',
+      'down': 'alpine_door',
+      'side': 'alpine_door'
+    },
+    'sound': 'wood'
+  },
+  'alpine_trapdoor': {
+    'name_es': 'Alpino: trampilla',
+    'textures': 'alpine_trapdoor',
+    'sound': 'wood'
+  },
+  'alpine_button': {
+    'name_es': 'Alpino: botón',
+    'textures': 'alpine_planks',
+    'sound': 'wood'
+  },
+  'alpine_pressure_plate': {
+    'name_es': 'Alpino: placa de presión',
+    'textures': 'alpine_planks',
+    'sound': 'wood'
+  },
+  'alpine_standing_sign': {
+    'name_es': 'Alpino: cartel',
+    'textures': 'alpine_sign',
+    'sound': 'wood'
+  },
+  'alpine_wall_sign': {
+    'name_es': 'Alpino: cartel de pared',
+    'textures': 'alpine_sign',
+    'sound': 'wood'
+  }
+}
+
+PHASE2_BIOME_GRASS_BLOCKS = {
+  'redwood_grass': {
+    'name_es': 'Hierba de secuoya',
+    'textures': {
+      'up': 'redwood_grass_top',
+      'down': 'dirt',
+      'side': 'redwood_grass_side'
+    },
+    'sound': 'grass'
+  },
+  'autumn_grass': {
+    'name_es': 'Hierba otoñal',
+    'textures': {
+      'up': 'autumn_grass_top',
+      'down': 'dirt',
+      'side': 'autumn_grass_side'
+    },
+    'sound': 'grass'
+  },
+  'alpine_grass': {
+    'name_es': 'Hierba alpina',
+    'textures': {
+      'up': 'alpine_grass_top',
+      'down': 'dirt',
+      'side': 'alpine_grass_side'
+    },
+    'sound': 'grass'
+  }
+}
+
 
 ES = {
 'air':'Aire','stone':'Piedra','grass':'Hierba','dirt':'Tierra','cobblestone':'Roca','planks':'Tablones',
@@ -651,6 +973,16 @@ def palette(key: str, face: int) -> tuple[int,int,int]:
     for color, rgb in COLOR_NAMES.items():
         if color in k and any(x in k for x in ['wool','stained','glazed','carpet','banner','concrete','shulker']):
             return rgb
+    if ('flower' in k or 'petals' in k) and face == FACE_BOTTOM: return (65, 128, 53)
+    if 'redwood_grass' in k: return (62,125,53) if face != FACE_TOP else (79,151,62)
+    if 'autumn_grass' in k: return (117,133,48) if face != FACE_TOP else (153,160,61)
+    if 'alpine_grass' in k: return (84,139,126) if face != FACE_TOP else (112,164,145)
+    if 'redwood_leaves' in k: return (53,112,61) if face != FACE_TOP else (69,139,72)
+    if 'autumn_leaves' in k: return (183,91,42) if face != FACE_TOP else (218,133,54)
+    if 'alpine_leaves' in k: return (72,128,119) if face != FACE_TOP else (97,153,139)
+    if 'redwood' in k: return (105,61,42) if face != FACE_TOP else (137,83,54)
+    if 'autumn' in k: return (145,91,49) if face != FACE_TOP else (181,120,62)
+    if 'alpine' in k: return (117,103,79) if face != FACE_TOP else (153,139,107)
     if 'deepslate' in k: return (65,69,77) if face != FACE_TOP else (76,79,88)
     if 'pink_petals' in k: return (214,121,157)
     if 'cherry_sapling' in k: return (86,143,63)
@@ -875,6 +1207,9 @@ def make_tile(key: str, face: int, block_idx: int) -> bytes:
     if any(token in key.lower() for token in mineral_keys):
         return make_mineral_tile(key, face, block_idx)
     base = palette(key, face)
+    # Turf has a grassy top and soil sides; never use the dirt tile for all faces.
+    if key == 'grass' or key.endswith('_grass'):
+        base = base if face == FACE_TOP else ((127, 88, 54) if face == FACE_SIDE else (119, 78, 49))
     seed = int.from_bytes(hashlib.sha256(f'{key}:{face}:{block_idx}'.encode()).digest()[:8], 'big')
     rng = random.Random(seed)
     k = key.lower()
@@ -984,17 +1319,27 @@ def make_tile(key: str, face: int, block_idx: int) -> bytes:
                 elif facet in (4, 5): n += 15
                 if (x * 5 + y * 9 + block_idx) % 19 == 0: n -= 14
             elif 'leaves' in k:
-                # Multi-scale 16x16 foliage: broad canopy clusters, small leaf
-                # groups and thin veins give each wood family a less flat read.
-                broad = math.sin((x + block_idx * 2) * 0.42) + math.cos((y - block_idx) * 0.48)
-                mid = math.sin((x * 0.88 + y * 0.37 + block_idx) * 1.10)
-                sector = ((x // 4) * 5 + (y // 4) * 7 + block_idx * 3) % 13
-                n += 17 if broad > 0.25 else (-14 if broad < -0.8 else 0)
-                n += 9 if mid > 0.35 else (-5 if mid < -0.65 else 0)
-                n += 13 if sector in (0, 1, 5) else (-17 if sector == 9 else 0)
-                if x in (0, 15) or y in (0, 15): n -= 5
+                # Layered foliage: irregular clusters, dark canopy pockets and veins.
+                broad = math.sin((x * 0.37 + block_idx * 0.31) + math.sin(y * 0.29) * 1.2)
+                cluster = math.cos((y * 0.43 + block_idx * 0.17) + math.sin(x * 0.35) * 0.9)
+                vein = (x * 3 + y * 5 + block_idx) % 11
+                pocket = (x * 13 + y * 7 + block_idx * 5) % 23
+                n += 19 if broad + cluster > 0.35 else (-19 if broad + cluster < -0.65 else 0)
+                n += 12 if vein in (0, 1) else (-8 if vein == 7 else 0)
+                if pocket in (0, 1, 2): n -= 18
+                if x in (0, 15) or y in (0, 15): n -= 7
                 if 'cherry_leaves' in k and (x * 5 + y * 11 + block_idx) % 17 < 3: n += 25
                 if 'mangrove_leaves' in k and (x + y * 2 + block_idx) % 7 == 0: n -= 13
+            elif 'flower' in k or 'petals' in k:
+                species = int.from_bytes(hashlib.sha256(k.encode()).digest()[:2], 'big')
+                cx = 7 + (species % 3) - 1
+                cy = 7 + ((species >> 3) % 3) - 1
+                dx, dy = abs(x - cx), abs(y - cy)
+                shape = (dx + dy <= 4) if species & 1 else (max(dx, dy) <= 3 and dx + dy >= 2)
+                center = dx <= 1 and dy <= 1
+                if shape: n += 35 if (x + y + species) % 3 == 0 else 17
+                if center: n += 58
+                if (x * 7 + y * 11 + species) % 29 == 0: n -= 24
             elif 'grass' in k or 'sapling' in k or 'plant' in k or 'bamboo' in k or 'seagrass' in k or 'wheat' in k:
                 blade = math.sin((x * 0.9 + y * 0.28) + block_idx)
                 n += 24 if blade > 0.68 else (-9 if blade < -0.7 else 0)
@@ -1017,10 +1362,38 @@ def make_tile(key: str, face: int, block_idx: int) -> bytes:
             elif 'redstone' in k:
                 if (x * 5 + y * 13 + block_idx) % 13 < 3: n += 32
 
-            if key == 'grass' and face == FACE_SIDE and y < 3:
-                r, g, b = (74, 143, 55)
-            if key == 'grass' and face == FACE_BOTTOM:
+            # Texture keys are face-specific in the block atlas (grass_top,
+            # grass_side, grass_bottom). Match those keys explicitly; previously
+            # only the unsuffixed block key received grass blade/soil layering.
+            grass_family = key == 'grass' or key.endswith('_grass')
+            grass_top_texture = key == 'grass_top' or key.endswith('_grass_top') or (grass_family and face == FACE_TOP)
+            grass_side_texture = key == 'grass_side' or key.endswith('_grass_side') or (grass_family and face == FACE_SIDE)
+            grass_bottom_texture = key == 'grass_bottom' or key.endswith('_grass_bottom') or (grass_family and face == FACE_BOTTOM)
+            if grass_top_texture:
+                blade = math.sin(x * 1.73 + math.cos(y * 0.91) * 1.4) + math.cos(y * 1.41 + x * 0.23)
+                if blade > 0.30:
+                    r, g, b = (83, 157, 57)
+                elif blade < -0.72:
+                    r, g, b = (58, 119, 43)
+                else:
+                    r, g, b = (72, 139, 49)
+                if (x * 5 + y * 7 + block_idx) % 17 == 0:
+                    r, g, b = (112, 174, 65)
+                if (x * 11 + y * 3 + block_idx) % 29 == 0:
+                    r, g, b = (48, 105, 39)
+            elif grass_side_texture:
+                if y < 3:
+                    r, g, b = (72, 143, 49) if (x + y + block_idx) % 4 else (103, 165, 58)
+                else:
+                    r, g, b = (127, 88, 54)
+                    if y in (6, 11) and (x * 3 + block_idx) % 7 in (0, 1):
+                        r, g, b = (109, 74, 46)
+                    elif (x * 7 + y * 11 + block_idx) % 31 == 0:
+                        r, g, b = (151, 105, 64)
+            elif grass_bottom_texture:
                 r, g, b = (119, 78, 49)
+                if (x * 13 + y * 5 + block_idx) % 23 == 0:
+                    r, g, b = (143, 96, 58)
 
             a = 255
             if 'glass' in k or 'pane' in k:
@@ -1088,6 +1461,8 @@ def main():
     raw=load_block_sources()
     entries=[(k,v) for k,v in raw.items() if k!='format_version']
     entries.extend(SYNTHETIC_ITEMS.items())
+    entries.extend(PHASE2_WOOD_BLOCKS.items())
+    entries.extend(PHASE2_BIOME_GRASS_BLOCKS.items())
     if not entries or entries[0][0]!='air': raise SystemExit('Expected air to be block ID 0')
     ROWS=(len(entries)*3 + COLS - 1)//COLS
     HEIGHT=ROWS*CELL

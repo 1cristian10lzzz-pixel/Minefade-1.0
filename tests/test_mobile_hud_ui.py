@@ -42,9 +42,13 @@ def test_survival_vitals_use_health_red_hunger_amber_and_xp_green():
 
 
 def test_minimap_moves_above_the_previous_position_and_keeps_world_map_action():
-    assert 'minimap->SetProperty("top", bottom ? "auto" : "48dp")' in RML
-    assert "#minimap {\n  top: 48dp" in RML
-    assert 'AttachAction("map-open", "map-toggle")' in RML
+    assert 'const float rightInsetDp = width_ > height_ ? 58.0f : 10.0f;' in RML
+    assert 'minimap->SetProperty("right", std::to_string(rightInsetDp) + "dp")' in RML
+    assert 'minimap->SetProperty("top", "54dp")' in RML
+    assert 'minimap->SetProperty("left", "auto")' in RML
+    assert 'minimap->SetProperty("bottom", "auto")' in RML
+    assert 'AttachAction("minimap", "map-toggle")' in RML
+    assert 'AttachAction("map-open", "map-toggle")' not in RML
     assert 'AttachAction("world-map-close", "map-close")' in RML
 
 
@@ -89,9 +93,9 @@ def test_minimap_tap_opens_the_world_map_in_full_and_android_fallback_huds():
 
 
 def test_hud_is_compact_dark_and_uses_a_lighter_amber_hunger_bar():
-    assert "#minimap {\n  top: 48dp; left: auto; right: 10dp; width: 92dp; padding: 5dp;" in RML
-    assert "background: #211d1aee; border: 1dp #c1a77fbb;" in RML
-    assert "width: 80dp; height: 80dp; gap: 1dp;" in RML
+    assert "#minimap {\n  position: absolute; z-index: 12; top: 54dp; right: 10dp; left: auto;" in RML
+    assert "background: #211d1a; border: 1dp #c1a77f;" in RML
+    assert "width: 64dp; height: 64dp; flex: none;" in RML
     assert "#topbar button {\n  min-width: 30dp; height: 30dp;" in RML
     assert "max-width: 30dp;" in RML
     assert "new LinearLayout.LayoutParams(dp(34), dp(32))" in JAVA

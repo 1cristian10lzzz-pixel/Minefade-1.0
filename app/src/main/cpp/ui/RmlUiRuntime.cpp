@@ -365,13 +365,7 @@ body { color: #34291f; }
   color: #fff4df; background: #5a4633e8; border: 1dp #e4c28b;
   border-radius: 8dp; padding: 6dp 9dp; text-shadow: none;
 }
-#minimap {
-  background: #e5d4b8f2; border: 2dp #a9875b; border-radius: 10dp;
-  padding: 6dp; box-shadow: none;
-}
-#minimap-grid { background: #c4b08e; border: 1dp #92744f; }
-#minimap-north { background: #6d5236; color: #fff3df; }
-#minimap-title, #minimap-coords { color: #4b3827; }
+/* Removed legacy light minimap theme; the compact map uses the opaque dark theme below. */
 button, #inventory, #pause, #perspective, #chat {
   color: #fff4e3; background: #765638; border: 1dp #c9a36f;
   border-radius: 8dp; text-shadow: none;
@@ -496,6 +490,29 @@ button:active { background: #a77b48; }
   max-width: 560dp; margin-left: -46%; padding: 15dp;
   background: #202b38f5; border: 2dp #9aabb8; border-radius: 10dp;
   overflow-y: auto;
+  /* RmlUi mobile flex sizing: explicitly stretch content so long labels do not
+     collapse the heading into a narrow intrinsic-width column on landscape. */
+  display: flex; flex-direction: column; align-items: stretch; width: 92%; max-width: 560dp; box-sizing: border-box;
+}
+#pause-panel .pause-heading {
+  display: block; width: 100%; min-width: 0dp; flex: 0 0 auto; align-self: stretch; box-sizing: border-box;
+}
+#pause-panel .pause-columns {
+  display: flex; flex-direction: column; align-items: stretch;
+  width: 100%; min-width: 0dp; box-sizing: border-box;
+}
+#pause-panel .pause-main-actions,
+#pause-panel .pause-side {
+  display: flex; flex-direction: column; align-items: stretch;
+  width: 100%; min-width: 0dp; box-sizing: border-box;
+}
+#pause-panel .pause-main-actions button {
+  display: flex; width: 100%; min-width: 0dp; box-sizing: border-box;
+  flex-shrink: 0; white-space: normal;
+}
+#pause-panel .pause-heading > div,
+#pause-panel .pause-side > div {
+  width: 100%; min-width: 0dp; box-sizing: border-box;
 }
 #pause-panel .pause-heading {
   padding: 4dp 5dp 13dp 5dp; border-bottom: 2dp #718596;
@@ -756,7 +773,7 @@ button:active { background: #a77b48; }
   background: #ead9b9; border: 2dp #9a7952; border-radius: 0dp;
   color: #392918; text-shadow: none;
 }
-#minimap { background: #211d1aee; border: 1dp #c1a77fbb; border-radius: 8dp; }
+#minimap { background: #211d1a; border: 1dp #c1a77f; border-radius: 8dp; }
 #minimap-title, #minimap-coords { color: #e9d8bd; }
 /* Keep the 36 inventory slots in four exact rows of nine at every landscape width. */
 #inventory-items { gap: 2dp; align-content: flex-start; }
@@ -889,25 +906,75 @@ button:active { background: #a77b48; }
   color: #fff4e8; background: #a45e48; border: 2dp #e6b59a;
 }
 
+
+/* Minefade phase 1: the minimap itself is the map button. */
+#minimap {
+  position: absolute; z-index: 12; top: 54dp; right: 10dp; left: auto;
+  width: 98dp; min-width: 98dp; height: auto; padding: 4dp;
+  display: flex; flex-direction: column; align-items: center; gap: 2dp;
+  background: #10171d; border: 1dp #c5a477;
+  border-radius: 8dp; box-shadow: 0dp 2dp 7dp #00000066;
+  color: #f2e4ce; pointer-events: auto;
+}
+#minimap:active { background: #1e282ef5; }
+#minimap-title { width: 100%; margin: 0dp; color: #f2e4ce; text-align: center; }
+#minimap-grid {
+  width: 64dp; height: 64dp; flex: none; display: block;
+  padding: 0dp; overflow: hidden; background: #342b22;
+  border: 1dp #c1a77f; border-radius: 3dp;
+}
+#minimap-image { width: 64dp; height: 64dp; display: block; }
+#minimap-north { right: 3dp; top: 3dp; background: #342b22dd; color: #fff1d8; }
+#minimap-coords { margin-top: 1dp; color: #ead9bd; font-size: 7dp; }
+#world-map-panel {
+  background: #10171df5; border: 1dp #c5a477;
+  border-radius: 9dp; color: #f2e4ce;
+}
+#world-map-title, #world-map-coords { color: #f2e4ce; }
+#world-map-facing { color: #f2e4ce; font-size: 17dp; margin-bottom: 5dp; }
+#world-map-grid { background: transparent; border-color: #c5a47766; }
+
+
+/* Final pause layout fallback: RmlUi flex intrinsic sizing was collapsing
+   modal children to their minimum text width on Android landscape. Use normal
+   block flow for the modal structure and keep flex only inside button labels. */
+#pause-panel .pause-shell {
+  display: block; width: 92%; max-width: 560dp; box-sizing: border-box;
+}
+#pause-panel .pause-heading,
+#pause-panel .pause-heading > div,
+#pause-panel .pause-columns,
+#pause-panel .pause-main-actions,
+#pause-panel .pause-side {
+  display: block; width: 100%; min-width: 100%; box-sizing: border-box;
+}
+#pause-panel .pause-columns { padding-top: 12dp; }
+#pause-panel .pause-main-actions button {
+  display: block; width: 100%; min-width: 100%; box-sizing: border-box;
+  margin: 0dp 0dp 8dp 0dp; text-align: left;
+}
+#pause-panel .pause-button-title,
+#pause-panel .pause-button-note { display: block; width: 100%; }
+#pause-panel .pause-side > div { width: 100%; min-width: 100%; }
 </style>
 </head>
 <body>
 <div id="topbar">
   <div class="actions">
     <div id="stats">FPS --</div>
-    <button id="starter-chest-open">COFRE</button>
-    <button id="chat">CHAT</button><button id="map-open">MAPA</button>
-    <button id="inventory">INV</button>
-    <button id="perspective">3D</button>
-    <button id="pause">II</button>
+    <button id="starter-chest-open" aria-label="Cofre inicial">▣</button>
+    <button id="chat" aria-label="Chat">▱</button>
+    <button id="inventory" aria-label="Inventario">▦</button>
+    <button id="perspective" aria-label="Cambiar perspectiva">◉</button>
+    <button id="pause" aria-label="Pausar">Ⅱ</button>
   </div>
 </div>
-<div id="minimap"><div id="minimap-title">MAPA</div><div id="minimap-grid"></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></div><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><button id="world-map-close">Cerrar mapa</button></div>
+<button id="minimap" type="button" aria-label="Abrir mapa"><div id="minimap-title">◎</div><div id="minimap-grid"><img id="minimap-image" src="minefade://minimap"/></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></button><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><div id="world-map-facing">N</div><button id="world-map-close">Cerrar mapa</button></div>
 <div id="crosshair"><div id="crosshair-v"></div><div id="crosshair-h"></div><div id="crosshair-center"></div></div>
 <div id="movement-pad">
-  <div id="move-up" class="pad-arrow">^</div><div id="move-down" class="pad-arrow">v</div>
-  <div id="move-left" class="pad-arrow">L</div><div id="move-right" class="pad-arrow">R</div>
-  <button id="crouch">C</button>
+  <div id="move-up" class="pad-arrow">↑</div><div id="move-down" class="pad-arrow">↓</div>
+  <div id="move-left" class="pad-arrow">←</div><div id="move-right" class="pad-arrow">→</div>
+  <button id="crouch" aria-label="Agacharse">⌄</button>
 </div>
 <div id="hint"></div>
 <div id="vitals"><div id="vitals-health" class="vital-bar"><span class="vital-symbol heart-on">♥</span><div class="vital-track"><div id="vitals-health-fill" class="vital-fill"></div></div></div><div id="vitals-hunger" class="vital-bar"><span class="vital-symbol food-on">◆</span><div class="vital-track"><div id="vitals-hunger-fill" class="vital-fill"></div></div></div><div class="vital-group" id="vitals-armor"></div><div id="vitals-level">NV 1</div><div id="vitals-xp"><div id="vitals-xp-fill"></div></div></div>
@@ -916,7 +983,7 @@ button:active { background: #a77b48; }
   <button class="slot" id="slot-3"></button><button class="slot" id="slot-4"></button><button class="slot" id="slot-5"></button>
   <button class="slot" id="slot-6"></button><button class="slot" id="slot-7"></button><button class="slot" id="slot-8"></button>
 </div>
-<button id="jump">J</button>
+<button id="jump" aria-label="Saltar">↑</button>
 <div id="target"><div id="target-name"></div><div id="target-progress"><div id="target-progress-fill"></div></div></div>
 <div id="selected-item"></div>
 <div id="pickup"></div>
@@ -1346,7 +1413,6 @@ bool RmlUiRuntime::Initialise(int width, int height, float displayDensity, Actio
     }
 
     AttachAction("chat", "chat");
-    AttachAction("map-open", "map-toggle");
     AttachAction("minimap", "map-toggle");
     AttachAction("world-map-close", "map-close");
     AttachAction("respawn", "respawn");
@@ -1482,12 +1548,14 @@ void RmlUiRuntime::Shutdown() {
     fontData_.clear();
     mouseCaptured_ = false;
     mousePointerId_ = -1;
-    lastRenderedMinimapMarkup_.clear();
+    lastRenderedMinimapData_.clear();
     lastRenderedMinimapCoordinates_.clear();
     lastRenderedWorldMapMarkup_.clear();
     lastRenderedWorldMapCoordinates_.clear();
+    lastRenderedMapFacing_.clear();
     mapExpanded_ = false;
     minimapVisible_ = true;
+    overlayPanelsVisible_.clear();
     renderer_.Shutdown();
 }
 
@@ -1573,7 +1641,17 @@ bool RmlUiRuntime::Touch(int action, int pointerId, float x, float y) {
     const auto findControlAt = [this](float touchX, float touchY) -> Rml::Element* {
         const Rml::Vector2f point(touchX, touchY);
         Rml::Element* hit = context_->GetElementAtPoint(point);
-        Rml::Element* control = hit != nullptr ? hit->Closest("button") : nullptr;
+        Rml::Element* control = nullptr;
+        if (hit != nullptr) {
+            const std::string hitId = hit->GetId();
+            // RmlUi's Closest() searches ancestors, not the hit element itself.
+            // Use a directly actionable element first so button padding is tappable too.
+            if (touchActionByElementId_.find(hitId) != touchActionByElementId_.end()) {
+                control = hit;
+            } else {
+                control = hit->Closest("button");
+            }
+        }
         // The minimap is intentionally a div because it contains a live tile grid.
         if (control == nullptr && hit != nullptr)
             control = hit->Closest("#minimap");
@@ -1754,8 +1832,12 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
 
     const float surfaceWidthDp = static_cast<float>(width_) / density_;
     const float surfaceHeightDp = static_cast<float>(height_) / density_;
-    const auto positionX = [this, surfaceWidthDp](std::size_t group, float widthDp) {
-        const float maximum = std::max(0.0f, surfaceWidthDp - widthDp);
+    // The EGL surface includes Android's landscape navigation strip. Reserve
+    // its 48dp width so controls remain inside the touchable app window.
+    const float landscapeNavigationInsetDp = width_ > height_ ? 48.0f : 0.0f;
+    const float effectiveWidthDp = std::max(0.0f, surfaceWidthDp - landscapeNavigationInsetDp);
+    const auto positionX = [this, effectiveWidthDp](std::size_t group, float widthDp) {
+        const float maximum = std::max(0.0f, effectiveWidthDp - widthDp);
         return std::clamp(hudControlLayout_[group * 2], 0.0f, 1.0f) * maximum;
     };
     const auto positionY = [this, surfaceHeightDp](std::size_t group, float heightDp) {
@@ -1779,12 +1861,13 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
     applyAbsolute(document_->GetElementById("topbar"),
                   positionX(3u, kTopbarWidthDp), positionY(3u, kTopbarHeightDp));
     applyAbsolute(document_->GetElementById("minimap"),
-                  positionX(4u, kMinimapWidthDp), positionY(4u, kMinimapHeightDp));
+                  std::max(kSafeMarginDp, effectiveWidthDp - kMinimapWidthDp - kSafeMarginDp),
+                  54.0f);
     applyAbsolute(document_->GetElementById("vitals"),
                   positionX(5u, kVitalsWidthDp), positionY(5u, kVitalsHeightDp));
 
     const float availableWidthDp = std::max(
-        0.0f, surfaceWidthDp - 2.0f * kSafeMarginDp - kVitalsRailDp - kVitalsGapDp);
+        0.0f, effectiveWidthDp - 2.0f * kSafeMarginDp - kVitalsRailDp - kVitalsGapDp);
     const float computedSlotWidth = (availableWidthDp - kFixedQuickbarDp) / kSlotCount;
     const float slotWidth = std::clamp(computedSlotWidth, 16.0f, 30.0f);
     const float barWidth = kSlotCount * slotWidth + kFixedQuickbarDp;
@@ -1799,9 +1882,11 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
         topbar->SetProperty("pointer-events", "auto");
     }
     const char* tappableControls[] = {
-        "chat", "map-open", "inventory", "perspective", "pause", "jump",
-        "world-map-close", "inventory-close", "resume", "save-exit",
-        "hud-layout-open"
+        "starter-chest-open", "chat", "minimap", "inventory", "perspective",
+        "pause", "jump", "crouch", "attack", "eat", "resume", "save",
+        "save-exit", "world-map-close", "inventory-close", "inventory-split",
+        "inventory-drop", "crafting-close", "craft-search", "craft-only-available",
+        "craft-favorites-only", "respawn", "death-exit", "hud-layout-open"
     };
     for (const char* id : tappableControls) {
         if (Rml::Element* control = document_->GetElementById(id))
@@ -1833,15 +1918,16 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
         quickbar->SetProperty("padding", std::to_string(kOuterPaddingDp) + "dp");
     }
     if (Rml::Element* minimap = document_->GetElementById("minimap")) {
-        minimap->SetProperty("background", "#211d1aee");
-        minimap->SetProperty("background-color", "#211d1aee");
-        minimap->SetProperty("border", "1dp #c1a77fbb");
-        minimap->SetProperty("width", std::to_string(kMinimapWidthDp - 10.0f) + "dp");
-        minimap->SetProperty("z-index", "9");
+        minimap->SetProperty("background", "#10171de0");
+        minimap->SetProperty("background-color", "#10171de0");
+        minimap->SetProperty("border", "1dp #c5a477aa");
+        minimap->SetProperty("width", "98dp");
+        minimap->SetProperty("z-index", "12");
+        minimap->SetProperty("pointer-events", "auto");
     }
     if (Rml::Element* minimapGrid = document_->GetElementById("minimap-grid")) {
-        minimapGrid->SetProperty("background", "#342b22");
-        minimapGrid->SetProperty("background-color", "#342b22");
+        minimapGrid->SetProperty("background", "transparent");
+        minimapGrid->SetProperty("background-color", "transparent");
     }
     if (Rml::Element* vitals = document_->GetElementById("vitals")) {
         vitals->SetProperty("width", std::to_string(kVitalsWidthDp) + "dp");
@@ -1868,7 +1954,7 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
         }
     }
 
-    const bool wideLandscape = width_ > height_ && surfaceWidthDp >= 520.0f;
+    const bool wideLandscape = width_ > height_ && effectiveWidthDp >= 520.0f;
     if (Rml::Element* layout = document_->GetElementById("inventory-layout"))
         layout->SetProperty("flex-direction", wideLandscape ? "row" : "column");
     if (Rml::Element* left = document_->GetElementById("inventory-left")) {
@@ -1903,24 +1989,39 @@ void RmlUiRuntime::SetMinimapShape(int shape) {
     }
 }
 
+void RmlUiRuntime::UpdateMinimapDisplay() {
+    if (document_ == nullptr) return;
+    const bool overlaysClear = overlayPanelsVisible_.empty();
+    if (Rml::Element* minimap = document_->GetElementById("minimap")) {
+        const bool show = minimapVisible_ && !mapExpanded_ && overlaysClear;
+        minimap->SetProperty("background-color", "#10171d");
+        minimap->SetProperty("display", show ? "flex" : "none");
+    }
+    if (Rml::Element* grid = document_->GetElementById("minimap-grid"))
+        grid->SetProperty("background-color", "#342b22");
+    if (Rml::Element* panel = document_->GetElementById("world-map-panel"))
+        panel->SetProperty("display", (minimapVisible_ && mapExpanded_ && overlaysClear) ? "flex" : "none");
+}
+
 void RmlUiRuntime::SetMinimapVisible(bool visible) {
     minimapVisible_ = visible;
-    if (document_ == nullptr || mapExpanded_) return;
-    if (Rml::Element* minimap = document_->GetElementById("minimap"))
-        minimap->SetProperty("display", visible ? "flex" : "none");
+    if (!visible) mapExpanded_ = false;
+    UpdateMinimapDisplay();
 }
 
 void RmlUiRuntime::SetMinimapPosition(int position) {
-    minimapPosition_ = std::clamp(position, 0, 3);
+    // Keep the compact map in a predictable corner on every aspect ratio.
+    // The old four-corner preference could place it over movement/gameplay UI.
+    minimapPosition_ = 1;
+    (void)position;
     if (document_ == nullptr) return;
     Rml::Element* minimap = document_->GetElementById("minimap");
     if (minimap == nullptr) return;
-    const bool right = minimapPosition_ == 1 || minimapPosition_ == 3;
-    const bool bottom = minimapPosition_ >= 2;
-    minimap->SetProperty("left", right ? "auto" : "10dp");
-    minimap->SetProperty("right", right ? "10dp" : "auto");
-    minimap->SetProperty("top", bottom ? "auto" : "48dp");
-    minimap->SetProperty("bottom", bottom ? "58dp" : "auto");
+    minimap->SetProperty("left", "auto");
+    const float rightInsetDp = width_ > height_ ? 58.0f : 10.0f;
+    minimap->SetProperty("right", std::to_string(rightInsetDp) + "dp");
+    minimap->SetProperty("top", "54dp");
+    minimap->SetProperty("bottom", "auto");
 }
 
 void RmlUiRuntime::SetStatus(const std::string& status) {
@@ -1993,15 +2094,35 @@ void RmlUiRuntime::SetChestContents(const std::string& markup) {
     }
 }
 
-void RmlUiRuntime::SetMinimap(const std::string& gridMarkup, const std::string& coordinates) {
-    if (document_ == nullptr || mapExpanded_ || !minimapVisible_) return;
-    if (Rml::Element* minimap = document_->GetElementById("minimap"))
-        minimap->SetProperty("display", "flex");
-    if (Rml::Element* grid = document_->GetElementById("minimap-grid"))
-        if (gridMarkup != lastRenderedMinimapMarkup_) grid->SetInnerRML(gridMarkup);
+void RmlUiRuntime::SetMinimap(const std::string& gridData, const std::string& coordinates) {
+    if (document_ == nullptr || mapExpanded_ || !minimapVisible_ ||
+        !overlayPanelsVisible_.empty() || gridData.size() != 32u * 32u) return;
+    UpdateMinimapDisplay();
+    if (gridData != lastRenderedMinimapData_) {
+        std::vector<std::uint8_t> pixels(gridData.size() * 4u, 255u);
+        for (std::size_t i = 0; i < gridData.size(); ++i) {
+            std::array<std::uint8_t, 3> color{};
+            switch (gridData[i]) {
+                case '@': color = {255u, 220u, 128u}; break;
+                case '?': color = {65u, 68u, 73u}; break;
+                case '~': color = {44u, 105u, 166u}; break;
+                case 's': color = {194u, 163u, 97u}; break;
+                case '*': color = {222u, 232u, 242u}; break;
+                case '#': color = {107u, 111u, 116u}; break;
+                case ':': color = {126u, 91u, 61u}; break;
+                case '^': color = {95u, 139u, 66u}; break;
+                case ',': color = {62u, 98u, 52u}; break;
+                default: color = {83u, 127u, 58u}; break;
+            }
+            pixels[i * 4u] = color[0];
+            pixels[i * 4u + 1u] = color[1];
+            pixels[i * 4u + 2u] = color[2];
+        }
+        renderer_.SetMinimapPixels(pixels.data(), pixels.size(), 32, 32);
+        lastRenderedMinimapData_ = gridData;
+    }
     if (Rml::Element* label = document_->GetElementById("minimap-coords"))
         if (coordinates != lastRenderedMinimapCoordinates_) label->SetInnerRML(coordinates);
-    lastRenderedMinimapMarkup_ = gridMarkup;
     lastRenderedMinimapCoordinates_ = coordinates;
 }
 
@@ -2010,6 +2131,20 @@ void RmlUiRuntime::SetMinimapCoordinates(const std::string& coordinates) {
     if (Rml::Element* label = document_->GetElementById("minimap-coords"))
         if (coordinates != lastRenderedMinimapCoordinates_) label->SetInnerRML(coordinates);
     lastRenderedMinimapCoordinates_ = coordinates;
+}
+
+void RmlUiRuntime::SetMapFacing(const std::string& glyph) {
+    if (document_ == nullptr || glyph.empty() || glyph == lastRenderedMapFacing_) return;
+    bool updated = false;
+    if (Rml::Element* compass = document_->GetElementById("minimap-north")) {
+        compass->SetInnerRML(glyph);
+        updated = true;
+    }
+    if (Rml::Element* mapFacing = document_->GetElementById("world-map-facing")) {
+        mapFacing->SetInnerRML(glyph);
+        updated = true;
+    }
+    if (updated) lastRenderedMapFacing_ = glyph;
 }
 
 void RmlUiRuntime::SetWorldMap(const std::string& gridMarkup, const std::string& coordinates) {
@@ -2032,10 +2167,8 @@ void RmlUiRuntime::SetWorldMapCoordinates(const std::string& coordinates) {
 void RmlUiRuntime::SetMapExpanded(bool expanded) {
     mapExpanded_ = expanded;
     if (document_ == nullptr) return;
-    if (Rml::Element* panel = document_->GetElementById("world-map-panel"))
-        panel->SetProperty("display", expanded ? "flex" : "none");
-    if (Rml::Element* minimap = document_->GetElementById("minimap"))
-        minimap->SetProperty("display", (expanded || !minimapVisible_) ? "none" : "flex");
+    mapExpanded_ = expanded && minimapVisible_ && overlayPanelsVisible_.empty();
+    UpdateMinimapDisplay();
 }
 
 void RmlUiRuntime::ToggleMap() {
@@ -2313,9 +2446,27 @@ void RmlUiRuntime::SetRenderDistanceChunks(int chunks) {
 void RmlUiRuntime::SetPanelVisible(const char* elementId, bool visible) {
     if (document_ == nullptr || elementId == nullptr) return;
     if (Rml::Element* element = document_->GetElementById(elementId)) {
-        const bool columnPanel = std::string_view(elementId) == "inventory-panel" ||
-                                 std::string_view(elementId) == "crafting-panel";
+        const std::string id(elementId);
+        const bool columnPanel = id == "inventory-panel" || id == "crafting-panel";
         element->SetProperty("display", visible ? (columnPanel ? "flex" : "block") : "none");
+
+        // Never leave the live map floating above an inventory, pause, chest,
+        // death or mod window. Keep this state independent of the user's map toggle.
+        static constexpr const char* overlayIds[] = {
+            "inventory-panel", "crafting-panel", "pause-panel", "pause-settings-panel",
+            "starter-chest-panel", "death-panel", "mod-ui-panel"
+        };
+        const bool isOverlay = std::find_if(std::begin(overlayIds), std::end(overlayIds),
+            [&id](const char* candidate) { return id == candidate; }) != std::end(overlayIds);
+        if (isOverlay) {
+            auto found = std::find(overlayPanelsVisible_.begin(), overlayPanelsVisible_.end(), id);
+            if (visible && found == overlayPanelsVisible_.end()) {
+                overlayPanelsVisible_.push_back(id);
+                mapExpanded_ = false;
+            }
+            else if (!visible && found != overlayPanelsVisible_.end()) overlayPanelsVisible_.erase(found);
+            UpdateMinimapDisplay();
+        }
     }
 }
 

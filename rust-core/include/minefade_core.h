@@ -155,7 +155,12 @@ typedef uint8_t (*MfIsSolidCallback)(int32_t x, int32_t y, int32_t z, void* user
 typedef int32_t (*MfSurfaceHeightCallback)(int32_t x, int32_t z, void* user_data);
 
 uint32_t minefade_core_abi_version(void);
+float minefade_combat_mitigate_damage(float raw_damage, uint32_t mod_armor_protection, uint32_t equipped_pieces);
+/* Bounded Rust A*: start is the centre of a 5x5 grid; mask bits are row-major. */
+uint8_t minefade_navigation_find_step(int32_t goal_x, int32_t goal_z, uint32_t blocked_mask, int32_t* step_x, int32_t* step_z);
 
+/* Rust-owned stale mesh guard: compares chunk + four horizontal neighbor revisions. */
+uint8_t minefade_render_mesh_revisions_match(const uint64_t* captured_5, const uint64_t* current_5);
 /* Rust-owned conservative chunk frustum visibility. */
 uint8_t minefade_render_aabb_visible(const float* bounds_minmax, const float* frustum_planes_6x4, uint8_t frustum_valid, float margin);
 /* Rust-owned greedy meshing for full opaque cubes. Halo layout is 18x96x18. */
@@ -209,6 +214,11 @@ void minefade_dropped_item_update(
     float delta_seconds,
     MfIsSolidCallback is_solid,
     void* user_data);
+/* Deterministic single-cell fluid step. IDs retain the existing MFVOX catalog. */
+uint8_t minefade_fluid_next_cell(
+    uint16_t center, uint16_t above, uint8_t below_solid,
+    uint16_t north, uint16_t east, uint16_t south, uint16_t west,
+    uint16_t* output);
 
 uint8_t minefade_inventory_move_or_merge(
     uint32_t* counts, uint16_t* durability, uint32_t slot_count,
@@ -227,12 +237,14 @@ uint8_t minefade_inventory_consume_selected(
 void minefade_player_set_movement(MfPlayerState* state, float x, float y);
 void minefade_player_rotate(MfPlayerState* state, float delta_x, float delta_y);
 void minefade_player_jump(MfPlayerState* state);
+void minefade_player_swim_up(MfPlayerState* state, uint8_t fluid_kind);
 void minefade_player_update(
     MfPlayerState* state,
     float delta_seconds,
     uint8_t in_fluid,
     MfIsSolidCallback is_solid,
     void* user_data);
+void minefade_player_apply_fluid_pose(uint8_t fluid_kind, float animation_phase, MfPlayerPose* output);
 void minefade_player_compute_pose(
     const MfPlayerState* state,
     uint8_t animation_quality,

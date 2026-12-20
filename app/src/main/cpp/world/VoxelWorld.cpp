@@ -9,6 +9,8 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <fcntl.h>
+#include <unistd.h>
 #include <limits>
 #include <set>
 #include <system_error>
@@ -148,24 +150,56 @@ void AppendBox(std::vector<WorldVertex>& out, float x0, float y0, float z0,
 
 void AppendCrossPlant(std::vector<WorldVertex>& out, float x, float y, float z,
                       const BlockDefinition& def) {
-    const auto appendDouble = [&out,tile=def.tileSide](Vec3 a,Vec3 b,Vec3 c,Vec3 d) {
+    const auto appendDouble = [&out](Vec3 a, Vec3 b, Vec3 c, Vec3 d, std::uint16_t tile) {
         const Vec3 n=Normalize(Cross(Subtract(b,a),Subtract(c,a)));
         const std::array<Vec3,4> p{{a,b,c,d}};
         const std::array<std::array<float,2>,4> uv{{{{0,0}},{{1,0}},{{1,1}},{{0,1}}}};
         constexpr int order[6]={0,1,2,0,2,3};
-        for (int i:order) {
-            const auto j=static_cast<std::size_t>(i); const auto& q=p[j];
-            out.push_back({q.x,q.y,q.z,n.x,n.y,n.z,1,1,1,uv[j][0],uv[j][1],static_cast<float>(tile)});
-        }
+        for (int i:order) { const auto j=static_cast<std::size_t>(i); const auto& q=p[j];
+            out.push_back({q.x,q.y,q.z,n.x,n.y,n.z,1,1,1,uv[j][0],uv[j][1],static_cast<float>(tile)}); }
         constexpr int backOrder[6]={0,2,1,0,3,2};
-        for (int i:backOrder) {
-            const auto j=static_cast<std::size_t>(i); const auto& q=p[j];
-            out.push_back({q.x,q.y,q.z,-n.x,-n.y,-n.z,1,1,1,uv[j][0],uv[j][1],static_cast<float>(tile)});
-        }
+        for (int i:backOrder) { const auto j=static_cast<std::size_t>(i); const auto& q=p[j];
+            out.push_back({q.x,q.y,q.z,-n.x,-n.y,-n.z,1,1,1,uv[j][0],uv[j][1],static_cast<float>(tile)}); }
     };
+    const std::string_view key = def.key != nullptr ? std::string_view(def.key) : std::string_view{};
+    if (key.find("flower") != std::string_view::npos || key.find("petal") != std::string_view::npos) {
+        std::uint32_t species = 2166136261u;
+        for (const unsigned char ch : key) { species ^= static_cast<std::uint32_t>(ch); species *= 16777619u; }
+        const bool tall = key.find("sunflower") != std::string_view::npos || key.find("lilac") != std::string_view::npos ||
+                          key.find("rose_bush") != std::string_view::npos || key.find("peony") != std::string_view::npos ||
+                          key.find("double_plant") != std::string_view::npos;
+        const bool clustered = key.find("pink_petals") != std::string_view::npos || key.find("allium") != std::string_view::npos ||
+                               key.find("lilac") != std::string_view::npos || key.find("peony") != std::string_view::npos;
+        const float stemTop=tall?0.92f:0.68f, bloomY=tall?0.63f:0.39f;
+        const float stemWidth=0.035f+static_cast<float>((species>>5u)%3u)*0.008f;
+        appendDouble({x+0.5f-stemWidth,y,z+0.5f-stemWidth},{x+0.5f-stemWidth,y+stemTop,z+0.5f-stemWidth},
+                     {x+0.5f+stemWidth,y+stemTop,z+0.5f+stemWidth},{x+0.5f+stemWidth,y,z+0.5f+stemWidth},def.tileBottom);
+        appendDouble({x+0.5f-stemWidth,y,z+0.5f+stemWidth},{x+0.5f-stemWidth,y+stemTop,z+0.5f+stemWidth},
+                     {x+0.5f+stemWidth,y+stemTop,z+0.5f-stemWidth},{x+0.5f+stemWidth,y,z+0.5f-stemWidth},def.tileBottom);
+        const float bloomWidth=0.19f+static_cast<float>((species>>9u)%4u)*0.035f;
+        const float bloomTop=std::min(0.99f,bloomY+0.20f+static_cast<float>((species>>13u)%3u)*0.045f);
+        appendDouble({x+0.5f-bloomWidth,y+bloomY,z+0.5f-bloomWidth*0.28f},{x+0.5f-bloomWidth,y+bloomTop,z+0.5f-bloomWidth*0.28f},
+                     {x+0.5f+bloomWidth,y+bloomTop,z+0.5f+bloomWidth*0.28f},{x+0.5f+bloomWidth,y+bloomY,z+0.5f+bloomWidth*0.28f},def.tileSide);
+        appendDouble({x+0.5f-bloomWidth*0.28f,y+bloomY,z+0.5f+bloomWidth},{x+0.5f-bloomWidth*0.28f,y+bloomTop,z+0.5f+bloomWidth},
+                     {x+0.5f+bloomWidth*0.28f,y+bloomTop,z+0.5f-bloomWidth},{x+0.5f+bloomWidth*0.28f,y+bloomY,z+0.5f-bloomWidth},def.tileSide);
+        if (species%4u==1u || species%4u==3u) {
+            const float extra=bloomWidth*0.68f;
+            appendDouble({x+0.5f-extra,y+bloomY+0.035f,z+0.5f-extra},{x+0.5f-extra,y+bloomTop-0.015f,z+0.5f-extra},
+                         {x+0.5f+extra,y+bloomTop-0.015f,z+0.5f+extra},{x+0.5f+extra,y+bloomY+0.035f,z+0.5f+extra},def.tileSide);
+        }
+        if (clustered) {
+            const float offset=0.18f+static_cast<float>((species>>17u)%5u)*0.018f;
+            for (const float sign : {-1.0f,1.0f}) { const float cx=x+0.5f+sign*offset;
+                appendDouble({cx-0.11f,y+bloomY+0.08f,z+0.39f},{cx-0.11f,y+bloomTop,z+0.39f},
+                             {cx+0.11f,y+bloomTop,z+0.61f},{cx+0.11f,y+bloomY+0.08f,z+0.61f},def.tileSide); }
+        }
+        if (tall) appendDouble({x+0.36f,y+0.27f,z+0.36f},{x+0.36f,y+0.44f,z+0.36f},
+                               {x+0.64f,y+0.44f,z+0.64f},{x+0.64f,y+0.27f,z+0.64f},def.tileSide);
+        return;
+    }
     const float a=0.12f,b=0.88f;
-    appendDouble({x+a,y,z+a},{x+a,y+0.9f,z+a},{x+b,y+0.9f,z+b},{x+b,y,z+b});
-    appendDouble({x+b,y,z+a},{x+b,y+0.9f,z+a},{x+a,y+0.9f,z+b},{x+a,y,z+b});
+    appendDouble({x+a,y,z+a},{x+a,y+0.9f,z+a},{x+b,y+0.9f,z+b},{x+b,y,z+b},def.tileSide);
+    appendDouble({x+b,y,z+a},{x+b,y+0.9f,z+a},{x+a,y+0.9f,z+b},{x+a,y,z+b},def.tileSide);
 }
 
 template <typename GetBlock>
@@ -356,7 +390,7 @@ std::size_t VoxelWorld::Index(int x,int y,int z) {
 VoxelWorld::Biome VoxelWorld::GetBiome(int x, int z) const {
     MfTerrainColumn sample{};
     if (minefade_terrain_sample_column(seed_, x, z, generationVersion_, flatWorld_ ? 1u : 0u, &sample) == 0u ||
-        sample.biome > static_cast<std::uint8_t>(Biome::DesertLakes)) {
+        sample.biome > static_cast<std::uint8_t>(Biome::AlpineGrove)) {
         return Biome::Plains;
     }
     return static_cast<Biome>(sample.biome);
@@ -584,25 +618,34 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         const bool treeCell=(cellHash%9u)==0u&&(x%7==3)&&(z%7==3);
         const bool forestBiome=biome==Biome::Forest||biome==Biome::Plains||biome==Biome::Swamp||
             biome==Biome::Taiga||biome==Biome::BirchForest||biome==Biome::DarkForest||
-            biome==Biome::Jungle||biome==Biome::CherryGrove||biome==Biome::MangroveSwamp;
-        const int trunkHeight=(biome==Biome::Jungle?7:4)+static_cast<int>((cellHash>>9u)%3u);
+            biome==Biome::Jungle||biome==Biome::CherryGrove||biome==Biome::MangroveSwamp||
+            biome==Biome::RedwoodForest||biome==Biome::AutumnForest||biome==Biome::AlpineGrove;
+        const int trunkHeight=(biome==Biome::Jungle?7:(biome==Biome::RedwoodForest?10:(biome==Biome::AlpineGrove?5:4)))+static_cast<int>((cellHash>>9u)%3u);
         if(treeCell&&forestBiome&&height+trunkHeight+2<kWorldHeight) {
             const bool cherry=biome==Biome::CherryGrove;
             const bool mangrove=biome==Biome::MangroveSwamp;
-            const BlockId trunk=cherry?BlockId::CherryLog:(mangrove?BlockId::MangroveLog:BlockId::Log);
+            const bool autumn=biome==Biome::AutumnForest;
+            const bool alpine=biome==Biome::AlpineGrove;
+            const BlockId trunk=cherry?BlockId::CherryLog:(mangrove?BlockId::MangroveLog:
+                (biome==Biome::RedwoodForest?BlockId::RedwoodLog:
+                 (autumn?BlockId::AutumnLog:(alpine?BlockId::AlpineLog:BlockId::Log))));
             const BlockId leaves=cherry?BlockId::CherryLeaves:(mangrove?BlockId::MangroveLeaves:
-                ((biome==Biome::Taiga||biome==Biome::DarkForest)?BlockId::Leaves2:BlockId::Leaves));
+                (biome==Biome::RedwoodForest?BlockId::RedwoodLeaves:
+                 (autumn?BlockId::AutumnLeaves:(alpine?BlockId::AlpineLeaves:
+                 ((biome==Biome::Taiga||biome==Biome::DarkForest)?BlockId::Leaves2:BlockId::Leaves)))));
             for(int dy=1;dy<=trunkHeight;++dy)chunk.blocks[Index(x,height+dy,z)]=trunk;
-            const int crownRadius=biome==Biome::Jungle?3:2;
-            for(int dy=trunkHeight-1;dy<=trunkHeight+2;++dy)
-                for(int dz=-crownRadius;dz<=crownRadius;++dz)for(int dx=-crownRadius;dx<=crownRadius;++dx) {
+            const int crownRadius=biome==Biome::Jungle?3:(biome==Biome::RedwoodForest?1:2);
+            for(int dy=trunkHeight-2;dy<=trunkHeight+2;++dy) {
+                const int layerRadius=biome==Biome::RedwoodForest?1+std::max(0,trunkHeight+2-dy)/4:(alpine&&dy>=trunkHeight?1:crownRadius);
+                for(int dz=-layerRadius;dz<=layerRadius;++dz)for(int dx=-layerRadius;dx<=layerRadius;++dx) {
                     const int radius=std::abs(dx)+std::abs(dz)+(dy==trunkHeight+2?1:0);
-                    if(radius>crownRadius*2)continue;
+                    if(radius>layerRadius*2)continue;
                     const int lx=x+dx,lz=z+dz;
                     if(lx>=0&&lx<kChunkSize&&lz>=0&&lz<kChunkSize&&
                        chunk.blocks[Index(lx,height+dy,lz)]==BlockId::Air)
                         chunk.blocks[Index(lx,height+dy,lz)]=leaves;
                 }
+            }
             if(mangrove&&height>kSeaLevel-1) {
                 for(int dx=-1;dx<=1;++dx)for(int dz=-1;dz<=1;++dz)
                     if((dx==0)!=(dz==0)) {
@@ -1243,6 +1286,54 @@ bool VoxelWorld::SetBlock(int x,int y,int z,BlockId block) {
     }
     return true;
 }
+std::size_t VoxelWorld::StepFluids(int centerWorldX, int centerWorldY, int centerWorldZ,
+                                    int radiusInBlocks, std::size_t maxChanges) {
+    if (maxChanges == 0u) return 0u;
+    radiusInBlocks = std::clamp(radiusInBlocks, 1, 12);
+    maxChanges = std::min<std::size_t>(maxChanges, 256u);
+
+    struct FluidEdit { int x; int y; int z; BlockId block; };
+    std::vector<FluidEdit> edits;
+    edits.reserve(maxChanges);
+
+    // Limit vertical work to the player's nearby fluid volume. Read every
+    // candidate from one snapshot, then commit after the scan so iteration
+    // order cannot make a fluid travel multiple cells in one tick.
+    const int minY = std::clamp(centerWorldY - 8, 1, kWorldHeight - 2);
+    const int maxY = std::clamp(centerWorldY + 8, minY, kWorldHeight - 2);
+    for (int y = minY; y <= maxY && edits.size() < maxChanges; ++y) {
+        for (int z = centerWorldZ - radiusInBlocks;
+             z <= centerWorldZ + radiusInBlocks && edits.size() < maxChanges; ++z) {
+            for (int x = centerWorldX - radiusInBlocks;
+                 x <= centerWorldX + radiusInBlocks && edits.size() < maxChanges; ++x) {
+                const BlockId center = GetBlock(x, y, z);
+                if (center != BlockId::Air && center != BlockId::FlowingLava &&
+                    center != BlockId::Lava) continue;
+
+                const auto id = [](BlockId block) {
+                    return static_cast<std::uint16_t>(block);
+                };
+                std::uint16_t next = id(center);
+                const std::uint8_t valid = minefade_fluid_next_cell(
+                    id(center), id(GetBlock(x, y + 1, z)),
+                    IsSolid(x, y - 1, z) ? 1u : 0u,
+                    id(GetBlock(x, y, z - 1)), id(GetBlock(x + 1, y, z)),
+                    id(GetBlock(x, y, z + 1)), id(GetBlock(x - 1, y, z)),
+                    &next);
+                if (valid != 0u && next != id(center) && IsValidBlock(static_cast<BlockId>(next))) {
+                    edits.push_back({x, y, z, static_cast<BlockId>(next)});
+                }
+            }
+        }
+    }
+
+    std::size_t committed = 0u;
+    for (const FluidEdit& edit : edits) {
+        if (SetBlock(edit.x, edit.y, edit.z, edit.block)) ++committed;
+    }
+    return committed;
+}
+
 bool VoxelWorld::IsSolid(int x,int y,int z) const {
     const BlockId block=GetBlock(x,y,z);return HasBlockFlag(block,BlockCollidable);
 }
@@ -1263,33 +1354,68 @@ int VoxelWorld::GetSurfaceHeight(int x, int z) const {
     return 0;
 }
 
+std::uint64_t VoxelWorld::MinimapRegionRevision(int centerX, int centerZ, int radius) const noexcept {
+    const int safeRadius = std::clamp(radius, 0, 256);
+    const int minChunkX = FloorDiv(centerX - safeRadius, kChunkSize);
+    const int maxChunkX = FloorDiv(centerX + safeRadius, kChunkSize);
+    const int minChunkZ = FloorDiv(centerZ - safeRadius, kChunkSize);
+    const int maxChunkZ = FloorDiv(centerZ + safeRadius, kChunkSize);
+    std::uint64_t hash = 1469598103934665603ull;
+    for (int cz = minChunkZ; cz <= maxChunkZ; ++cz) {
+        for (int cx = minChunkX; cx <= maxChunkX; ++cx) {
+            const Chunk* chunk = FindChunk(cx, cz);
+            const std::uint64_t key =
+                (static_cast<std::uint64_t>(static_cast<std::uint32_t>(cx)) << 32u) |
+                static_cast<std::uint32_t>(cz);
+            hash ^= key;
+            hash *= 1099511628211ull;
+            hash ^= chunk != nullptr ? chunk->revision : 0u;
+            hash *= 1099511628211ull;
+        }
+    }
+    return hash;
+}
+
 bool VoxelWorld::GetMinimapSurfaceSample(int x, int z,
         MinimapSurfaceSample& output) const noexcept {
     output = {};
     const Chunk* chunk = FindChunk(FloorDiv(x, kChunkSize), FloorDiv(z, kChunkSize));
     if (chunk == nullptr) return false;
+
+    // Cache each 16x16 chunk's surface summary once. A 64x64 minimap then
+    // reuses these 256 column samples until that chunk's revision changes.
+    if (chunk->minimapSurfaceCacheRevision != chunk->revision) {
+        for (int localZ = 0; localZ < kChunkSize; ++localZ) {
+            for (int localX = 0; localX < kChunkSize; ++localX) {
+                MinimapSurfaceSample sample{};
+                for (int y = kWorldHeight - 1; y >= 0; --y) {
+                    const BlockId block = chunk->blocks[Index(localX, y, localZ)];
+                    if (!HasBlockFlag(block, BlockCollidable)) continue;
+                    sample.height = y;
+                    sample.surfaceBlock = block;
+                    const BlockId above = y + 1 < kWorldHeight
+                        ? chunk->blocks[Index(localX, y + 1, localZ)] : BlockId::Air;
+                    sample.water = HasBlockFlag(block, BlockFluid) || HasBlockFlag(above, BlockFluid);
+                    for (int waterY = y + 1; !sample.water && waterY <= kSeaLevel; ++waterY) {
+                        if (waterY >= kWorldHeight) break;
+                        sample.water = HasBlockFlag(
+                            chunk->blocks[Index(localX, waterY, localZ)], BlockFluid);
+                    }
+                    break;
+                }
+                chunk->minimapSurfaceCache[
+                    static_cast<std::size_t>(localZ * kChunkSize + localX)] = sample;
+            }
+        }
+        chunk->minimapSurfaceCacheRevision = chunk->revision;
+    }
+
     const int localX = PositiveMod(x, kChunkSize);
     const int localZ = PositiveMod(z, kChunkSize);
-    for (int y = kWorldHeight - 1; y >= 0; --y) {
-        const BlockId block = chunk->blocks[Index(localX, y, localZ)];
-        if (!HasBlockFlag(block, BlockCollidable)) continue;
-        output.height = y;
-        output.surfaceBlock = block;
-        const BlockId above = y + 1 < kWorldHeight
-            ? chunk->blocks[Index(localX, y + 1, localZ)] : BlockId::Air;
-        output.water = HasBlockFlag(block, BlockFluid) || HasBlockFlag(above, BlockFluid);
-        // Surface height excludes non-collidable water, so detect the sea column
-        // directly in this already-resolved chunk instead of re-running GetBlock.
-        for (int waterY = y + 1; !output.water && waterY <= kSeaLevel; ++waterY) {
-            if (waterY >= kWorldHeight) break;
-            output.water = HasBlockFlag(
-                chunk->blocks[Index(localX, waterY, localZ)], BlockFluid);
-        }
-        return true;
-    }
+    output = chunk->minimapSurfaceCache[
+        static_cast<std::size_t>(localZ * kChunkSize + localX)];
     return true;
 }
-
 
 bool VoxelWorld::GetRayTargetBlock(const Vec3& origin, const Vec3& direction, float maxDistance,
                                    Vec3* targetBlock, BlockId* targetType) const {
@@ -1395,16 +1521,18 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                     {completed.key.first, completed.key.second + 1}
                 }};
                 const Chunk* current = FindChunk(completed.key.first, completed.key.second);
-                bool snapshotStillCurrent = current != nullptr &&
-                    current->revision == completed.sourceRevision;
+                std::array<std::uint64_t, 5> liveRevisions{};
                 for (std::size_t neighbour = 0;
-                     snapshotStillCurrent && neighbour < completedNeighbourhood.size(); ++neighbour) {
+                     neighbour < completedNeighbourhood.size(); ++neighbour) {
                     const auto& key = completedNeighbourhood[neighbour];
                     const Chunk* live = FindChunk(key.first, key.second);
-                    const std::uint64_t liveRevision = live != nullptr ? live->revision : 0u;
-                    if (liveRevision != completed.neighbourhoodRevisions[neighbour])
-                        snapshotStillCurrent = false;
+                    liveRevisions[neighbour] = live != nullptr ? live->revision : 0u;
                 }
+                // Rust owns the final publication guard so the same revision
+                // contract is unit-tested alongside the Rust mesher.
+                const bool snapshotStillCurrent = current != nullptr &&
+                    minefade_render_mesh_revisions_match(
+                        completed.neighbourhoodRevisions.data(), liveRevisions.data()) != 0u;
                 if (snapshotStillCurrent) {
                     chunkMeshCache_[completed.key] = std::move(completed.mesh);
                     dirtyChunkMeshes_.erase(completed.key);
@@ -2184,6 +2312,17 @@ bool VoxelWorld::Save(const std::string& filePath, const Vec3& playerPosition,
         file.close();
         if (storedFile.is_open()) storedFile.close();
 
+        // Flush the completed temporary save before atomically replacing the
+        // previous world. This narrows the crash window after a successful save.
+        const int tempFd = ::open(temp.c_str(), O_RDONLY | O_CLOEXEC);
+        if (tempFd < 0) { std::filesystem::remove(temp); return false; }
+        const int syncResult = ::fsync(tempFd);
+        const int closeResult = ::close(tempFd);
+        if (syncResult != 0 || closeResult != 0) {
+            std::filesystem::remove(temp);
+            return false;
+        }
+
         std::error_code ec;
         std::filesystem::rename(temp, path, ec);
         if (ec) {
@@ -2211,6 +2350,16 @@ bool VoxelWorld::Save(const std::string& filePath, const Vec3& playerPosition,
                 std::error_code cleanupError;
                 std::filesystem::remove(backup, cleanupError);
             }
+        }
+
+        // Persist the directory entry where supported. The save file itself
+        // has already been fsynced; directory sync protects the rename metadata.
+        const std::filesystem::path parent = path.has_parent_path()
+            ? path.parent_path() : std::filesystem::path(".");
+        const int directoryFd = ::open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+        if (directoryFd >= 0) {
+            (void)::fsync(directoryFd);
+            (void)::close(directoryFd);
         }
 
         // Commit the new offsets only after the replacement file is in place.

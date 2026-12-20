@@ -165,6 +165,7 @@ void RmlUiOpenGLES::Shutdown() {
     }
     textures_.clear();
     textureCache_.clear();
+    minimapTextureId_ = 0u;
     blockAtlasPixels_.clear();
     blockAtlasWidth_=blockAtlasHeight_=0;
     if (program_ != 0) glDeleteProgram(program_);
@@ -175,6 +176,54 @@ void RmlUiOpenGLES::Shutdown() {
 void RmlUiOpenGLES::SetViewport(int width, int height) {
     width_ = std::max(width, 1);
     height_ = std::max(height, 1);
+}
+
+void RmlUiOpenGLES::SetMinimapPixels(
+        const std::uint8_t* pixels, std::size_t bytes, int width, int height) {
+    if (pixels == nullptr || width <= 0 || height <= 0 || width > 128 || height > 128 ||
+        bytes != static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4u) {
+        UI_LOGE("Rejected minimap texture: %dx%d bytes=%zu", width, height, bytes);
+        return;
+    }
+    std::vector<std::uint8_t> next(pixels, pixels + bytes);
+    if (next == minimapPixels_ && width == minimapWidth_ && height == minimapHeight_) return;
+    minimapPixels_ = std::move(next);
+    minimapWidth_ = width;
+    minimapHeight_ = height;
+    const auto resource = textures_.find(minimapTextureId_);
+    if (minimapTextureId_ == 0u || resource == textures_.end()) return;
+
+    GLint previousActiveTexture = GL_TEXTURE0, previousTexture = 0;
+    GLint previousUnpackAlignment = 4, previousUnpackRowLength = 0;
+    GLint previousUnpackSkipPixels = 0, previousUnpackSkipRows = 0;
+    GLint previousPixelUnpackBuffer = 0;
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &previousActiveTexture);
+    glActiveTexture(GL_TEXTURE0);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTexture);
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &previousUnpackAlignment);
+    glGetIntegerv(GL_UNPACK_ROW_LENGTH, &previousUnpackRowLength);
+    glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &previousUnpackSkipPixels);
+    glGetIntegerv(GL_UNPACK_SKIP_ROWS, &previousUnpackSkipRows);
+    glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &previousPixelUnpackBuffer);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+    glBindTexture(GL_TEXTURE_2D, resource->second.object);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height,
+                    GL_RGBA, GL_UNSIGNED_BYTE, minimapPixels_.data());
+    const GLenum uploadError = glGetError();
+    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previousTexture));
+    glPixelStorei(GL_UNPACK_ALIGNMENT, previousUnpackAlignment);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, previousUnpackRowLength);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, previousUnpackSkipPixels);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS, previousUnpackSkipRows);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, static_cast<GLuint>(previousPixelUnpackBuffer));
+    glActiveTexture(static_cast<GLenum>(previousActiveTexture));
+    if (uploadError != GL_NO_ERROR)
+        UI_LOGE("Minimap texture update failed with GLES error 0x%04X",
+                static_cast<unsigned int>(uploadError));
 }
 
 void RmlUiOpenGLES::SetBlockAtlas(const std::uint8_t* pixels,std::size_t bytes,
@@ -286,8 +335,39 @@ void RmlUiOpenGLES::ReleaseGeometry(Rml::CompiledGeometryHandle handle) {
 }
 
 Rml::TextureHandle RmlUiOpenGLES::LoadTexture(Rml::Vector2i& textureDimensions,const Rml::String& source) {
-    constexpr char prefix[] = "minefade://block/";
     const std::string uri = source;
+    if (uri == "minefade://minimap") {
+        constexpr const char* cacheKey = "builtin|minimap";
+        const auto cached = textureCache_.find(cacheKey);
+        if (cached != textureCache_.end()) {
+            const auto resource = textures_.find(cached->second);
+            if (resource != textures_.end()) {
+                ++resource->second.references;
+                minimapTextureId_ = cached->second;
+                textureDimensions = {minimapWidth_, minimapHeight_};
+                return static_cast<Rml::TextureHandle>(cached->second);
+            }
+            textureCache_.erase(cached);
+        }
+        if (minimapPixels_.size() != static_cast<std::size_t>(minimapWidth_ * minimapHeight_ * 4)) {
+            minimapPixels_.assign(static_cast<std::size_t>(minimapWidth_ * minimapHeight_ * 4), 0u);
+            for (std::size_t i = 3u; i < minimapPixels_.size(); i += 4u) minimapPixels_[i] = 255u;
+        }
+        textureDimensions = {minimapWidth_, minimapHeight_};
+        const Rml::TextureHandle handle = CreateTexture(
+            Rml::Span<const Rml::byte>(
+                reinterpret_cast<const Rml::byte*>(minimapPixels_.data()), minimapPixels_.size()),
+            textureDimensions, GL_NEAREST);
+        if (handle == 0) return 0;
+        const auto resource = textures_.find(static_cast<std::uintptr_t>(handle));
+        if (resource != textures_.end()) {
+            resource->second.cacheKey = cacheKey;
+            textureCache_[cacheKey] = static_cast<std::uintptr_t>(handle);
+            minimapTextureId_ = static_cast<std::uintptr_t>(handle);
+        }
+        return handle;
+    }
+    constexpr char prefix[] = "minefade://block/";
     if (uri.rfind(prefix, 0) != 0) {
         if (!modTextureLoader_) {
             UI_LOGE("Unsupported RmlUi texture URI: %s", source.c_str());
@@ -348,7 +428,10 @@ Rml::TextureHandle RmlUiOpenGLES::LoadTexture(Rml::Vector2i& textureDimensions,c
         return 0;
     }
 
-    const std::size_t tile = definition->tileSide;
+    // Cubes use their bark/side face as the inventory thumbnail. Non-cube
+    // items and plants use the authored top/icon tile, not an empty side face.
+    const std::size_t tile = definition->shape == BlockShape::Cube
+        ? definition->tileSide : definition->tileTop;
     const std::size_t tileLimit = GetBlockDefinitionCount() * 3u;
     if (tile >= tileLimit || tile >= kBlockAtlasTileCount) {
         UI_LOGE("Block %d maps to invalid atlas tile %zu", blockId, tile);
@@ -484,6 +567,7 @@ Rml::TextureHandle RmlUiOpenGLES::CreateTexture(
 }
 
 void RmlUiOpenGLES::ReleaseTexture(Rml::TextureHandle handle) {
+    if (static_cast<std::uintptr_t>(handle) == minimapTextureId_) minimapTextureId_ = 0u;
     const auto found = textures_.find(static_cast<std::uintptr_t>(handle));
     if (found == textures_.end()) return;
     if (found->second.references > 1u) {

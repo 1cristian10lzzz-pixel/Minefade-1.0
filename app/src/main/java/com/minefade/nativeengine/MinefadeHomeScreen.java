@@ -347,7 +347,10 @@ public final class MinefadeHomeScreen extends FrameLayout {
         achievements.setOnClickListener(v -> { haptic(v); showAchievementsPage(); });
     }
 
-    private void showWorlds() {
+    private void showWorlds() { showWorlds(""); }
+
+    private void showWorlds(String rawQuery) {
+        final String query = rawQuery == null ? "" : rawQuery.trim().toLowerCase(java.util.Locale.ROOT);
         LinearLayout root = pageRoot("MUNDOS", "Crea y administra varias partidas independientes.");
         addWorldTabs(root, false);
 
@@ -358,6 +361,12 @@ public final class MinefadeHomeScreen extends FrameLayout {
         root.addView(toolbar, toolbarParams);
         toolbar.addView(text("TUS PARTIDAS", 9, 0xffc6d8e1, true),
                 new LinearLayout.LayoutParams(0,-1,1f));
+        TextView search = actionButton("⌕ BUSCAR", () -> showWorldSearchDialog(query));
+        search.setTextSize(9);
+        search.setPadding(dp(9),0,dp(9),0);
+        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(dp(92),dp(34));
+        searchParams.rightMargin = dp(6);
+        toolbar.addView(search, searchParams);
         TextView create = actionButton("+ CREAR", this::showCreateWorld);
         create.setTextSize(9);
         create.setPadding(dp(12),0,dp(12),0);
@@ -378,19 +387,26 @@ public final class MinefadeHomeScreen extends FrameLayout {
         list.setClipToPadding(true);
         scroll.addView(list, new ScrollView.LayoutParams(-1,-2));
 
-        List<WorldManager.WorldInfo> worlds = worldManager.listWorlds();
+        List<WorldManager.WorldInfo> worlds = new ArrayList<>();
+        for (WorldManager.WorldInfo candidate : worldManager.listWorlds()) {
+            String searchable = (candidate.name + " " + candidate.seed).toLowerCase(java.util.Locale.ROOT);
+            if (query.isEmpty() || searchable.contains(query)) worlds.add(candidate);
+        }
         if (worlds.isEmpty()) {
             LinearLayout empty = column();
             empty.setGravity(Gravity.CENTER);
             empty.setPadding(dp(18),dp(18),dp(18),dp(18));
             empty.setBackground(shape(new int[]{0xff1b3346,0xff122536},16,0x66536f83));
             empty.addView(new WorldMarkView(getContext()),new LinearLayout.LayoutParams(dp(70),dp(70)));
-            TextView title = text("TODAVÍA NO HAY MUNDOS",12,white,true);
+            boolean noWorldsExist = worldManager.listWorlds().isEmpty();
+            TextView title = text(noWorldsExist ? "TODAVÍA NO HAY MUNDOS" : "NO SE ENCONTRARON MUNDOS",12,white,true);
             title.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-1,-2);
             titleParams.topMargin = dp(9);
             empty.addView(title,titleParams);
-            TextView detail = text("Crea una partida, elige el modo y configura tus opciones antes de entrar.",9,muted,false);
+            TextView detail = text(noWorldsExist
+                    ? "Crea una partida, elige el modo y configura tus opciones antes de entrar."
+                    : "No hay partidas que coincidan con «" + rawQuery + "». Prueba otro nombre o semilla.",9,muted,false);
             detail.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(-1,-2);
             detailParams.topMargin = dp(5);
@@ -444,6 +460,23 @@ public final class MinefadeHomeScreen extends FrameLayout {
             }
         }
         animateIn(list,0);
+    }
+
+    private void showWorldSearchDialog(String currentQuery) {
+        EditText input = new EditText(getContext());
+        input.setSingleLine(true);
+        input.setHint("Nombre del mundo o semilla");
+        input.setInputType(InputType.TYPE_CLASS_TEXT);
+        input.setText(currentQuery == null ? "" : currentQuery);
+        input.setSelection(input.length());
+        new AlertDialog.Builder(getContext())
+                .setTitle("Buscar partidas")
+                .setMessage("Filtra tus mundos sin modificar ni borrar ninguna partida.")
+                .setView(input)
+                .setPositiveButton("BUSCAR", (dialog, which) -> showWorlds(input.getText().toString()))
+                .setNeutralButton("MOSTRAR TODOS", (dialog, which) -> showWorlds(""))
+                .setNegativeButton("CANCELAR", null)
+                .show();
     }
 
     private void addWorldThumbnail(FrameLayout container, WorldManager.WorldInfo world) {
@@ -2206,6 +2239,13 @@ public final class MinefadeHomeScreen extends FrameLayout {
     private void showAchievementsPage() {
         LinearLayout root = pageRoot("", "");
         addWorldTabs(root, true);
+        LinearLayout searchRow = row();
+        searchRow.setGravity(Gravity.CENTER_VERTICAL);
+        searchRow.setPadding(0, dp(7), 0, dp(2));
+        TextView searchAchievements = actionButton("⌕ BUSCAR LOGRO", this::showAchievementSearchDialog);
+        searchAchievements.setTextSize(9);
+        searchRow.addView(searchAchievements, new LinearLayout.LayoutParams(-1, dp(34)));
+        root.addView(searchRow, new LinearLayout.LayoutParams(-1, dp(41)));
         int totalXp = Math.max(0, preferences.getInt("achievement_xp", 0));
         int level = 1;
         int spentXp = 0;
@@ -2312,6 +2352,53 @@ public final class MinefadeHomeScreen extends FrameLayout {
         }
     }
 
+
+    private void showAchievementSearchDialog() {
+        final String[] titles = {"Primera aventura", "Primer minero", "Minero experto", "Constructor", "Arquitecto",
+                "Recolector", "Primer salto", "Explorador del cielo", "Coleccionista", "Maestro constructor"};
+        final String[] details = {"Entra en tu primer mundo.", "Rompe tu primer bloque.",
+                "Rompe 100 bloques.", "Coloca tu primer bloque.", "Coloca 100 bloques.",
+                "Recoge un objeto del suelo.", "Salta por primera vez.", "Realiza 25 saltos.",
+                "Recoge 25 objetos.", "Coloca 500 bloques."};
+        final int mined = preferences.getInt("achievement_blocks_mined", 0);
+        final int placed = preferences.getInt("achievement_blocks_placed", 0);
+        final int collected = preferences.getInt("achievement_items_collected", 0);
+        final int jumps = preferences.getInt("achievement_jumps", 0);
+        final boolean entered = preferences.getBoolean("achievement_world_entered", false);
+        final int[] progress = {entered ? 1 : 0, mined, mined, placed, placed, collected, jumps, jumps, collected, placed};
+        final int[] targets = {1, 1, 100, 1, 100, 1, 1, 25, 25, 500};
+        EditText input = new EditText(getContext());
+        input.setSingleLine(true);
+        input.setHint("Nombre o descripción del logro");
+        input.setInputType(InputType.TYPE_CLASS_TEXT);
+        new AlertDialog.Builder(getContext())
+                .setTitle("Buscar logros")
+                .setMessage("Busca por nombre o descripción. El progreso no se modifica.")
+                .setView(input)
+                .setPositiveButton("BUSCAR", (dialog, which) -> {
+                    String query = input.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+                    java.util.ArrayList<String> matches = new java.util.ArrayList<>();
+                    for (int i = 0; i < titles.length; i++) {
+                        if (query.isEmpty() || titles[i].toLowerCase(java.util.Locale.ROOT).contains(query) ||
+                                details[i].toLowerCase(java.util.Locale.ROOT).contains(query)) {
+                            boolean unlocked = progress[i] >= targets[i];
+                            matches.add(titles[i] + " · " + (unlocked ? "COMPLETADO" :
+                                    Math.max(0, progress[i]) + " / " + targets[i]) + "\\n" + details[i]);
+                        }
+                    }
+                    String message = matches.isEmpty() ? "No se encontraron logros." :
+                            android.text.TextUtils.join("\\n\\n", matches);
+                    new AlertDialog.Builder(getContext()).setTitle("Resultados").setMessage(message)
+                            .setPositiveButton("CERRAR", null).show();
+                })
+                .setNeutralButton("MOSTRAR TODOS", (dialog, which) -> {
+                    String message = android.text.TextUtils.join("\\n\\n", titles);
+                    new AlertDialog.Builder(getContext()).setTitle("Todos los logros").setMessage(message)
+                            .setPositiveButton("CERRAR", null).show();
+                })
+                .setNegativeButton("CANCELAR", null)
+                .show();
+    }
 
     private static final class AchievementGlyph extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);

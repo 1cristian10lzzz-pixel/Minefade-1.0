@@ -22,9 +22,8 @@ def test_render_distance_is_two_to_sixteen_chunks_everywhere():
     assert "generationWindowDirectionX_" in WORLD and "generationWindowDirectionZ_" in WORLD
     assert "Eight-way heading quantisation" in WORLD
     assert "player_.Forward().x, player_.Forward().z" in ENGINE
-    assert "frameTimeSampleCount_ >= 12u" in ENGINE
-    assert "recentP95Ms >= 30.0f" in ENGINE
-    assert "recentP95Ms >= 20.0f" in ENGINE
+    assert "constexpr std::size_t meshBudget = 1u;" in ENGINE
+    assert "immutable one-chunk background path" in ENGINE
 
 
 def test_pause_menu_has_operational_increment_and_decrement_controls():

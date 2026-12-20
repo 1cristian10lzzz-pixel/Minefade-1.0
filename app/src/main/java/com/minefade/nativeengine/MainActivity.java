@@ -127,6 +127,7 @@ public final class MainActivity extends Activity {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private boolean engineReady;
     private boolean activityResumed;
+    private boolean saveFailurePending;
     private boolean requestedMultiplayer;
     private int requestedPlayerSlot;
     private final Runnable exitPoll = new Runnable() {
@@ -1011,11 +1012,11 @@ public final class MainActivity extends Activity {
         FrameLayout.LayoutParams padParams = new FrameLayout.LayoutParams(dp(132), dp(132),
                 Gravity.TOP | Gravity.LEFT);
         overlay.addView(pad, padParams);
-        TextView up = statusButton("^", false);
-        TextView down = statusButton("v", false);
-        TextView left = statusButton("L", false);
-        TextView right = statusButton("R", false);
-        TextView crouch = statusButton("C", true);
+        TextView up = statusButton("↑", false);
+        TextView down = statusButton("↓", false);
+        TextView left = statusButton("←", false);
+        TextView right = statusButton("→", false);
+        TextView crouch = statusButton("⌄", true);
         for (TextView button : new TextView[]{up, down, left, right, crouch}) {
             button.setTextSize(19);
             button.setPadding(0, 0, 0, 0);
@@ -1037,7 +1038,7 @@ public final class MainActivity extends Activity {
         left.setContentDescription("Mover a la izquierda"); right.setContentDescription("Mover a la derecha");
         crouch.setContentDescription("Agacharse");
 
-        TextView jump = statusButton("J", true);
+        TextView jump = statusButton("↑", true);
         jump.setTextSize(18);
         jump.setTag(0);
         jump.setClickable(false);
@@ -1101,14 +1102,14 @@ public final class MainActivity extends Activity {
             topButtons.addView(fallbackStatsLabel, 0,
                     new LinearLayout.LayoutParams(dp(52), dp(32)));
         }
-        TextView chat = statusButton("CHAT", false);
+        TextView chat = statusButton("▱", false);
         chat.setTextSize(8);
         chat.setTag(FALLBACK_TAG_CHAT);
         chat.setClickable(false);
         chat.setContentDescription("Abrir chat y comandos");
         topButtons.addView(chat, new LinearLayout.LayoutParams(dp(38), dp(32)));
 
-        TextView map = statusButton("MAPA", false);
+        TextView map = statusButton("◎", false);
         map.setTextSize(8);
         map.setTag(FALLBACK_TAG_MINIMAP);
         map.setClickable(false);
@@ -1117,7 +1118,7 @@ public final class MainActivity extends Activity {
         mapParams.leftMargin = dp(4);
         topButtons.addView(map, mapParams);
 
-        TextView inventory = statusButton("INV", false);
+        TextView inventory = statusButton("▦", false);
         inventory.setTextSize(9);
         inventory.setTag(FALLBACK_TAG_INVENTORY);
         inventory.setClickable(false);
@@ -1127,7 +1128,7 @@ public final class MainActivity extends Activity {
         inventoryParams.leftMargin = dp(4);
         topButtons.addView(inventory, inventoryParams);
 
-        TextView perspective = statusButton("3D", false);
+        TextView perspective = statusButton("◉", false);
         perspective.setTextSize(10);
         perspective.setTag(FALLBACK_TAG_PERSPECTIVE);
         perspective.setClickable(false);
@@ -2182,7 +2183,14 @@ public final class MainActivity extends Activity {
         clearFallbackPointerStates();
         if (surfaceView != null) {
             saveCurrentWorldPreview();
-            surfaceView.pauseNativeEngine();
+            if (engineReady && !surfaceView.pauseNativeEngine()) {
+                // Android may suspend the process immediately after onPause.
+                // Remember the failed save and report it when the activity returns.
+                saveFailurePending = true;
+                android.util.Log.e("Minefade", "World save was not confirmed during Activity.onPause");
+            } else if (!engineReady) {
+                surfaceView.pauseNativeEngine();
+            }
             surfaceView.onPause();
         }
         super.onPause();
@@ -2193,6 +2201,12 @@ public final class MainActivity extends Activity {
         super.onResume();
         activityResumed = true;
         applyImmersiveMode();
+        if (saveFailurePending) {
+            saveFailurePending = false;
+            Toast.makeText(this,
+                    "No se pudo confirmar el último guardado. Comprueba el mundo antes de continuar.",
+                    Toast.LENGTH_LONG).show();
+        }
         if (surfaceView != null) {
             surfaceView.onResume();
             surfaceView.resumeNativeEngine();

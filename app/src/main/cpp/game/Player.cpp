@@ -247,8 +247,12 @@ void Player::Rotate(float deltaX, float deltaY) {
 
 void Player::Jump() {
     MfPlayerState state = ToRustPlayerState(*this);
-    minefade_player_jump(&state);
-    state.vertical_velocity *= std::clamp(jumpMultiplier, 0.75f, 1.5f);
+    if (fluidState != 0u) {
+        minefade_player_swim_up(&state, fluidState);
+    } else {
+        minefade_player_jump(&state);
+        state.vertical_velocity *= std::clamp(jumpMultiplier, 0.75f, 1.5f);
+    }
     ApplyRustPlayerState(*this, state);
 }
 
@@ -332,6 +336,7 @@ void Player::AppendMesh(std::vector<WorldVertex>& output) const {
     MfPlayerPose pose{};
     const MfPlayerState state = ToRustPlayerState(*this);
     minefade_player_compute_pose(&state, animationQuality, animationsEnabled ? 1u : 0u, &pose);
+    minefade_player_apply_fluid_pose(fluidState, walkPhase + animationTime, &pose);
     const float death = std::clamp(deathProgress, 0.0f, 1.0f);
     const float action = std::clamp(actionAmount, 0.0f, 1.0f);
     if (death > 0.0f) {
@@ -440,7 +445,10 @@ void Player::Update(const VoxelWorld& world, float deltaSeconds) {
     const BlockId bodyBlock = world.GetBlock(FloorToInt(position.x),
                                                FloorToInt(position.y + 0.65f),
                                                FloorToInt(position.z));
-    const std::uint8_t inFluid = HasBlockFlag(bodyBlock, BlockFluid) ? 1u : 0u;
+    const std::uint8_t inFluid =
+        (bodyBlock == BlockId::Water || bodyBlock == BlockId::FlowingWater) ? 1u :
+        (bodyBlock == BlockId::Lava || bodyBlock == BlockId::FlowingLava) ? 2u : 0u;
+    fluidState = inFluid;
     MfPlayerState state = ToRustPlayerState(*this);
     const float inputX = state.movement_x;
     const float inputY = state.movement_y;
@@ -793,6 +801,56 @@ bool EntitySystem::SpawnModEntity(const Vec3& nearPosition, int kind, float heal
     return true;
 }
 
+bool EntitySystem::ToggleCarry(const Player& player, const VoxelWorld& world, float maxDistance) {
+    if (!std::isfinite(maxDistance) || maxDistance <= 0.0f) return false;
+    for (Entity& entity : entities_) {
+        if (!entity.carried) continue;
+        const float forwardX = std::cos(player.yaw);
+        const float forwardZ = std::sin(player.yaw);
+        entity.carried = false;
+        entity.position.x = player.position.x + forwardX * 0.95f;
+        entity.position.z = player.position.z + forwardZ * 0.95f;
+        entity.position.y = static_cast<float>(world.GetSurfaceHeight(
+            FloorToInt(entity.position.x), FloorToInt(entity.position.z))) + 1.0f;
+        entity.verticalVelocity = 0.0f;
+        entity.grounded = true;
+        entity.behavior = 0;
+        entity.behaviorTimer = 0.5f;
+        return true;
+    }
+
+    const Vec3 origin = player.CameraPosition();
+    const float forwardX = std::cos(player.yaw);
+    const float forwardZ = std::sin(player.yaw);
+    const float maxDistanceSquared = maxDistance * maxDistance;
+    std::size_t best = entities_.size();
+    float bestDistanceSquared = maxDistanceSquared;
+    for (std::size_t index = 0; index < entities_.size(); ++index) {
+        const Entity& entity = entities_[index];
+        if (entity.hostile || entity.carried) continue;
+        const float dx = entity.position.x - origin.x;
+        const float dy = entity.position.y + 0.7f - origin.y;
+        const float dz = entity.position.z - origin.z;
+        const float distanceSquared = dx * dx + dy * dy + dz * dz;
+        if (!std::isfinite(distanceSquared) || distanceSquared <= 0.01f ||
+            distanceSquared > bestDistanceSquared) continue;
+        const float distance = std::sqrt(distanceSquared);
+        const float facing = (dx * forwardX + dz * forwardZ) / distance;
+        if (facing < 0.62f) continue;
+        best = index;
+        bestDistanceSquared = distanceSquared;
+    }
+    if (best == entities_.size()) return false;
+    Entity& entity = entities_[best];
+    entity.carried = true;
+    entity.behavior = 0;
+    entity.behaviorTimer = 0.0f;
+    entity.verticalVelocity = 0.0f;
+    entity.knockbackVelocity = {};
+    entity.grounded = false;
+    return true;
+}
+
 bool EntitySystem::DamageNearest(const Vec3& origin, const Vec3& direction,
                                  float maxDistance, float damage,
                                  bool* defeated, int* defeatedKind,
@@ -813,7 +871,7 @@ bool EntitySystem::DamageNearest(const Vec3& origin, const Vec3& direction,
     float bestDistanceSquared = maximumDistanceSquared;
     for (std::size_t index = 0; index < entities_.size(); ++index) {
         const Entity& entity = entities_[index];
-        if (!entity.hostile) continue;
+        if (!entity.hostile || entity.hitCooldown > 0.0f) continue;
         const Vec3 delta{entity.position.x - origin.x,
                          entity.position.y + 0.7f - origin.y,
                          entity.position.z - origin.z};
@@ -830,6 +888,11 @@ bool EntitySystem::DamageNearest(const Vec3& origin, const Vec3& direction,
 
     Entity& target = entities_[bestIndex];
     target.health = std::max(0.0f, target.health - damage);
+    target.hitCooldown = 0.35f;
+    target.knockbackVelocity.x += forward.x * 3.2f;
+    target.knockbackVelocity.z += forward.z * 3.2f;
+    target.verticalVelocity = std::max(target.verticalVelocity, 2.2f);
+    target.grounded = false;
     const Vec3 impact = target.position;
     for (int particle = 0; particle < 7; ++particle) {
         const float angle = static_cast<float>(particle) * 0.8975979f;
@@ -883,9 +946,25 @@ void EntitySystem::Update(const VoxelWorld& world, const Player& player, float d
     hitParticles_.erase(std::remove_if(hitParticles_.begin(), hitParticles_.end(),
         [](const HitParticle& particle) { return particle.age >= 0.32f; }), hitParticles_.end());
     for (Entity& entity : entities_) {
+        if (entity.carried) {
+            const float forwardX = std::cos(player.yaw);
+            const float forwardZ = std::sin(player.yaw);
+            entity.position = {
+                player.position.x + forwardX * 0.78f,
+                player.position.y + 1.02f,
+                player.position.z + forwardZ * 0.78f
+            };
+            entity.verticalVelocity = 0.0f;
+            entity.knockbackVelocity = {};
+            entity.movementAmount = 0.0f;
+            entity.visualState = 0u;
+            entity.behavior = 0;
+            continue;
+        }
         const Vec3 previousPosition = entity.position;
         const std::uint8_t previousVisualState = entity.visualState;
         entity.animationClock = std::fmod(entity.animationClock + dt, 4096.0f);
+        entity.hitCooldown = std::max(0.0f, entity.hitCooldown - dt);
         const float towardX = player.position.x - entity.position.x;
         const float towardZ = player.position.z - entity.position.z;
         const float distanceSquared = towardX * towardX + towardZ * towardZ;
@@ -934,33 +1013,55 @@ void EntitySystem::Update(const VoxelWorld& world, const Player& player, float d
             const float speed = entity.speed * speedMultiplier_ * speciesSpeed *
                 (entity.behavior == 1 ? 2.8f : 1.65f);
             const float step = std::min(speed * dt, 0.12f);
-            float bestX = entity.position.x;
-            float bestZ = entity.position.z;
-            float bestAlignment = -2.0f;
-            static constexpr float directions[8][2] = {
-                {1.0f,0.0f},{0.7071f,0.7071f},{0.0f,1.0f},{-0.7071f,0.7071f},
-                {-1.0f,0.0f},{-0.7071f,-0.7071f},{0.0f,-1.0f},{0.7071f,-0.7071f}
-            };
-            for (const auto& direction : directions) {
-                const float nextX = entity.position.x + direction[0] * step;
-                const float nextZ = entity.position.z + direction[1] * step;
-                const int feetCell = FloorToInt(entity.position.y + 0.25f);
-                const int blockX = FloorToInt(nextX), blockZ = FloorToInt(nextZ);
-                const bool blocked = world.IsSolid(blockX, feetCell, blockZ);
-                const bool canStepUp = blocked &&
-                    !world.IsSolid(blockX, feetCell + 1, blockZ) &&
-                    !world.IsSolid(blockX, feetCell + 2, blockZ);
-                if (blocked && !canStepUp) continue;
-                const float alignment = direction[0] * desiredX + direction[1] * desiredZ;
-                if (alignment > bestAlignment) {
-                    bestAlignment = alignment;
-                    bestX = nextX;
-                    bestZ = nextZ;
+            // Build a bounded 5x5 walkability snapshot around this entity.
+            // Rust runs A* over at most 25 cells; diagonals cannot cut corners.
+            constexpr int navSide = 5;
+            const int feetCell = FloorToInt(entity.position.y + 0.25f);
+            const int originX = FloorToInt(entity.position.x);
+            const int originZ = FloorToInt(entity.position.z);
+            std::uint32_t blockedMask = 0u;
+            for (int nz = 0; nz < navSide; ++nz) {
+                for (int nx = 0; nx < navSide; ++nx) {
+                    if (nx == 2 && nz == 2) continue;
+                    const int cellX = originX + nx - 2;
+                    const int cellZ = originZ + nz - 2;
+                    const bool solidAtFeet = world.IsSolid(cellX, feetCell, cellZ);
+                    const bool solidAbove = world.IsSolid(cellX, feetCell + 1, cellZ);
+                    const bool canStepUp = solidAtFeet && !solidAbove &&
+                        !world.IsSolid(cellX, feetCell + 2, cellZ);
+                    if (solidAtFeet && !canStepUp)
+                        blockedMask |= (1u << static_cast<unsigned>(nz * navSide + nx));
                 }
             }
-            if (bestAlignment > -1.0f) {
-                entity.position.x = bestX;
-                entity.position.z = bestZ;
+            const int goalX = std::clamp(2 + static_cast<int>(std::lround(desiredX * 2.0f)), 0, 4);
+            const int goalZ = std::clamp(2 + static_cast<int>(std::lround(desiredZ * 2.0f)), 0, 4);
+            std::int32_t pathX = 0, pathZ = 0;
+            if (minefade_navigation_find_step(goalX, goalZ, blockedMask, &pathX, &pathZ) != 0u) {
+                const float pathLength = std::sqrt(static_cast<float>(pathX * pathX + pathZ * pathZ));
+                if (pathLength > 0.0f) {
+                    entity.position.x += static_cast<float>(pathX) / pathLength * step;
+                    entity.position.z += static_cast<float>(pathZ) / pathLength * step;
+                }
+            } else {
+                // Safe fallback if the local window has no route (e.g. enclosed entity).
+                static constexpr float directions[8][2] = {
+                    {1.0f,0.0f},{0.7071f,0.7071f},{0.0f,1.0f},{-0.7071f,0.7071f},
+                    {-1.0f,0.0f},{-0.7071f,-0.7071f},{0.0f,-1.0f},{0.7071f,-0.7071f}
+                };
+                float bestAlignment = -2.0f;
+                float bestX = entity.position.x, bestZ = entity.position.z;
+                for (const auto& direction : directions) {
+                    const float nextX = entity.position.x + direction[0] * step;
+                    const float nextZ = entity.position.z + direction[1] * step;
+                    const int blockX = FloorToInt(nextX), blockZ = FloorToInt(nextZ);
+                    const bool blocked = world.IsSolid(blockX, feetCell, blockZ);
+                    const bool canStepUp = blocked && !world.IsSolid(blockX, feetCell + 1, blockZ) &&
+                        !world.IsSolid(blockX, feetCell + 2, blockZ);
+                    if (blocked && !canStepUp) continue;
+                    const float alignment = direction[0] * desiredX + direction[1] * desiredZ;
+                    if (alignment > bestAlignment) { bestAlignment = alignment; bestX = nextX; bestZ = nextZ; }
+                }
+                if (bestAlignment > -1.0f) { entity.position.x = bestX; entity.position.z = bestZ; }
             }
             entity.phase = std::fmod(entity.phase + dt * speed * 7.0f, 4096.0f);
         } else if (entity.behavior == 2) {
@@ -995,6 +1096,29 @@ void EntitySystem::Update(const VoxelWorld& world, const Player& player, float d
             entity.phase = state.phase;
         }
 
+        // Apply combat knockback after AI steering so the impact is visible,
+        // with axis-separated collision and exponential damping.
+        if (std::abs(entity.knockbackVelocity.x) + std::abs(entity.knockbackVelocity.z) > 0.015f) {
+            const float knockX = entity.knockbackVelocity.x * dt;
+            const float knockZ = entity.knockbackVelocity.z * dt;
+            const int feetCell = FloorToInt(entity.position.y + 0.25f);
+            const int headCell = feetCell + 1;
+            const int nextX = FloorToInt(entity.position.x + knockX);
+            const int nextZ = FloorToInt(entity.position.z + knockZ);
+            if (!world.IsSolid(nextX, feetCell, FloorToInt(entity.position.z)) &&
+                !world.IsSolid(nextX, headCell, FloorToInt(entity.position.z)))
+                entity.position.x += knockX;
+            else
+                entity.knockbackVelocity.x = 0.0f;
+            if (!world.IsSolid(FloorToInt(entity.position.x), feetCell, nextZ) &&
+                !world.IsSolid(FloorToInt(entity.position.x), headCell, nextZ))
+                entity.position.z += knockZ;
+            else
+                entity.knockbackVelocity.z = 0.0f;
+            const float damping = std::exp(-6.5f * dt);
+            entity.knockbackVelocity.x *= damping;
+            entity.knockbackVelocity.z *= damping;
+        }
         UpdateEntityVerticalMotion(entity, world, dt);
         const float movedX = entity.position.x - previousPosition.x;
         const float movedZ = entity.position.z - previousPosition.z;

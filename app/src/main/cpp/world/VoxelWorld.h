@@ -92,7 +92,7 @@ public:
     static constexpr int kWorldHeight = 96;
     static constexpr int kSeaLevel = 34;
     // V1 is retained for existing saves; V2 is selected for newly created worlds.
-    static constexpr std::uint32_t kCurrentGenerationVersion = 5u;
+    static constexpr std::uint32_t kCurrentGenerationVersion = 6u;
     static constexpr std::size_t kChunkVolume =
         static_cast<std::size_t>(kChunkSize * kWorldHeight * kChunkSize);
 
@@ -115,11 +115,16 @@ public:
     std::size_t PendingChunkCount() const;
     BlockId GetBlock(int x, int y, int z) const;
     bool SetBlock(int x, int y, int z, BlockId block);
+    // Advances nearby water/lava using a bounded, immutable-snapshot tick. Returns committed edits.
+    std::size_t StepFluids(int centerWorldX, int centerWorldY, int centerWorldZ, int radiusInBlocks = 6,
+                           std::size_t maxChanges = 24);
     bool IsSolid(int x, int y, int z) const;
     bool IsOpaque(int x, int y, int z) const;
     int GetSurfaceHeight(int x, int z) const;
     bool GetMinimapSurfaceSample(int x, int z, MinimapSurfaceSample& output) const noexcept;
     std::uint64_t WorldRevision() const noexcept { return worldRevision_; }
+    // Revision signature for chunks intersecting a square minimap region.
+    std::uint64_t MinimapRegionRevision(int centerX, int centerZ, int radius) const noexcept;
     float LastChunkBuildMs() const noexcept {
         return lastChunkBuildMs_->load(std::memory_order_relaxed);
     }
@@ -169,6 +174,9 @@ private:
         std::vector<BlockId> blocks = std::vector<BlockId>(kChunkVolume, BlockId::Air);
         // Runtime-only revision. It is deliberately not serialized to MFVOX.
         std::uint64_t revision{1};
+        // Runtime-only top-surface cache used by the minimap; never serialized.
+        mutable std::array<MinimapSurfaceSample, kChunkSize * kChunkSize> minimapSurfaceCache{};
+        mutable std::uint64_t minimapSurfaceCacheRevision{0};
     };
 
     struct ChunkMeshCache {
@@ -194,7 +202,8 @@ private:
         MushroomFields, IceSpikes, MangroveSwamp, StonyPeaks,
         SavannaPlateau, WindsweptSavanna, OldGrowthPineTaiga, SnowyTaiga,
         SnowyPlains, WarmOcean, LukewarmOcean, ColdOcean, DeepOcean,
-        DeepColdOcean, DeepFrozenOcean, DesertLakes
+        DeepColdOcean, DeepFrozenOcean, DesertLakes,
+        RedwoodForest, AutumnForest, AlpineGrove
     };
 
     static int FloorDiv(int value, int divisor);

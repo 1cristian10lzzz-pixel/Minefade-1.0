@@ -30,7 +30,16 @@
 using namespace minefade;
 
 int main() {
-    static_assert(VoxelWorld::kCurrentGenerationVersion == 5u);
+    static_assert(VoxelWorld::kCurrentGenerationVersion == 6u);
+    static_assert(static_cast<std::uint16_t>(BlockId::RedwoodLog) == 439u);
+    static_assert(static_cast<std::uint16_t>(BlockId::RedwoodLeaves) == 442u);
+    static_assert(static_cast<std::uint16_t>(BlockId::AutumnLog) == 454u);
+    static_assert(static_cast<std::uint16_t>(BlockId::AutumnLeaves) == 457u);
+    static_assert(static_cast<std::uint16_t>(BlockId::AlpineLog) == 469u);
+    static_assert(static_cast<std::uint16_t>(BlockId::AlpineLeaves) == 472u);
+    static_assert(static_cast<std::uint16_t>(BlockId::RedwoodGrass) == 484u);
+    static_assert(static_cast<std::uint16_t>(BlockId::AutumnGrass) == 485u);
+    static_assert(static_cast<std::uint16_t>(BlockId::AlpineGrass) == 486u);
     // The C++ world generator consumes the same Rust ABI that Android links.
     static_assert(sizeof(MfTerrainColumn) == 16u);
     static_assert(sizeof(MfTerrainNoiseColumn) == 1540u);
@@ -311,6 +320,84 @@ int main() {
     assert(!inventoryOps.SplitStack(13u, 14u));     // Durable tools cannot be split.
     assert(!inventoryOps.RemoveFromSlot(9u, 100u, nullptr));
 
+    // Phase 3 combat calculations are Rust-owned and preserve the previous
+    // vanilla fallback and mod-armor mitigation curves.
+    assert(std::abs(minefade_combat_mitigate_damage(10.0f, 0u, 4u) - 6.8f) < 0.001f);
+    assert(std::abs(minefade_combat_mitigate_damage(10.0f, 20u, 4u) - 2.5f) < 0.001f);
+    assert(minefade_combat_mitigate_damage(-1.0f, 0u, 0u) == 0.0f);
+
+    Player swimmer;
+    swimmer.fluidState = 1u;
+    swimmer.Jump();
+    assert(swimmer.verticalVelocity >= 3.8f);
+    swimmer.fluidState = 0u;
+    swimmer.grounded = true;
+    swimmer.verticalVelocity = 0.0f;
+    swimmer.Jump();
+    assert(swimmer.verticalVelocity >= 7.2f);
+
+    // Hostile entity hits have a short invulnerability window and apply a
+    // collision-aware impulse instead of allowing frame-rate melee damage.
+    VoxelWorld combatWorld(0x4D464445u, true, false);
+    combatWorld.GenerateAround(8, 8, 1);
+    const float combatGround = static_cast<float>(combatWorld.GetSurfaceHeight(8, 8)) + 1.0f;
+    EntitySystem combatEntities;
+    assert(combatEntities.SpawnModEntity(
+        {8.0f, combatGround, 8.0f}, 64, 10.0f, 1.0f, true, combatWorld));
+    const Vec3 combatOrigin{8.0f, combatGround + 0.7f, 8.0f};
+    assert(combatEntities.DamageNearest(combatOrigin, {1.0f, 0.0f, 0.0f}, 4.0f, 1.0f));
+    assert(combatEntities.Entities().front().hitCooldown > 0.0f);
+    assert(combatEntities.Entities().front().knockbackVelocity.x > 0.0f);
+    assert(!combatEntities.DamageNearest(combatOrigin, {1.0f, 0.0f, 0.0f}, 4.0f, 1.0f));
+    Player combatPlayer;
+    combatPlayer.position = {8.0f, combatGround, 8.0f};
+    const float beforeKnockbackX = combatEntities.Entities().front().position.x;
+    combatEntities.Update(combatWorld, combatPlayer, 0.05f);
+    assert(combatEntities.Entities().front().position.x > beforeKnockbackX);
+
+    // Passive animals can be carried by crouch-tapping and follow the player;
+    // a second crouch-tap drops them safely back onto the terrain.
+    EntitySystem carryEntities;
+    assert(carryEntities.SpawnModEntity(
+        {8.0f, combatGround, 8.0f}, 65, 5.0f, 0.0f, false, combatWorld));
+    Player carrier;
+    carrier.position = {8.0f, combatGround, 8.0f};
+    carrier.yaw = 0.0f;
+    assert(carryEntities.ToggleCarry(carrier, combatWorld));
+    assert(carryEntities.Entities().front().carried);
+    carryEntities.Update(combatWorld, carrier, 0.05f);
+    assert(carryEntities.Entities().front().position.x > carrier.position.x);
+    assert(carryEntities.ToggleCarry(carrier, combatWorld));
+    assert(!carryEntities.Entities().front().carried);
+    assert(carryEntities.Entities().front().grounded);
+
+    // Phase 4: exercise the Rust fluid kernel through the actual C++ world
+    // adapter. Legacy fluid block IDs remain unchanged in the save catalog.
+    std::uint16_t nextFluid = 0u;
+    assert(minefade_fluid_next_cell(
+        0u, static_cast<std::uint16_t>(BlockId::Water), 0u,
+        0u, 0u, 0u, 0u, &nextFluid) == 1u);
+    assert(nextFluid == static_cast<std::uint16_t>(BlockId::FlowingWater));
+    VoxelWorld fluidWorld(0x4D464445u, true, false);
+    fluidWorld.GenerateAround(8, 8, 0);
+    for (int x = 6; x <= 14; ++x)
+        for (int z = 6; z <= 14; ++z)
+            assert(fluidWorld.SetBlock(x, 79, z, BlockId::Stone));
+    assert(fluidWorld.SetBlock(8, 80, 8, BlockId::Water));
+    assert(fluidWorld.StepFluids(8, 80, 8, 2, 24u) > 0u);
+    assert(fluidWorld.GetBlock(9, 80, 8) == BlockId::FlowingWater ||
+           fluidWorld.GetBlock(7, 80, 8) == BlockId::FlowingWater ||
+           fluidWorld.GetBlock(8, 80, 9) == BlockId::FlowingWater ||
+           fluidWorld.GetBlock(8, 80, 7) == BlockId::FlowingWater);
+
+    assert(fluidWorld.SetBlock(12, 85, 12, BlockId::Water));
+    assert(fluidWorld.StepFluids(12, 85, 12, 1, 24u) > 0u);
+    assert(fluidWorld.GetBlock(12, 84, 12) == BlockId::FlowingWater);
+    assert(fluidWorld.SetBlock(13, 85, 12, BlockId::Water));
+    assert(fluidWorld.SetBlock(12, 85, 12, BlockId::Lava));
+    assert(fluidWorld.StepFluids(12, 85, 12, 1, 24u) > 0u);
+    assert(fluidWorld.GetBlock(12, 85, 12) == BlockId::Obsidian);
+
     VoxelWorld world(123456u);
     // Exercise the exact default game seed and the same one-chunk spawn path
     // used by Engine::Initialise, not only arbitrary test seeds.
@@ -351,17 +438,43 @@ int main() {
     assert(world.IsSolid(8, height, 8));
     assert(!world.IsSolid(8, height + 1, 8));
 
-    // Minimap sampling resolves the chunk once and tracks block edits through
-    // the world revision counter, without changing the save representation.
+    // Minimap samples are cached per chunk revision. Local edits invalidate
+    // the summary; unrelated edits outside the 64x64 area do not invalidate
+    // the map signature or change the historical world-save representation.
     MinimapSurfaceSample mapSample{};
     assert(world.GetMinimapSurfaceSample(8, 8, mapSample));
     assert(mapSample.height == world.GetSurfaceHeight(8, 8));
+    // Clear any tree/foliage above this column so the test has a known top.
+    for (int y = mapSample.height + 1; y < VoxelWorld::kWorldHeight; ++y)
+        if (world.GetBlock(8, y, 8) != BlockId::Air)
+            assert(world.SetBlock(8, y, 8, BlockId::Air));
+    const std::uint64_t mapRegionBeforeEdit = world.MinimapRegionRevision(8, 8, 32);
     const std::uint64_t revisionBeforeMapEdit = world.WorldRevision();
     assert(world.SetBlock(8, mapSample.height + 1, 8, BlockId::Water));
     assert(world.WorldRevision() > revisionBeforeMapEdit);
+    assert(world.MinimapRegionRevision(8, 8, 32) != mapRegionBeforeEdit);
     assert(world.GetMinimapSurfaceSample(8, 8, mapSample));
     assert(mapSample.water);
     assert(mapSample.height == world.GetSurfaceHeight(8, 8));
+    const int cachedSurfaceHeight = mapSample.height;
+    assert(world.SetBlock(8, cachedSurfaceHeight + 2, 8, BlockId::Stone));
+    assert(world.GetMinimapSurfaceSample(8, 8, mapSample));
+    assert(mapSample.height == cachedSurfaceHeight + 2);
+    assert(mapSample.surfaceBlock == BlockId::Stone);
+    // Restore the test column so later ray-placement checks see their original
+    // surface and remain independent of this minimap cache scenario.
+    assert(world.SetBlock(8, cachedSurfaceHeight + 2, 8, BlockId::Air));
+
+    // Keep the remote-chunk invalidation check isolated so the primary
+    // save/load fixture retains its exact original nine-chunk layout.
+    VoxelWorld farRegionWorld(0x4d415052u);
+    farRegionWorld.GenerateAround(8, 8, 1);
+    const std::uint64_t localMapSignature = farRegionWorld.MinimapRegionRevision(8, 8, 32);
+    farRegionWorld.GenerateAround(104, 8, 0);
+    const BlockId farBlock = farRegionWorld.GetBlock(104, 80, 8);
+    assert(farRegionWorld.SetBlock(104, 80, 8,
+        farBlock == BlockId::Air ? BlockId::Stone : BlockId::Air));
+    assert(farRegionWorld.MinimapRegionRevision(8, 8, 32) == localMapSignature);
 
 
     assert(world.SetBlock(8, height + 5, 8, BlockId::Stone));
@@ -979,7 +1092,13 @@ int main() {
     assert(stoneDropWasPickedUp);
 
     assert(GetBlockDefinitionCount() == static_cast<std::size_t>(BlockId::Count));
-    assert(GetBlockDefinitionCount() == 414u);
+    assert(GetBlockDefinitionCount() == 487u);
+    assert(FindBlockDefinition("redwood_log") != nullptr);
+    assert(FindBlockDefinition("autumn_leaves") != nullptr);
+    assert(FindBlockDefinition("alpine_sapling") != nullptr);
+    assert(FindBlockDefinition("redwood_grass") != nullptr);
+    assert(FindBlockDefinition("autumn_grass") != nullptr);
+    assert(FindBlockDefinition("alpine_grass") != nullptr);
     assert(FindBlockDefinition("minefade_stick") != nullptr);
     assert(FindBlockDefinition("minefade_wooden_pickaxe") != nullptr);
     assert(FindBlockDefinition("minefade_wooden_axe") != nullptr);
@@ -1302,7 +1421,7 @@ int main() {
     std::filesystem::create_directories(lazyRoot);
     const std::string lazySavePath = (lazyRoot / "world.mfworld").string();
     VoxelWorld lazySource(0x55112233u, true, false);
-    assert(lazySource.GenerationVersion() == 5u);
+    assert(lazySource.GenerationVersion() == 6u);
     lazySource.GenerateAround(8, 8, 1);
     assert(lazySource.ChunkCount() == 9u);
     assert(lazySource.SetBlock(8, 95, 8, BlockId::Stone));
@@ -1319,7 +1438,7 @@ int main() {
     Vec3 lazyPlayer{};
     std::array<std::uint32_t, 36> lazyInventory{};
     assert(lazyReload.Load(lazySavePath, lazyPlayer, lazyInventory));
-    assert(lazyReload.GenerationVersion() == 5u);
+    assert(lazyReload.GenerationVersion() == 6u);
     assert(lazyReload.ChunkCount() == 9u);
     assert(lazyReload.ChunkStorageBytes() == 0u);
     lazyReload.SetGenerationOptions(true, false);

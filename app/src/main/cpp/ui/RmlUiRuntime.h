@@ -56,8 +56,9 @@ public:
     void SetCrouchEnabled(bool enabled);
     void SetChestContents(const std::string& markup);
     void SetChatMessage(const std::string& message);
-    void SetMinimap(const std::string& gridMarkup, const std::string& coordinates);
+    void SetMinimap(const std::string& gridData, const std::string& coordinates);
     void SetMinimapCoordinates(const std::string& coordinates);
+    void SetMapFacing(const std::string& glyph);
     void SetWorldMap(const std::string& gridMarkup, const std::string& coordinates);
     void SetWorldMapCoordinates(const std::string& coordinates);
     void SetMinimapShape(int shape);
@@ -67,6 +68,7 @@ public:
     void SetMapExpanded(bool expanded);
     void ToggleMap();
     bool IsMapExpanded() const noexcept { return mapExpanded_; }
+    bool IsOverlayPanelVisible() const noexcept { return !overlayPanelsVisible_.empty(); }
     void SetChestButtonVisible(bool visible);
     void SetQuickbarSlot(int slot, const std::string& label, bool selected);
     void SetInventoryContents(const std::string& markup);
@@ -130,6 +132,7 @@ private:
     void AttachHoldAction(const char* elementId, const char* beginAction, const char* endAction);
     void ApplyResponsiveLayout();
     void FinalizeModDocumentClose();
+    void UpdateMinimapDisplay();
 
     RmlUiOpenGLES renderer_;
     AndroidSystemInterface system_;
@@ -171,6 +174,7 @@ private:
     bool ready_{false};
     bool mapExpanded_{false};
     bool minimapVisible_{true};
+    std::vector<std::string> overlayPanelsVisible_;
     int minimapPosition_{1};
     bool rmlInitialised_{false};
     bool mouseCaptured_{false};
@@ -179,8 +183,9 @@ private:
     int controlMode_{0};
     int minimapShape_{0};
     bool showStats_{true};
-    std::string lastRenderedMinimapMarkup_;
+    std::string lastRenderedMinimapData_;
     std::string lastRenderedMinimapCoordinates_;
+    std::string lastRenderedMapFacing_;
     std::string lastRenderedWorldMapMarkup_;
     std::string lastRenderedWorldMapCoordinates_;
     std::array<float, 12> hudControlLayout_{{

@@ -11,6 +11,45 @@ mod mod_content;
 
 mod render;
 mod lan;
+mod fluid;
+mod navigation;
+
+
+/// Finds a safe first step in a bounded 5x5 navigation window. The start is
+/// always the centre cell; blocked_mask is a row-major 25-bit occupancy map.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_navigation_find_step(
+    goal_x: i32, goal_z: i32, blocked_mask: u32,
+    step_x: *mut i32, step_z: *mut i32,
+) -> u8 {
+    if step_x.is_null() || step_z.is_null() { return 0; }
+    match navigation::find_step(goal_x, goal_z, blocked_mask) {
+        Some((x, z)) => {
+            unsafe { *step_x = x; *step_z = z; }
+            1
+        }
+        None => 0,
+    }
+}
+
+/// Computes a fluid cell from an immutable six-neighbour snapshot.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_fluid_next_cell(
+    center: u16, above: u16, below_solid: u8,
+    north: u16, east: u16, south: u16, west: u16,
+    output: *mut u16,
+) -> u8 {
+    let Some(output) = (unsafe { output.as_mut() }) else { return 0 };
+    *output = fluid::next_cell(center, above, below_solid != 0, north, east, south, west);
+    1
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn minefade_render_mesh_revisions_match(
+    captured: *const u64, current: *const u64,
+) -> u8 {
+    unsafe { render::render_mesh_revisions_match_ffi(captured, current) }
+}
 
 #[no_mangle]
 pub unsafe extern "C" fn minefade_render_aabb_visible(
@@ -121,6 +160,21 @@ pub unsafe extern "C" fn minefade_mod_validate_content_v1(
     status
 }
 
+
+
+/// Resolves incoming damage with vanilla fallback armour and mod armour points.
+#[no_mangle]
+pub extern "C" fn minefade_combat_mitigate_damage(
+    raw_damage: f32, mod_armor_protection: u32, equipped_pieces: u32,
+) -> f32 {
+    if !raw_damage.is_finite() || raw_damage <= 0.0 { return 0.0; }
+    let factor = if mod_armor_protection > 0 {
+        (1.0 - mod_armor_protection.min(20) as f32 / 25.0).max(0.25)
+    } else {
+        (1.0 - 0.08 * equipped_pieces.min(4) as f32).max(0.55)
+    };
+    (raw_damage * factor).clamp(0.0, 100.0)
+}
 
 use core::ffi::c_void;
 use core::f32::consts::PI;
@@ -513,6 +567,16 @@ pub unsafe extern "C" fn minefade_player_jump(state: *mut MfPlayerState) {
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn minefade_player_swim_up(state: *mut MfPlayerState, fluid_kind: u8) {
+    let Some(state) = (unsafe { state.as_mut() }) else { return };
+    // 1 = water, 2 = lava. The bounded impulse is deliberately weaker in lava.
+    let impulse = match fluid_kind { 1 => 3.8, 2 => 1.9, _ => return };
+    state.vertical_velocity = state.vertical_velocity.max(0.0).min(2.5) + impulse;
+    state.grounded = 0;
+}
+
+
+#[no_mangle]
 pub unsafe extern "C" fn minefade_player_update(
     state: *mut MfPlayerState,
     delta_seconds: f32,
@@ -539,8 +603,11 @@ pub unsafe extern "C" fn minefade_player_update(
 
     state.animation_time = (finite_or(state.animation_time, 0.0) + dt).rem_euclid(4096.0);
 
-    let fluid = in_fluid != 0;
-    let speed = if fluid { 2.35 } else { 5.0 };
+    // Fluid mode is explicit: 0=air, 1=water, 2=lava. Keep the C ABI byte
+    // compatible while giving water and lava different movement resistance.
+    let fluid_mode = in_fluid.min(2);
+    let fluid = fluid_mode != 0;
+    let speed = match fluid_mode { 1 => 2.85, 2 => 1.15, _ => 5.0 };
     let forward_x = state.yaw.cos();
     let forward_z = state.yaw.sin();
     let right_x = -forward_z;
@@ -580,9 +647,13 @@ pub unsafe extern "C" fn minefade_player_update(
         return;
     }
 
-    let gravity = if fluid { 5.0 } else { 22.0 };
-    let terminal_velocity = if fluid { -2.0 } else { -32.0 };
-    state.vertical_velocity = (state.vertical_velocity - gravity * dt).max(terminal_velocity);
+    let (gravity, terminal_velocity, buoyancy) = match fluid_mode {
+        1 => (3.2, -1.8, 4.4),
+        2 => (2.0, -1.0, 2.6),
+        _ => (22.0, -32.0, 0.0),
+    };
+    state.vertical_velocity = (state.vertical_velocity + (buoyancy - gravity) * dt)
+        .max(terminal_velocity);
     let vertical_move = state.vertical_velocity * dt;
     let vertical_steps = ((vertical_move.abs() / 0.10).ceil() as i32).max(1);
     let vertical_step = vertical_move / vertical_steps as f32;
@@ -613,6 +684,24 @@ pub unsafe extern "C" fn minefade_player_update(
         state.grounded = 1;
     }
     state.y = state.y.clamp(1.0, 94.0);
+}
+
+/// Applies a water/lava swim cycle to the already evaluated base player pose.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_player_apply_fluid_pose(
+    fluid_kind: u8, animation_phase: f32, output: *mut MfPlayerPose,
+) {
+    let Some(output) = (unsafe { output.as_mut() }) else { return };
+    if fluid_kind == 0 { return; }
+    let phase = finite_or(animation_phase, 0.0);
+    let strength = if fluid_kind == 1 { 1.0 } else if fluid_kind == 2 { 0.55 } else { return };
+    let swim = (phase * 3.6).sin() * strength;
+    output.left_arm_pitch = -0.62 + swim * 0.34;
+    output.right_arm_pitch = -0.62 - swim * 0.34;
+    output.left_leg_pitch = swim * 0.42;
+    output.right_leg_pitch = -swim * 0.42;
+    output.torso_pitch = 0.12 * strength;
+    output.torso_bob = (phase * 2.4).sin().abs() * 0.018 * strength;
 }
 
 #[no_mangle]
@@ -1007,6 +1096,54 @@ mod tests {
         assert_eq!(unsafe {
             minefade_inventory_split_stack(slots.as_mut_ptr(), wear.as_mut_ptr(), 4, 3, 0, 64, 1)
         }, 0);
+    }
+
+    #[test]
+    fn fluid_pose_animates_limbs_and_remains_finite() {
+        let mut pose = MfPlayerPose::default();
+        unsafe { minefade_player_apply_fluid_pose(1, 1.2, &mut pose) };
+        assert!(pose.left_arm_pitch < 0.0 && pose.right_arm_pitch < 0.0);
+        assert_ne!(pose.left_arm_pitch, pose.right_arm_pitch);
+        assert!(pose.left_leg_pitch.is_finite() && pose.right_leg_pitch.is_finite());
+        let water_pose = pose;
+        unsafe { minefade_player_apply_fluid_pose(2, 1.2, &mut pose) };
+        assert!(pose.torso_pitch < water_pose.torso_pitch);
+    }
+
+    #[test]
+    fn swimming_adds_a_bounded_upward_impulse_for_water_and_lava() {
+        let mut water = MfPlayerState::default();
+        unsafe { minefade_player_swim_up(&mut water, 1) };
+        assert!((3.7..=3.9).contains(&water.vertical_velocity));
+        assert_eq!(water.grounded, 0);
+        let mut lava = MfPlayerState::default();
+        unsafe { minefade_player_swim_up(&mut lava, 2) };
+        assert!((1.8..=2.0).contains(&lava.vertical_velocity));
+        let before = water.vertical_velocity;
+        unsafe { minefade_player_swim_up(&mut water, 9) };
+        assert_eq!(water.vertical_velocity, before);
+    }
+
+    #[test]
+    fn water_and_lava_apply_distinct_drag_and_buoyancy() {
+        let mut water = MfPlayerState { x: 4.0, y: 3.0, z: 4.0, movement_y: 1.0, ..Default::default() };
+        let mut lava = water;
+        unsafe {
+            minefade_player_update(&mut water, 0.05, 1, Some(flat_ground), core::ptr::null_mut());
+            minefade_player_update(&mut lava, 0.05, 2, Some(flat_ground), core::ptr::null_mut());
+        }
+        assert!(water.z.is_finite() && lava.z.is_finite());
+        assert!(water.vertical_velocity > lava.vertical_velocity);
+        assert!(water.x - 4.0 > lava.x - 4.0);
+    }
+
+    #[test]
+    fn combat_damage_uses_bounded_armour_mitigation() {
+        assert!((minefade_combat_mitigate_damage(10.0, 0, 0) - 10.0).abs() < 0.0001);
+        assert!((minefade_combat_mitigate_damage(10.0, 0, 4) - 6.8).abs() < 0.0001);
+        assert!((minefade_combat_mitigate_damage(10.0, 20, 4) - 2.5).abs() < 0.0001);
+        assert_eq!(minefade_combat_mitigate_damage(f32::NAN, 20, 4), 0.0);
+        assert_eq!(minefade_combat_mitigate_damage(-4.0, 0, 0), 0.0);
     }
 
     #[test]

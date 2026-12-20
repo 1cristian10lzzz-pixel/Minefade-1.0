@@ -77,13 +77,19 @@ def test_quickbar_parent_is_transparent_and_jump_target_is_compact():
     assert "constexpr float kJumpSizeDp = 48.0f;" in layout
     assert 'jump->SetProperty("width", std::to_string(kJumpSizeDp) + "dp");' in layout
     assert 'jump->SetProperty("height", std::to_string(kJumpSizeDp) + "dp");' in layout
-    assert 'minimap->SetProperty("background-color", "#211d1aee");' in layout
+    assert 'minimap->SetProperty("background-color", "#10171de0");' in layout
+    assert '"chat", "minimap", "inventory"' in layout
+    assert 'applyAbsolute(document_->GetElementById("minimap")' in layout
+    assert 'positionX(4u, kMinimapWidthDp)' not in layout
+    for control in ("starter-chest-open", "chat", "minimap", "inventory", "perspective",
+                    "pause", "jump", "crouch", "attack", "resume", "save", "save-exit"):
+        assert f'"{control}"' in layout
 
 
 def test_android_fallback_topbar_has_working_chat_and_map_actions():
     assert "FALLBACK_TAG_CHAT = -105" in FALLBACK
-    assert 'statusButton("CHAT", false)' in FALLBACK
-    assert 'statusButton("MAPA", false)' in FALLBACK
+    assert 'statusButton("▱", false)' in FALLBACK
+    assert 'statusButton("◎", false)' in FALLBACK
     assert "else if (tag == FALLBACK_TAG_CHAT) showCommandDialog();" in FALLBACK
     assert "if (tag == FALLBACK_TAG_MINIMAP) surfaceView.dispatchFallbackAction(11, true);" in FALLBACK
     assert "fallbackOverlay" in FALLBACK and "dispatchFallbackOverlayTouch" in FALLBACK
@@ -91,7 +97,8 @@ def test_android_fallback_topbar_has_working_chat_and_map_actions():
 
 def test_core_game_hud_actions_are_registered_for_direct_tap_dispatch():
     assert 'AttachAction("chat", "chat");' in HUD
-    assert 'AttachAction("map-open", "map-toggle");' in HUD
+    assert 'AttachAction("minimap", "map-toggle");' in HUD
+    assert 'AttachAction("map-open", "map-toggle");' not in HUD
     assert 'AttachAction("inventory", "inventory");' in HUD
     assert 'AttachAction("perspective", "perspective");' in HUD
     assert 'AttachAction("pause", "pause");' in HUD
