@@ -61,11 +61,31 @@ def test_phase_two_navigation_and_layout_regressions():
     assert "SERVIDORES PÚBLICOS" not in HOME
 
 
+
+def test_save_exit_never_leaves_when_the_world_save_fails():
+    save_actions = ENGINE[ENGINE.index('} else if (action == "save")'):
+                          ENGINE.index('} else if (action == "jump")')]
+    assert 'if (SaveWorld())' in save_actions
+    failure = save_actions[save_actions.index('} else if (action == "save-exit")'):]
+    assert failure.index('if (SaveWorld())') < failure.index('exitRequested_.store')
+    assert 'Permaneces en la partida' in failure
+    assert 'ui_.SetPanelVisible("pause-panel", true);' in failure
+
+
+def test_android_fallback_save_exit_uses_the_same_failure_contract():
+    fallback = ENGINE[ENGINE.index("void Engine::FallbackAction"):
+                      ENGINE.index("void Engine::SetLastInitError")]
+    save_case = fallback[fallback.index("case 5:"):fallback.index("case 10:")]
+    assert save_case.index('if (SaveWorld())') < save_case.index('exitRequested_.store')
+    assert 'Permaneces en la partida' in save_case
+
 if __name__ == "__main__":
     test_rmlui_failure_does_not_abort_a_valid_world()
     test_android_emergency_controls_and_selected_world_retry_are_connected()
     test_joystick_hit_box_is_shared_when_rmlui_is_unavailable()
     test_phase_two_navigation_and_layout_regressions()
+    test_save_exit_never_leaves_when_the_world_save_fails()
+    test_android_fallback_save_exit_uses_the_same_failure_contract()
     print("Minefade Android startup recovery and phase-2 UI checks passed.")
 
 
