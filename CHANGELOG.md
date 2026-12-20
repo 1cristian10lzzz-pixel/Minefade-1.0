@@ -1,10 +1,10 @@
-# Cambios de validación en curso — sin cambiar la versión del juego
+# Preparación de Minefade 1.1.6 — validación en curso
 
 - Se extrae el smoke test de instalación/arranque Android a `scripts/android-emulator-smoke.sh`. El emulador ejecuta un único comando Bash en lugar de un bloque multilínea, evitando que el runner interprete funciones y bloques de control por separado.
 - El smoke test comprueba que el APK existe, se instala, Android registra el paquete, MainActivity alcanza el estado reanudado, permanece estable durante 15 segundos y no informa excepciones fatales/ANR.
 - Se conservan los diagnósticos de logcat, actividad, memoria y ventanas incluso si falla el arranque.
 - CI comprueba la sintaxis del script con `bash -n` y el test de flujo verifica que la comprobación permanece conectada.
-- Este cambio no modifica mundos, IDs, assets, ABI, formato MFMod, versionCode ni versionName. No se publica como versión del juego; requiere CI verde antes de integrarse.
+- La próxima compilación de validación usa `versionName = 1.1.6` y `versionCode = 41`, por encima de la versión de referencia publicada como 1.1.5. No modifica mundos, IDs, assets, ABI ni formato MFMod. No se publica como Release hasta superar CI, firma e instalación de actualización.
 
 ---
 
