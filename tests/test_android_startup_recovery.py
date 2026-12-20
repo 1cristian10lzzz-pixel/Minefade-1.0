@@ -140,4 +140,4 @@ def test_android_artifact_versions_match_gradle_configuration():
         assert "versionCode='41'" in workflow
         assert "versionName='1.1.5'" in workflow
         assert "Minefade-1.1.5" in workflow
-    assert "versionCode: 40" in release
+    assert "versionCode: 41" in release
