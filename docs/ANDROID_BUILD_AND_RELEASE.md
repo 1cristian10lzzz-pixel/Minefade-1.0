@@ -6,25 +6,27 @@ No necesitas computadora ni Android Studio para generar el APK. El repositorio u
 
 El flujo está en `.github/workflows/android-apk.yml` y se ejecuta:
 - En cada pull request dirigido a `main` (pruebas y APK de validación antes de integrar).
-- Al recibir cambios en `main`.
+- Al recibir cambios en `main`, `release/**` y `work/**`.
 - Al crear un tag que empiece por `v`.
+
+Las ramas `work/**` publican un APK debug candidato después de las pruebas de código y la verificación del paquete, pero antes del smoke test del emulador. Si falla el emulador, se conservan el APK y el SHA-256 para inspección. El candidato no es un Release estable ni está firmado para actualizar una instalación de producción.
 - Cuando se inicia manualmente desde la pestaña Actions.
 
 El job de compilación usa permisos de solo lectura. El job separado que crea borradores de prerelease recibe permiso de escritura únicamente en tags `v*`. Los generadores se ejecutan en modo de verificación: si producen diferencias, CI falla y pide actualizar los recursos en el mismo commit; no modifica `main` con commits bot fuera de la revisión probada.
 
 El runner configura JDK 17, Android SDK Platform 36, Build Tools 36.0.0, NDK 28.2.13676358, CMake 3.22.1, Rust stable con targets Android y Gradle 9.6.0. Ejecuta primero las pruebas Python y Rust/C++. Los PR y pushes normales producen un APK debug de validación; los tags `v*` producen un APK release firmado con la clave persistente, para `arm64-v8a` y `armeabi-v7a`.
 
-Cada compilación correcta publica un artefacto APK descargable en el resumen de ejecución de Actions, con un SHA-256. El artefacto se conserva 90 días.
+El APK debug candidato se conserva durante 90 días. Los logs de emulador se publican por separado incluso cuando falla el smoke test.
 
 ## Cómo descargarlo desde Android
 
-1. Abre el repositorio Minefade 2.0 en GitHub.
+1. Abre el repositorio Minefade 1.0 en GitHub.
 2. Entra en la pestaña **Actions**.
 3. Abre la ejecución más reciente llamada **Minefade Android APK**.
 4. Baja hasta **Artifacts**.
-5. Descarga `Minefade-2.0-APK-...` y abre el APK desde el gestor de descargas.
+5. Descarga `Minefade-1.1.5-APK-CANDIDATE` y comprueba que es un APK debug de validación, no una actualización firmada de producción.
 
-Si la ejecución está fallida, el APK no se publica. Abre los logs de la ejecución para ver el primer error real.
+El APK candidato se publica antes del emulador. Una ejecución puede quedar fallida por el smoke sin perder el archivo de validación. Revisa primero el paso fallido y sus logs.
 
 ## Requisitos declarados por el proyecto
 
@@ -39,9 +41,9 @@ Si la ejecución está fallida, el APK no se publica. Abre los logs de la ejecuc
 
 ## Versionado y firma
 
-El módulo conserva `applicationId = com.minefade.nativeengine`. La baseline 1.0.0 usaba `versionCode = 38`; Minefade 1.0.1 usó `versionCode = 39`; la versión actual Minefade 1.0.2 usa `versionCode = 40`. No reducir el versionCode ni cambiar el identificador sin una migración probada.
+El módulo conserva `applicationId = com.minefade.nativeengine`. La publicación llamada Minefade 1.1.5 conserva el mismo `applicationId = com.minefade.nativeengine`. La rama principal actualizada usa `versionName = 1.1.5` y `versionCode = 41`; la línea anterior de Main usaba `versionCode = 40`. La etiqueta publicada `Release` corresponde a Minefade 1.1.5, cuyo APK de validación antiguo se debe distinguir de este nuevo candidato. El versionCode 41 es monotónico y permite actualizar desde la compilación 40, siempre que el certificado coincida.
 
-Los APK de PR y validación normal son debug y no se deben usar como actualizaciones de producción. Los tags `v*` generan `app-release.apk`, firmado con la clave privada persistente del proyecto y con `debuggable=false`.
+Los APK de PR, `work/**` y validación normal son debug y no se deben usar como actualizaciones de producción. Los tags `v*` generan `app-release.apk`, firmado con la clave privada persistente del proyecto y con `debuggable=false`.
 
 Para activar la firma, añade estos cuatro secretos en GitHub: **Settings > Secrets and variables > Actions > New repository secret**:
 - `MINEFADE_RELEASE_KEYSTORE_BASE64`
