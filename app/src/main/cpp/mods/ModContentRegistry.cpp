@@ -158,54 +158,23 @@ std::uint16_t ResolveTile(BlockId id) {
     return definition != nullptr ? definition->tileTop : 0u;
 }
 
-bool ReadEnabled(const std::filesystem::path& gameplayPath) {
-    std::ifstream input(gameplayPath);
-    if (!input) return false;
-    std::string line;
-    while (std::getline(input, line)) {
-        const std::size_t first = line.find_first_not_of(" \t\r");
-        if (first == std::string::npos || line[first] == '#') continue;
-        const std::size_t split = line.find('=', first);
-        if (split == std::string::npos) continue;
-        std::string key = line.substr(first, split - first);
-        std::string value = line.substr(split + 1u);
-        const auto trim = [](std::string& text) {
-            const std::size_t a = text.find_first_not_of(" \t\r");
-            if (a == std::string::npos) { text.clear(); return; }
-            const std::size_t b = text.find_last_not_of(" \t\r");
-            text = text.substr(a, b - a + 1u);
-        };
-        trim(key); trim(value);
-        if (key == "enabled") return value == "true";
-    }
-    return false;
-}
-
-
 bool IsV1Manifest(const JsonValue& manifest) {
     double version = 0.0;
     const JsonValue* value = manifest.Find("format_version");
     return GetString(manifest, "format") == "MFMod" && value != nullptr &&
            value->Number(version) && version == 1.0;
 }
-bool IsV3Manifest(const JsonValue& manifest) {
-    double format = 0.0;
-    const JsonValue* value = manifest.Find("format");
-    return value != nullptr && value->Number(format) && format == 3.0;
-}
+
 bool ReadPackageEnabled(const std::filesystem::path& root, const JsonValue& manifest) {
-    if (IsV1Manifest(manifest)) {
-        const auto marker = root / ".enabled";
-        std::error_code ec;
-        if (std::filesystem::is_symlink(marker, ec) || ec ||
-            !std::filesystem::is_regular_file(marker, ec) || ec) return false;
-        std::ifstream input(marker);
-        std::string value;
-        std::getline(input, value);
-        return value == "true";
-    }
-    return std::filesystem::is_regular_file(root / "data" / "gameplay.mfmod") &&
-           ReadEnabled(root / "data" / "gameplay.mfmod");
+    if (!IsV1Manifest(manifest)) return false;
+    const auto marker = root / ".enabled";
+    std::error_code ec;
+    if (std::filesystem::is_symlink(marker, ec) || ec ||
+        !std::filesystem::is_regular_file(marker, ec) || ec) return false;
+    std::ifstream input(marker);
+    std::string value;
+    std::getline(input, value);
+    return value == "true";
 }
 
 void AppendJsonString(std::string& output, std::string_view value) {
@@ -323,22 +292,18 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
         if (!ReadFile(root / "manifest.json", 256u * 1024u, manifestBytes) ||
             !ParseJson(std::string_view(reinterpret_cast<const char*>(manifestBytes.data()),
                                         manifestBytes.size()), manifest, parseError)) continue;
-        if (!ReadPackageEnabled(root, manifest)) continue;
-        if (IsV1Manifest(manifest)) {
-            const std::string rootPath = root.string();
-            std::array<std::uint8_t, 512u> integrityError{};
-            const std::uint32_t integrityStatus = minefade_mod_verify_installed_v1(
-                reinterpret_cast<const std::uint8_t*>(rootPath.data()), rootPath.size(),
-                integrityError.data(), integrityError.size());
-            if (integrityStatus != 0u) {
-                error = "MFMod v1 instalado rechazado por integridad: " +
-                    std::string(reinterpret_cast<const char*>(integrityError.data()));
-                return false;
-            }
-            packages.push_back(root);
-        } else if (IsV3Manifest(manifest)) {
-            packages.push_back(root);
+        if (!IsV1Manifest(manifest) || !ReadPackageEnabled(root, manifest)) continue;
+        const std::string rootPath = root.string();
+        std::array<std::uint8_t, 512u> integrityError{};
+        const std::uint32_t integrityStatus = minefade_mod_verify_installed_v1(
+            reinterpret_cast<const std::uint8_t*>(rootPath.data()), rootPath.size(),
+            integrityError.data(), integrityError.size());
+        if (integrityStatus != 0u) {
+            error = "MFMod v1 instalado rechazado por integridad: " +
+                std::string(reinterpret_cast<const char*>(integrityError.data()));
+            return false;
         }
+        packages.push_back(root);
     }
     if (fsError) { error = "no se pudo recorrer la carpeta de mods"; return false; }
     std::sort(packages.begin(), packages.end());
@@ -357,8 +322,8 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
         if (!ReadFile(package / "manifest.json", 256u * 1024u, bytes) ||
             !ParseJson(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()),
                        manifest, parseError)) continue;
-        const bool isV1 = IsV1Manifest(manifest);
-        if (!isV1 && !IsV3Manifest(manifest)) continue;
+        if (!IsV1Manifest(manifest)) continue;
+        const bool isV1 = true;
         const std::string id = GetString(manifest, "id");
         const std::string version = GetString(manifest, "version", "0.0.0");
         if (id.empty() || !enabledPackageVersions.emplace(id, version).second ||
@@ -505,8 +470,8 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
             return false;
         }
         const bool isV1 = IsV1Manifest(manifest);
-        if (!isV1 && !IsV3Manifest(manifest)) {
-            error = "formato de paquete MFMod no compatible";
+        if (!isV1) {
+            error = "solo MFMod v1 puede ejecutarse; importa el paquete para migrarlo";
             return false;
         }
         const std::string modId = GetString(manifest, "id");
@@ -514,35 +479,11 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
             error = "id de mod repetido o inválido";
             return false;
         }
-        if (!isV1)         if (const JsonValue* dependencies = manifest.Find("dependencies")) {
-            const auto* required = dependencies->Members();
-            if (required == nullptr || required->size() > 64u) {
-                error = "tabla de dependencias de mod inválida: " + modId;
-                return false;
-            }
-            for (const auto& dependency : *required) {
-                const std::string* minimum = dependency.second.String();
-                const auto installed = enabledPackageVersions.find(dependency.first);
-                if (installed == enabledPackageVersions.end()) {
-                    error = "el mod " + modId + " necesita " + dependency.first + " activo";
-                    return false;
-                }
-                // The Rust resolver has already validated full SemVer requirements.
-                // Keep this exact-version guard as a second check for legacy v3 manifests.
-                if (minimum != nullptr && !minimum->empty() &&
-                    minimum->find_first_of("<>=^~*+-") == std::string::npos &&
-                    !VersionAtLeast(installed->second, *minimum)) {
-                    error = "versión insuficiente de " + dependency.first +
-                            " para el mod " + modId + " (requiere " + *minimum + ")";
-                    return false;
-                }
-            }
-        }
         if (!LoadPackage(package, expandedAtlas, baseAtlasWidth,
                          expandedAtlasHeight, nextTile, modId,
                          error)) { Clear(); return false; }
 
-        // Optional mod interfaces live only inside an enabled, validated MFMod v3
+        // Optional mod interfaces live only inside an enabled, Rust-verified MFMod v1
         // package. Discover bounded RML entry points without following symlinks.
         std::error_code rootError;
         const std::filesystem::path canonicalRoot =
