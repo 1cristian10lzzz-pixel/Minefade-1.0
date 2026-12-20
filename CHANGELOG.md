@@ -1,13 +1,15 @@
-# Minefade 1.0.2 — actualización de HUD y rendimiento móvil (en validación)
+# Minefade 1.1.5 — consolidación de Main y estabilidad (candidato)
 
-- El minimapa se reduce a una cuadrícula 5×5 con muestras separadas 8 bloques (32 bloques de lado); las consultas de terreno por actualización bajan de 49 a 25.
-- La actualización del mapa pasa de 0,75 s a 1,5 s y se suspende cuando está desactivado o se abre una interfaz modal.
-- Se añade el ajuste persistente Mostrar minimapa y su conexión Android/JNI/C++.
-- Inventario, fabricación, pausa, ajustes rápidos, cofre, muerte y paneles de mods ocultan el minimapa.
-- Se elimina el panel claro del minimapa y se usa una superficie oscura semitransparente.
-- Se desplazan conjuntamente mano y objeto hacia el lado activo y más adentro de la escena; se refinan los movimientos de minería/golpe, colocación, consumo y balanceo.
-- Se añade una hoja de ruta de continuidad de las fases 1–5 y cinco fases nuevas (6–10), más pruebas de regresión para el minimapa y el mapeo de caras de hierba.
-- **Estado:** pendiente de CI, APK, prueba de instalación/arranque y validación visual/táctil en Android físico. No se incrementa versionCode ni se declara Release hasta superar las puertas de calidad.
+- Se conserva el historial de Main, que ya descendía de la etiqueta `Release` 1.1.5 y contenía 30 commits adicionales; no se reinicia el repositorio a una versión anterior.
+- Se alinea `versionName` a `1.1.5` y se incrementa `versionCode` a `41`, manteniendo `applicationId = com.minefade.nativeengine`.
+- El guardado MFVOX sincroniza el archivo temporal y el directorio tras la sustitución. El formato de mundos no cambia y el cargador conserva MFVOX001–004.
+- Los botones Guardar y Guardar y salir ya no anuncian éxito ni cierran la partida cuando falla `SaveWorld()`.
+- El renderer móvil mantiene hasta dos trabajos de meshing asíncronos en vuelo, con snapshots inmutables y verificación de revisiones del chunk y de sus cuatro vecinos antes de publicar una malla.
+- Se añaden pruebas nativas para cambios de bloques en bordes de chunks durante el meshing y para impedir que una solicitud de guardado inválida sustituya el archivo válido.
+- CI ejecuta ramas `work/**` y conserva un APK debug candidato antes del smoke test de emulador.
+- Se añade una auditoría de las cinco fases que distingue lo existente, lo implementado y lo que requiere desarrollo o validación física.
+- **Estado:** candidato en validación. No se declara Release estable hasta que pasen CI, APK, instalación y pruebas físicas de guardado/reapertura.
+
 
 ---
 
