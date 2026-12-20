@@ -2,9 +2,9 @@
 
 ## Versión Android
 
-`versionCode = 54` · `versionName = 1.1.5`
+`versionCode = 55` · `versionName = 1.1.6`
 
-La candidata de endurecimiento de pila se valida en `release/1.1.5-stack-hardening`; no se considera estable hasta completar el smoke test de entrada al mundo y la comprobación en el dispositivo ARM64 afectado.
+La candidata 1.1.6 corrige la conversión de coordenadas táctiles entre la ventana Android y el búfer GLES; no se considera estable hasta completar el smoke test de entrada al mundo y la comprobación en el dispositivo ARM64 afectado.
 
 ## Compilación remota automática
 

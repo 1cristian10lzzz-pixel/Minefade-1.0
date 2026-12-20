@@ -4,10 +4,10 @@ Repositorio principal y exclusivo de la línea **Minefade 1.x**. La base de desa
 
 ## Estado actual
 
-- Versión Android de referencia: **1.1.5** (`versionCode 54`).
+- Versión Android de referencia: **1.1.6** (`versionCode 55`).
 - `applicationId`: `com.minefade.nativeengine`.
 - Motor: Android + C++20/OpenGL ES 3 + núcleo Rust integrado por C ABI.
-- Sistema de mods: MFMod v1/v3, validación de paquetes y registro nativo de contenido.
+- Sistema de mods en consolidación: MFMod v1 es el formato canónico del runtime; los creadores deben actualizar sus paquetes a esa API.
 - Rama de referencia: `release/1.1.5-repository-refresh`.
 - Auditoría y plan maestro: [Auditoría completa y plan de cinco fases](docs/AUDITORIA_COMPLETA_MINEFADE_1_1_5_PLAN_5_FASES.md).
 - Estudio de referencias aportadas: [Referencias técnicas y licencias](docs/REFERENCIAS_TECNICAS_CODIGO_APORTADO.md).
