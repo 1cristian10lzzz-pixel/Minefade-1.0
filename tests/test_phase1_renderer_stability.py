@@ -190,7 +190,7 @@ def test_async_chunk_mesh_rejects_stale_neighbour_halo_revisions():
     assert "completedNeighbourhood" in world
     assert "liveRevision != completed.neighbourhoodRevisions[neighbour]" in world
     assert "snapshotStillCurrent" in world
-    assert "Any source or halo neighbour edit invalidates face visibility" in world
+    assert "A source or cardinal halo edit changes face visibility" in world
 
 
 def test_world_save_loader_bounds_file_size_and_chunk_coordinates():
@@ -202,3 +202,17 @@ def test_world_save_loader_bounds_file_size_and_chunk_coordinates():
     assert "kMaxSavedPlayerXZ" in world
     assert "loadedPlayer.y < -kMaxSavedPlayerY" in world
     assert "for (const auto& entry : chunks_)" in world
+
+
+
+def test_background_meshing_is_bounded_to_two_inflight_snapshot_jobs():
+    header = (CPP / "world/VoxelWorld.h").read_text(encoding="utf-8")
+    world = (CPP / "world/VoxelWorld.cpp").read_text(encoding="utf-8")
+    native = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
+    assert "struct AsyncMeshBuildJob" in header
+    assert "mutable std::vector<AsyncMeshBuildJob> pendingMeshBuilds_" in header
+    assert "kMeshWorkerCount = 2;" in header
+    assert "pendingMeshBuilds_.size() < kMeshWorkerCount" in world
+    assert "job.future.wait_for(std::chrono::seconds(0))" in world
+    assert "completed.neighbourhoodRevisions[neighbour]" in world
+    assert "haloFaceRestored" in native
