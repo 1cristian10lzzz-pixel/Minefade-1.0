@@ -201,8 +201,14 @@ void Engine::FallbackAction(int action, bool pressed) {
             Resume();
             break;
         case 5:
-            SaveWorld();
-            exitRequested_.store(true, std::memory_order_release);
+            if (SaveWorld()) {
+                exitRequested_.store(true, std::memory_order_release);
+            } else {
+                pauseVisible_ = true;
+                paused_ = true;
+                ui_.SetPanelVisible("pause-panel", true);
+                ui_.SetChatMessage("No se pudo guardar el mundo. Permaneces en la partida para evitar perder progreso.");
+            }
             break;
         case 10: HandleUiAction("attack"); break;
         default: break;
@@ -2662,11 +2668,20 @@ void Engine::HandleUiAction(const std::string& action) {
         ui_.SetPanelVisible("pause-panel", false);
         ui_.SetPanelVisible("pause-settings-panel", false);
     } else if (action == "save") {
-        SaveWorld();
-        ui_.SetStatus("Mundo guardado");
+        if (SaveWorld()) {
+            ui_.SetStatus("Mundo guardado");
+        } else {
+            ui_.SetChatMessage("No se pudo guardar el mundo. Comprueba el almacenamiento e inténtalo de nuevo.");
+        }
     } else if (action == "save-exit") {
-        SaveWorld();
-        exitRequested_.store(true, std::memory_order_release);
+        if (SaveWorld()) {
+            exitRequested_.store(true, std::memory_order_release);
+        } else {
+            pauseVisible_ = true;
+            paused_ = true;
+            ui_.SetPanelVisible("pause-panel", true);
+            ui_.SetChatMessage("No se pudo guardar el mundo. Permaneces en la partida para evitar perder progreso.");
+        }
     } else if (action == "jump") {
         const bool wasGrounded = player_.grounded;
         player_.Jump();
