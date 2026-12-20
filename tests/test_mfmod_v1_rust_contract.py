@@ -37,3 +37,17 @@ def test_java_mod_manager_delegates_dependency_validation_to_rust():
     assert "VersionReq" not in method
     registry = (ROOT / "rust-core/src/mod_registry.rs").read_text(encoding="utf-8")
     assert "resolve_load_order" in registry and "ciclo" in registry
+
+
+
+def test_legacy_v3_verifier_is_not_exported_or_linked():
+    core = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
+    package = (ROOT / "rust-core/src/mod_package.rs").read_text(encoding="utf-8")
+    header = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
+    native = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
+    jni = (ROOT / "app/src/main/cpp/mods/ModPackageJNI.cpp").read_text(encoding="utf-8")
+    assert "minefade_mod_verify_installed_v3" not in core
+    assert "verify_installed_v3_package" not in package
+    assert "minefade_mod_verify_installed_v3" not in header
+    assert "minefade_mod_verify_installed_v3" not in native
+    assert "minefade_mod_verify_installed_v3" not in jni

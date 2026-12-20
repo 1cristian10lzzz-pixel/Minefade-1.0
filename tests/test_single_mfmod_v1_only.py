@@ -41,3 +41,26 @@ def test_creator_update_contract_does_not_mutate_installed_manifest():
                      manager.index("public synchronized boolean removeMod")]
     assert "return false;" in editor
     assert "incrementa su versión SemVer" in editor
+
+
+
+def test_rust_and_native_runtime_have_one_v1_verification_and_load_path():
+    package = (ROOT / "rust-core/src/mod_package.rs").read_text(encoding="utf-8")
+    core = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
+    header = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
+    native = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
+    assert "verify_installed_package" in package
+    assert "verify_installed_v3_package" not in package
+    assert "safe_v3_installed_path" not in package
+    assert "max_v3_installed_file_bytes" not in package
+    assert "minefade_mod_verify_installed_v1" in core
+    assert "minefade_mod_verify_installed_v3" not in core
+    assert "minefade_mod_verify_installed_v1" in header
+    assert "minefade_mod_verify_installed_v3" not in header
+    assert "IsV1Manifest" in native
+    assert "IsV3Manifest" not in native
+    assert "gameplay.mfmod" not in native
+    assert "ReadEnabled(" not in native
+    assert "VersionAtLeast(" not in native
+    assert "minefade_mod_verify_installed_v1" in native
+    assert "minefade_mod_verify_installed_v3" not in native
