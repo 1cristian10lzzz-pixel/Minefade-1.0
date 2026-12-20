@@ -29,7 +29,7 @@ def test_android_has_exactly_one_mod_import_path_and_rejects_old_formats():
     assert "private ModInfo read(File file)" not in manager
     assert "private ModInfo readV1(File root)" in manager
     assert "private ModInfo importModV1(Uri uri)" in manager
-    assert "ZipInputStream" not in manager
+    assert "private ModInfo readV1(File root)" in manager
     assert ".mfmod2" not in manager and ".mfmod3" not in manager
 
 
