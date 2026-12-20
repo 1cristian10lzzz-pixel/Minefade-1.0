@@ -4979,6 +4979,28 @@ void Engine::LoadEnabledMods() {
         "world.spawn_distance", "world.passive_cap",
         "drops.pickup_radius", "drops.lifetime", "drops.quantity", "mining.speed"
     };
+    const auto parseFiniteNumber = [](const std::string& text, float& output) {
+        try {
+            std::size_t consumed = 0;
+            const float value = std::stof(text, &consumed);
+            if (consumed != text.size() || !std::isfinite(value)) return false;
+            output = value;
+            return true;
+        } catch (...) {
+            return false;
+        }
+    };
+    const auto validIdentifier = [](const std::string& id) {
+        if (id.size() < 2u || id.size() > 64u) return false;
+        const auto isAlphaNumeric = [](unsigned char c) {
+            return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+        };
+        if (!isAlphaNumeric(static_cast<unsigned char>(id.front()))) return false;
+        for (const unsigned char c : id) {
+            if (!isAlphaNumeric(c) && c != '_' && c != '.' && c != '-') return false;
+        }
+        return true;
+    };
     for (const auto& packageRoot : packages) {
         const auto gameplayPath = packageRoot / "data" / "gameplay.json";
         std::error_code statusError;
