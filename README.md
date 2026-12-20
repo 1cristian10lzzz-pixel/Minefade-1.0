@@ -4,7 +4,7 @@ Repositorio principal y exclusivo de la línea **Minefade 1.x**. No importar có
 
 ## Estado actual
 
-- Versión Android de esta base: **1.1.5** (`versionCode 54`).
+- Versión Android de esta base: **1.1.6** (`versionCode 55`).
 - `applicationId`: `com.minefade.nativeengine`.
 - Motor nativo: Java/Android + C++/OpenGL ES + Rust.
 - Sistema de mods: MFMod v3, con validación de manifiesto, compatibilidad de motor y hashes SHA-256.

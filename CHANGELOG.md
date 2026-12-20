@@ -1,3 +1,12 @@
+# Minefade 1.1.6 — corrección de coordenadas táctiles Android/GLES
+
+- Convierte las coordenadas MotionEvent del tamaño real del SurfaceView al tamaño del búfer GLES comunicado por `onSurfaceChanged`.
+- Aplica la conversión a movimiento, pulsaciones, cancelaciones y al overlay Android de respaldo.
+- Corrige el caso observado en emulador: vista Android de 1794 px y superficie OpenGL de 1920 px.
+- Añade una prueba de regresión para comprobar todos los caminos táctiles X/Y.
+- Conserva IDs, guardados y el formato MFVOX. No se eliminan recursos ni contenido de mundos.
+- Android versionCode 55 / versionName 1.1.6. La validación completa y la prueba en dispositivo físico siguen siendo obligatorias.
+
 ## Minefade 1.1.5 — protección de pila al abrir mundos
 
 - Mueve el volumen de bloques de cada chunk (24.576 bloques) desde el interior del objeto C++ a almacenamiento dinámico en el heap; los objetos Chunk y las copias de snapshots dejan de reservar ese volumen dentro de cada frame de pila.
