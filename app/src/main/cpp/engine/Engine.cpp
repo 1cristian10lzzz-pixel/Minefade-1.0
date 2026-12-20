@@ -833,7 +833,6 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
 
     // Load data definitions before world/save loading, so the stable namespaced
     // block IDs are already registered when MFVOX data is decoded.
-    LoadEnabledMods();
     std::vector<std::uint8_t> expandedModAtlas;
     int expandedModAtlasWidth = atlasWidth;
     int expandedModAtlasHeight = atlasHeight;
@@ -843,6 +842,7 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
             expandedModAtlasWidth, expandedModAtlasHeight, modContentError)) {
         return failInitialisation("No se pudieron cargar los recursos de mods: " + modContentError);
     }
+    LoadEnabledMods();
     atlasPixels = expandedModAtlas.data();
     atlasBytes = expandedModAtlas.size();
     atlasWidth = expandedModAtlasWidth;
@@ -4966,147 +4966,53 @@ void Engine::LoadEnabledMods() {
     modSpawnInterval_ = 0.0f;
     modSpawnDistance_ = 18.0f;
     modPassiveEntityCap_ = 24;
-    if (modsDirectory_.empty()) return;
-
-    std::error_code error;
-    if (!std::filesystem::is_directory(modsDirectory_, error) || error) return;
-
-    std::vector<std::filesystem::path> packs;
-    for (std::filesystem::recursive_directory_iterator it(
-             modsDirectory_, std::filesystem::directory_options::skip_permission_denied, error), end;
-         !error && it != end; it.increment(error)) {
-        const auto& entry = *it;
-        std::error_code statusError;
-        if (entry.is_symlink(statusError)) {
-            if (entry.is_directory(statusError)) it.disable_recursion_pending();
-            continue;
-        }
-        if (statusError || !entry.is_regular_file(statusError) || statusError ||
-            entry.path().extension() != ".mfmod") continue;
-
-        const std::size_t depth = static_cast<std::size_t>(it.depth());
-        if (depth == 0u) {
-            packs.push_back(entry.path()); // Legacy flat MFMod v1 file.
-        } else if (depth == 2u && entry.path().filename() == "gameplay.mfmod" &&
-                   entry.path().parent_path().filename() == "data") {
-            const std::filesystem::path packageRoot = entry.path().parent_path().parent_path();
-            std::error_code manifestError;
-            if (std::filesystem::is_regular_file(packageRoot / "manifest.json", manifestError) &&
-                !manifestError) {
-                packs.push_back(entry.path()); // Validated MFMod v2 settings payload.
-            }
-        }
-    }
-    if (error) {
-        ENGINE_LOGW("Mod directory traversal ended early: %s", error.message().c_str());
-        error.clear();
-    }
-    std::sort(packs.begin(), packs.end());
+    const auto& packages = ModContentRegistry::Instance().PackageRoots();
     bool hasExplicitSpawnDistance = false;
     bool hasExplicitPassiveCap = false;
-
-    const auto isAllowedKey = [](const std::string& key) {
-        static const std::unordered_set<std::string> allowed{
-            "id", "name", "version", "description", "enabled",
-            "spawn.sheep", "spawn.cow", "spawn.bird", "spawn.pig",
-            "spawn.rabbit", "spawn.zombie", "spawn.skeleton",
-            "player.speed", "player.jump", "player.crouch_speed",
-            "entity.speed", "entity.passive_speed", "entity.hostile_speed",
-            "entity.flee_radius", "entity.alert_radius", "entity.spawn_radius",
-            "world.day_speed", "world.entity_cap", "world.spawn_interval",
-            "world.spawn_distance", "world.passive_cap",
-            "drops.pickup_radius", "drops.lifetime", "drops.quantity",
-            "mining.speed"
-        };
-        return allowed.find(key) != allowed.end();
+    static const std::unordered_set<std::string> allowedGameplayKeys{
+        "spawn.sheep", "spawn.cow", "spawn.bird", "spawn.pig",
+        "spawn.rabbit", "spawn.zombie", "spawn.skeleton",
+        "player.speed", "player.jump", "player.crouch_speed",
+        "entity.speed", "entity.passive_speed", "entity.hostile_speed",
+        "entity.flee_radius", "entity.alert_radius", "entity.spawn_radius",
+        "world.day_speed", "world.entity_cap", "world.spawn_interval",
+        "world.spawn_distance", "world.passive_cap",
+        "drops.pickup_radius", "drops.lifetime", "drops.quantity", "mining.speed"
     };
-    const auto parseFiniteNumber = [](const std::string& text, float& output) {
-        try {
-            std::size_t consumed = 0;
-            const float value = std::stof(text, &consumed);
-            if (consumed != text.size() || !std::isfinite(value)) return false;
-            output = value;
-            return true;
-        } catch (...) {
-            return false;
-        }
-    };
-    const auto validIdentifier = [](const std::string& id) {
-        if (id.size() < 2u || id.size() > 64u) return false;
-        const auto isAlphaNumeric = [](unsigned char c) {
-            return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
-        };
-        if (!isAlphaNumeric(static_cast<unsigned char>(id.front()))) return false;
-        for (const unsigned char c : id) {
-            if (!isAlphaNumeric(c) && c != '_' && c != '.' && c != '-') return false;
-        }
-        return true;
-    };
-
-    for (const auto& pack : packs) {
-        const std::uintmax_t size = std::filesystem::file_size(pack, error);
-        if (error || size == 0u || size > 32768u) {
-            error.clear();
-            continue;
-        }
-
-        std::ifstream file(pack, std::ios::binary);
-        if (!file) continue;
+    for (const auto& packageRoot : packages) {
+        const auto gameplayPath = packageRoot / "data" / "gameplay.json";
+        std::error_code statusError;
+        const auto status = std::filesystem::symlink_status(gameplayPath, statusError);
+        if (statusError || std::filesystem::is_symlink(status) || !std::filesystem::is_regular_file(status)) continue;
+        const auto fileSize = std::filesystem::file_size(gameplayPath, statusError);
+        if (statusError || fileSize == 0u || fileSize > 64u * 1024u) continue;
+        std::ifstream input(gameplayPath, std::ios::binary);
+        if (!input) continue;
+        std::ostringstream jsonBuffer;
+        jsonBuffer << input.rdbuf();
+        const std::string json = jsonBuffer.str();
+        if (input.bad() || json.empty() || json.size() > 64u * 1024u) continue;
+        JsonValue document;
+        std::string parseError;
+        if (!ParseJson(json, document, parseError) || document.Members() == nullptr ||
+            document.Members()->size() > allowedGameplayKeys.size()) continue;
         std::unordered_map<std::string, std::string> values;
-        std::string line;
-        std::size_t bytes = 0;
-        std::size_t lineCount = 0;
+        const std::string modId = packageRoot.filename().string();
+        values.emplace("id", modId);
+        values.emplace("name", modId);
+        values.emplace("version", "1.0");
+        values.emplace("enabled", "true");
         bool valid = true;
-
-        while (std::getline(file, line)) {
-            bytes += line.size() + 1u;
-            if (bytes > 32768u || ++lineCount > 128u) {
-                valid = false;
-                break;
-            }
-            const std::size_t first = line.find_first_not_of(" \t\r");
-            if (first == std::string::npos || line[first] == '#') continue;
-            const std::size_t split = line.find('=', first);
-            if (split == std::string::npos || split == first) {
-                valid = false;
-                break;
-            }
-            const std::size_t keyEnd = line.find_last_not_of(" \t", split - 1u);
-            if (keyEnd == std::string::npos || keyEnd < first) {
-                valid = false;
-                break;
-            }
-            const std::string key = line.substr(first, keyEnd - first + 1u);
-            const std::size_t valueStart = line.find_first_not_of(" \t", split + 1u);
-            std::string value = valueStart == std::string::npos ? std::string{} : line.substr(valueStart);
-            const std::size_t valueEnd = value.find_last_not_of(" \t\r");
-            if (valueEnd != std::string::npos) value.resize(valueEnd + 1u);
-            if (key.empty() || key.size() > 64u || value.size() > 512u ||
-                !isAllowedKey(key) || values.find(key) != values.end()) {
-                valid = false;
-                break;
-            }
-            values.emplace(key, std::move(value));
+        for (const auto& member : *document.Members()) {
+            if (allowedGameplayKeys.find(member.first) == allowedGameplayKeys.end()) { valid = false; break; }
+            double number = 0.0;
+            if (!member.second.Number(number) || !std::isfinite(number)) { valid = false; break; }
+            std::ostringstream formatted;
+            formatted.precision(9);
+            formatted << number;
+            values.emplace(member.first, formatted.str());
         }
-        if (!valid || file.bad()) continue;
-
-        // Canonical MFMod v1 keeps activation state outside the hashed package
-        // payload. The marker is shared with ModContentRegistry and is authoritative.
-        if (pack.parent_path().filename() == "data") {
-            const std::filesystem::path packageRoot = pack.parent_path().parent_path();
-            const std::filesystem::path enabledMarker = packageRoot / ".enabled";
-            std::error_code markerError;
-            if (std::filesystem::is_regular_file(packageRoot / "manifest.json", markerError) &&
-                !markerError && std::filesystem::is_regular_file(enabledMarker, markerError) &&
-                !markerError) {
-                std::ifstream marker(enabledMarker);
-                std::string state;
-                std::getline(marker, state);
-                if (state != "true" && state != "false") continue;
-                values["enabled"] = state;
-            }
-        }
-
+        if (!valid) continue;
         const auto id = values.find("id");
         const auto name = values.find("name");
         const auto version = values.find("version");
@@ -5227,7 +5133,6 @@ void Engine::LoadEnabledMods() {
             hasExplicitPassiveCap = true;
         }
     }
-}
 
 bool Engine::ConsumeExitRequest() {
     return exitRequested_.exchange(false, std::memory_order_acq_rel);
