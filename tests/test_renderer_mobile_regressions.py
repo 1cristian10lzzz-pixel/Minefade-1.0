@@ -20,11 +20,13 @@ def test_partial_opaque_voxels_do_not_cull_whole_cube_faces():
 
 
 def test_mobile_single_chunk_meshing_uses_immutable_background_snapshot():
-    assert "pendingMeshBuild_ = std::async(std::launch::async" in WORLD
+    assert "pendingMeshBuilds_.push_back(AsyncMeshBuildJob{targetKey, std::move(future)})" in WORLD
+    assert "job.future.wait_for(std::chrono::seconds(0))" in WORLD
     assert "snapshot.BuildMesh(" in WORLD
     assert "current->revision == completed.sourceRevision" in WORLD
-    assert "mutable std::future<AsyncMeshBuildResult> pendingMeshBuild_" in HEADER
+    assert "mutable std::vector<AsyncMeshBuildJob> pendingMeshBuilds_" in HEADER
     assert "asyncMeshWorld.BuildMesh(" in NATIVE_TESTS
+    assert "haloFaceRestored" in NATIVE_TESTS
 
 
 def test_gpu_mesh_is_swapped_only_after_both_layers_upload():
