@@ -15,6 +15,11 @@ def test_pull_requests_build_and_generated_assets_are_verified():
     assert "git diff --cached --quiet" in WORKFLOW
     assert "git push origin HEAD:main" not in WORKFLOW
     assert "contents: read" in WORKFLOW
+    assert 'branches: [main, "release/**", "work/**"]' in WORKFLOW
+    candidate = WORKFLOW.index("Upload installable validation APK candidate before emulator smoke")
+    smoke = WORKFLOW.index("Build x86_64 emulator smoke APK")
+    assert candidate < smoke
+    assert "Minefade-1.1.5-APK-CANDIDATE" in WORKFLOW
 
 
 def test_write_permission_is_isolated_to_signed_release_job():
@@ -38,12 +43,12 @@ def test_release_uses_persistent_signing_key_and_production_apk():
 
 
 def test_android_version_and_release_documentation_match():
-    assert "versionCode = 40" in GRADLE
-    assert 'versionName = "1.0.2"' in GRADLE
-    assert "versionCode = 40" in BUILD_DOC
-    assert "la versión actual Minefade 1.0.2" in BUILD_DOC
-    assert "versionCode: 40" in WORKFLOW
-    assert "versionName: 1.0.2" in WORKFLOW
+    assert "versionCode = 41" in GRADLE
+    assert 'versionName = "1.1.5"' in GRADLE
+    assert "versionCode = 41" in BUILD_DOC
+    assert "la versión actual Minefade 1.1.5" in BUILD_DOC
+    assert "versionCode: 41" in WORKFLOW
+    assert "versionName: 1.1.5" in WORKFLOW
 
 
 if __name__ == "__main__":
