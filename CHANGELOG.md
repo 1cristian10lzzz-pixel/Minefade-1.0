@@ -1,3 +1,13 @@
+# Cambios de validación en curso — sin cambiar la versión del juego
+
+- Se extrae el smoke test de instalación/arranque Android a `scripts/android-emulator-smoke.sh`. El emulador ejecuta un único comando Bash en lugar de un bloque multilínea, evitando que el runner interprete funciones y bloques de control por separado.
+- El smoke test comprueba que el APK existe, se instala, Android registra el paquete, MainActivity alcanza el estado reanudado, permanece estable durante 15 segundos y no informa excepciones fatales/ANR.
+- Se conservan los diagnósticos de logcat, actividad, memoria y ventanas incluso si falla el arranque.
+- CI comprueba la sintaxis del script con `bash -n` y el test de flujo verifica que la comprobación permanece conectada.
+- Este cambio no modifica mundos, IDs, assets, ABI, formato MFMod, versionCode ni versionName. No se publica como versión del juego; requiere CI verde antes de integrarse.
+
+---
+
 # Minefade 1.0.2 — actualización de HUD y rendimiento móvil (en validación)
 
 - El minimapa se reduce a una cuadrícula 5×5 con muestras separadas 8 bloques (32 bloques de lado); las consultas de terreno por actualización bajan de 49 a 25.
