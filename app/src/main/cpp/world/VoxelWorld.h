@@ -174,6 +174,10 @@ private:
         std::array<std::uint64_t, 5> neighbourhoodRevisions{};
         ChunkMeshCache mesh;
     };
+    struct AsyncMeshBuildJob {
+        std::pair<int, int> key;
+        std::future<AsyncMeshBuildResult> future;
+    };
 
     enum class Biome : std::uint8_t {
         Plains, Forest, Desert, Snow, Ocean, Mountains, Swamp, Savanna, River,
@@ -223,7 +227,9 @@ private:
     static constexpr std::size_t kChunkWorkerCount = 2;
     static constexpr std::size_t kMeshWorkerCount = 2;
     std::vector<ChunkJob> pendingChunkJobs_;
-    mutable std::future<AsyncMeshBuildResult> pendingMeshBuild_;
+    // Bounded asynchronous meshing queue. Futures persist across frames, while
+    // immutable snapshots keep workers isolated from edits to the live world.
+    mutable std::vector<AsyncMeshBuildJob> pendingMeshBuilds_;
     mutable bool asyncMeshBuildDisabled_{false};
     bool asyncGenerationDisabled_{false};
 };
