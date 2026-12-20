@@ -68,6 +68,21 @@ def test_pause_button_screen_point_uses_saved_hud_layout_and_window_bounds(monke
 
     assert smoke.pause_button_screen_point() == (1090, 286)
 
+def test_pause_resume_button_screen_point_uses_live_native_bounds(monkeypatch):
+    monkeypatch.setattr(smoke, "app_window_metrics", lambda: (0, 0, 1794, 1080, 2.0))
+    monkeypatch.setattr(smoke, "screenshot_dimensions", lambda: (1920, 1080))
+    monkeypatch.setattr(
+        smoke,
+        "adb",
+        lambda *args, **kwargs: (
+            "12-19 I MinefadeRmlUi: HUD pause resume bounds: "
+            "x=250.9 y=385.2 width=1381.2 height=131.8"
+        ),
+    )
+
+    assert smoke.pause_resume_button_screen_point() == (942, 451)
+
+
 def test_world_map_close_button_screen_point_uses_rml_panel_geometry(monkeypatch):
     monkeypatch.setattr(smoke, "app_window_metrics", lambda: (0, 0, 1794, 1080, 2.625))
     monkeypatch.setattr(smoke, "screenshot_dimensions", lambda: (1920, 1080))

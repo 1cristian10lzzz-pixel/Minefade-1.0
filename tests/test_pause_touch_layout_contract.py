@@ -17,8 +17,11 @@ def test_pause_elements_have_stable_ids_and_numeric_native_widths():
     assert 'SetProperty("min-width", pauseContentWidth)' in RML
 
 
-def test_pause_smoke_checks_the_real_resume_action_not_a_second_pause_tap():
-    assert "effective_width_dp * 0.5 * density" in SMOKE
+def test_pause_smoke_uses_live_native_bounds_for_the_resume_action():
+    assert "HUD pause resume bounds:" in SMOKE
+    assert "x0 + width * 0.5" in SMOKE
+    assert "y0 + height * 0.5" in SMOKE
+    assert "MotionEvent is forwarded to RmlUi without a dp" in SMOKE
     assert 'wait_for_log_count("HUD action received: resume"' in SMOKE
     assert 'HUD touch action dispatched: resume' in SMOKE
     assert "Second pause-button tap did not resume gameplay" not in SMOKE

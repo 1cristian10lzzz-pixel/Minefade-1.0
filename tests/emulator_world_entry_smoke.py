@@ -2,6 +2,7 @@
 """Creates a disposable world, exits safely, and re-enters its saved world."""
 from pathlib import Path
 import re
+import math
 import struct
 import subprocess
 import sys
@@ -384,25 +385,39 @@ def verify_minimap_open_and_close():
 
 
 def pause_resume_button_screen_point():
-    # RmlUi controls are rendered in the native GLES surface, not Android View
-    # nodes, so UIAutomator cannot expose their labels. Resolve the first pause
-    # action from the responsive panel geometry; verify the native event below.
-    left, top, view_width, view_height, density = app_window_metrics()
+    # Use the exact rectangle measured by RmlUi after the pause panel is laid
+    # out. Fixed dp estimates drift when fonts, safe areas or the responsive
+    # heading change. The native log reports GLES pixel coordinates; adb taps
+    # are screen pixels and MotionEvent is forwarded to RmlUi without a dp
+    # conversion, so use the measured pixel centre directly.
+    left, top, view_width, view_height, _density = app_window_metrics()
     framebuffer_width, framebuffer_height = screenshot_dimensions()
-    if density <= 0 or framebuffer_width <= 0 or framebuffer_height <= 0:
+    if (view_width <= 0 or view_height <= 0 or
+            framebuffer_width <= 0 or framebuffer_height <= 0):
         raise RuntimeError("Invalid emulator dimensions for pause action.")
-    surface_width_dp = framebuffer_width / density
-    surface_height_dp = framebuffer_height / density
-    landscape_navigation_inset_dp = 48.0 if framebuffer_width > framebuffer_height else 0.0
-    effective_width_dp = max(0.0, surface_width_dp - landscape_navigation_inset_dp)
-    # Match RmlUiRuntime::ApplyResponsiveLayout(): center the modal inside
-    # the same effective touch surface used by the native layout.
-    x = left + round(effective_width_dp * 0.5 * density)
-    # pause-shell top=7%; padding=15dp; heading block=80dp; columns gap=12dp;
-    # first action is 54dp high. The test still requires the real resume event.
-    y = top + round((surface_height_dp * 0.07 + 15.0 + 80.0 + 12.0 + 27.0) * density)
+
+    logcat = adb("logcat", "-d", "-t", "12000", check=False)
+    matches = re.findall(
+        r"HUD pause resume bounds:\s*x=([0-9]+(?:\.[0-9]+)?)"
+        r"\s+y=([0-9]+(?:\.[0-9]+)?)"
+        r"\s+width=([0-9]+(?:\.[0-9]+)?)"
+        r"\s+height=([0-9]+(?:\.[0-9]+)?)",
+        logcat,
+    )
+    if not matches:
+        raise RuntimeError("RmlUi did not report the live resume-button bounds.")
+    x0, y0, width, height = (float(value) for value in matches[-1])
+    if (not all(math.isfinite(value) for value in (x0, y0, width, height)) or
+            x0 < 0.0 or y0 < 0.0 or width <= 0.0 or height <= 0.0 or
+            x0 + width > framebuffer_width or y0 + height > framebuffer_height):
+        raise RuntimeError("RmlUi reported invalid resume-button bounds.")
+
+    x = left + round(x0 + width * 0.5)
+    y = top + round(y0 + height * 0.5)
     if not (left <= x < left + view_width and top <= y < top + view_height):
-        raise RuntimeError("Calculated resume action is outside the app window.")
+        raise RuntimeError(
+            "The measured resume button is outside Android's touchable app window."
+        )
     return x, y
 
 
