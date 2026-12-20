@@ -1395,8 +1395,10 @@ public final class ModManager {
             JSONObject legacy = new JSONObject(new String(
                     readModPackageFileBounded(manifestFile, 65536), StandardCharsets.UTF_8));
             File legacyGameplay = new File(root, "data/gameplay.mfmod");
+            if (!legacyGameplay.isFile()) return false;
             ModInfo previousInfo = read(legacyGameplay);
-            boolean wasEnabled = previousInfo != null && previousInfo.enabled;
+            if (previousInfo == null) return false;
+            boolean wasEnabled = previousInfo.enabled;
             String id = legacy.getString("id");
             String name = legacy.getString("name");
             String version = legacy.getString("version");
@@ -1577,6 +1579,25 @@ public final class ModManager {
                 if ("true".equals(text) || "false".equals(text)) enabled = text;
             }
             values.put("enabled", enabled);
+            File gameplayFile = new File(root, "data/gameplay.json");
+            if (gameplayFile.isFile()) {
+                JSONObject gameplay = new JSONObject(new String(
+                        readModPackageFileBounded(gameplayFile, 64 * 1024),
+                        StandardCharsets.UTF_8));
+                if (gameplay.length() > 24) return null;
+                Iterator<String> settings = gameplay.keys();
+                while (settings.hasNext()) {
+                    String key = settings.next();
+                    if (!isGameplaySettingKey(key)) return null;
+                    Object raw = gameplay.get(key);
+                    if (!(raw instanceof Number)) return null;
+                    double number = ((Number) raw).doubleValue();
+                    if (!Double.isFinite(number)) return null;
+                    String normalized = number == Math.rint(number)
+                            ? Long.toString((long) number) : Double.toString(number);
+                    values.put(key, normalized);
+                }
+            }
             return new ModInfo(root, values);
         } catch (Exception ignored) {
             return null;
