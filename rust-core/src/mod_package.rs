@@ -150,6 +150,11 @@ pub fn verify_installed_package(root: &std::path::Path) -> Result<(), String> {
     if actual != declared {
         return Err("Los archivos instalados no coinciden con el índice files.".into());
     }
+    if manifest.files.contains_key("data/gameplay.json") {
+        let bytes = std::fs::read(root.join("data/gameplay.json"))
+            .map_err(|_| "No se pudo leer data/gameplay.json instalado.".to_string())?;
+        validate_gameplay_settings(&bytes)?;
+    }
     Ok(())
 }
 
@@ -257,6 +262,56 @@ pub fn validate_package(bytes: &[u8]) -> Result<(), String> {
             return Err(format!("Hash o tamaño incorrecto: {path}"));
         }
     }
+    if manifest.files.contains_key("data/gameplay.json") {
+        let mut gameplay = zip.by_name("data/gameplay.json")
+            .map_err(|_| "Falta data/gameplay.json.".to_string())?;
+        let mut bytes = Vec::new();
+        gameplay.take(MAX_FILE + 1).read_to_end(&mut bytes)
+            .map_err(|_| "No se pudo leer data/gameplay.json.".to_string())?;
+        if bytes.len() as u64 > MAX_FILE {
+            return Err("data/gameplay.json supera el límite de tamaño.".into());
+        }
+        validate_gameplay_settings(&bytes)?;
+    }
+    Ok(())
+}
+
+fn validate_gameplay_settings(bytes: &[u8]) -> Result<(), String> {
+    let value: serde_json::Value = serde_json::from_slice(bytes)
+        .map_err(|_| "data/gameplay.json debe ser JSON UTF-8 válido.".to_string())?;
+    let object = value.as_object()
+        .ok_or_else(|| "data/gameplay.json debe ser un objeto JSON.".to_string())?;
+    if object.len() > 24 {
+        return Err("data/gameplay.json supera el límite de 24 ajustes.".into());
+    }
+    for (key, raw) in object {
+        let (minimum, maximum, integer_only) = match key.as_str() {
+            "spawn.sheep" | "spawn.cow" | "spawn.bird" | "spawn.pig" => (0.0, 24.0, true),
+            "spawn.rabbit" => (0.0, 16.0, true),
+            "spawn.zombie" | "spawn.skeleton" => (0.0, 8.0, true),
+            "player.speed" | "entity.speed" | "entity.passive_speed" | "entity.hostile_speed" => (0.5, 2.0, false),
+            "player.jump" => (0.75, 1.5, false),
+            "player.crouch_speed" => (0.25, 1.0, false),
+            "entity.flee_radius" => (2.0, 16.0, false),
+            "entity.alert_radius" => (4.0, 32.0, false),
+            "entity.spawn_radius" => (1.0, 8.0, false),
+            "world.day_speed" => (0.25, 4.0, false),
+            "world.entity_cap" => (8.0, 128.0, true),
+            "world.spawn_interval" => (30.0, 900.0, false),
+            "world.spawn_distance" => (8.0, 48.0, false),
+            "world.passive_cap" => (1.0, 64.0, true),
+            "drops.pickup_radius" => (0.8, 4.0, false),
+            "drops.lifetime" => (30.0, 900.0, false),
+            "drops.quantity" => (1.0, 4.0, true),
+            "mining.speed" => (0.5, 3.0, false),
+            _ => return Err(format!("Ajuste de gameplay no permitido: {key}")),
+        };
+        let number = raw.as_f64().ok_or_else(|| format!("{key} debe ser numérico."))?;
+        if !number.is_finite() || number < minimum || number > maximum ||
+            (integer_only && number.fract() != 0.0) {
+            return Err(format!("{key} fuera de rango."));
+        }
+    }
     Ok(())
 }
 
@@ -305,6 +360,7 @@ fn validate_manifest(m: &Manifest) -> Result<(), String> {
     const CAPS: &[&str] = &[
         "blocks", "items", "recipes", "entities", "biomes", "structures", "textures",
         "models", "animations", "sounds", "ui", "loot", "progression", "fluids", "particles", "events",
+        "gameplay",
     ];
     let mut capabilities = BTreeSet::new();
     for capability in &m.capabilities {
@@ -330,6 +386,7 @@ fn validate_manifest(m: &Manifest) -> Result<(), String> {
             "data/loot.json" => Some("loot"),
             "data/progression.json" => Some("progression"),
             "data/events.json" => Some("events"),
+            "data/gameplay.json" => Some("gameplay"),
             _ if path.starts_with("assets/textures/") => Some("textures"),
             _ if path.starts_with("assets/models/") => Some("models"),
             _ if path.starts_with("assets/animations/") => Some("animations"),
@@ -406,8 +463,15 @@ mod tests {
 
     fn package(resource_path: &str, resource: &[u8]) -> Vec<u8> {
         let hash = format!("{:x}", Sha256::digest(resource));
+        let capability = match resource_path {
+            "data/gameplay.json" => "gameplay",
+            "data/blocks.json" => "blocks",
+            "data/items.json" => "items",
+            "data/recipes.json" => "recipes",
+            _ => "items",
+        };
         let manifest = format!(
-            r#"{{"format":"MFMod","format_version":1,"id":"test_mod","name":"Test Mod","version":"1.0.0","engine":{{"min":"1.0.0","max":"1.9.9"}},"api":{{"min":1,"max":1}},"scope":"world","capabilities":["items"],"modules":[{{"type":"data","path":"data/"}}],"files":{{"{resource_path}":{{"size":{},"sha256":"{}"}}}}}}"#,
+            r#"{{"format":"MFMod","format_version":1,"id":"test_mod","name":"Test Mod","version":"1.0.0","engine":{{"min":"1.0.0","max":"1.9.9"}},"api":{{"min":1,"max":1}},"scope":"world","capabilities":["{capability}"],"modules":[{{"type":"data","path":"data/"}}],"files":{{"{resource_path}":{{"size":{},"sha256":"{}"}}}}}}"#,
             resource.len(), hash
         );
         let mut cursor = Cursor::new(Vec::new());
@@ -424,7 +488,15 @@ mod tests {
 
     #[test]
     fn accepts_canonical_mfmod_v1() {
-        assert!(validate_package(&package("data/gameplay.json", br#"{"jump":1.2}"#)).is_ok());
+        assert!(validate_package(&package("data/gameplay.json", br#"{"player.jump":1.2}"#)).is_ok());
+    }
+
+    #[test]
+    fn rejects_unknown_or_out_of_range_gameplay_settings() {
+        let unknown = package("data/gameplay.json", br#"{"arbitrary.code":1}"#);
+        assert!(validate_package(&unknown).unwrap_err().contains("no permitido"));
+        let out_of_range = package("data/gameplay.json", br#"{"player.jump":99}"#);
+        assert!(validate_package(&out_of_range).unwrap_err().contains("fuera de rango"));
     }
     #[test]
     fn rejects_wrong_resource_hash() {
