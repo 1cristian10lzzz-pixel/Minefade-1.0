@@ -70,7 +70,7 @@ if __name__ == "__main__":
 
 def test_installable_workflow_publishes_apk_and_zip():
     installable = (ROOT / ".github/workflows/apk-installable.yml").read_text(encoding="utf-8")
-    assert "versionCode='41'" in installable
+    assert "versionCode='55'" in installable
     assert "versionName='1.1.5'" in installable
     assert "dist/Minefade-1.1.5.apk" in installable
     assert "dist/Minefade-1.1.5.zip" in installable

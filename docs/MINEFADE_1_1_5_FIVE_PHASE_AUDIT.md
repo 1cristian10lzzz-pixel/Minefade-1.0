@@ -141,7 +141,7 @@
 ## Versionado de esta actualización
 
 - `versionName=1.1.5` alinea Main con la versión jugable solicitada.
-- `versionCode=55` aumenta el 40 del Main anterior. No se reduce a 39, que era el código del árbol fuente del tag Release.
+- `versionCode=55` supera el candidato Release firmado anterior (versionCode 54); mantiene `versionName=1.1.5`. No se reduce a 39, que era el código del árbol fuente del tag Release.
 - Se mantiene `applicationId=com.minefade.nativeengine`.
 - La CI actualiza comprobaciones de package/version y el APK candidato se publica antes del smoke de emulador.
 - El APK generado por CI en ramas de trabajo es debug y no certifica actualización de producción.
