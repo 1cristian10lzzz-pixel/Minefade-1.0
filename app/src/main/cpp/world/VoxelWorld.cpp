@@ -9,7 +9,9 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <fcntl.h>
 #include <limits>
+#include <unistd>
 #include <set>
 #include <system_error>
 #include <stdexcept>
@@ -23,6 +25,28 @@ constexpr std::uint32_t kMaxSavedChunks = 4096u;
 constexpr int kMaxSavedChunkCoordinate = 1000000;
 constexpr float kMaxSavedPlayerXZ = static_cast<float>(kMaxSavedChunkCoordinate * VoxelWorld::kChunkSize);
 constexpr float kMaxSavedPlayerY = 4096.0f;
+
+bool SyncRegularFile(const std::filesystem::path& path) noexcept {
+    const int descriptor = ::open(path.c_str(), O_WRONLY);
+    if (descriptor < 0) return false;
+    const bool synced = ::fsync(descriptor) == 0;
+    const bool closed = ::close(descriptor) == 0;
+    return synced && closed;
+}
+
+bool SyncParentDirectory(const std::filesystem::path& filePath) noexcept {
+    const std::filesystem::path parent = filePath.has_parent_path()
+        ? filePath.parent_path() : std::filesystem::path(".");
+    int flags = O_RDONLY;
+#ifdef O_DIRECTORY
+    flags |= O_DIRECTORY;
+#endif
+    const int descriptor = ::open(parent.c_str(), flags);
+    if (descriptor < 0) return false;
+    const bool synced = ::fsync(descriptor) == 0;
+    const bool closed = ::close(descriptor) == 0;
+    return synced && closed;
+}
 
 Vec3 Subtract(const Vec3& a, const Vec3& b) {
     return {a.x - b.x, a.y - b.y, a.z - b.z};
@@ -1107,17 +1131,17 @@ std::size_t VoxelWorld::PendingChunkCount() const {
 }
 
 void VoxelWorld::DiscardPendingMeshBuild() {
-    if (!pendingMeshBuild_.valid()) return;
-    // World replacement must not publish a result built from the previous
-    // world, even when the new world happens to reuse the same chunk revision.
-    pendingMeshBuild_.wait();
-    try {
-        (void)pendingMeshBuild_.get();
-    } catch (...) {
-        // A failed background build is safely discarded with the old world.
+    for (AsyncMeshBuildJob& job : pendingMeshBuilds_) {
+        if (!job.future.valid()) continue;
+        job.future.wait();
+        try {
+            (void)job.future.get();
+        } catch (...) {
+            // The world is being replaced; completed stale meshes are discarded.
+        }
     }
+    pendingMeshBuilds_.clear();
 }
-
 void VoxelWorld::GenerateAround(int worldX,int worldZ,int radiusInChunks) {
     generationWindowValid_ = false;
     DiscardPendingMeshBuild();
@@ -1257,14 +1281,17 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
             }
         };
 
-        if (pendingMeshBuild_.valid()) {
-            if (pendingMeshBuild_.wait_for(std::chrono::seconds(0)) !=
-                std::future_status::ready) {
-                pruneOutsideRadius();
-                return;
+        // Poll every in-flight mesh before scheduling more work. At most
+        // kMeshWorkerCount immutable jobs may exist, so CPU and copied chunk
+        // snapshots stay bounded while work continues across render frames.
+        for (std::size_t pendingIndex = 0u; pendingIndex < pendingMeshBuilds_.size();) {
+            AsyncMeshBuildJob& job = pendingMeshBuilds_[pendingIndex];
+            if (job.future.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+                ++pendingIndex;
+                continue;
             }
             try {
-                AsyncMeshBuildResult completed = pendingMeshBuild_.get();
+                AsyncMeshBuildResult completed = job.future.get();
                 const std::array<std::pair<int, int>, 5> completedNeighbourhood{{
                     completed.key,
                     {completed.key.first - 1, completed.key.second},
@@ -1272,10 +1299,15 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                     {completed.key.first, completed.key.second - 1},
                     {completed.key.first, completed.key.second + 1}
                 }};
+                const int distance = std::max(
+                    std::abs(completed.key.first - centerChunkX),
+                    std::abs(completed.key.second - centerChunkZ));
+                const bool insideCurrentWindow =
+                    radiusInChunks < 0 || distance <= radiusInChunks;
                 const Chunk* current = FindChunk(completed.key.first, completed.key.second);
-                bool snapshotStillCurrent = current != nullptr &&
+                bool snapshotStillCurrent = insideCurrentWindow && current != nullptr &&
                     current->revision == completed.sourceRevision;
-                for (std::size_t neighbour = 0;
+                for (std::size_t neighbour = 0u;
                      snapshotStillCurrent && neighbour < completedNeighbourhood.size(); ++neighbour) {
                     const auto& key = completedNeighbourhood[neighbour];
                     const Chunk* live = FindChunk(key.first, key.second);
@@ -1283,61 +1315,71 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                     if (liveRevision != completed.neighbourhoodRevisions[neighbour])
                         snapshotStillCurrent = false;
                 }
-                if (snapshotStillCurrent) {
+                const int expectedLod = SelectChunkLod(
+                    completed.key.first, completed.key.second,
+                    centerChunkX, centerChunkZ, lodEnabled);
+                if (snapshotStillCurrent && completed.mesh.lod == expectedLod) {
                     chunkMeshCache_[completed.key] = std::move(completed.mesh);
                     dirtyChunkMeshes_.erase(completed.key);
-                } else if (current != nullptr) {
-                    // Any source or halo neighbour edit invalidates face visibility
-                    // at chunk seams; never publish the stale snapshot.
+                } else if (insideCurrentWindow && current != nullptr) {
+                    // A source or cardinal halo edit changes face visibility at
+                    // chunk seams. Discard the stale result and rebuild the target.
                     dirtyChunkMeshes_.insert(completed.key);
                 }
             } catch (...) {
-                // Retain the safe synchronous builder as a last-resort fallback
-                // for devices that cannot create background worker threads.
+                // Keep the synchronous builder as a recovery path on devices
+                // where background thread creation or execution is unavailable.
                 asyncMeshBuildDisabled_ = true;
             }
+            pendingMeshBuilds_.erase(
+                pendingMeshBuilds_.begin() + static_cast<std::ptrdiff_t>(pendingIndex));
         }
 
-        if (!asyncMeshBuildDisabled_ && !pendingMeshBuild_.valid()) {
-            std::vector<const Chunk*> candidates;
-            candidates.reserve(chunks_.size());
-            for (const auto& entry : chunks_) {
-                const int cx = entry.first.first;
-                const int cz = entry.first.second;
-                if (radiusInChunks >= 0 &&
-                    (std::abs(cx - centerChunkX) > radiusInChunks ||
-                     std::abs(cz - centerChunkZ) > radiusInChunks)) continue;
-                candidates.push_back(&entry.second);
-            }
-            std::sort(candidates.begin(), candidates.end(),
-                [centerChunkX, centerChunkZ](const Chunk* a, const Chunk* b) {
-                    const int da = std::max(std::abs(a->x - centerChunkX),
-                                            std::abs(a->z - centerChunkZ));
-                    const int db = std::max(std::abs(b->x - centerChunkX),
-                                            std::abs(b->z - centerChunkZ));
-                    if (da != db) return da < db;
-                    if (a->x != b->x) return a->x < b->x;
-                    return a->z < b->z;
-                });
-
-            const Chunk* target = nullptr;
-            int targetLod = 0;
-            for (const Chunk* chunk : candidates) {
-                const int expectedLod = SelectChunkLod(chunk->x, chunk->z,
-                    centerChunkX, centerChunkZ, lodEnabled);
-                const auto key = std::make_pair(chunk->x, chunk->z);
-                const auto cached = chunkMeshCache_.find(key);
-                const bool needsBuild = cached == chunkMeshCache_.end() ||
-                    dirtyChunkMeshes_.find(key) != dirtyChunkMeshes_.end() ||
-                    cached->second.lod != expectedLod;
-                if (needsBuild) {
-                    target = chunk;
-                    targetLod = expectedLod;
-                    break;
+        if (!asyncMeshBuildDisabled_) {
+            while (pendingMeshBuilds_.size() < kMeshWorkerCount) {
+                std::vector<const Chunk*> candidates;
+                candidates.reserve(chunks_.size());
+                for (const auto& entry : chunks_) {
+                    const int cx = entry.first.first;
+                    const int cz = entry.first.second;
+                    if (radiusInChunks >= 0 &&
+                        (std::abs(cx - centerChunkX) > radiusInChunks ||
+                         std::abs(cz - centerChunkZ) > radiusInChunks)) continue;
+                    candidates.push_back(&entry.second);
                 }
-            }
+                std::sort(candidates.begin(), candidates.end(),
+                    [centerChunkX, centerChunkZ](const Chunk* a, const Chunk* b) {
+                        const int da = std::max(std::abs(a->x - centerChunkX),
+                                                std::abs(a->z - centerChunkZ));
+                        const int db = std::max(std::abs(b->x - centerChunkX),
+                                                std::abs(b->z - centerChunkZ));
+                        if (da != db) return da < db;
+                        if (a->x != b->x) return a->x < b->x;
+                        return a->z < b->z;
+                    });
 
-            if (target != nullptr) {
+                const Chunk* target = nullptr;
+                int targetLod = 0;
+                for (const Chunk* chunk : candidates) {
+                    const auto key = std::make_pair(chunk->x, chunk->z);
+                    const bool alreadyScheduled = std::any_of(
+                        pendingMeshBuilds_.begin(), pendingMeshBuilds_.end(),
+                        [&key](const AsyncMeshBuildJob& pending) { return pending.key == key; });
+                    if (alreadyScheduled) continue;
+                    const int expectedLod = SelectChunkLod(
+                        chunk->x, chunk->z, centerChunkX, centerChunkZ, lodEnabled);
+                    const auto cached = chunkMeshCache_.find(key);
+                    const bool needsBuild = cached == chunkMeshCache_.end() ||
+                        dirtyChunkMeshes_.find(key) != dirtyChunkMeshes_.end() ||
+                        cached->second.lod != expectedLod;
+                    if (needsBuild) {
+                        target = chunk;
+                        targetLod = expectedLod;
+                        break;
+                    }
+                }
+                if (target == nullptr) break;
+
                 const auto targetKey = std::make_pair(target->x, target->z);
                 const std::uint64_t sourceRevision = target->revision;
                 std::map<std::pair<int, int>, Chunk> snapshotChunks;
@@ -1352,8 +1394,9 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                 }};
 
                 for (const auto& key : neighbourhood) {
-                    const int distance = std::max(std::abs(key.first - centerChunkX),
-                                                  std::abs(key.second - centerChunkZ));
+                    const int distance = std::max(
+                        std::abs(key.first - centerChunkX),
+                        std::abs(key.second - centerChunkZ));
                     if (radiusInChunks >= 0 && distance > radiusInChunks) continue;
                     const Chunk* source = FindChunk(key.first, key.second);
                     if (source == nullptr) continue;
@@ -1361,62 +1404,63 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
 
                     ChunkMeshCache placeholder;
                     const auto previous = chunkMeshCache_.find(key);
-                    // Mark neighbour placeholders with the LOD expected for
-                    // this camera ring; only the explicitly dirty target should
-                    // be rebuilt by the one-chunk async worker.
-                    placeholder.lod = SelectChunkLod(key.first, key.second,
-                        centerChunkX, centerChunkZ, lodEnabled);
+                    placeholder.lod = SelectChunkLod(
+                        key.first, key.second, centerChunkX, centerChunkZ, lodEnabled);
                     placeholder.revision = previous == chunkMeshCache_.end()
                         ? 0u : previous->second.revision;
                     snapshotCaches.emplace(key, std::move(placeholder));
                     if (key == targetKey) snapshotDirty.insert(key);
                 }
 
-                if (snapshotChunks.find(targetKey) != snapshotChunks.end()) {
-                    std::array<std::uint64_t, 5> neighbourhoodRevisions{};
-                    for (std::size_t neighbour = 0; neighbour < neighbourhood.size(); ++neighbour) {
-                        const Chunk* source = FindChunk(neighbourhood[neighbour].first,
-                                                        neighbourhood[neighbour].second);
-                        neighbourhoodRevisions[neighbour] = source != nullptr ? source->revision : 0u;
-                    }
-                    const std::uint32_t snapshotSeed = seed_;
-                    try {
-                        pendingMeshBuild_ = std::async(std::launch::async,
-                            [snapshotSeed, targetKey, sourceRevision, neighbourhoodRevisions,
-                             centerWorldX, centerWorldZ, radiusInChunks, targetLod, lodEnabled,
-                             snapshotChunks = std::move(snapshotChunks),
-                             snapshotCaches = std::move(snapshotCaches),
-                             snapshotDirty = std::move(snapshotDirty)]() mutable {
-                                VoxelWorld snapshot(snapshotSeed);
-                                snapshot.chunks_ = std::move(snapshotChunks);
-                                snapshot.chunkMeshCache_ = std::move(snapshotCaches);
-                                snapshot.dirtyChunkMeshes_ = std::move(snapshotDirty);
-                                // The worker must execute the original one-chunk
-                                // mesher, not schedule a nested task of its own.
-                                snapshot.asyncMeshBuildDisabled_ = true;
-                                std::vector<WorldVertex> unusedMergedMesh;
-                                snapshot.BuildMesh(unusedMergedMesh, centerWorldX, centerWorldZ,
-                                                   radiusInChunks, nullptr, nullptr, 1u, false, lodEnabled);
-                                const auto built = snapshot.chunkMeshCache_.find(targetKey);
-                                if (built == snapshot.chunkMeshCache_.end() ||
-                                    snapshot.dirtyChunkMeshes_.find(targetKey) !=
-                                        snapshot.dirtyChunkMeshes_.end() ||
-                                    built->second.lod != targetLod) {
-                                    throw std::runtime_error("background mesh did not produce a valid chunk");
-                                }
-                                return AsyncMeshBuildResult{
-                                    targetKey, sourceRevision, neighbourhoodRevisions,
-                                    std::move(built->second)};
-                            });
-                    } catch (const std::system_error&) {
-                        asyncMeshBuildDisabled_ = true;
-                    }
+                if (snapshotChunks.find(targetKey) == snapshotChunks.end()) break;
+                std::array<std::uint64_t, 5> neighbourhoodRevisions{};
+                for (std::size_t neighbour = 0u; neighbour < neighbourhood.size(); ++neighbour) {
+                    const Chunk* source = FindChunk(
+                        neighbourhood[neighbour].first, neighbourhood[neighbour].second);
+                    neighbourhoodRevisions[neighbour] =
+                        source != nullptr ? source->revision : 0u;
+                }
+                const std::uint32_t snapshotSeed = seed_;
+                try {
+                    std::future<AsyncMeshBuildResult> future = std::async(
+                        std::launch::async,
+                        [snapshotSeed, targetKey, sourceRevision, neighbourhoodRevisions,
+                         centerWorldX, centerWorldZ, radiusInChunks, targetLod, lodEnabled,
+                         snapshotChunks = std::move(snapshotChunks),
+                         snapshotCaches = std::move(snapshotCaches),
+                         snapshotDirty = std::move(snapshotDirty)]() mutable {
+                            VoxelWorld snapshot(snapshotSeed);
+                            snapshot.chunks_ = std::move(snapshotChunks);
+                            snapshot.chunkMeshCache_ = std::move(snapshotCaches);
+                            snapshot.dirtyChunkMeshes_ = std::move(snapshotDirty);
+                            // The worker builds one immutable snapshot synchronously;
+                            // it must not enqueue a nested background job.
+                            snapshot.asyncMeshBuildDisabled_ = true;
+                            std::vector<WorldVertex> unusedMergedMesh;
+                            snapshot.BuildMesh(unusedMergedMesh, centerWorldX, centerWorldZ,
+                                               radiusInChunks, nullptr, nullptr, 1u, false, lodEnabled);
+                            const auto built = snapshot.chunkMeshCache_.find(targetKey);
+                            if (built == snapshot.chunkMeshCache_.end() ||
+                                snapshot.dirtyChunkMeshes_.find(targetKey) !=
+                                    snapshot.dirtyChunkMeshes_.end() ||
+                                built->second.lod != targetLod) {
+                                throw std::runtime_error(
+                                    "background mesh did not produce a valid chunk");
+                            }
+                            return AsyncMeshBuildResult{
+                                targetKey, sourceRevision, neighbourhoodRevisions,
+                                std::move(built->second)};
+                        });
+                    pendingMeshBuilds_.push_back(AsyncMeshBuildJob{targetKey, std::move(future)});
+                } catch (const std::system_error&) {
+                    asyncMeshBuildDisabled_ = true;
+                    break;
                 }
             }
         }
 
         pruneOutsideRadius();
-        if (!asyncMeshBuildDisabled_ || pendingMeshBuild_.valid()) return;
+        if (!pendingMeshBuilds_.empty() || !asyncMeshBuildDisabled_) return;
         // If worker creation is unavailable, fall through to the legacy safe path.
     }
 
@@ -1948,7 +1992,13 @@ bool VoxelWorld::Save(const std::string& filePath,const Vec3& playerPosition,
             file.write(reinterpret_cast<const char*>(&chunk.x),sizeof(chunk.x));file.write(reinterpret_cast<const char*>(&chunk.z),sizeof(chunk.z));
             file.write(reinterpret_cast<const char*>(chunk.blocks.data()),static_cast<std::streamsize>(chunk.blocks.size()*sizeof(BlockId)));
         }
-        file.flush();if(!file){file.close();std::filesystem::remove(temp);return false;}file.close();
+        file.flush();
+        if (!file) { file.close(); std::filesystem::remove(temp); return false; }
+        file.close();
+        if (!file || !SyncRegularFile(temp)) {
+            std::filesystem::remove(temp);
+            return false;
+        }
         std::error_code ec;
         std::filesystem::rename(temp,path,ec);
         if (ec) {
@@ -1977,6 +2027,7 @@ bool VoxelWorld::Save(const std::string& filePath,const Vec3& playerPosition,
                 std::filesystem::remove(backup, cleanupError);
             }
         }
+        if (!SyncParentDirectory(path)) return false;
         return true;
     } catch(...) { return false; }
 }
