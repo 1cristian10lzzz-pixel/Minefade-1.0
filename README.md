@@ -1,23 +1,34 @@
-# Minefade 1.0
+# Minefade 1.1.5
 
-Repositorio principal de la línea Minefade 1.x. La línea 2.4.x queda fuera de esta migración.
+Repositorio principal: `1cristian10lzzz-pixel/Minefade-1.0`.
 
-## Base y continuidad
+## Versión y compatibilidad Android
 
-- Baseline: Minefade 1.0.0, Android `versionCode 38`.
-- Commit de origen de la baseline: `bc4320a37450c0133d0cf33b328d2cfb34a4428f`.
-- Rama de trabajo que contiene la actualización UI iniciada: `minefade-1.0.0-next` del repositorio anterior `Minefade-2.0`.
-- Commit fuente más reciente observado: `b80be6752812cecbd34ddb2cc5bf4e51ceb8f8da`.
-- Android applicationId que debe mantenerse: `com.minefade.nativeengine`.
+- Versión del juego: **1.1.5**.
+- Android `versionCode`: **41** (incremental respecto al 40 de Main).
+- `applicationId`: `com.minefade.nativeengine`.
+- ABI de publicación: `arm64-v8a` y `armeabi-v7a`.
+- Base conservada: etiqueta `Release`, Minefade 1.1.5, commit `bd0fef54badbbbb5bd7dfe43ec1fc83a8bb28087`.
+- La rama `main` ya incluía 30 commits posteriores a ese commit de Release; las actualizaciones se aplican sobre ese historial, sin resetearlo.
 
-La importación debe conservar código, assets, licencias, herramientas, pruebas, historial de errores y correcciones. No se considera migrado el motor hasta que el árbol de código y los recursos estén presentes y compilados desde este repositorio.
+## Estado de desarrollo
 
-## Firma Android y actualizaciones
+Esta revisión integra mejoras de seguridad del guardado, rechazo de salida cuando falla el guardado, scheduler de meshing de chunks acotado y validación de mallas por revisiones del chunk y sus vecinos. El registro detallado de las fases 1–5 está en [docs/MINEFADE_1_1_5_FIVE_PHASE_AUDIT.md](docs/MINEFADE_1_1_5_FIVE_PHASE_AUDIT.md).
 
-El APK de producción debe ser Release, firmado con una clave persistente y no depurable. Para actualizar una instalación existente se requiere el mismo `applicationId` y el mismo certificado de firma. La clave privada nunca se guarda en Git.
+La versión 1.1.5 se considera una base jugable de continuidad, pero esta actualización sigue siendo candidata hasta que pasen los tests Python/Rust/C++, el build Android, el smoke de emulador y la instalación/guardado/reapertura en un dispositivo físico. No se deben presentar APK debug como actualizaciones de producción.
 
-No se publicará una APK como actualizable hasta verificar certificado, `versionCode` creciente, instalación sobre la versión previa sin desinstalar, arranque, guardado/reapertura y SHA-256.
+## Compilación
 
-## Estado de migración
+Requisitos principales: JDK 17, Android SDK Platform 36, NDK `28.2.13676358`, CMake 3.22.1, Gradle 9.6.0 y Rust stable.
 
-Este repositorio acaba de inicializarse. La importación del árbol completo de Minefade 1.x, incluidos código, assets, pruebas y herramientas, ya está realizada desde el commit validado de la rama de mantenimiento. El inventario de nueve columnas y el catálogo de recetas inspirado en JEI están en implementación y validación. El workflow de Android ya distingue validación interna de APK Release firmada; no hay todavía una APK Release publicada.
+```bash
+python3 -m pytest -q tests
+bash tests/run-world-tests.sh
+gradle --no-daemon :app:assembleDebug
+```
+
+El APK debug se genera en `app/build/outputs/apk/debug/app-debug.apk`. La publicación Release requiere la misma clave privada persistente y verificación de certificado, package, versionCode y SHA-256. Nunca se sube el keystore ni sus secretos a Git.
+
+## Conservación de datos
+
+No se deben renumerar IDs de bloques/ítems ni eliminar contenido existente. El cargador conserva compatibilidad con MFVOX001–004. No se activa expulsión regional de chunks modificados hasta tener journal, checksum y recuperación probados.
