@@ -1032,7 +1032,7 @@ public final class ModManager {
             StringBuilder hex = new StringBuilder(result.length * 2);
             for (byte value : result) hex.append(String.format(Locale.ROOT, "%02x", value & 0xff));
             return hex.toString();
-        } catch (Exception error) {
+        } } catch (Exception error) {
             return "";
         }
     }
