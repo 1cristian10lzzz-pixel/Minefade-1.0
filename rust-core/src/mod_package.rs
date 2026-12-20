@@ -534,8 +534,22 @@ mod tests {
     }
     #[test]
     fn rejects_content_resource_without_declared_capability() {
-        let bytes = package("data/blocks.json", b"[]");
-        assert!(validate_package(&bytes).unwrap_err().contains("capability blocks"));
+        let resource = b"[]";
+        let hash = format!("{:x}", Sha256::digest(resource));
+        let manifest = format!(
+            r#"{{"format":"MFMod","format_version":1,"id":"test_mod","name":"Test Mod","version":"1.0.0","engine":{{"min":"1.0.0","max":"1.9.9"}},"api":{{"min":1,"max":1}},"scope":"world","capabilities":["gameplay"],"modules":[{{"type":"data","path":"data/"}}],"files":{{"data/blocks.json":{{"size":{},"sha256":"{}"}}}}}}"#,
+            resource.len(), hash
+        );
+        let mut cursor = Cursor::new(Vec::new());
+        {
+            let mut writer = zip::ZipWriter::new(&mut cursor);
+            writer.start_file("manifest.json", FileOptions::default()).unwrap();
+            writer.write_all(manifest.as_bytes()).unwrap();
+            writer.start_file("data/blocks.json", FileOptions::default()).unwrap();
+            writer.write_all(resource).unwrap();
+            writer.finish().unwrap();
+        }
+        assert!(validate_package(&cursor.into_inner()).unwrap_err().contains("capability blocks"));
     }
 
     #[test]
