@@ -26,6 +26,7 @@
 #include <chrono>
 #include <vector>
 #include <iostream>
+#include <limits>
 
 using namespace minefade;
 
@@ -764,6 +765,31 @@ int main() {
     partialOcclusionWorld.BuildMesh(partialOcclusionMesh, 8, 8, 0);
     assert(countPositiveXFaceTriangles(partialOcclusionMesh, 9.0f) == 0u);
 
+    // A cardinal neighbour edit during async meshing must invalidate the source
+    // snapshot. The completed replacement mesh must show the now-visible seam.
+    VoxelWorld haloRevisionWorld(0x48414c4fu);
+    haloRevisionWorld.GenerateAround(8, 8, 1);
+    assert(haloRevisionWorld.SetBlock(15, 80, 8, BlockId::Stone));
+    assert(haloRevisionWorld.SetBlock(16, 80, 8, BlockId::Stone));
+    std::vector<WorldVertex> haloScratch;
+    std::vector<ChunkMeshView> haloViews;
+    haloRevisionWorld.BuildMesh(haloScratch, 8, 8, 1, nullptr, nullptr, 1u, false);
+    assert(haloRevisionWorld.SetBlock(16, 80, 8, BlockId::Air));
+    bool haloFaceRestored = false;
+    for (int attempt = 0; attempt < 3000 && !haloFaceRestored; ++attempt) {
+        haloRevisionWorld.BuildMesh(haloScratch, 8, 8, 1, nullptr, nullptr, 1u, false);
+        haloRevisionWorld.GetChunkMeshViews(8, 8, 1, haloViews);
+        for (const ChunkMeshView& view : haloViews) {
+            if (view.chunkX == 0 && view.chunkZ == 0 && view.opaque != nullptr &&
+                countPositiveXFaceTriangles(*view.opaque, 16.0f) == 2u) {
+                haloFaceRestored = true;
+                break;
+            }
+        }
+        if (!haloFaceRestored) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    assert(haloFaceRestored);
+
     std::vector<WorldVertex> transparentMesh;
     world.SetBlock(8, height + 8, 8, BlockId::Water);
     world.BuildMesh(mesh, 8, 8, 1, &transparentMesh);
@@ -788,6 +814,18 @@ int main() {
     std::memcpy(&persistedGenerationVersion, savedBytes.data() + 12u,
                 sizeof(persistedGenerationVersion));
     assert(persistedGenerationVersion == VoxelWorld::kCurrentGenerationVersion);
+    assert(!std::filesystem::exists(path + ".tmp"));
+
+    // An invalid save request must leave the last complete world untouched.
+    Vec3 invalidSavedPlayer = savedPlayer;
+    invalidSavedPlayer.x = std::numeric_limits<float>::infinity();
+    assert(!world.Save(path, invalidSavedPlayer, inventory));
+    std::ifstream preservedFile(path, std::ios::binary);
+    assert(preservedFile.good());
+    const std::vector<char> preservedBytes(
+        (std::istreambuf_iterator<char>(preservedFile)), std::istreambuf_iterator<char>());
+    assert(preservedBytes == savedBytes);
+    assert(!std::filesystem::exists(path + ".tmp"));
 
     // A v3 save is the v4 header with only the new generation-version field removed.
     std::vector<char> v3Bytes;
