@@ -5134,6 +5134,7 @@ void Engine::LoadEnabledMods() {
         }
     }
 
+}
 bool Engine::ConsumeExitRequest() {
     return exitRequested_.exchange(false, std::memory_order_acq_rel);
 }
