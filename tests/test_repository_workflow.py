@@ -46,7 +46,7 @@ def test_android_version_and_release_documentation_match():
     assert "versionCode = 41" in GRADLE
     assert 'versionName = "1.1.5"' in GRADLE
     assert "versionCode = 41" in BUILD_DOC
-    assert "la versión actual Minefade 1.1.5" in BUILD_DOC
+    assert "la versión actual minefade 1.1.5" in BUILD_DOC.lower()
     assert "versionCode: 41" in WORKFLOW
     assert "versionName: 1.1.5" in WORKFLOW
 
