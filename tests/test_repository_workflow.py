@@ -39,12 +39,12 @@ def test_release_uses_persistent_signing_key_and_production_apk():
 
 
 def test_android_version_and_release_documentation_match():
-    assert "versionCode = 40" in GRADLE
-    assert 'versionName = "1.0.2"' in GRADLE
-    assert "versionCode = 40" in BUILD_DOC
-    assert "la versión actual Minefade 1.0.2" in BUILD_DOC
-    assert "versionCode: 40" in WORKFLOW
-    assert "versionName: 1.0.2" in WORKFLOW
+    assert "versionCode = 41" in GRADLE
+    assert 'versionName = "1.1.6"' in GRADLE
+    assert "versionCode = 41" in BUILD_DOC
+    assert "la versión actual Minefade 1.1.6" in BUILD_DOC
+    assert "versionCode: 41" in WORKFLOW
+    assert "versionName: 1.1.6" in WORKFLOW
 
 
 def test_emulator_startup_smoke_runs_as_a_standalone_bash_script():
