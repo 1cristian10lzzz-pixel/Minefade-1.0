@@ -428,6 +428,7 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
     resolverInput.push_back(']');
     if (!packageById.empty()) {
         std::vector<std::uint8_t> resolvedBytes(64u * 1024u, 0u);
+    // Rust resolver has already validated full SemVer requirements for MFMod v1.
         const std::uint32_t resolverStatus = minefade_mod_resolve_v1(
             reinterpret_cast<const std::uint8_t*>(resolverInput.data()), resolverInput.size(),
             resolvedBytes.data(), resolvedBytes.size());
