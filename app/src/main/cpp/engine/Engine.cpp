@@ -989,7 +989,6 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
 
     // Load data definitions before world/save loading, so the stable namespaced
     // block IDs are already registered when MFVOX data is decoded.
-    LoadEnabledMods();
     LoadInventoryFavorites();
     std::vector<std::uint8_t> expandedModAtlas;
     int expandedModAtlasWidth = atlasWidth;
@@ -1004,6 +1003,9 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     atlasBytes = expandedModAtlas.size();
     atlasWidth = expandedModAtlasWidth;
     atlasHeight = expandedModAtlasHeight;
+
+    // Apply validated MFMod v1 gameplay settings after the content registry is ready.
+    LoadEnabledMods();
 
     // Load every registered external model before spawning its entity kind.
     for (const ModEntityDefinition& modEntity : ModContentRegistry::Instance().Entities()) {
@@ -6064,6 +6066,8 @@ void Engine::SetModsDirectory(std::string path) {
 }
 
 void Engine::LoadEnabledMods() {
+    // Reset modifiers, then apply only gameplay settings from packages already
+    // verified and activated by the Rust-backed MFMod v1 content registry.
     modSheepSpawns_ = modCowSpawns_ = modBirdSpawns_ = modPigSpawns_ = 0;
     modRabbitSpawns_ = modZombieSpawns_ = modSkeletonSpawns_ = 0;
     modPlayerSpeed_ = 1.0f;
@@ -6084,230 +6088,66 @@ void Engine::LoadEnabledMods() {
     modSpawnInterval_ = 0.0f;
     modSpawnDistance_ = 18.0f;
     modPassiveEntityCap_ = 24;
-    if (modsDirectory_.empty()) return;
 
-    std::error_code error;
-    if (!std::filesystem::is_directory(modsDirectory_, error) || error) return;
+    const auto& registered = ModContentRegistry::Instance().GameplaySettings();
+    std::vector<const ModGameplaySettings*> ordered;
+    ordered.reserve(registered.size());
+    for (const ModGameplaySettings& package : registered)
+        ordered.push_back(&package);
+    // Keep the old lexical package order so floating-point combination and
+    // minimum-cap aggregation remain deterministic between installations.
+    std::sort(ordered.begin(), ordered.end(),
+        [](const ModGameplaySettings* a, const ModGameplaySettings* b) {
+            return a->modId < b->modId;
+        });
 
-    std::vector<std::filesystem::path> packs;
-    for (std::filesystem::recursive_directory_iterator it(
-             modsDirectory_, std::filesystem::directory_options::skip_permission_denied, error), end;
-         !error && it != end; it.increment(error)) {
-        const auto& entry = *it;
-        std::error_code statusError;
-        if (entry.is_symlink(statusError)) {
-            if (entry.is_directory(statusError)) it.disable_recursion_pending();
-            continue;
-        }
-        if (statusError || !entry.is_regular_file(statusError) || statusError ||
-            entry.path().extension() != ".mfmod") continue;
-
-        const std::size_t depth = static_cast<std::size_t>(it.depth());
-        if (depth == 0u) {
-            packs.push_back(entry.path()); // Legacy flat MFMod v1 file.
-        } else if (depth == 2u && entry.path().filename() == "gameplay.mfmod" &&
-                   entry.path().parent_path().filename() == "data") {
-            const std::filesystem::path packageRoot = entry.path().parent_path().parent_path();
-            std::error_code manifestError;
-            if (std::filesystem::is_regular_file(packageRoot / "manifest.json", manifestError) &&
-                !manifestError) {
-                packs.push_back(entry.path()); // Validated MFMod v2 settings payload.
-            }
-        }
-    }
-    if (error) {
-        ENGINE_LOGW("Mod directory traversal ended early: %s", error.message().c_str());
-        error.clear();
-    }
-    std::sort(packs.begin(), packs.end());
     bool hasExplicitSpawnDistance = false;
     bool hasExplicitPassiveCap = false;
-
-    const auto isAllowedKey = [](const std::string& key) {
-        static const std::unordered_set<std::string> allowed{
-            "id", "name", "version", "description", "enabled",
-            "spawn.sheep", "spawn.cow", "spawn.bird", "spawn.pig",
-            "spawn.rabbit", "spawn.zombie", "spawn.skeleton",
-            "player.speed", "player.jump", "player.crouch_speed",
-            "entity.speed", "entity.passive_speed", "entity.hostile_speed",
-            "entity.flee_radius", "entity.alert_radius", "entity.spawn_radius",
-            "world.day_speed", "world.entity_cap", "world.spawn_interval",
-            "world.spawn_distance", "world.passive_cap",
-            "drops.pickup_radius", "drops.lifetime", "drops.quantity",
-            "mining.speed"
+    for (const ModGameplaySettings* package : ordered) {
+        if (package == nullptr) continue;
+        const auto& values = package->values;
+        const auto has = [&values](const char* key) {
+            return values.find(key) != values.end();
         };
-        return allowed.find(key) != allowed.end();
-    };
-    const auto parseFiniteNumber = [](const std::string& text, float& output) {
-        try {
-            std::size_t consumed = 0;
-            const float value = std::stof(text, &consumed);
-            if (consumed != text.size() || !std::isfinite(value)) return false;
-            output = value;
-            return true;
-        } catch (...) {
-            return false;
-        }
-    };
-    const auto validIdentifier = [](const std::string& id) {
-        if (id.size() < 2u || id.size() > 64u) return false;
-        const auto isAlphaNumeric = [](unsigned char c) {
-            return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
-        };
-        if (!isAlphaNumeric(static_cast<unsigned char>(id.front()))) return false;
-        for (const unsigned char c : id) {
-            if (!isAlphaNumeric(c) && c != '_' && c != '.' && c != '-') return false;
-        }
-        return true;
-    };
-
-    for (const auto& pack : packs) {
-        const std::uintmax_t size = std::filesystem::file_size(pack, error);
-        if (error || size == 0u || size > 32768u) {
-            error.clear();
-            continue;
-        }
-
-        std::ifstream file(pack, std::ios::binary);
-        if (!file) continue;
-        std::unordered_map<std::string, std::string> values;
-        std::string line;
-        std::size_t bytes = 0;
-        std::size_t lineCount = 0;
-        bool valid = true;
-
-        while (std::getline(file, line)) {
-            bytes += line.size() + 1u;
-            if (bytes > 32768u || ++lineCount > 128u) {
-                valid = false;
-                break;
-            }
-            const std::size_t first = line.find_first_not_of(" \t\r");
-            if (first == std::string::npos || line[first] == '#') continue;
-            const std::size_t split = line.find('=', first);
-            if (split == std::string::npos || split == first) {
-                valid = false;
-                break;
-            }
-            const std::size_t keyEnd = line.find_last_not_of(" \t", split - 1u);
-            if (keyEnd == std::string::npos || keyEnd < first) {
-                valid = false;
-                break;
-            }
-            const std::string key = line.substr(first, keyEnd - first + 1u);
-            const std::size_t valueStart = line.find_first_not_of(" \t", split + 1u);
-            std::string value = valueStart == std::string::npos ? std::string{} : line.substr(valueStart);
-            const std::size_t valueEnd = value.find_last_not_of(" \t\r");
-            if (valueEnd != std::string::npos) value.resize(valueEnd + 1u);
-            if (key.empty() || key.size() > 64u || value.size() > 512u ||
-                !isAllowedKey(key) || values.find(key) != values.end()) {
-                valid = false;
-                break;
-            }
-            values.emplace(key, std::move(value));
-        }
-        if (!valid || file.bad()) continue;
-
-        // Canonical MFMod v1 keeps activation state outside the hashed package
-        // payload. The marker is shared with ModContentRegistry and is authoritative.
-        if (pack.parent_path().filename() == "data") {
-            const std::filesystem::path packageRoot = pack.parent_path().parent_path();
-            const std::filesystem::path enabledMarker = packageRoot / ".enabled";
-            std::error_code markerError;
-            if (std::filesystem::is_regular_file(packageRoot / "manifest.json", markerError) &&
-                !markerError && std::filesystem::is_regular_file(enabledMarker, markerError) &&
-                !markerError) {
-                std::ifstream marker(enabledMarker);
-                std::string state;
-                std::getline(marker, state);
-                if (state != "true" && state != "false") continue;
-                values["enabled"] = state;
-            }
-        }
-
-        const auto id = values.find("id");
-        const auto name = values.find("name");
-        const auto version = values.find("version");
-        const auto enabled = values.find("enabled");
-        if (id == values.end() || name == values.end() || version == values.end() ||
-            enabled == values.end() || !validIdentifier(id->second) ||
-            name->second.empty() || name->second.size() > 96u ||
-            (version->second != "1" && version->second != "1.0") ||
-            (enabled->second != "true" && enabled->second != "false")) continue;
-        const auto description = values.find("description");
-        if (description != values.end() && description->second.size() > 512u) continue;
-        if (enabled->second != "true") continue;
-
-        const auto readSpawn = [&values](const char* key, int& output) {
+        const auto readNumber = [&values](const char* key, double fallback) {
             const auto found = values.find(key);
-            if (found == values.end()) { output = 0; return true; }
-            try {
-                std::size_t consumed = 0;
-                const int number = std::stoi(found->second, &consumed);
-                if (consumed != found->second.size() || number < 0 || number > 24) return false;
-                output = number;
-                return true;
-            } catch (...) {
-                return false;
-            }
+            if (found == values.end() || !std::isfinite(found->second))
+                return static_cast<float>(fallback);
+            return static_cast<float>(found->second);
         };
-        const auto readRange = [&values, &parseFiniteNumber](const char* key, float fallback,
-                                                              float minimum, float maximum,
-                                                              float& output) {
+        const auto readInteger = [&values](const char* key, int fallback) {
             const auto found = values.find(key);
-            if (found == values.end()) { output = fallback; return true; }
-            float number = 0.0f;
-            if (!parseFiniteNumber(found->second, number) ||
-                number < minimum || number > maximum) return false;
-            output = number;
-            return true;
-        };
-        const auto readIntRange = [&values](const char* key, int fallback, int minimum,
-                                             int maximum, int& output) {
-            const auto found = values.find(key);
-            if (found == values.end()) { output = fallback; return true; }
-            try {
-                std::size_t consumed = 0;
-                const int number = std::stoi(found->second, &consumed);
-                if (consumed != found->second.size() || number < minimum || number > maximum)
-                    return false;
-                output = number;
-                return true;
-            } catch (...) {
-                return false;
-            }
+            if (found == values.end() || !std::isfinite(found->second) ||
+                std::floor(found->second) != found->second)
+                return fallback;
+            return static_cast<int>(found->second);
         };
 
-        int sheep = 0, cows = 0, birds = 0, pigs = 0;
-        int rabbits = 0, zombies = 0, skeletons = 0;
-        int dropQuantity = 1, entityCap = 128, passiveEntityCap = 24;
-        float playerSpeed = 1.0f, playerJump = 1.0f, daySpeed = 1.0f, entitySpeed = 1.0f;
-        float crouchSpeed = 0.46f, passiveSpeed = 1.0f, hostileSpeed = 1.0f;
-        float fleeRadius = 6.0f, alertRadius = 15.0f, spawnRadius = 1.8f;
-        float pickupRadius = 1.65f, dropLifetime = 300.0f, miningSpeed = 1.0f;
-        float spawnInterval = 0.0f, spawnDistance = 18.0f;
-        if (!readSpawn("spawn.sheep", sheep) || !readSpawn("spawn.cow", cows) ||
-            !readSpawn("spawn.bird", birds) || !readSpawn("spawn.pig", pigs) ||
-            !readSpawn("spawn.rabbit", rabbits) || !readSpawn("spawn.zombie", zombies) ||
-            !readSpawn("spawn.skeleton", skeletons) ||
-            !readRange("player.speed", 1.0f, 0.5f, 2.0f, playerSpeed) ||
-            !readRange("player.jump", 1.0f, 0.75f, 1.5f, playerJump) ||
-            !readRange("player.crouch_speed", 0.46f, 0.25f, 1.0f, crouchSpeed) ||
-            !readRange("entity.speed", 1.0f, 0.5f, 2.0f, entitySpeed) ||
-            !readRange("entity.passive_speed", 1.0f, 0.5f, 2.0f, passiveSpeed) ||
-            !readRange("entity.hostile_speed", 1.0f, 0.5f, 2.0f, hostileSpeed) ||
-            !readRange("entity.flee_radius", 6.0f, 2.0f, 16.0f, fleeRadius) ||
-            !readRange("entity.alert_radius", 15.0f, 4.0f, 32.0f, alertRadius) ||
-            !readRange("entity.spawn_radius", 1.8f, 1.0f, 8.0f, spawnRadius) ||
-            !readRange("world.day_speed", 1.0f, 0.25f, 4.0f, daySpeed) ||
-            !readIntRange("world.entity_cap", 128, 8, 128, entityCap) ||
-            !readRange("world.spawn_interval", 0.0f, 30.0f, 900.0f, spawnInterval) ||
-            !readRange("world.spawn_distance", 18.0f, 8.0f, 48.0f, spawnDistance) ||
-            !readIntRange("world.passive_cap", 24, 1, 64, passiveEntityCap) ||
-            !readRange("drops.pickup_radius", 1.65f, 0.8f, 4.0f, pickupRadius) ||
-            !readRange("drops.lifetime", 300.0f, 30.0f, 900.0f, dropLifetime) ||
-            !readIntRange("drops.quantity", 1, 1, 4, dropQuantity) ||
-            !readRange("mining.speed", 1.0f, 0.5f, 3.0f, miningSpeed)) continue;
+        const int sheep = readInteger("spawn.sheep", 0);
+        const int cows = readInteger("spawn.cow", 0);
+        const int birds = readInteger("spawn.bird", 0);
+        const int pigs = readInteger("spawn.pig", 0);
+        const int rabbits = readInteger("spawn.rabbit", 0);
+        const int zombies = readInteger("spawn.zombie", 0);
+        const int skeletons = readInteger("spawn.skeleton", 0);
+        const int dropQuantity = readInteger("drops.quantity", 1);
+        const int entityCap = readInteger("world.entity_cap", 128);
+        const int passiveEntityCap = readInteger("world.passive_cap", 24);
+        const float playerSpeed = readNumber("player.speed", 1.0);
+        const float playerJump = readNumber("player.jump", 1.0);
+        const float daySpeed = readNumber("world.day_speed", 1.0);
+        const float entitySpeed = readNumber("entity.speed", 1.0);
+        const float crouchSpeed = readNumber("player.crouch_speed", 0.46);
+        const float passiveSpeed = readNumber("entity.passive_speed", 1.0);
+        const float hostileSpeed = readNumber("entity.hostile_speed", 1.0);
+        const float fleeRadius = readNumber("entity.flee_radius", 6.0);
+        const float alertRadius = readNumber("entity.alert_radius", 15.0);
+        const float spawnRadius = readNumber("entity.spawn_radius", 1.8);
+        const float pickupRadius = readNumber("drops.pickup_radius", 1.65);
+        const float dropLifetime = readNumber("drops.lifetime", 300.0);
+        const float miningSpeed = readNumber("mining.speed", 1.0);
+        const float spawnInterval = readNumber("world.spawn_interval", 0.0);
+        const float spawnDistance = readNumber("world.spawn_distance", 18.0);
 
         modSheepSpawns_ = std::clamp(modSheepSpawns_ + sheep, 0, 24);
         modCowSpawns_ = std::clamp(modCowSpawns_ + cows, 0, 24);
@@ -6334,12 +6174,12 @@ void Engine::LoadEnabledMods() {
         if (spawnInterval > 0.0f)
             modSpawnInterval_ = modSpawnInterval_ <= 0.0f ? spawnInterval
                 : std::min(modSpawnInterval_, spawnInterval);
-        if (values.find("world.spawn_distance") != values.end()) {
+        if (has("world.spawn_distance")) {
             modSpawnDistance_ = hasExplicitSpawnDistance
                 ? std::min(modSpawnDistance_, spawnDistance) : spawnDistance;
             hasExplicitSpawnDistance = true;
         }
-        if (values.find("world.passive_cap") != values.end()) {
+        if (has("world.passive_cap")) {
             modPassiveEntityCap_ = hasExplicitPassiveCap
                 ? std::min(modPassiveEntityCap_, passiveEntityCap) : passiveEntityCap;
             hasExplicitPassiveCap = true;

@@ -76,6 +76,12 @@ struct ModResourceOverride {
     std::filesystem::path absolutePath;
 };
 
+struct ModGameplaySettings {
+    std::string modId;
+    std::map<std::string, double> values;
+};
+
+
 struct ModEntityDefinition {
     std::string id;
     std::string name;
@@ -114,6 +120,7 @@ public:
     const std::vector<std::filesystem::path>& PackageRoots() const noexcept { return packageRoots_; }
     const std::vector<ModUiDocument>& UiDocuments() const noexcept { return uiDocuments_; }
     const std::vector<ModResourceOverride>& ResourceOverrides() const noexcept { return resourceOverrides_; }
+    const std::vector<ModGameplaySettings>& GameplaySettings() const noexcept { return gameplaySettings_; }
     const ModResourceOverride* FindResourceOverride(std::string_view kind, std::string_view target) const noexcept;
     const std::vector<ModBlockDropRule>* DropsForBlock(BlockId block) const noexcept;
     const ModRecipeDefinition* FindRecipe(std::string_view id) const noexcept;
@@ -132,7 +139,7 @@ private:
     bool LoadPackage(const std::filesystem::path& packageRoot,
                      std::vector<std::uint8_t>& atlas, int atlasWidth,
                      int& atlasHeight, std::uint16_t& nextTile,
-                     std::string_view expectedModId, std::string& error);
+                     std::string_view expectedModId, bool canonicalV1, std::string& error);
     bool RegisterTexture(const std::filesystem::path& packageRoot, std::string_view relativePath,
                          std::vector<std::uint8_t>& atlas, int atlasWidth, int& atlasHeight,
                          std::uint16_t& nextTile, std::uint16_t& tile,
@@ -146,6 +153,7 @@ private:
     std::vector<std::filesystem::path> packageRoots_;
     std::vector<ModUiDocument> uiDocuments_;
     std::vector<ModResourceOverride> resourceOverrides_;
+    std::vector<ModGameplaySettings> gameplaySettings_;
     std::vector<PendingBlockDrops> pendingBlockDrops_;
     std::map<std::uint16_t, std::vector<ModBlockDropRule>> blockDrops_;
     std::map<std::string, std::uint16_t> textureTiles_;

@@ -37,3 +37,15 @@ def test_java_mod_manager_delegates_dependency_validation_to_rust():
     assert "VersionReq" not in method
     registry = (ROOT / "rust-core/src/mod_registry.rs").read_text(encoding="utf-8")
     assert "resolve_load_order" in registry and "ciclo" in registry
+
+
+
+def test_gameplay_json_is_a_declared_mfmod_v1_capability():
+    package = (ROOT / "rust-core/src/mod_package.rs").read_text(encoding="utf-8")
+    tool = (ROOT / "tools/mfmod.py").read_text(encoding="utf-8")
+    content = (ROOT / "rust-core/src/mod_content.rs").read_text(encoding="utf-8")
+    assert '"gameplay"' in package
+    assert '"data/gameplay.json" => Some("gameplay")' in package
+    assert '"data/gameplay.json": "gameplay"' in tool
+    assert 'fn validate_gameplay' in content
+    assert 'INTEGER_BOUNDS' in content and 'NUMBER_BOUNDS' in content

@@ -179,6 +179,14 @@ const REDWOOD_GRASS: u16 = 484;
 const AUTUMN_GRASS: u16 = 485;
 const ALPINE_GRASS: u16 = 486;
 
+// Kept in test builds as the historical single-column oracle used by
+// determinism and compatibility tests. Production generation uses batched
+// generation-version dispatch below.
+#[cfg(test)]
+fn sample_column(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
+    sample_column_v1(seed, x, z, flat)
+}
+
 fn sample_column_v1(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
     if flat {
         return MfTerrainColumn { biome: PLAINS, reserved: [0; 3], height: 3, temperature: 0.0, humidity: 0.0 };

@@ -385,6 +385,9 @@ def verify_minimap_open_and_close():
 
 
 def pause_resume_button_screen_point():
+    # The pause-shell top=7% rule is part of the responsive panel geometry;
+    # the live RmlUi bounds are used below so the smoke test follows the
+    # actual responsive layout instead of estimating its intrinsic text height.
     # Use the exact rectangle measured by RmlUi after the pause panel is laid
     # out. Fixed dp estimates drift when fonts, safe areas or the responsive
     # heading change. The native log reports GLES pixel coordinates; adb taps

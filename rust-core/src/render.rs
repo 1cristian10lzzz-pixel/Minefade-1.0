@@ -81,21 +81,23 @@ pub fn select_lod(distance_squared: f32, medium_distance: f32, far_distance: f32
 
 /// Compares the source chunk and its four horizontal halo revisions. A stale
 /// worker result must never replace a newer mesh after a block edit.
-pub fn mesh_revisions_match(captured: &[u64], current: &[u64]) -> bool {
-    captured.len() == 5 && current.len() == 5 && captured == current
+pub fn mesh_revisions_match(captured: &[u64; 5], current: &[u64; 5]) -> bool {
+    captured == current
 }
 
-pub unsafe fn render_mesh_revisions_match_ffi(
+/// # Safety
+/// Non-null pointers must each reference a readable, aligned array of five initialized u64 values.
+pub(crate) unsafe fn render_mesh_revisions_match_ffi(
     captured: *const u64,
     current: *const u64,
 ) -> u8 {
     if captured.is_null() || current.is_null() { return 0; }
-    let captured = core::slice::from_raw_parts(captured, 5);
-    let current = core::slice::from_raw_parts(current, 5);
+    let captured = unsafe { &*captured.cast::<[u64; 5]>() };
+    let current = unsafe { &*current.cast::<[u64; 5]>() };
     mesh_revisions_match(captured, current) as u8
 }
 
-pub unsafe fn render_aabb_visible_ffi(
+pub(crate) unsafe fn render_aabb_visible_ffi(
     bounds: *const f32,
     planes: *const f32,
     frustum_valid: u8,

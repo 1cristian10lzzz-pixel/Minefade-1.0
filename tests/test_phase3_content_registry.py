@@ -48,3 +48,18 @@ def test_phase3_block_break_events_are_data_only_and_runtime_dispatched():
     assert 'GetString(action, "type") != "drop_item"' in registry
     assert "BlockBreakEvents(brokenType)" in engine
     assert '{"events", "data/events.json"}' in manager
+
+
+
+def test_mfmod_v1_gameplay_settings_are_rust_validated_and_consumed_by_native_registry():
+    rust = (ROOT / "rust-core/src/mod_content.rs").read_text(encoding="utf-8")
+    registry = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
+    registry_h = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.h").read_text(encoding="utf-8")
+    manager = (ROOT / "app/src/main/java/com/minefade/nativeengine/ModManager.java").read_text(encoding="utf-8")
+    assert '"gameplay"' in rust
+    assert "fn validate_gameplay" in rust
+    assert "NUMBER_BOUNDS" in rust and "INTEGER_BOUNDS" in rust
+    assert "data/gameplay.json" in registry
+    assert "ModGameplaySettings" in registry_h
+    assert "GameplaySettings()" in registry_h
+    assert 'content.put("gameplay", new JSONObject' in manager

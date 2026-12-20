@@ -28,7 +28,7 @@ SEMVER_RE = re.compile(
 ALLOWED_CAPABILITIES = {
     "blocks", "items", "recipes", "entities", "biomes", "structures",
     "textures", "models", "animations", "sounds", "ui", "loot",
-    "progression", "fluids", "particles", "events", "resource_overrides",
+    "progression", "fluids", "particles", "events", "resource_overrides", "gameplay",
 }
 ALLOWED_MANIFEST_KEYS = {
     "format", "format_version", "id", "name", "version", "engine", "api",
@@ -49,6 +49,7 @@ REQUIRED_PATH_CAPABILITY = {
     "data/loot.json": "loot",
     "data/progression.json": "progression",
     "data/events.json": "events",
+    "data/gameplay.json": "gameplay",
 }
 FORBIDDEN_SUFFIXES = (
     ".so", ".dll", ".dylib", ".exe", ".dex", ".jar", ".class", ".apk", ".wasm",

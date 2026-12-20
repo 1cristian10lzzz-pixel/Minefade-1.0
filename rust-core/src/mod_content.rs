@@ -11,6 +11,7 @@ const MAX_STRING: usize = 256;
 pub struct RegistrySummary {
     pub blocks: usize, pub items: usize, pub recipes: usize, pub entities: usize,
     pub biomes: usize, pub structures: usize, pub events: usize, pub resources: usize,
+    pub gameplay: usize,
 }
 
 pub fn validate_content(mod_id: &str, input: &[u8]) -> Result<RegistrySummary, String> {
@@ -21,7 +22,7 @@ pub fn validate_content(mod_id: &str, input: &[u8]) -> Result<RegistrySummary, S
     let root: Value = serde_json::from_slice(input)
         .map_err(|e| format!("JSON de contenido inválido: {e}"))?;
     let object = root.as_object().ok_or("El registro debe ser un objeto JSON.")?;
-    const ALLOWED: &[&str] = &["blocks","items","recipes","entities","biomes","structures","events","resources","overrides"];
+    const ALLOWED: &[&str] = &["blocks","items","recipes","entities","biomes","structures","events","resources","overrides","gameplay"];
     if object.keys().any(|key| !ALLOWED.contains(&key.as_str())) {
         return Err("El registro contiene una categoría desconocida.".into());
     }
@@ -33,6 +34,7 @@ pub fn validate_content(mod_id: &str, input: &[u8]) -> Result<RegistrySummary, S
     let structures = read_definitions(&root, "structures", mod_id, 64)?;
     let events = read_definitions(&root, "events", mod_id, 128)?;
     let resources = read_resources(&root)?;
+    let gameplay = validate_gameplay(&root)?;
     let resource_set: BTreeSet<String> = resources.iter().cloned().collect();
     let block_ids = ids(&blocks);
     let item_ids = ids(&items);
@@ -135,8 +137,70 @@ pub fn validate_content(mod_id: &str, input: &[u8]) -> Result<RegistrySummary, S
     Ok(RegistrySummary {
         blocks: blocks.len(), items: items.len(), recipes: recipes.len(),
         entities: entities.len(), biomes: biomes.len(), structures: structures.len(),
-        events: events.len(), resources: resources.len(),
+        events: events.len(), resources: resources.len(), gameplay,
     })
+}
+
+
+fn validate_gameplay(root: &Value) -> Result<usize, String> {
+    let Some(raw) = root.get("gameplay") else { return Ok(0); };
+    let settings = raw.as_object().ok_or("gameplay debe ser un objeto JSON.")?;
+    if settings.len() > 25 {
+        return Err("Demasiados ajustes de gameplay.".into());
+    }
+
+    const INTEGER_BOUNDS: &[(&str, i64, i64)] = &[
+        ("spawn.sheep", 0, 24),
+        ("spawn.cow", 0, 24),
+        ("spawn.bird", 0, 24),
+        ("spawn.pig", 0, 24),
+        ("spawn.rabbit", 0, 24),
+        ("spawn.zombie", 0, 24),
+        ("spawn.skeleton", 0, 24),
+        ("world.entity_cap", 8, 128),
+        ("world.passive_cap", 1, 64),
+        ("drops.quantity", 1, 4),
+    ];
+    const NUMBER_BOUNDS: &[(&str, f64, f64)] = &[
+        ("player.speed", 0.5, 2.0),
+        ("player.jump", 0.75, 1.5),
+        ("player.crouch_speed", 0.25, 1.0),
+        ("entity.speed", 0.5, 2.0),
+        ("entity.passive_speed", 0.5, 2.0),
+        ("entity.hostile_speed", 0.5, 2.0),
+        ("entity.flee_radius", 2.0, 16.0),
+        ("entity.alert_radius", 4.0, 32.0),
+        ("entity.spawn_radius", 1.0, 8.0),
+        ("world.day_speed", 0.25, 4.0),
+        ("world.spawn_interval", 30.0, 900.0),
+        ("world.spawn_distance", 8.0, 48.0),
+        ("drops.pickup_radius", 0.8, 4.0),
+        ("drops.lifetime", 30.0, 900.0),
+        ("mining.speed", 0.5, 3.0),
+    ];
+
+    for (key, value) in settings {
+        if let Some((_, minimum, maximum)) =
+            INTEGER_BOUNDS.iter().find(|(candidate, _, _)| *candidate == key.as_str())
+        {
+            let number = value.as_i64().ok_or_else(|| format!("{key} debe ser entero."))?;
+            if number < *minimum || number > *maximum {
+                return Err(format!("{key} fuera de rango."));
+            }
+            continue;
+        }
+        if let Some((_, minimum, maximum)) =
+            NUMBER_BOUNDS.iter().find(|(candidate, _, _)| *candidate == key.as_str())
+        {
+            let number = value.as_f64().ok_or_else(|| format!("{key} debe ser numérico."))?;
+            if !number.is_finite() || number < *minimum || number > *maximum {
+                return Err(format!("{key} fuera de rango."));
+            }
+            continue;
+        }
+        return Err(format!("Ajuste de gameplay no admitido: {key}."));
+    }
+    Ok(settings.len())
 }
 
 fn read_definitions(root: &Value, key: &str, namespace: &str, limit: usize) -> Result<Vec<Value>, String> {
@@ -342,6 +406,41 @@ mod tests {
         assert!(validate_content("addon", missing).unwrap_err().contains("ruta"));
         let unknown = br#"{"resources":["assets/textures/x.rgba"],"overrides":[{"type":"execute_code","target":"minecraft:stone","path":"assets/textures/x.rgba"}]}"#;
         assert!(validate_content("addon", unknown).is_err());
+    }
+
+
+    #[test]
+    fn validates_canonical_gameplay_json_settings_and_ranges() {
+        let valid = br#"{"gameplay":{
+            "spawn.sheep":4,
+            "spawn.rabbit":2,
+            "player.speed":1.25,
+            "player.jump":1.1,
+            "entity.alert_radius":18.0,
+            "world.entity_cap":96,
+            "world.spawn_interval":120.0,
+            "world.spawn_distance":24.0,
+            "world.passive_cap":20,
+            "drops.quantity":2,
+            "drops.lifetime":240.0,
+            "mining.speed":1.5
+        }}"#;
+        let summary = validate_content("addon", valid).unwrap();
+        assert_eq!(summary.gameplay, 12);
+    }
+
+    #[test]
+    fn rejects_unknown_non_numeric_fractional_and_out_of_range_gameplay_settings() {
+        let unknown = br#"{"gameplay":{"player.fly":1.0}}"#;
+        assert!(validate_content("addon", unknown).unwrap_err().contains("no admitido"));
+        let non_numeric = br#"{"gameplay":{"player.speed":"fast"}}"#;
+        assert!(validate_content("addon", non_numeric).unwrap_err().contains("numérico"));
+        let fractional_integer = br#"{"gameplay":{"spawn.sheep":2.5}}"#;
+        assert!(validate_content("addon", fractional_integer).unwrap_err().contains("entero"));
+        let out_of_range = br#"{"gameplay":{"world.entity_cap":512}}"#;
+        assert!(validate_content("addon", out_of_range).unwrap_err().contains("rango"));
+        let invalid_interval = br#"{"gameplay":{"world.spawn_interval":0.0}}"#;
+        assert!(validate_content("addon", invalid_interval).unwrap_err().contains("rango"));
     }
 
     #[test]

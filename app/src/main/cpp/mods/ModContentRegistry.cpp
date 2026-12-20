@@ -35,16 +35,18 @@ bool ReadFile(const std::filesystem::path& path, std::size_t maximum,
     return input.good() || input.eof() ? bytes.size() == size : false;
 }
 
-bool ReadJson(const std::filesystem::path& path, JsonValue& json) {
+bool ReadJson(const std::filesystem::path& path, JsonValue& json,
+              std::size_t maximum = 1024u * 1024u) {
     std::vector<std::uint8_t> bytes;
-    if (!ReadFile(path, 1024u * 1024u, bytes)) return false;
+    if (!ReadFile(path, maximum, bytes)) return false;
     std::string error;
     return ParseJson(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()),
                      json, error);
 }
 
 bool ReadOptionalJson(const std::filesystem::path& path, std::string_view label,
-                      JsonValue& json, std::string& error) {
+                      JsonValue& json, std::string& error,
+                      std::size_t maximum = 1024u * 1024u) {
     std::error_code statusError;
     const std::filesystem::file_status status =
         std::filesystem::symlink_status(path, statusError);
@@ -66,7 +68,7 @@ bool ReadOptionalJson(const std::filesystem::path& path, std::string_view label,
         error = std::string(label) + ": se esperaba un archivo regular";
         return false;
     }
-    if (!ReadJson(path, json)) {
+    if (!ReadJson(path, json, maximum)) {
         error = std::string(label) + ": JSON vacío, demasiado grande o mal formado";
         return false;
     }
@@ -286,6 +288,7 @@ void ModContentRegistry::Clear() noexcept {
     packageRoots_.clear();
     uiDocuments_.clear();
     resourceOverrides_.clear();
+    gameplaySettings_.clear();
     pendingBlockDrops_.clear();
     blockDrops_.clear();
     textureTiles_.clear();
@@ -557,7 +560,7 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
             }
         }
         if (!LoadPackage(package, expandedAtlas, baseAtlasWidth,
-                         expandedAtlasHeight, nextTile, modId,
+                         expandedAtlasHeight, nextTile, modId, isV1,
                          error)) { Clear(); return false; }
 
         // Optional mod interfaces live only inside an enabled, validated MFMod v3
@@ -786,7 +789,8 @@ bool ReplaceAtlasTile(const std::filesystem::path& packageRoot, std::string_view
 bool ModContentRegistry::LoadPackage(const std::filesystem::path& packageRoot,
                                      std::vector<std::uint8_t>& atlas, int atlasWidth,
                                      int& atlasHeight, std::uint16_t& nextTile,
-                                     std::string_view expectedModId, std::string& error) {
+                                     std::string_view expectedModId, bool canonicalV1,
+                                     std::string& error) {
     JsonValue blocksJson;
     if (!ReadOptionalJson(packageRoot / "data" / "blocks.json", "data/blocks.json", blocksJson, error)) return false;
     {
@@ -1245,6 +1249,65 @@ bool ModContentRegistry::LoadPackage(const std::filesystem::path& packageRoot,
             std::string(expectedModId), kind, target, path,
             packageRoot / std::filesystem::path(path)
         });
+    }
+
+    // Gameplay tuning is a declarative MFMod v1 object. Rust validates the
+    // same key set/ranges before activation; native checks again before applying.
+    JsonValue gameplayJson;
+    if (canonicalV1 && !ReadOptionalJson(packageRoot / "data" / "gameplay.json",
+                          "data/gameplay.json", gameplayJson, error, 64u * 1024u)) return false;
+    if (canonicalV1) {
+        if (const auto* settings = gameplayJson.Members()) {
+        if (settings->size() > 25u) {
+            error = "data/gameplay.json contiene demasiados ajustes";
+            return false;
+        }
+        static const std::map<std::string, std::array<double, 3>> limits{
+            {"spawn.sheep", {0.0, 24.0, 1.0}},
+            {"spawn.cow", {0.0, 24.0, 1.0}},
+            {"spawn.bird", {0.0, 24.0, 1.0}},
+            {"spawn.pig", {0.0, 24.0, 1.0}},
+            {"spawn.rabbit", {0.0, 24.0, 1.0}},
+            {"spawn.zombie", {0.0, 24.0, 1.0}},
+            {"spawn.skeleton", {0.0, 24.0, 1.0}},
+            {"player.speed", {0.5, 2.0, 0.0}},
+            {"player.jump", {0.75, 1.5, 0.0}},
+            {"player.crouch_speed", {0.25, 1.0, 0.0}},
+            {"entity.speed", {0.5, 2.0, 0.0}},
+            {"entity.passive_speed", {0.5, 2.0, 0.0}},
+            {"entity.hostile_speed", {0.5, 2.0, 0.0}},
+            {"entity.flee_radius", {2.0, 16.0, 0.0}},
+            {"entity.alert_radius", {4.0, 32.0, 0.0}},
+            {"entity.spawn_radius", {1.0, 8.0, 0.0}},
+            {"world.day_speed", {0.25, 4.0, 0.0}},
+            {"world.entity_cap", {8.0, 128.0, 1.0}},
+            {"world.spawn_interval", {30.0, 900.0, 0.0}},
+            {"world.spawn_distance", {8.0, 48.0, 0.0}},
+            {"world.passive_cap", {1.0, 64.0, 1.0}},
+            {"drops.pickup_radius", {0.8, 4.0, 0.0}},
+            {"drops.lifetime", {30.0, 900.0, 0.0}},
+            {"drops.quantity", {1.0, 4.0, 1.0}},
+            {"mining.speed", {0.5, 3.0, 0.0}},
+        };
+        ModGameplaySettings packageSettings;
+        packageSettings.modId = std::string(expectedModId);
+        for (const auto& [key, raw] : *settings) {
+            const auto limit = limits.find(key);
+            double value = 0.0;
+            if (limit == limits.end() || !raw.Number(value) || !std::isfinite(value) ||
+                value < limit->second[0] || value > limit->second[1] ||
+                (limit->second[2] != 0.0 && std::floor(value) != value)) {
+                error = "ajuste de gameplay desconocido o fuera de rango: " + key;
+                return false;
+            }
+            packageSettings.values.emplace(key, value);
+        }
+        if (!packageSettings.values.empty())
+            gameplaySettings_.push_back(std::move(packageSettings));
+        } else if (const auto* emptyArray = gameplayJson.Items(); emptyArray == nullptr || !emptyArray->empty()) {
+            error = "data/gameplay.json debe ser un objeto JSON";
+            return false;
+        }
     }
     return true;
 }

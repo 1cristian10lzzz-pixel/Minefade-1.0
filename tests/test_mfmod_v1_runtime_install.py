@@ -67,3 +67,11 @@ def test_world_mod_fingerprint_is_stable_and_lan_fails_closed():
     assert "validFingerprint(fingerprint)" in lan
     assert "!contentFingerprint.equals(fingerprint)" in lan
     assert "No se pudo verificar la integridad de los mods activos." in manager
+
+
+
+def test_installed_mfmod_v1_gameplay_json_is_passed_to_the_rust_content_validator():
+    manager = (ROOT / "app/src/main/java/com/minefade/nativeengine/ModManager.java").read_text(encoding="utf-8")
+    assert 'new File(root, "data/gameplay.json")' in manager
+    assert 'content.put("gameplay", new JSONObject' in manager
+    assert "readModPackageFileBounded(gameplayFile, 64 * 1024)" in manager

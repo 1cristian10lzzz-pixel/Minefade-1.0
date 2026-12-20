@@ -1626,6 +1626,11 @@ public final class ModManager {
                 byte[] bytes = readModPackageFileBounded(file, 4 * 1024 * 1024);
                 content.put(category[0], new JSONArray(new String(bytes, StandardCharsets.UTF_8)));
             }
+            File gameplayFile = new File(root, "data/gameplay.json");
+            if (gameplayFile.isFile()) {
+                byte[] gameplayBytes = readModPackageFileBounded(gameplayFile, 64 * 1024);
+                content.put("gameplay", new JSONObject(new String(gameplayBytes, StandardCharsets.UTF_8)));
+            }
             JSONObject manifest = new JSONObject(new String(
                     readModPackageFileBounded(new File(root, "manifest.json"), 256 * 1024),
                     StandardCharsets.UTF_8));

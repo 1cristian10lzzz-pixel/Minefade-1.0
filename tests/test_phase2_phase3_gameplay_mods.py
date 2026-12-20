@@ -79,12 +79,25 @@ def test_mfmod2_is_a_bounded_data_only_container():
     assert "ZipInputStream" in MODS
 
 
-def test_legacy_mfmod_and_installed_v2_payloads_are_both_loaded():
-    assert 'endsWith(".mfmod")' in MODS
-    assert 'new File(new File(file, "data"), "gameplay.mfmod")' in MODS
-    assert "recursive_directory_iterator" in ENGINE
-    assert 'entry.path().parent_path().filename() == "data"' in ENGINE
-    assert 'packageRoot / "manifest.json"' in ENGINE
+def test_mfmod_v1_gameplay_json_is_rust_validated_and_applied_after_registry_activation():
+    content = (ROOT / "rust-core/src/mod_content.rs").read_text(encoding="utf-8")
+    archive = (ROOT / "rust-core/src/mod_package.rs").read_text(encoding="utf-8")
+    registry = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
+    registry_header = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.h").read_text(encoding="utf-8")
+    assert "fn validate_gameplay" in content
+    assert '"gameplay"' in content
+    assert '"data/gameplay.json" => Some("gameplay")' in archive
+    assert "data/gameplay.json" in registry
+    assert "ModGameplaySettings" in registry_header
+    assert "GameplaySettings()" in registry_header
+    method = ENGINE[ENGINE.index("void Engine::LoadEnabledMods()"):
+                    ENGINE.index("bool Engine::ConsumeExitRequest()")]
+    assert "GameplaySettings()" in method
+    assert "recursive_directory_iterator" not in method
+    assert "gameplay.mfmod" not in method
+    init = ENGINE[ENGINE.index("// Load data definitions before world/save loading"):
+                  ENGINE.index("// Load every registered external model")]
+    assert init.index("ModContentRegistry::Instance().Load(") < init.index("LoadEnabledMods();")
 
 
 def test_worlds_pin_enabled_mod_fingerprint_without_silently_overwriting_it():

@@ -547,7 +547,7 @@ fn validate_manifest(m: &Manifest) -> Result<(), String> {
     const CAPS: &[&str] = &[
         "blocks", "items", "recipes", "entities", "biomes", "structures", "textures",
         "models", "animations", "sounds", "ui", "loot", "progression", "fluids", "particles", "events",
-        "resource_overrides",
+        "resource_overrides", "gameplay",
     ];
     let mut capabilities = BTreeSet::new();
     for capability in &m.capabilities {
@@ -573,6 +573,7 @@ fn validate_manifest(m: &Manifest) -> Result<(), String> {
             "data/loot.json" => Some("loot"),
             "data/progression.json" => Some("progression"),
             "data/events.json" => Some("events"),
+            "data/gameplay.json" => Some("gameplay"),
             // API 1 packages used overrides before the capability was formalized; preserve them.
             "data/overrides.json" if m.api.max >= 2 => Some("resource_overrides"),
             _ if path.starts_with("assets/textures/") => Some("textures"),

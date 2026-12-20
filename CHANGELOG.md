@@ -1,3 +1,15 @@
+# Trabajo en curso sobre la base exacta de Minefade 1.1.5
+
+Esta sección documenta cambios de la rama de continuación. No representa una nueva Release ni cambia versionName/versionCode.
+
+- Se añadió data/gameplay.json al contrato MFMod v1 con validación Rust de las 25 claves conocidas y sus rangos.
+- ModContentRegistry conserva los ajustes de gameplay de paquetes MFMod v1 verificados.
+- Engine aplica esos valores después de cargar el registro de contenido, en orden determinista por ID, manteniendo los límites y agregación del comportamiento anterior.
+- Se retiró del camino activo de Engine el escaneo recursivo y la lectura directa de archivos gameplay.mfmod; los ajustes se consumen ahora desde el registro v1.
+- Se corrigió el test del botón de reanudación para usar los límites reales emitidos por RmlUi.
+- Se repararon contratos de test de render/terreno y se documentaron los punteros de la ABI Rust para las comprobaciones de seguridad.
+- La consolidación completa del sistema de mods y las pruebas de emulador/dispositivo siguen pendientes. No se debe instalar ni publicar esta rama como actualización estable hasta superar todas las validaciones.
+
 ## Minefade 1.1.5 — protección de pila al abrir mundos
 
 - Mueve el volumen de bloques de cada chunk (24.576 bloques) desde el interior del objeto C++ a almacenamiento dinámico en el heap; los objetos Chunk y las copias de snapshots dejan de reservar ese volumen dentro de cada frame de pila.
