@@ -1,6 +1,6 @@
 # MFMod v1 — formato único de mods de Minefade
 
-**Estado en esta rama:** instalación transaccional Rust, migración Android, registro nativo de contenido y validación Rust conectados. La API de eventos v1 añade acciones declarativas acotadas; las capacidades sin runtime siguen sin activarse.
+**Estado en esta rama:** instalación transaccional Rust, validación única, registro nativo de contenido y eventos declarativos conectados. Las capacidades sin runtime siguen reservadas y no se consideran funcionales.
 
 ## Decisión
 
@@ -9,9 +9,9 @@
 - format: "MFMod" y format_version: 1.
 - Un único validador Rust.
 - Solo contenido declarativo y recursos en v1. No DEX, JAR, SO, APK, WASM ni scripts ejecutables.
-- Los formatos históricos solo se aceptan en importador de migración. Nunca se cargan directamente en el runtime nuevo.
+- Se acepta exclusivamente MFMod v1. Los paquetes de versiones anteriores, los paquetes `.mfmod2`/`.mfmod3` y los antiguos archivos de texto se rechazan; no se importan ni migran.
 
-La extensión .mfmod queda reservada al paquete canónico ZIP. El importador heredado debe identificar los archivos antiguos por contenido/extensión y convertirlos antes de instalarlos. No borrar los originales durante la conversión.
+La extensión `.mfmod` queda reservada al paquete ZIP canónico MFMod v1. No existe importador de versiones anteriores ni conversión automática. Los creadores deben actualizar el manifiesto y los recursos de su mod al contrato v1, incrementar su versión SemVer y volver a empaquetarlo. Los datos de mundos y los formatos de guardado de Minefade no cambian por esta decisión.
 
 ## Estructura
 
@@ -73,7 +73,7 @@ Carpetas opcionales; cada archivo incluido debe estar indexado en files.
       }
     }
 
-El hash es un marcador y debe reemplazarse por SHA-256 real. files debe indexar exactamente todos los archivos, excepto manifest.json. Los registros JSON canónicos del runtime actual son arrays en data/blocks.json, items.json, recipes.json, entities.json, biomes.json, structures.json y events.json. El formato por carpetas con un JSON por definición queda reservado y no se debe anunciar como cargable hasta añadir su agregador.
+El hash es un marcador y debe reemplazarse por SHA-256 real. files debe indexar exactamente todos los archivos, excepto manifest.json. No uses `data/gameplay.mfmod`: el contenido de v1 se declara en los registros JSON. Los registros JSON canónicos del runtime actual son arrays en data/blocks.json, items.json, recipes.json, entities.json, biomes.json, structures.json y events.json. El formato por carpetas con un JSON por definición queda reservado y no se debe anunciar como cargable hasta añadir su agregador.
 
 
 ## API declarativa de eventos MFMod v1
@@ -122,9 +122,9 @@ IDs minúsculos estables, SemVer para cada mod, rangos separados de motor/API, g
 - No cargar código nativo, DEX/JAR, APK, scripts o WASM.
 - No permitir acceso directo a filesystem, red, JNI ni GLES desde mods.
 - Una capability declarada no activa una función si el runtime no la implementa.
-- Instalación futura: staging, validación completa, fsync y rename atómico; rollback sin tocar el paquete anterior.
+- Instalación: staging, validación completa, fsync y rename atómico; rollback sin tocar el paquete anterior.
 - La recarga de assets/configuración puede ser transaccional; cambios de IDs/worldgen requieren reinicio o migración.
 
 ## Implementación actual de esta rama
 
-Rust valida ZIP, manifiesto, SemVer, rutas, límites, symlinks, ejecutables, índice y SHA-256; resuelve dependencias, conflictos, ciclos y orden determinista; instala por staging y rename; y valida bloques, objetos, recetas, entidades, biomas, estructuras y eventos. Android importa mediante SAF y migra formatos históricos a MFMod v1. El runtime nativo consume bloques, objetos, recetas, biomas, estructuras, entidades, UI y eventos block.break/drop_item. Pendiente: verificar hashes de todo el árbol en cada arranque, soporte completo de archivos por carpetas, loot/progression y demás eventos, editor visual completo, scripting aislado si se decide añadirlo y pruebas físicas.
+Rust valida ZIP, manifiesto, SemVer, rutas, límites, symlinks, ejecutables, índice y SHA-256; resuelve dependencias, conflictos, ciclos y orden determinista; instala por staging y rename; y valida bloques, objetos, recetas, entidades, biomas, estructuras y eventos. Android importa exclusivamente paquetes ZIP `.mfmod` MFMod v1 mediante SAF. No hay adaptadores para formatos previos; cualquier paquete antiguo se rechaza y su creador debe actualizarlo. El runtime nativo consume bloques, objetos, recetas, biomas, estructuras, entidades, UI y eventos block.break/drop_item. Pendiente: editor visual completo para autores, agregador de definiciones por carpetas si se mantiene ese contrato, loot/progression y demás eventos, y pruebas físicas. El editor dentro del juego es de solo lectura: las actualizaciones se hacen en el paquete fuente y se vuelven a importar.

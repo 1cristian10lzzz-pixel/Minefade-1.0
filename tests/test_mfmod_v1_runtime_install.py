@@ -15,14 +15,22 @@ def test_mfmod_v1_install_is_rust_owned_and_transactional():
     assert "nativeInstallModPackage" in jni and "nativeInstallModPackage" in bridge
 
 
-def test_android_import_and_legacy_migration_target_one_canonical_format():
+def test_android_has_exactly_one_mod_import_path_and_rejects_old_formats():
     manager = (ROOT / "app/src/main/java/com/minefade/nativeengine/ModManager.java").read_text(encoding="utf-8")
-    assert "importModV1(uri)" in manager
-    assert "convertLegacyFlatFile" in manager
-    assert "convertLegacyPackageToV1(checkRoot, 2)" in manager
-    assert "convertLegacyPackageToV1(checkRoot, 3)" in manager
-    assert "migrateInstalledLegacyPackages()" in manager
-    assert '"format", "MFMod"' in manager
+    importer = manager[manager.index("public synchronized ModInfo importMod(Uri uri)"):
+                       manager.index("public synchronized boolean setEnabled")]
+    assert "return importModV1(uri);" in importer
+    assert "importMod2" not in manager and "importMod3" not in manager
+    assert "isValidInstalledV2Package" not in manager
+    assert "isValidInstalledV3Package" not in manager
+    assert "convertLegacyFlatFile" not in manager
+    assert "convertLegacyPackageToV1" not in manager
+    assert "migrateInstalledLegacyPackages" not in manager
+    assert "private ModInfo read(File file)" not in manager
+    assert "private ModInfo readV1(File root)" in manager
+    assert "private ModInfo importModV1(Uri uri)" in manager
+    assert "ZipInputStream" not in manager
+    assert ".mfmod2" not in manager and ".mfmod3" not in manager
 
 
 def test_native_runtime_loads_v1_data_and_uses_shared_enabled_marker():
@@ -53,3 +61,9 @@ def test_native_runtime_revalidates_installed_v1_hashes_before_loading():
     assert "minefade_mod_verify_installed_v1" in header
     assert "integrityStatus != 0u" in registry
     assert "MFMod v1 instalado rechazado por integridad" in registry
+
+
+def test_installed_packages_are_read_only_inside_the_game():
+    manager = (ROOT / "app/src/main/java/com/minefade/nativeengine/ModManager.java").read_text(encoding="utf-8")
+    assert "MFMod v1 es de solo lectura dentro del juego" in manager
+    assert "incrementa su versión SemVer y vuelve a importarlo" in manager

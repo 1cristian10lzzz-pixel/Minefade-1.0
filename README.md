@@ -7,8 +7,8 @@ Repositorio principal y exclusivo de la línea **Minefade 1.x**. No importar có
 - Versión Android de esta base: **1.1.6** (`versionCode 55`).
 - `applicationId`: `com.minefade.nativeengine`.
 - Motor nativo: Java/Android + C++/OpenGL ES + Rust.
-- Sistema de mods: MFMod v3, con validación de manifiesto, compatibilidad de motor y hashes SHA-256.
-- Rama de consolidación: `release/1.1.5-repository-refresh`.
+- **Sistema de mods único:** MFMod v1 ZIP, validado e instalado por Rust. Los formatos anteriores se rechazan; los creadores actualizan sus paquetes.
+- Rama de trabajo actual: `work/1.1.6-five-phase-continuation`.
 
 ## Compilación y validación
 
@@ -31,6 +31,6 @@ Una compilación no se considera validada solo porque el APK se haya generado. P
 
 1. Resolver el cierre durante la primera entrada al mundo y verificar el renderer en emulador/dispositivo.
 2. Consolidar los controles táctiles en un único sistema configurable.
-3. Validar el importador, runtime y compatibilidad de mods MFMod v3.
+3. Completar los registros, eventos, recursos y editor de autoría del único sistema MFMod v1.
 4. Integrar LevelPlay Android cuando estén disponibles el App Key y los IDs de anuncios; los anuncios no deben bloquear el juego.
 5. Publicar APK y ZIP de Actions solo después de pasar todas las pruebas de distribución.

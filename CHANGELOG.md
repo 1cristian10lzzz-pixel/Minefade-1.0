@@ -1,4 +1,9 @@
 # Minefade 1.1.6 — HUD táctil y pausa adaptable
+- Consolida el sistema de mods en un único formato de runtime: MFMod v1 ZIP, con validación e instalación Rust.
+- Elimina los importadores y validadores paralelos v2/v3 y el cargador de mods antiguos en texto. Los paquetes anteriores se rechazan; sus creadores deben actualizar el mod, incrementar SemVer y volver a empaquetarlo.
+- El administrador in-game deja los paquetes v1 en solo lectura para evitar modificar recursos o manifiestos fuera del contrato del creador.
+- No se cambian IDs, formatos MFVOX, mundos ni guardados existentes.
+
 
 - Convierte las coordenadas de todos los gestos Android al espacio real de la superficie GLES, incluida la ruta de respaldo.
 - Recalcula en Rust/C++ nativo el ancho útil del panel de pausa en dp y fija dimensiones completas para encabezado, columnas y acciones; evita que los textos y el botón «Volver al juego» colapsen a su ancho intrínseco.
