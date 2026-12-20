@@ -4,9 +4,11 @@
 
 const SIDE: i32 = 5;
 const START: (i32, i32) = (2, 2);
+// Keep the historical diagonal step cost to preserve existing steering tie-breaks.
+#[allow(clippy::approx_constant)]
 const DIRECTIONS: [(i32, i32, f32); 8] = [
-    (1, 0, 1.0), (1, 1, core::f32::consts::SQRT_2), (0, 1, 1.0), (-1, 1, core::f32::consts::SQRT_2),
-    (-1, 0, 1.0), (-1, -1, core::f32::consts::SQRT_2), (0, -1, 1.0), (1, -1, core::f32::consts::SQRT_2),
+    (1, 0, 1.0), (1, 1, 1.4142135), (0, 1, 1.0), (-1, 1, 1.4142135),
+    (-1, 0, 1.0), (-1, -1, 1.4142135), (0, -1, 1.0), (1, -1, 1.4142135),
 ];
 
 #[inline]
@@ -15,11 +17,13 @@ fn index(x: i32, z: i32) -> usize { (z * SIDE + x) as usize }
 fn blocked(mask: u32, x: i32, z: i32) -> bool {
     x < 0 || z < 0 || x >= SIDE || z >= SIDE || (mask & (1u32 << index(x, z))) != 0
 }
+// Match the diagonal cost above; changing this rounding can alter chosen paths.
+#[allow(clippy::approx_constant)]
 #[inline]
 fn heuristic(x: i32, z: i32, gx: i32, gz: i32) -> f32 {
     let dx = (gx - x).abs() as f32;
     let dz = (gz - z).abs() as f32;
-    dx.max(dz) + (core::f32::consts::SQRT_2 - 1.0) * dx.min(dz)
+    dx.max(dz) + (1.4142135 - 1.0) * dx.min(dz)
 }
 
 /// Finds the first cell step from the fixed centre (2,2) to a local goal.
