@@ -9,6 +9,7 @@ BRIDGE = (ROOT / "app/src/main/java/com/minefade/nativeengine/NativeBridge.java"
 ENGINE = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
 RML = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
 HOME = (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeHomeScreen.java").read_text(encoding="utf-8")
+SMOKE = (ROOT / "tools/android-emulator-smoke.sh").read_text(encoding="utf-8")
 
 
 def test_rmlui_failure_does_not_abort_a_valid_world():
@@ -91,20 +92,21 @@ if __name__ == "__main__":
 
 def test_emulator_smoke_launches_asynchronously_and_always_captures_diagnostics():
     workflow = (ROOT / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
-    assert "timeout 20s adb shell am start -n com.minefade.nativeengine/.MainActivity" in workflow
+    assert "script: bash tools/android-emulator-smoke.sh" in workflow
+    assert "timeout 20s adb shell am start -n com.minefade.nativeengine/.MainActivity" in SMOKE
     assert "am start -W" not in workflow
-    assert "for attempt in $(seq 1 30)" in workflow
-    assert "trap capture_diagnostics EXIT" in workflow
-    assert "capture_diagnostics" in workflow
-    assert "sleep 15" in workflow
-    assert "adb logcat -b all -d -t 12000 > dist/emulator-logcat.txt" in workflow
-    assert "adb logcat -b crash -d > dist/emulator-crash-buffer.txt" in workflow
-    assert "adb shell dumpsys activity activities > dist/emulator-activities.txt" in workflow
-    assert "adb shell dumpsys meminfo com.minefade.nativeengine > dist/emulator-meminfo.txt" in workflow
-    assert "adb shell dumpsys window windows > dist/emulator-windows.txt" in workflow
-    assert "ResumedActivity: ActivityRecord.*com.minefade.nativeengine/.MainActivity" in workflow
-    assert "topResumedActivity=ActivityRecord.*com.minefade.nativeengine/.MainActivity" in workflow
-    assert "pidof -s com.minefade.nativeengine" not in workflow
+    assert "for attempt in $(seq 1 30)" in SMOKE
+    assert "trap capture_diagnostics EXIT" in SMOKE
+    assert "capture_diagnostics" in SMOKE
+    assert "sleep 15" in SMOKE
+    assert "adb logcat -b all -d -t 12000 > dist/emulator-logcat.txt" in SMOKE
+    assert "adb logcat -b crash -d > dist/emulator-crash-buffer.txt" in SMOKE
+    assert "adb shell dumpsys activity activities > dist/emulator-activities.txt" in SMOKE
+    assert "adb shell dumpsys meminfo com.minefade.nativeengine > dist/emulator-meminfo.txt" in SMOKE
+    assert "adb shell dumpsys window windows > dist/emulator-windows.txt" in SMOKE
+    assert "ResumedActivity: ActivityRecord.*com.minefade.nativeengine/.MainActivity" in SMOKE
+    assert "topResumedActivity=ActivityRecord.*com.minefade.nativeengine/.MainActivity" in SMOKE
+    assert "pidof -s com.minefade.nativeengine" not in SMOKE
     assert "Upload emulator diagnostics" in workflow
     assert "if: always()" in workflow
 
@@ -134,10 +136,10 @@ def test_android_artifact_versions_match_gradle_configuration():
     gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
     validation = (ROOT / ".github/workflows/apk-installable.yml").read_text(encoding="utf-8")
     release = (ROOT / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
-    assert "versionCode = 41" in gradle
+    assert "versionCode = 55" in gradle
     assert 'versionName = "1.1.5"' in gradle
     for workflow in (validation, release):
-        assert "versionCode='41'" in workflow
+        assert "versionCode='55'" in workflow
         assert "versionName='1.1.5'" in workflow
         assert "Minefade-1.1.5" in workflow
-    assert "versionCode: 41" in release
+    assert "versionCode: 55" in release

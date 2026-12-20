@@ -46,7 +46,7 @@ def test_release_uses_persistent_signing_key_and_production_apk():
     assert "MINEFADE_RELEASE_KEY_ALIAS" in WORKFLOW
     assert "application-debuggable" in WORKFLOW
     assert "refs/heads/release/" in WORKFLOW
-    assert "Upload signed Release APK artifact only" in WORKFLOW
+    assert "Upload signed Release APK candidate before emulator smoke" in WORKFLOW
 
 
 def test_android_version_and_release_documentation_match():
