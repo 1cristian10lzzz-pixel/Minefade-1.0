@@ -20,6 +20,8 @@ def test_pull_requests_build_and_generated_assets_are_verified():
     smoke = WORKFLOW.index("Build x86_64 emulator smoke APK")
     assert candidate < smoke
     assert "Minefade-1.1.5-APK-CANDIDATE" in WORKFLOW
+    assert "Minefade-1.1.5-validation.zip" in WORKFLOW
+    assert "Package APK and verification evidence as ZIP" in WORKFLOW
 
 
 def test_write_permission_is_isolated_to_signed_release_job():
@@ -56,4 +58,15 @@ if __name__ == "__main__":
     test_write_permission_is_isolated_to_signed_release_job()
     test_release_uses_persistent_signing_key_and_production_apk()
     test_android_version_and_release_documentation_match()
+    test_installable_workflow_publishes_apk_and_zip()
     print("Minefade repository workflow checks passed.")
+
+
+
+def test_installable_workflow_publishes_apk_and_zip():
+    installable = (ROOT / ".github/workflows/apk-installable.yml").read_text(encoding="utf-8")
+    assert "versionCode='41'" in installable
+    assert "versionName='1.1.5'" in installable
+    assert "dist/Minefade-1.1.5.apk" in installable
+    assert "dist/Minefade-1.1.5.zip" in installable
+    assert "Package APK and verification evidence as ZIP" in installable
