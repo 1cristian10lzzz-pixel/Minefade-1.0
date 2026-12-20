@@ -41,7 +41,7 @@ El APK candidato se publica antes del emulador. Una ejecución puede quedar fall
 
 ## Versionado y firma
 
-El módulo conserva `applicationId = com.minefade.nativeengine`. La publicación llamada Minefade 1.1.5 conserva el mismo `applicationId = com.minefade.nativeengine`. La rama principal actualizada usa `versionName = 1.1.5` y `versionCode = 41`; la línea anterior de Main usaba `versionCode = 40`. La etiqueta publicada `Release` corresponde a Minefade 1.1.5, cuyo APK de validación antiguo se debe distinguir de este nuevo candidato. El versionCode 41 es monotónico y permite actualizar desde la compilación 40, siempre que el certificado coincida.
+El módulo conserva `applicationId = com.minefade.nativeengine`. La versión actual Minefade 1.1.5 en Main usa `versionName = 1.1.5` y `versionCode = 41`; la línea anterior de Main usaba `versionCode = 40`. La etiqueta publicada `Release` también se titula Minefade 1.1.5, pero su APK de validación anterior debe distinguirse de este nuevo candidato. El versionCode 41 es monotónico y permite actualizar desde la compilación 40, siempre que el certificado coincida.
 
 Los APK de PR, `work/**` y validación normal son debug y no se deben usar como actualizaciones de producción. Los tags `v*` generan `app-release.apk`, firmado con la clave privada persistente del proyecto y con `debuggable=false`.
 
