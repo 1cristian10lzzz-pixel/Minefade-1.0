@@ -152,6 +152,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          BUILD_KIND="$(cat dist/build-type.txt)"
           if [[ "$BUILD_KIND" == "release" ]]; then
             zip -j dist/Minefade-1.1.5-release.zip \
               dist/Minefade-1.1.5-release.apk dist/SHA256SUMS.txt \
