@@ -75,6 +75,9 @@ jobs:
       - name: Compile MAES external sheep model and texture
         run: python3 tools/mfmodelc.py
 
+      - name: Validate Android emulator smoke script
+        run: bash -n scripts/android-emulator-smoke.sh
+
       - name: Run Python regression tests
         run: python3 -m pytest -q tests
 
