@@ -90,19 +90,11 @@ public final class ModManager {
         File[] files = modsDirectory.listFiles();
         if (files == null) return result;
         for (File file : files) {
-            if (file.isFile() && file.getName().toLowerCase(Locale.ROOT).endsWith(".mfmod")) {
-                ModInfo info = read(file);
-                if (info != null) result.add(info);
-            } else if (file.isDirectory()) {
-                File manifest = new File(file, "manifest.json");
-                if (!manifest.isFile()) continue;
-                ModInfo info = readV1(file);
-                if (info == null) {
-                    File gameplay = new File(new File(file, "data"), "gameplay.mfmod");
-                    if (gameplay.isFile()) info = read(gameplay);
-                }
-                if (info != null && file.getName().equals(info.id)) result.add(info);
-            }
+            if (!file.isDirectory()) continue;
+            File manifest = new File(file, "manifest.json");
+            if (!manifest.isFile()) continue;
+            ModInfo info = readV1(file);
+            if (info != null && file.getName().equals(info.id)) result.add(info);
         }
         result.sort(Comparator.comparing(m -> m.name.toLowerCase(Locale.ROOT)));
         return result;
@@ -1000,7 +992,7 @@ public final class ModManager {
         digest.update((byte)0);
         File packageManifest = packageManifestFor(info.file);
         if (packageManifest == null) {
-            updateDigestFile(digest, info.file, 1024 * 1024);
+            throw new IOException("El runtime requiere un paquete MFMod v1 instalado.");
         } else {
             byte[] manifestBytes = readModPackageFileBounded(packageManifest, 65536);
             digest.update(manifestBytes);
@@ -1032,74 +1024,8 @@ public final class ModManager {
                     digest.update((byte)0);
                     updateDigestFile(digest, asset, 32 * 1024 * 1024);
                 }
-            } else if (manifest.optInt("format", -1) == 3) {
-                JSONObject index = manifest.getJSONObject("files");
-                if (index.length() > 256) throw new IOException("Índice de archivos de mod inválido.");
-                ArrayList<String> names = new ArrayList<>();
-                Iterator<String> iterator = index.keys();
-                while (iterator.hasNext()) names.add(iterator.next());
-                Collections.sort(names);
-                File root = packageManifest.getParentFile();
-                String rootPath = root.getCanonicalPath() + File.separator;
-                for (String relative : names) {
-                    if (!isSafeMod3Entry(relative)) throw new IOException("Ruta de recurso de mod inválida.");
-                    File asset = new File(root, relative.replace("/", File.separator));
-                    if (!asset.getCanonicalPath().startsWith(rootPath) || !asset.isFile())
-                        throw new IOException("Falta un recurso instalado del mod.");
-                    JSONObject record = index.getJSONObject(relative);
-                    int maximum = maxMod3EntryBytes(relative);
-                    if (maximum <= 0 || asset.length() != record.getLong("size") ||
-                            !sha256File(asset, maximum).equals(record.getString("sha256")))
-                        throw new IOException("Un recurso instalado no coincide con su hash.");
-                    digest.update(relative.getBytes(StandardCharsets.UTF_8));
-                    digest.update((byte)0);
-                    updateDigestFile(digest, asset, maximum);
-                }
             } else {
-                updateDigestFile(digest, info.file, 1024 * 1024);
-            }
-        }
-        byte[] result = digest.digest();
-        StringBuilder hex = new StringBuilder(result.length * 2);
-        for (byte value : result) hex.append(String.format(Locale.ROOT, "%02x", value & 0xff));
-        return hex.toString();
-    }
-
-    private String buildWorldModsManifest(String fingerprint) throws Exception {
-        ArrayList<ModInfo> enabled = new ArrayList<>();
-        for (ModInfo info : listMods()) if (info.enabled) enabled.add(info);
-        enabled.sort(Comparator.comparing(info -> info.id));
-        JSONArray mods = new JSONArray();
-        for (ModInfo info : enabled) {
-            JSONObject item = new JSONObject();
-            item.put("id", info.id);
-            item.put("name", info.name);
-            item.put("version", info.version);
-            item.put("sha256", calculateModHash(info));
-            mods.put(item);
-        }
-        JSONObject manifest = new JSONObject();
-        manifest.put("format", 1);
-        manifest.put("fingerprint", fingerprint);
-        manifest.put("id_mapping", "stable-fnv1a16-v1");
-        manifest.put("mods", mods);
-        return manifest.toString();
-    }
-
-    /** Fingerprints active mods and verifies every resource listed in MFMod v3 manifests. */
-    public synchronized String enabledModsFingerprint() {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            ArrayList<ModInfo> enabled = new ArrayList<>();
-            for (ModInfo info : listMods()) if (info.enabled) enabled.add(info);
-            enabled.sort(Comparator.comparing(info -> info.id));
-            for (ModInfo info : enabled) {
-                digest.update(info.id.getBytes(StandardCharsets.UTF_8));
-                digest.update((byte)0);
-                digest.update(info.version.getBytes(StandardCharsets.UTF_8));
-                digest.update((byte)0);
-                digest.update(calculateModHash(info).getBytes(StandardCharsets.UTF_8));
-                digest.update((byte)0xff);
+                throw new IOException("El runtime requiere MFMod v1; importa el paquete para migrarlo.");
             }
             byte[] result = digest.digest();
             StringBuilder hex = new StringBuilder(result.length * 2);
@@ -1254,21 +1180,24 @@ public final class ModManager {
             if (!stage.mkdirs()) return null;
             File data = new File(stage, "data");
             if (!data.mkdirs()) return null;
-            File gameplay = new File(data, "gameplay.mfmod");
-            try (InputStream input = new FileInputStream(source);
-                 FileOutputStream output = new FileOutputStream(gameplay, false)) {
-                byte[] buffer = new byte[4096];
-                int count;
-                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
-                output.flush();
-                output.getFD().sync();
+            JSONObject gameplaySettings = new JSONObject();
+            for (Map.Entry<String, String> setting : legacy.settings.entrySet()) {
+                String key = setting.getKey();
+                if ("id".equals(key) || "name".equals(key) || "version".equals(key) ||
+                        "description".equals(key) || "enabled".equals(key)) continue;
+                if (!isGameplaySettingKey(key)) return null;
+                double number = Double.parseDouble(setting.getValue());
+                if (!Double.isFinite(number)) return null;
+                gameplaySettings.put(key, number);
             }
-            byte[] gameplayBytes = readModPackageFileBounded(gameplay, 32768);
+            File gameplay = new File(data, "gameplay.json");
+            byte[] gameplayBytes = gameplaySettings.toString().getBytes(StandardCharsets.UTF_8);
+            if (!writeAtomically(gameplay, gameplayBytes)) return null;
             JSONObject record = new JSONObject();
             record.put("size", gameplayBytes.length);
             record.put("sha256", sha256(gameplayBytes));
             JSONObject files = new JSONObject();
-            files.put("data/gameplay.mfmod", record);
+            files.put("data/gameplay.json", record);
             JSONObject engine = new JSONObject();
             engine.put("min", "1.0.0");
             engine.put("max", "1.9.99");
@@ -1291,7 +1220,7 @@ public final class ModManager {
             manifest.put("dependencies", new JSONArray());
             manifest.put("conflicts", new JSONArray());
             manifest.put("load_after", new JSONArray());
-            manifest.put("capabilities", new JSONArray());
+            manifest.put("capabilities", new JSONArray().put("gameplay"));
             manifest.put("permissions", new JSONArray());
             manifest.put("files", files);
             if (!writeAtomically(new File(stage, "manifest.json"),
@@ -1427,18 +1356,32 @@ public final class ModManager {
                     compareVersions(minimum, maximum) > 0 ||
                     compareVersions(currentEngineVersion(), minimum) < 0 ||
                     compareVersions(currentEngineVersion(), maximum) > 0) return false;
+            JSONObject gameplaySettings = new JSONObject();
+            if (previousInfo != null) {
+                for (Map.Entry<String, String> setting : previousInfo.settings.entrySet()) {
+                    String key = setting.getKey();
+                    if ("id".equals(key) || "name".equals(key) || "version".equals(key) ||
+                            "description".equals(key) || "enabled".equals(key)) continue;
+                    if (!isGameplaySettingKey(key)) return false;
+                    double number = Double.parseDouble(setting.getValue());
+                    if (!Double.isFinite(number)) return false;
+                    gameplaySettings.put(key, number);
+                }
+            }
+            byte[] gameplayBytes = gameplaySettings.toString().getBytes(StandardCharsets.UTF_8);
+            File gameplayJson = new File(root, "data/gameplay.json");
+            if (!writeAtomically(gameplayJson, gameplayBytes)) return false;
+            JSONObject record = new JSONObject();
+            record.put("size", gameplayBytes.length);
+            record.put("sha256", sha256(gameplayBytes));
             JSONObject files;
             if (legacyFormat == 3) {
                 files = legacy.getJSONObject("files");
+                files.remove("data/gameplay.mfmod");
             } else {
-                File gameplay = new File(root, "data/gameplay.mfmod");
-                byte[] bytes = readModPackageFileBounded(gameplay, 32768);
-                JSONObject record = new JSONObject();
-                record.put("size", bytes.length);
-                record.put("sha256", sha256(bytes));
                 files = new JSONObject();
-                files.put("data/gameplay.mfmod", record);
             }
+            files.put("data/gameplay.json", record);
             JSONArray dependencies = new JSONArray();
             JSONObject legacyDependencies = legacy.optJSONObject("dependencies");
             if (legacyDependencies != null) {
@@ -1483,15 +1426,28 @@ public final class ModManager {
             canonical.put("dependencies", dependencies);
             canonical.put("conflicts", new JSONArray());
             canonical.put("load_after", new JSONArray());
-            canonical.put("capabilities", legacy.optJSONArray("capabilities") == null
-                    ? new JSONArray() : legacy.getJSONArray("capabilities"));
+            JSONArray capabilities = legacy.optJSONArray("capabilities") == null
+                    ? new JSONArray() : legacy.getJSONArray("capabilities");
+            boolean hasGameplay = false;
+            for (int i = 0; i < capabilities.length(); ++i)
+                if ("gameplay".equals(capabilities.optString(i))) hasGameplay = true;
+            if (!hasGameplay) capabilities.put("gameplay");
+            canonical.put("capabilities", capabilities);
             canonical.put("permissions", new JSONArray());
             canonical.put("files", files);
-            if (!writeAtomically(manifestFile, canonical.toString().getBytes(StandardCharsets.UTF_8)))
-                return false;
             if (!writeAtomically(new File(root, ".enabled"),
                     (wasEnabled ? "true\\n" : "false\\n").getBytes(StandardCharsets.UTF_8)))
                 return false;
+            File legacyBackup = new File(root.getParentFile(),
+                    "." + root.getName() + ".legacy-gameplay-" + System.nanoTime());
+            boolean movedLegacy = legacyGameplay.isFile() &&
+                    legacyGameplay.renameTo(legacyBackup);
+            if (legacyGameplay.exists() && !movedLegacy) { gameplayJson.delete(); return false; }
+            if (!writeAtomically(manifestFile, canonical.toString().getBytes(StandardCharsets.UTF_8))) {
+                if (movedLegacy) legacyBackup.renameTo(legacyGameplay);
+                gameplayJson.delete();
+                return false;
+            }
             return true;
         } catch (Exception error) {
             return false;
@@ -1605,6 +1561,21 @@ public final class ModManager {
         }
     }
 
+    /** Numeric gameplay keys migrated into the single MFMod v1 data/gameplay.json resource. */
+    private static boolean isGameplaySettingKey(String key) {
+        switch (key) {
+            case "spawn.sheep": case "spawn.cow": case "spawn.bird": case "spawn.pig":
+            case "spawn.rabbit": case "spawn.zombie": case "spawn.skeleton":
+            case "player.speed": case "player.jump": case "player.crouch_speed":
+            case "entity.speed": case "entity.passive_speed": case "entity.hostile_speed":
+            case "entity.flee_radius": case "entity.alert_radius": case "entity.spawn_radius":
+            case "world.day_speed": case "world.entity_cap": case "world.spawn_interval":
+            case "world.spawn_distance": case "world.passive_cap":
+            case "drops.pickup_radius": case "drops.lifetime": case "drops.quantity":
+            case "mining.speed": return true;
+            default: return false;
+        }
+    }
     /** Keep the Java importer and the native Engine::LoadEnabledMods contract in sync. */
     private static boolean isSupportedKey(String key) {
         switch (key) {
