@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = (ROOT / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
 GRADLE = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
 BUILD_DOC = (ROOT / "docs/ANDROID_BUILD_AND_RELEASE.md").read_text(encoding="utf-8")
+EMULATOR_SMOKE = (ROOT / "scripts/android-emulator-smoke.sh").read_text(encoding="utf-8")
 
 
 def test_pull_requests_build_and_generated_assets_are_verified():
@@ -46,9 +47,21 @@ def test_android_version_and_release_documentation_match():
     assert "versionName: 1.0.2" in WORKFLOW
 
 
+def test_emulator_startup_smoke_runs_as_a_standalone_bash_script():
+    assert "script: bash scripts/android-emulator-smoke.sh" in WORKFLOW
+    assert "bash -n scripts/android-emulator-smoke.sh" in WORKFLOW
+    assert "capture_diagnostics()" in EMULATOR_SMOKE
+    assert 'adb install -r "$APK"' in EMULATOR_SMOKE
+    assert 'adb shell pm path "$PACKAGE"' in EMULATOR_SMOKE
+    assert 'timeout 20s adb shell am start -n "$ACTIVITY"' in EMULATOR_SMOKE
+    assert "sleep 15" in EMULATOR_SMOKE
+    assert "FATAL EXCEPTION|Fatal signal|ANR in" in EMULATOR_SMOKE
+
+
 if __name__ == "__main__":
     test_pull_requests_build_and_generated_assets_are_verified()
     test_write_permission_is_isolated_to_signed_release_job()
     test_release_uses_persistent_signing_key_and_production_apk()
     test_android_version_and_release_documentation_match()
+    test_emulator_startup_smoke_runs_as_a_standalone_bash_script()
     print("Minefade repository workflow checks passed.")
