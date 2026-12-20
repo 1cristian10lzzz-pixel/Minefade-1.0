@@ -23,15 +23,23 @@ def test_android_import_and_legacy_migration_target_one_canonical_format():
     assert "convertLegacyPackageToV1(checkRoot, 3)" in manager
     assert "migrateInstalledLegacyPackages()" in manager
     assert '"format", "MFMod"' in manager
+    assert "data/gameplay.json" in manager
+    assert 'new File(new File(file, "data"), "gameplay.mfmod")' not in manager
 
 
 def test_native_runtime_loads_v1_data_and_uses_shared_enabled_marker():
     registry = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
     engine = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
     assert "IsV1Manifest" in registry
+    assert "IsV3Manifest" not in registry
+    assert "ReadEnabled(" not in registry
     assert "ReadPackageEnabled" in registry
     assert 'root / ".enabled"' in registry
-    assert 'packageRoot / ".enabled"' in engine
+    assert 'packageRoot / ".enabled"' not in engine
+    assert "PackageRoots()" in engine
+    assert '"data" / "gameplay.json"' in engine
+    assert "gameplay.mfmod" not in engine
+    assert "recursive_directory_iterator" not in engine
     assert "LoadPackage(package" in registry
 
 
@@ -40,6 +48,7 @@ def test_world_fingerprint_verifies_every_v1_resource():
     assert 'manifest.optInt("format_version", -1) == 1' in manager
     assert "Un recurso MFMod v1 no coincide con su hash." in manager
     assert "calculateModHash" in manager
+    assert "runtime requiere MFMod v1" in manager
 
 
 def test_native_runtime_revalidates_installed_v1_hashes_before_loading():

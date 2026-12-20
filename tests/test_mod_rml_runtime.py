@@ -14,7 +14,9 @@ def test_only_enabled_packages_are_scanned_for_mod_interfaces():
     load = REGISTRY[REGISTRY.index("bool ModContentRegistry::Load("):
                     REGISTRY.index("bool ModContentRegistry::RegisterTexture(")]
     assert "ReadPackageEnabled(root, manifest)" in load
-    assert 'ReadEnabled(root / "data" / "gameplay.mfmod")' in REGISTRY
+    assert "IsV1Manifest(manifest)" in REGISTRY
+    assert "IsV3Manifest" not in REGISTRY
+    assert "ReadEnabled(" not in REGISTRY
     assert 'canonicalRoot / "assets" / "ui"' in load
     assert 'extension != ".rml"' in load
     assert "entry.symlink_status" in load
@@ -71,7 +73,7 @@ def test_pause_menu_lists_real_documents_and_engine_checks_indices():
     assert 'id="mod-ui-list"' in RUNTIME
     assert "mod-ui-empty" in RUNTIME
     assert "width: 36dp; height: 42dp" in RUNTIME
-    assert "versionCode = 55" in APP_GRADLE
+    assert "versionCode = 56" in APP_GRADLE
     assert 'versionName = "1.1.5"' in APP_GRADLE
     assert '"mod-ui-open:" + std::to_string(index)' in RUNTIME
     assert "ModContentRegistry::Instance().UiDocuments()" in ENGINE

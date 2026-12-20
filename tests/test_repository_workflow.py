@@ -50,11 +50,11 @@ def test_release_uses_persistent_signing_key_and_production_apk():
 
 
 def test_android_version_and_release_documentation_match():
-    assert "versionCode = 55" in GRADLE
+    assert "versionCode = 56" in GRADLE
     assert 'versionName = "1.1.5"' in GRADLE
-    assert "versionCode = 55" in BUILD_DOC
+    assert "versionCode = 56" in BUILD_DOC
     assert "la versión actual minefade 1.1.5" in BUILD_DOC.lower()
-    assert "versionCode: 55" in WORKFLOW
+    assert "versionCode: 56" in WORKFLOW
     assert "versionName: 1.1.5" in WORKFLOW
 
 
@@ -70,7 +70,7 @@ if __name__ == "__main__":
 
 def test_installable_workflow_publishes_apk_and_zip():
     installable = (ROOT / ".github/workflows/apk-installable.yml").read_text(encoding="utf-8")
-    assert "versionCode='55'" in installable
+    assert "versionCode='56'" in installable
     assert "versionName='1.1.5'" in installable
     assert "dist/Minefade-1.1.5.apk" in installable
     assert "dist/Minefade-1.1.5.zip" in installable

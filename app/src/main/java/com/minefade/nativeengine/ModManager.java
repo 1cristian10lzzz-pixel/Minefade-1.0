@@ -985,6 +985,7 @@ public final class ModManager {
     }
 
     private String calculateModHash(ModInfo info) throws Exception {
+        try {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         digest.update(info.id.getBytes(StandardCharsets.UTF_8));
         digest.update((byte)0);

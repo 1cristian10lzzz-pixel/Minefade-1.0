@@ -75,12 +75,29 @@ def test_mfmod2_is_a_bounded_data_only_container():
     assert "ZipInputStream" in MODS
 
 
-def test_legacy_mfmod_and_installed_v2_payloads_are_both_loaded():
-    assert 'endsWith(".mfmod")' in MODS
-    assert 'new File(new File(file, "data"), "gameplay.mfmod")' in MODS
-    assert "recursive_directory_iterator" in ENGINE
-    assert 'entry.path().parent_path().filename() == "data"' in ENGINE
-    assert 'packageRoot / "manifest.json"' in ENGINE
+def test_only_mfmod_v1_is_loaded_and_legacy_formats_are_import_only():
+    registry_load = MOD_REGISTRY[
+        MOD_REGISTRY.index("bool ModContentRegistry::Load("):
+        MOD_REGISTRY.index("bool ModContentRegistry::RegisterTexture(")]
+    gameplay_loader = ENGINE[
+        ENGINE.index("void Engine::LoadEnabledMods()"):
+        ENGINE.index("bool Engine::ConsumeExitRequest()")]
+    java_library = MODS[
+        MODS.index("public synchronized List<ModInfo> listMods()"):
+        MODS.index("public synchronized ModInfo importMod(")]
+    assert "IsV1Manifest(manifest)" in registry_load
+    assert "IsV3Manifest" not in MOD_REGISTRY
+    assert "ReadEnabled(" not in MOD_REGISTRY
+    assert "PackageRoots()" in gameplay_loader
+    assert '"data" / "gameplay.json"' in gameplay_loader
+    assert "recursive_directory_iterator" not in gameplay_loader
+    assert "gameplay.mfmod" not in gameplay_loader
+    assert "endsWith(\".mfmod\")" not in java_library
+    assert "importMod2(uri)" in MODS and "importMod3(uri)" in MODS
+    assert "convertLegacyPackageToV1(checkRoot, 2)" in MODS
+    assert "convertLegacyPackageToV1(checkRoot, 3)" in MODS
+    assert "migrateInstalledLegacyPackages()" in MODS
+    assert 'new File(new File(file, "data"), "gameplay.mfmod")' not in java_library
 
 
 def test_worlds_pin_enabled_mod_fingerprint_without_silently_overwriting_it():
