@@ -44,7 +44,8 @@ def test_phase1_primary_controls_are_bound_to_engine_actions():
 
 
 def test_phase2_rust_mesh_publication_rejects_any_stale_halo_revision():
-    assert "pub fn mesh_revisions_match(captured: &[u64; 5], current: &[u64; 5]) -> bool" in RENDER
+    assert "pub fn mesh_revisions_match(captured: &[u64], current: &[u64]) -> bool" in RENDER
+    assert "captured.len() == 5 && current.len() == 5 && captured == current" in RENDER
     assert "minefade_render_mesh_revisions_match" in LIB
     assert "minefade_render_mesh_revisions_match" in ABI
     assert "minefade_render_mesh_revisions_match(" in WORLD
