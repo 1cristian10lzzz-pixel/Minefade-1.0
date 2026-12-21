@@ -384,26 +384,44 @@ def verify_minimap_open_and_close():
 
 
 def pause_resume_button_screen_point():
-    # RmlUi controls are rendered in the native GLES surface, not Android View
-    # nodes, so UIAutomator cannot expose their labels. Resolve the first pause
-    # action from the responsive panel geometry; verify the native event below.
-    left, top, view_width, view_height, density = app_window_metrics()
-    framebuffer_width, framebuffer_height = screenshot_dimensions()
-    if density <= 0 or framebuffer_width <= 0 or framebuffer_height <= 0:
-        raise RuntimeError("Invalid emulator dimensions for pause action.")
-    surface_width_dp = framebuffer_width / density
-    surface_height_dp = framebuffer_height / density
-    landscape_navigation_inset_dp = 48.0 if framebuffer_width > framebuffer_height else 0.0
-    effective_width_dp = max(0.0, surface_width_dp - landscape_navigation_inset_dp)
-    # Match RmlUiRuntime::ApplyResponsiveLayout(): center the modal inside
-    # the same effective touch surface used by the native layout.
-    x = left + round(effective_width_dp * 0.5 * density)
-    # pause-shell top=7%; padding=15dp; heading block=80dp; columns gap=12dp;
-    # first action is 54dp high. The test still requires the real resume event.
-    y = top + round((surface_height_dp * 0.07 + 15.0 + 80.0 + 12.0 + 27.0) * density)
-    if not (left <= x < left + view_width and top <= y < top + view_height):
-        raise RuntimeError("Calculated resume action is outside the app window.")
-    return x, y
+    # The native runtime records the actual RmlUi button bounds after layout.
+    # Use the measured element rectangle, not a CSS-height estimate: fonts,
+    # density and landscape insets can change the vertical position.
+    left, top, view_width, view_height, _density = app_window_metrics()
+    deadline = time.monotonic() + 10
+    match = None
+    last_log = ""
+    pattern = re.compile(
+        r"HUD pause resume bounds: x=([0-9]+(?:\.[0-9]+)?) "
+        r"y=([0-9]+(?:\.[0-9]+)?) width=([0-9]+(?:\.[0-9]+)?) "
+        r"height=([0-9]+(?:\.[0-9]+)?)"
+    )
+    while time.monotonic() < deadline:
+        last_log = adb("logcat", "-d", "-t", "12000", check=False)
+        matches = list(pattern.finditer(last_log))
+        if matches:
+            match = matches[-1]
+            break
+        time.sleep(0.25)
+    if match is None:
+        raise RuntimeError(
+            "Native pause menu did not report the real resume-button bounds. "
+            + last_log[-1200:]
+        )
+    x, y, width, height = (float(value) for value in match.groups())
+    if width <= 0.0 or height <= 0.0:
+        raise RuntimeError("Native resume button has empty touch bounds.")
+    resume_center_x = x + width * 0.5
+    resume_center_y = y + height * 0.5
+    screen_x = left + round(resume_center_x)
+    screen_y = top + round(resume_center_y)
+    if not (left <= screen_x < left + view_width and
+            top <= screen_y < top + view_height):
+        raise RuntimeError(
+            "Measured resume-button center is outside the app window: "
+            f"({screen_x}, {screen_y})"
+        )
+    return screen_x, screen_y
 
 
 def verify_pause_button_round_trip():

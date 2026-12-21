@@ -4,6 +4,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = (ROOT / "app/src/main/java/com/minefade/nativeengine/MainActivity.java").read_text(encoding="utf-8")
+TRACE = (ROOT / "app/src/main/java/com/minefade/nativeengine/NativeCrashTrace.java").read_text(encoding="utf-8")
+CRASH = (ROOT / "app/src/main/java/com/minefade/nativeengine/CrashDiagnostics.java").read_text(encoding="utf-8")
 SURFACE = (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeSurfaceView.java").read_text(encoding="utf-8")
 BRIDGE = (ROOT / "app/src/main/java/com/minefade/nativeengine/NativeBridge.java").read_text(encoding="utf-8")
 ENGINE = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
@@ -21,21 +23,22 @@ def test_home_menu_actions_have_accessible_android_targets():
 
 
 def test_native_crash_diagnostic_includes_copyable_os_trace():
-    assert "getTraceInputStream()" in MAIN
-    assert "4 * 1024 * 1024" in MAIN
-    assert "parseTombstoneRegister" in MAIN
-    assert "HILO QUE RECIBIÓ LA SEÑAL" in MAIN
-    assert "void skipField(int tag)" in MAIN
-    assert "Unterminated protobuf group" in MAIN
-    assert "parseTombstoneMapping" in MAIN
-    assert "frames.isEmpty() && registers.isEmpty() && !signalThread" in MAIN
-    assert "no incluyó registros ni marcos de pila" in MAIN
-    assert "Mapeos relevantes para símbolos:" in MAIN
-    assert "Cabecera hexadecimal:" in MAIN
-    assert "bytes[0] != 0x08 && bytes[0] != 0x0a" in MAIN
-    assert "ByteArrayOutputStream" in MAIN
-    assert "TRAza NATIVA / ANR" in MAIN or "TRAZA NATIVA / ANR" in MAIN
-    assert "previousExitDiagnostic = diagnostic.toString();" in MAIN
+    assert "getTraceInputStream()" in CRASH
+    assert "4 * 1024 * 1024" in CRASH
+    assert "NativeCrashTrace.decode(captured.toByteArray())" in CRASH
+    assert "parseTombstoneRegister" in TRACE
+    assert "HILO QUE RECIBIÓ LA SEÑAL" in TRACE
+    assert "void skipField(int tag)" in TRACE
+    assert "Unterminated protobuf group" in TRACE
+    assert "parseTombstoneMapping" in TRACE
+    assert "frames.isEmpty() && registers.isEmpty() && !signalThread" in TRACE
+    assert "no incluyó registros ni marcos de pila" in TRACE
+    assert "Mapeos relevantes para símbolos:" in TRACE
+    assert "Cabecera hexadecimal:" in TRACE
+    assert "bytes[0] != 0x08 && bytes[0] != 0x0a" in TRACE
+    assert "ByteArrayOutputStream" in CRASH
+    assert "TRAZA NATIVA / ANR" in CRASH
+    assert "previousExitDiagnostic = CrashDiagnostics.previousProcessExitReport(this);" in MAIN
 
 
 def test_native_worker_memory_and_stack_are_hardened_for_android():
@@ -146,9 +149,9 @@ def test_emulator_smoke_captures_diagnostics_and_allows_slow_startup():
     assert "ENGINE_TIMEOUT_MS = 45000L" in MAIN
     assert "Not enough Java heap to prepare the Minefade world" in SURFACE
     assert "Initial mesh upload complete" in ENGINE
-    assert "getHistoricalProcessExitReasons" in MAIN
-    assert "MinefadeCrashReport" in MAIN
-    assert "getTraceInputStream" in MAIN
+    assert "getHistoricalProcessExitReasons" in CRASH
+    assert "MinefadeCrashReport" in CRASH
+    assert "getTraceInputStream" in CRASH
     assert "Diagnóstico del cierre anterior" in MAIN
     assert "Minefade crash diagnostic" in MAIN
     assert "MODO SEGURO" in MAIN

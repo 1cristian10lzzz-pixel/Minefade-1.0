@@ -4,6 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 JAVA = ROOT / "app/src/main/java/com/minefade/nativeengine"
 MAIN = (JAVA / "MainActivity.java").read_text(encoding="utf-8")
+TRACE = (JAVA / "NativeCrashTrace.java").read_text(encoding="utf-8")
 SURFACE = (JAVA / "MinefadeSurfaceView.java").read_text(encoding="utf-8")
 BREADCRUMBS = (JAVA / "CrashDiagnostics.java").read_text(encoding="utf-8")
 ENGINE = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
@@ -12,11 +13,16 @@ WORKFLOW = (ROOT / ".github/workflows/android-apk.yml").read_text(encoding="utf-
 
 
 def test_native_crash_report_includes_persistent_stage_timeline():
-    assert "CrashDiagnostics.report(this)" in MAIN
-    assert "----- ETAPAS INTERNAS DE MINEFADE -----" in MAIN
+    assert "CrashDiagnostics.previousProcessExitReport(this)" in MAIN
+    assert "----- ETAPAS INTERNAS DE MINEFADE -----" in BREADCRUMBS
     assert "commit()" in BREADCRUMBS
+    assert "getHistoricalProcessExitReasons" in BREADCRUMBS
+    assert "getTraceInputStream" in BREADCRUMBS
     assert "last_stage" in BREADCRUMBS
     assert "MAX_TRAIL_CHARS" in BREADCRUMBS
+    assert "parseTombstoneProto" in TRACE
+    assert "HILO QUE RECIBIÓ LA SEÑAL" in TRACE
+    assert "NativeCrashTrace.decode(captured.toByteArray())" in BREADCRUMBS
 
 
 def test_gl_and_world_entry_stages_are_recorded_without_per_frame_disk_writes():

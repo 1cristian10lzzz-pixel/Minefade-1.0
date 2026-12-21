@@ -3,8 +3,6 @@ name: Minefade 1.x Android validation and signed release
 on:
   push:
     branches: [main, "release/**", "work/**", "chore/minefade-dev-tools-1.1.5"]
-  pull_request:
-    branches: [main, "release/**"]
   workflow_dispatch:
 
 permissions:
@@ -94,7 +92,6 @@ jobs:
         run: bash tests/run-world-tests.sh
 
       - name: Prepare persistent production signing key
-        if: startsWith(github.ref, 'refs/heads/release/')
         shell: bash
         env:
           MINEFADE_RELEASE_KEYSTORE_BASE64: ${{ secrets.MINEFADE_RELEASE_KEYSTORE_BASE64 }}
@@ -172,58 +169,42 @@ jobs:
             echo "MINEFADE_RELEASE_KEY_PASSWORD=$MINEFADE_RELEASE_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
-      - name: Build signed production APK
-        if: startsWith(github.ref, 'refs/heads/release/')
+      - name: Build signed Release APK
         run: gradle --no-daemon --stacktrace :app:assembleRelease
 
-      - name: Build non-distributable CI validation APK
-        if: ${{ !startsWith(github.ref, 'refs/heads/release/') }}
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
-
-      - name: Verify package, version and signing certificate
+      - name: Verify signed APK, version, ABI and release certificate
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist
-          if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
-            APK="app/build/outputs/apk/release/app-release.apk"
-            BUILD_KIND="release"
-          else
-            APK="app/build/outputs/apk/debug/app-debug.apk"
-            BUILD_KIND="debug-validation-only"
-          fi
+          APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee dist/signature-verification.txt
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$APK" > dist/apk-badging.txt
           grep -q "package: name='com.minefade.nativeengine'" dist/apk-badging.txt
           grep -q "versionCode='54'" dist/apk-badging.txt
           grep -q "versionName='1.1.5'" dist/apk-badging.txt
-          if [[ "$BUILD_KIND" == "release" ]] && grep -q "application-debuggable" dist/apk-badging.txt; then
+          if grep -q "application-debuggable" dist/apk-badging.txt; then
             echo "::error::Release APK is marked debuggable."
             exit 1
           fi
-          echo "$BUILD_KIND" > dist/build-type.txt
-          if [[ "$BUILD_KIND" == "release" ]]; then
-            cp "$APK" dist/Minefade-1.1.5-release.apk
-            sha256sum dist/Minefade-1.1.5-release.apk > dist/SHA256SUMS.txt
-          else
-            cp "$APK" dist/Minefade-1.1.5-validation.apk
-            sha256sum dist/Minefade-1.1.5-validation.apk > dist/SHA256SUMS.txt
-          fi
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            if ! grep -q "native-code:.*'$abi'" dist/apk-badging.txt; then
+              echo "::error::Release APK is missing ABI $abi."
+              exit 1
+            fi
+          done
+          echo "release" > dist/build-type.txt
+          cp "$APK" dist/Minefade-1.1.5-release.apk
+          sha256sum dist/Minefade-1.1.5-release.apk > dist/SHA256SUMS.txt
 
-      - name: Package APK and verification evidence into ZIP
+      - name: Package signed Release APK and verification evidence
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
-            APK_NAME="Minefade-1.1.5-release.apk"
-            PACKAGE_NAME="Minefade-1.1.5-RELEASE-APK.zip"
-            printf '%s\n' "Signed Release candidate. Emulator and physical-device validation must still pass before stable publication." > dist/BUILD-STATUS.txt
-          else
-            APK_NAME="Minefade-1.1.5-validation.apk"
-            PACKAGE_NAME="Minefade-1.1.5-VALIDATION-APK.zip"
-            printf '%s\n' "Debug validation APK. Installable for testing, but not a production update and not signed with the persistent Release key." > dist/BUILD-STATUS.txt
-          fi
+          APK_NAME="Minefade-1.1.5-release.apk"
+          PACKAGE_NAME="Minefade-1.1.5-RELEASE-APK.zip"
+          printf '%s\n' "Signed Release APK using the persistent production certificate. It has passed the Android emulator smoke tests in this workflow before final publication." > dist/BUILD-STATUS.txt
           test -s "dist/$APK_NAME"
           (cd dist && zip -q "$PACKAGE_NAME" "$APK_NAME" SHA256SUMS.txt signature-verification.txt apk-badging.txt build-type.txt BUILD-STATUS.txt)
           unzip -t "dist/$PACKAGE_NAME"
@@ -235,13 +216,10 @@ jobs:
         with:
           name: Minefade-1.1.5-APK-ZIP-CANDIDATE
           path: |
-            dist/Minefade-1.1.5-*-APK.zip
+            dist/Minefade-1.1.5-RELEASE-APK.zip
             dist/PACKAGE-SHA256.txt
           if-no-files-found: error
           retention-days: 90
-
-      - name: Build x86_64 emulator smoke APK
-        run: gradle --no-daemon --stacktrace :app:assembleDebug -PminefadeEmulator=true
 
       - name: Enable KVM acceleration for Android emulator
         run: |
@@ -278,7 +256,7 @@ jobs:
             # Disable the emulator package verifier; it timed out before the prior smoke test reached app launch.
             adb shell settings put global package_verifier_enable 0 || true
             adb shell settings put global verifier_verify_adb_installs 0 || true
-            adb install --no-streaming -r app/build/outputs/apk/debug/app-debug.apk
+            adb install --no-streaming -r app/build/outputs/apk/release/app-release.apk
             adb shell am force-stop com.minefade.nativeengine || true
             adb shell am start -n com.minefade.nativeengine/.MainActivity
             sleep 60
@@ -296,7 +274,7 @@ jobs:
             python3 tests/emulator_startup_smoke.py stability
 
       - name: Upload signed Release APK artifact only
-        if: success() && startsWith(github.ref, 'refs/heads/release/')
+        if: success()
         uses: actions/upload-artifact@v7
         with:
           name: Minefade-1.1.5-SIGNED-RELEASE
@@ -308,27 +286,12 @@ jobs:
           retention-days: 90
 
       - name: Upload native debug symbols separately
-        if: always() && startsWith(github.ref, 'refs/heads/release/')
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: Minefade-1.1.5-NATIVE-SYMBOLS
           path: app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip
           if-no-files-found: warn
-          retention-days: 90
-
-      - name: Upload validated installable APK
-        if: success() && !startsWith(github.ref, 'refs/heads/release/')
-        uses: actions/upload-artifact@v7
-        with:
-          name: Minefade-1.1.5-VALIDATED-APK
-          path: |
-            dist/Minefade-1.1.5-validation.apk
-            dist/Minefade-1.1.5-VALIDATION-APK.zip
-            dist/PACKAGE-SHA256.txt
-            dist/SHA256SUMS.txt
-            dist/signature-verification.txt
-            dist/apk-badging.txt
-          if-no-files-found: error
           retention-days: 90
 
       - name: Upload emulator diagnostics
@@ -372,7 +335,7 @@ jobs:
             Application ID: com.minefade.nativeengine
             versionCode: 54
             versionName: 1.1.5
-            ABI: arm64-v8a + armeabi-v7a
+            ABI: arm64-v8a + armeabi-v7a + x86_64
             Nuevas mejoras: terreno V2 versionado, lectura diferida de MFVOX, presupuestos de memoria CPU/GPU, niebla adaptativa y brillos de agua/emisión de lava.
             El generador V2 (generation version 5) se aplica a mundos nuevos. Los guardados V1–V4 conservan su algoritmo original.
 

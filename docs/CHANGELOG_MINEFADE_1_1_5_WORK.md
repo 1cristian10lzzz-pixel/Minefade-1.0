@@ -117,3 +117,12 @@ El defecto de formato de log se corrigió en el commit 004ca5685899eb9b4b0b94eff
 - El fondo oscurecido del panel de pausa ahora ignora los eventos de puntero; el modal conserva los eventos para sus botones.
 - Se añade una prueba de contrato para impedir que el fondo decorativo bloquee «Volver al juego».
 - Pendiente de validar el recorrido real de pausa/reanudación en el emulador Android de CI.
+
+## Refactor de Activity y distribución Release única — 21-12-2026
+
+- MainActivity ya no parsea los tombstones Android directamente: NativeCrashTrace y CrashDiagnostics aíslan el decodificador binario y el historial de cierres.
+- Se mantiene el HUD Android de emergencia para recuperación cuando RmlUi no pueda iniciar; no se elimina la ruta de rescate táctil.
+- Se deshabilita la variante Android debug y se elimina el script de compilación debug.
+- Cada push genera una única APK Release firmada con el keystore persistente; la misma APK multi-ABI se instala en el emulador.
+- ABI de la APK: arm64-v8a, armeabi-v7a y x86_64.
+- Se añade comprobación de firma, versionCode/versionName, ABI y debuggable=false antes de publicar el artefacto.

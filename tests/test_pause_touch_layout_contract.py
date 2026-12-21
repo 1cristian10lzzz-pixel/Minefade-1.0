@@ -18,7 +18,10 @@ def test_pause_elements_have_stable_ids_and_numeric_native_widths():
 
 
 def test_pause_smoke_checks_the_real_resume_action_not_a_second_pause_tap():
-    assert "effective_width_dp * 0.5 * density" in SMOKE
+    assert "HUD pause resume bounds: x=" in SMOKE
+    assert "resume_center_x = x + width * 0.5" in SMOKE
+    assert "resume_center_y = y + height * 0.5" in SMOKE
+    assert "effective_width_dp * 0.5 * density" not in SMOKE
     assert 'wait_for_log_count("HUD action received: resume"' in SMOKE
     assert 'HUD touch action dispatched: resume' in SMOKE
     assert "Second pause-button tap did not resume gameplay" not in SMOKE

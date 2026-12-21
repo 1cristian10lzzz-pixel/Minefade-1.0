@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repository-level checks for the Minefade 1.x Android build and release workflow."""
+"""Repository checks for the signed-only Minefade 1.1.5 Android pipeline."""
 from pathlib import Path
 import re
 
@@ -7,89 +7,97 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = (ROOT / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
 GRADLE = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
 BUILD_DOC = (ROOT / "docs/ANDROID_BUILD_AND_RELEASE.md").read_text(encoding="utf-8")
+SIGNING_DOC = (ROOT / "docs/RELEASE_SIGNING.md").read_text(encoding="utf-8")
+BUILD_SCRIPT = (ROOT / "build-release.sh").read_text(encoding="utf-8")
 
 
-def test_pull_requests_build_and_generated_assets_are_verified():
-    assert "pull_request:" in WORKFLOW
-    # The workflow may target release/work branches as well as main. Assert
-    # that main remains enabled without forbidding those additional targets.
+def test_all_repository_pushes_use_one_signed_release_build():
+    assert "push:" in WORKFLOW
     assert re.search(r"(?m)^\s*branches:\s*\[main(?:,|\])", WORKFLOW)
-    assert "Regenerate and verify deterministic assets" in WORKFLOW
-    assert "diff -u \"$RUNNER_TEMP/generated-assets-first.sha256\" \"$RUNNER_TEMP/generated-assets-second.sha256\"" in WORKFLOW
-    assert "git diff --cached --quiet" in WORKFLOW
-    assert "git push origin HEAD:main" not in WORKFLOW
-    assert "contents: read" in WORKFLOW
+    assert "work/**" in WORKFLOW
+    assert "release/**" in WORKFLOW
+    assert "workflow_dispatch:" in WORKFLOW
+    assert "pull_request:" not in WORKFLOW
+    assert "Prepare persistent production signing key" in WORKFLOW
+    signing_step = WORKFLOW.split("- name: Prepare persistent production signing key", 1)[1].split("- name:", 1)[0]
+    assert "if:" not in signing_step
+    assert "Build signed Release APK" in WORKFLOW
+    assert "run: gradle --no-daemon --stacktrace :app:assembleRelease" in WORKFLOW
+    assert "assembleDebug" not in WORKFLOW
+    assert "app-debug.apk" not in WORKFLOW
+    assert "VALIDATION-APK" not in WORKFLOW
+    assert "debug-validation-only" not in WORKFLOW
 
 
-def test_write_permission_is_isolated_to_signed_release_job():
-    assert "draft-release:" in WORKFLOW
-    release_job = WORKFLOW[WORKFLOW.index("  draft-release:"):]
-    assert "if: startsWith(github.ref, 'refs/heads/release/')" in release_job
-    assert "contents: write" in release_job
-    build_job = WORKFLOW[WORKFLOW.index("  build-and-test:"):WORKFLOW.index("  draft-release:")]
-    assert "contents: write" not in build_job
-
-
-def test_release_uses_persistent_signing_key_and_production_apk():
+def test_gradle_disables_the_debug_variant_and_builds_all_targets():
     assert 'signingConfig = signingConfigs.getByName("release")' in GRADLE
     assert "MINEFADE_RELEASE_KEYSTORE_PATH" in GRADLE
-    assert "assembleRelease" in WORKFLOW
-    assert "MINEFADE_RELEASE_KEYSTORE_BASE64" in WORKFLOW
-    assert "MINEFADE_RELEASE_KEY_ALIAS" in WORKFLOW
-    assert "storeType = \"JKS\"" in GRADLE
+    assert 'val minefadeAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")' in GRADLE
+    assert 'beforeVariants(selector().withBuildType("debug"))' in GRADLE
+    assert "enable = false" in GRADLE
+    assert "isDebuggable = false" in GRADLE
+    assert "isDebuggable = true" not in GRADLE
+    assert "minefadeEmulatorBuild" not in GRADLE
+
+
+def test_signing_is_mandatory_and_release_certificate_is_verified():
+    for secret in (
+        "MINEFADE_RELEASE_KEYSTORE_BASE64",
+        "MINEFADE_RELEASE_STORE_PASSWORD",
+        "MINEFADE_RELEASE_KEY_ALIAS",
+        "MINEFADE_RELEASE_KEY_PASSWORD",
+    ):
+        assert secret in WORKFLOW
     assert "keytool -list -storetype JKS" in WORKFLOW
     assert "The release Base64 secret does not decode" in WORKFLOW
+    assert "apksigner" in WORKFLOW
     assert "application-debuggable" in WORKFLOW
-    assert "refs/heads/release/" in WORKFLOW
-    assert "Upload signed Release APK artifact only" in WORKFLOW
-
-
-def test_android_version_and_release_documentation_match():
-    assert "versionCode = 54" in GRADLE
-    assert 'val minefadeVersionName = "1.1.5"' in GRADLE
-    assert "versionName = minefadeVersionName" in GRADLE
-    assert "-DMINEFADE_ENGINE_VERSION=${minefadeVersionName}" in GRADLE
-    assert "versionCode = 53" in BUILD_DOC
-    assert "versionCode = 54" in BUILD_DOC
-    assert "versionName = 1.1.5" in BUILD_DOC
     assert "versionCode='54'" in WORKFLOW
     assert "versionName='1.1.5'" in WORKFLOW
+    assert "for abi in arm64-v8a armeabi-v7a x86_64; do" in WORKFLOW
+    assert "grep -q \"native-code:.*'$abi'\"" in WORKFLOW
 
 
-def test_release_artifact_contains_apk_and_zip_package_with_symbols_separate():
-    apk_upload = WORKFLOW.split(
-        "- name: Upload signed Release APK artifact only", 1
-    )[1].split("- name: Upload native debug symbols separately", 1)[0]
-    symbols_upload = WORKFLOW.split(
-        "- name: Upload native debug symbols separately", 1
-    )[1].split("- name: Upload validated installable APK", 1)[0]
-    emulator_step = WORKFLOW.index(
-        "- name: Install and launch Minefade in Android emulator"
-    )
-    apk_step = WORKFLOW.index("- name: Upload signed Release APK artifact only")
-    draft = WORKFLOW.split("  draft-release:", 1)[1]
+def test_emulator_installs_the_same_release_apk_that_is_distributed():
+    assert "Build x86_64 emulator smoke APK" not in WORKFLOW
+    assert "assembleDebug" not in WORKFLOW
+    assert "app/build/outputs/apk/release/app-release.apk" in WORKFLOW
+    assert "app/build/outputs/apk/debug/app-debug.apk" not in WORKFLOW
+    assert "adb install --no-streaming -r app/build/outputs/apk/release/app-release.apk" in WORKFLOW
+    assert "python3 tests/emulator_world_entry_smoke.py" in WORKFLOW
+    assert "python3 tests/emulator_startup_smoke.py stability" in WORKFLOW
 
-    assert apk_step > emulator_step
-    assert "if: success() && startsWith(github.ref, 'refs/heads/release/')" in apk_upload
-    assert "dist/Minefade-1.1.5-release.apk" in apk_upload
-    assert "dist/Minefade-1.1.5-RELEASE-APK.zip" in apk_upload
-    assert "dist/PACKAGE-SHA256.txt" in apk_upload
-    assert "path: dist/*" not in apk_upload
-    assert "Minefade-1.1.5-NATIVE-SYMBOLS" in symbols_upload
-    assert "path: app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip" in symbols_upload
-    assert "files: |\n            dist/Minefade-1.1.5-release.apk\n            dist/Minefade-1.1.5-RELEASE-APK.zip\n            dist/PACKAGE-SHA256.txt" in draft
-    assert "SHA256SUMS.txt" not in draft
-    assert "signature-verification.txt" not in draft
 
-def test_apk_zip_candidate_is_uploaded_before_emulator_smoke():
-    package_step = WORKFLOW.index("- name: Package APK and verification evidence into ZIP")
+def test_only_the_signed_release_artifact_is_uploaded_after_android_smoke():
+    package_step = WORKFLOW.index("- name: Package signed Release APK and verification evidence")
     candidate_step = WORKFLOW.index("- name: Upload APK ZIP candidate before emulator validation")
     emulator_step = WORKFLOW.index("- name: Install and launch Minefade in Android emulator")
-    assert package_step < candidate_step < emulator_step
-    assert "unzip -t" in WORKFLOW
-    assert "Minefade-1.1.5-APK-ZIP-CANDIDATE" in WORKFLOW
-    assert "Minefade-1.1.5-VALIDATION-APK.zip" in WORKFLOW
+    apk_step = WORKFLOW.index("- name: Upload signed Release APK artifact only")
+    symbols_step = WORKFLOW.index("- name: Upload native debug symbols separately")
+    diagnostics_step = WORKFLOW.index("- name: Upload emulator diagnostics")
+    assert package_step < candidate_step < emulator_step < apk_step < symbols_step < diagnostics_step
     assert "Minefade-1.1.5-RELEASE-APK.zip" in WORKFLOW
+    assert "Minefade-1.1.5-VALIDATION-APK.zip" not in WORKFLOW
+    apk_upload = WORKFLOW.split("- name: Upload signed Release APK artifact only", 1)[1].split("- name:", 1)[0]
+    assert "if: success()" in apk_upload
+    assert "dist/Minefade-1.1.5-release.apk" in apk_upload
+    assert "dist/Minefade-1.1.5-RELEASE-APK.zip" in apk_upload
+    assert "Upload validated installable APK" not in WORKFLOW
+    assert "Minefade-1.1.5-NATIVE-SYMBOLS" in WORKFLOW
+
+
+def test_release_documentation_and_local_script_are_signed_only():
+    assert "app/build/outputs/apk/release/app-release.apk" in BUILD_DOC
+    assert "app/build/outputs/apk/debug/app-debug.apk" not in BUILD_DOC
+    assert "assembleDebug" not in BUILD_DOC
+    assert "certificado Android Debug" in BUILD_DOC
+    assert "exporta los mundos" in BUILD_DOC
+    assert "solo `assembleRelease`" in SIGNING_DOC
+    assert "assembleDebug" not in SIGNING_DOC
+    assert "arm64-v8a" in SIGNING_DOC and "x86_64" in SIGNING_DOC
+    assert ":app:assembleRelease" in BUILD_SCRIPT
+    assert "assembleDebug" not in BUILD_SCRIPT
+    assert "app-debug.apk" not in BUILD_SCRIPT
 
 
 if __name__ == "__main__":

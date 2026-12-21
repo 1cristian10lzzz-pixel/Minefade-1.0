@@ -2,7 +2,6 @@
 """Regression tests for the real clickable target and world-ready signal."""
 from pathlib import Path
 import sys
-import struct
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,28 +44,15 @@ def test_accessibility_hierarchy_exposes_world_ready_and_error_states():
     assert "Fallback GLES world shader" not in SMOKE
 
 
-def test_pause_button_screen_point_uses_saved_hud_layout_and_window_bounds(monkeypatch):
-    # The EGL framebuffer can be wider than Android's app-window bounds;
-    # RmlUi positions the pause button from the framebuffer and saved HUD layout.
-    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 8 + struct.pack(">II", 1920, 1080)
+def test_pause_resume_button_screen_point_uses_native_measured_bounds(monkeypatch):
+    monkeypatch.setattr(smoke, "app_window_metrics", lambda: (0, 0, 1794, 1080, 2.0))
+    log = (
+        "I MinefadeRmlUi: HUD pause resume bounds: "
+        "x=250.9 y=385.2 width=1381.2 height=131.8"
+    )
+    monkeypatch.setattr(smoke, "adb", lambda *args, **kwargs: log)
+    assert smoke.pause_resume_button_screen_point() == (942, 451)
 
-    class Screenshot:
-        stdout = png
-
-    saved_layout = "0.02,0.60,0.91,0.73,0.34,0.90,0.50,0.251,0.98,0.20,0.02,0.86"
-
-    def fake_adb(*args, **kwargs):
-        if "cat" in args:
-            return ('<map><string name="hud_control_layout_v1">' +
-                    saved_layout + '</string></map>')
-        return "Physical density: 160"
-
-    monkeypatch.setattr(smoke.subprocess, "run", lambda *args, **kwargs: Screenshot())
-    monkeypatch.setattr(smoke, "adb", fake_adb)
-    root = ET.fromstring('<hierarchy><node bounds="[0,0][1794,1080]"/></hierarchy>')
-    monkeypatch.setattr(smoke, "hierarchy", lambda: root)
-
-    assert smoke.pause_button_screen_point() == (1090, 286)
 
 def test_world_map_close_button_screen_point_uses_rml_panel_geometry(monkeypatch):
     monkeypatch.setattr(smoke, "app_window_metrics", lambda: (0, 0, 1794, 1080, 2.625))

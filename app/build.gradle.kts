@@ -3,8 +3,7 @@ plugins {
 }
 
 val minefadeVersionName = "1.1.5"
-val minefadeEmulatorBuild = providers.gradleProperty("minefadeEmulator").orNull == "true"
-val minefadeAbis = if (minefadeEmulatorBuild) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a")
+val minefadeAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
 
 android {
     namespace = "com.minefade.nativeengine"
@@ -60,10 +59,6 @@ android {
     }
 
     buildTypes {
-        debug {
-            isMinifyEnabled = false
-            isDebuggable = true
-        }
         release {
             isMinifyEnabled = false
             isDebuggable = false
@@ -88,5 +83,13 @@ android {
         resources {
             excludes += setOf("META-INF/DEPENDENCIES", "META-INF/NOTICE", "META-INF/LICENSE")
         }
+    }
+}
+
+// Only the persistent, non-debuggable Release variant is distributable.
+// CI uses this same signed APK on ARM devices and the x86_64 Android emulator.
+androidComponents {
+    beforeVariants(selector().withBuildType("debug")) {
+        enable = false
     }
 }
