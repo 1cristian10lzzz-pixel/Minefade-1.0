@@ -661,7 +661,13 @@ pub unsafe extern "C" fn minefade_player_swim_up(state: *mut MfPlayerState, flui
     let Some(state) = (unsafe { state.as_mut() }) else { return };
     // 1 = water, 2 = lava. The bounded impulse is deliberately weaker in lava.
     let impulse = match fluid_kind { 1 => 3.8, 2 => 1.9, _ => return };
-    state.vertical_velocity = state.vertical_velocity.max(0.0).min(2.5) + impulse;
+    // Match previous max/min NaN handling: NaN becomes zero; infinities remain bounded.
+    let bounded_velocity = if state.vertical_velocity.is_nan() {
+        0.0
+    } else {
+        state.vertical_velocity.clamp(0.0, 2.5)
+    };
+    state.vertical_velocity = bounded_velocity + impulse;
     state.grounded = 0;
 }
 

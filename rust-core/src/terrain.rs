@@ -77,6 +77,11 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
 }
 
 #[inline]
+// Preserve generator version 5's exact float32 rounding. Using the nearest
+// mathematical constants changes seeded samples and existing world terrain.
+const INV_SQRT_2_V5: f32 = f32::from_bits(0x3f35_04f2);
+const SQRT_2_V5: f32 = f32::from_bits(0x3fb5_04f3);
+
 fn noise2d(seed: u32, x: f32, z: f32) -> f32 {
     if !x.is_finite() || !z.is_finite() {
         return 0.0;
@@ -92,8 +97,8 @@ fn noise2d(seed: u32, x: f32, z: f32) -> f32 {
         h ^= (pz as u32).wrapping_mul(0x85eb_ca6b);
         const DIRECTIONS: [[f32; 2]; 8] = [
             [1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0],
-            [0.7071067, 0.7071067], [-0.7071067, 0.7071067],
-            [0.7071067, -0.7071067], [-0.7071067, -0.7071067],
+            [INV_SQRT_2_V5, INV_SQRT_2_V5], [-INV_SQRT_2_V5, INV_SQRT_2_V5],
+            [INV_SQRT_2_V5, -INV_SQRT_2_V5], [-INV_SQRT_2_V5, -INV_SQRT_2_V5],
         ];
         let g = DIRECTIONS[(hash(h) & 7) as usize];
         g[0] * dx + g[1] * dz
@@ -104,7 +109,7 @@ fn noise2d(seed: u32, x: f32, z: f32) -> f32 {
     let n10 = gradient(seed, ix + 1, iz, fx - 1.0, fz);
     let n01 = gradient(seed, ix, iz + 1, fx, fz - 1.0);
     let n11 = gradient(seed, ix + 1, iz + 1, fx - 1.0, fz - 1.0);
-    (lerp(lerp(n00, n10, u), lerp(n01, n11, u), v) * 1.4142135).clamp(-1.0, 1.0)
+    (lerp(lerp(n00, n10, u), lerp(n01, n11, u), v) * SQRT_2_V5).clamp(-1.0, 1.0)
 }
 
 #[inline]
@@ -416,6 +421,7 @@ fn sample_column_for_version(seed: u32, x: i32, z: i32, flat: bool, generation_v
     else { sample_column_v1(seed, x, z, flat) }
 }
 
+#[cfg(test)]
 fn sample_column(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
     sample_column_v1(seed, x, z, flat)
 }
@@ -725,7 +731,7 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation(
             let hash_x = ((world_x / 7) as u32).wrapping_mul(0x045d_9f3b);
             let hash_z = ((world_z / 7) as u32).wrapping_mul(0x119d_e1f3);
             let cell_hash = hash(seed ^ hash_x ^ hash_z);
-            let tree_cell = cell_hash % 9 == 0 && x % 7 == 3 && z % 7 == 3;
+            let tree_cell = cell_hash.is_multiple_of(9) && x % 7 == 3 && z % 7 == 3;
             let forest_biome = matches!(
                 biome, FOREST | PLAINS | SWAMP | TAIGA | BIRCH_FOREST
                     | DARK_FOREST | JUNGLE | CHERRY_GROVE | MANGROVE_SWAMP
@@ -798,29 +804,29 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation(
 
             if height + 1 < WORLD_HEIGHT as i32 {
                 let above = voxel_index(x, (height + 1) as usize, z);
-                if cell_hash % 31 == 0
+                if cell_hash.is_multiple_of(31)
                     && matches!(biome, FOREST | PLAINS | BIRCH_FOREST | CHERRY_GROVE)
                     && blocks[above] == 0 {
                     blocks[above] = if cell_hash & 0x100 != 0 { 50 } else { 51 };
                 }
-                if biome == MUSHROOM_FIELDS && cell_hash % 23 == 0 && blocks[above] == 0 {
+                if biome == MUSHROOM_FIELDS && cell_hash.is_multiple_of(23) && blocks[above] == 0 {
                     blocks[above] = if cell_hash & 0x200 != 0 { 53 } else { 52 };
                 }
             }
 
-            if biome == ICE_SPIKES && height + 7 < WORLD_HEIGHT as i32 && cell_hash % 41 == 0 {
+            if biome == ICE_SPIKES && height + 7 < WORLD_HEIGHT as i32 && cell_hash.is_multiple_of(41) {
                 let spike = 3 + ((cell_hash >> 10) % 5) as i32;
                 for dy in 1..=spike {
                     blocks[voxel_index(x, (height + dy) as usize, z)] =
                         if dy % 3 == 0 { 213 } else { 212 };
                 }
             }
-            if biome == BADLANDS && height + 4 < WORLD_HEIGHT as i32 && cell_hash % 39 == 0 {
+            if biome == BADLANDS && height + 4 < WORLD_HEIGHT as i32 && cell_hash.is_multiple_of(39) {
                 for dy in 1..=3 {
                     blocks[voxel_index(x, (height + dy) as usize, z)] = 210;
                 }
             }
-            if cell_hash % 127 == 0 && biome == MOUNTAINS && height + 2 < WORLD_HEIGHT as i32 {
+            if cell_hash.is_multiple_of(127) && biome == MOUNTAINS && height + 2 < WORLD_HEIGHT as i32 {
                 blocks[voxel_index(x, (height + 1) as usize, z)] = 4;
                 if x + 1 < CHUNK_SIZE {
                     blocks[voxel_index(x + 1, (height + 1) as usize, z)] = 1;
@@ -830,7 +836,7 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation(
                 }
             }
             if matches!(biome, DESERT | SAVANNA | SAVANNA_PLATEAU | WINDSWEPT_SAVANNA)
-                && height + 4 < WORLD_HEIGHT as i32 && cell_hash % 47 == 0 {
+                && height + 4 < WORLD_HEIGHT as i32 && cell_hash.is_multiple_of(47) {
                 let cactus_height = 2 + ((cell_hash >> 8) % 3) as i32;
                 for dy in 1..=cactus_height {
                     blocks[voxel_index(x, (height + dy) as usize, z)] = 99;
@@ -910,7 +916,7 @@ pub unsafe extern "C" fn minefade_terrain_place_structures(
     );
     let ruin_base_y = center.height;
     if dry_land && ruin_base_y > SEA_LEVEL + 2
-        && ruin_hash % 9 == 0
+        && ruin_hash.is_multiple_of(9)
         && ruin_base_y + 4 < WORLD_HEIGHT as i32 {
         for z in 5..=11 {
             for x in 5..=11 {
@@ -923,7 +929,7 @@ pub unsafe extern "C" fn minefade_terrain_place_structures(
                 let surface_y = columns[z * CHUNK_SIZE + x].height;
                 if surface_y <= SEA_LEVEL || surface_y + 3 >= WORLD_HEIGHT as i32 { continue; }
                 let wall_hash = hash(ruin_hash ^ (x as u32 * 31 + z as u32 * 17));
-                let wall: u16 = if wall_hash % 5 == 0 { 62 } else { 126 };
+                let wall: u16 = if wall_hash.is_multiple_of(5) { 62 } else { 126 };
                 output[voxel_index(x, (surface_y + 1) as usize, z)] = wall;
                 let corner = (x == 5 || x == 11) && (z == 5 || z == 11);
                 if corner && wall_hash & 1 == 0 {

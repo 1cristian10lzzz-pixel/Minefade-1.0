@@ -34,7 +34,7 @@ def test_gradle_disables_the_debug_variant_and_builds_all_targets():
     assert "MINEFADE_RELEASE_KEYSTORE_PATH" in GRADLE
     assert 'val minefadeAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")' in GRADLE
     assert 'beforeVariants(selector().withBuildType("debug"))' in GRADLE
-    assert "enable = false" in GRADLE
+    assert "variantBuilder.enable = false" in GRADLE
     assert "isDebuggable = false" in GRADLE
     assert "isDebuggable = true" not in GRADLE
     assert "minefadeEmulatorBuild" not in GRADLE

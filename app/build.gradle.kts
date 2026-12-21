@@ -89,7 +89,8 @@ android {
 // Only the persistent, non-debuggable Release variant is distributable.
 // CI uses this same signed APK on ARM devices and the x86_64 Android emulator.
 androidComponents {
-    beforeVariants(selector().withBuildType("debug")) {
-        enable = false
+    // The VariantBuilder is an explicit lambda parameter in AGP 9.5.
+    beforeVariants(selector().withBuildType("debug")) { variantBuilder ->
+        variantBuilder.enable = false
     }
 }

@@ -2,11 +2,13 @@
 //! The search is deliberately limited to a 5x5 neighbourhood (25 nodes) and
 //! rejects diagonal corner cutting, keeping per-entity work predictable.
 
+// Preserve the exact diagonal cost used by the existing navigation paths.
+const SQRT_2_V1: f32 = f32::from_bits(0x3fb5_04f3);
 const SIDE: i32 = 5;
 const START: (i32, i32) = (2, 2);
 const DIRECTIONS: [(i32, i32, f32); 8] = [
-    (1, 0, 1.0), (1, 1, 1.4142135), (0, 1, 1.0), (-1, 1, 1.4142135),
-    (-1, 0, 1.0), (-1, -1, 1.4142135), (0, -1, 1.0), (1, -1, 1.4142135),
+    (1, 0, 1.0), (1, 1, SQRT_2_V1), (0, 1, 1.0), (-1, 1, SQRT_2_V1),
+    (-1, 0, 1.0), (-1, -1, SQRT_2_V1), (0, -1, 1.0), (1, -1, SQRT_2_V1),
 ];
 
 #[inline]
@@ -19,7 +21,7 @@ fn blocked(mask: u32, x: i32, z: i32) -> bool {
 fn heuristic(x: i32, z: i32, gx: i32, gz: i32) -> f32 {
     let dx = (gx - x).abs() as f32;
     let dz = (gz - z).abs() as f32;
-    dx.max(dz) + (1.4142135 - 1.0) * dx.min(dz)
+    dx.max(dz) + (SQRT_2_V1 - 1.0) * dx.min(dz)
 }
 
 /// Finds the first cell step from the fixed centre (2,2) to a local goal.

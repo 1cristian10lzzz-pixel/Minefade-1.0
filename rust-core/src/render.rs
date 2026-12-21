@@ -61,6 +61,7 @@ pub fn aabb_visible(bounds: Aabb, planes: &[Plane; 6], frustum_valid: bool, marg
 /// Selects a stable LOD tier from squared camera distance. The caller must
 /// advertise only tiers that have valid geometry and stitched boundaries.
 /// 0 = full detail, 1 = medium, 2 = far, 3 = no compatible LOD (use full detail).
+#[cfg(test)]
 pub fn select_lod(distance_squared: f32, medium_distance: f32, far_distance: f32,
                   available_mask: u8) -> u8 {
     if !distance_squared.is_finite() || distance_squared < 0.0 {
@@ -80,8 +81,8 @@ pub fn select_lod(distance_squared: f32, medium_distance: f32, far_distance: f32
 
 /// Compares the source chunk and its four horizontal halo revisions. A stale
 /// worker result must never replace a newer mesh after a block edit.
-pub fn mesh_revisions_match(captured: &[u64; 5], current: &[u64; 5]) -> bool {
-    captured == current
+pub fn mesh_revisions_match(captured: &[u64], current: &[u64]) -> bool {
+    captured.len() == 5 && current.len() == 5 && captured == current
 }
 
 /// # Safety
@@ -93,7 +94,7 @@ pub unsafe fn render_mesh_revisions_match_ffi(
     if captured.is_null() || current.is_null() { return 0; }
     let captured = core::slice::from_raw_parts(captured, 5);
     let current = core::slice::from_raw_parts(current, 5);
-    (captured == current) as u8
+    (mesh_revisions_match(captured, current)) as u8
 }
 
 /// # Safety
@@ -242,7 +243,7 @@ fn build_opaque_chunk_mesh(halo: &[u16], definitions: &[MfRenderBlockInfo],
     let base_z = chunk_z * MESH_CHUNK_SIZE as i32;
     let offsets = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
 
-    for face in 0..6usize {
+    for (face, offset) in offsets.iter().enumerate() {
         let (slice_count, mask_u, mask_v) = match face {
             0 | 1 => (MESH_CHUNK_SIZE, height_range, MESH_CHUNK_SIZE),
             2 | 3 => (height_range, MESH_CHUNK_SIZE, MESH_CHUNK_SIZE),
@@ -260,7 +261,7 @@ fn build_opaque_chunk_mesh(halo: &[u16], definitions: &[MfRenderBlockInfo],
                     };
                     let block = block_at(x,y,z);
                     if block == 0 || !opaque_cube(block) { continue; }
-                    let neighbor = block_at(x + offsets[face][0], y + offsets[face][1], z + offsets[face][2]);
+                    let neighbor = block_at(x + offset[0], y + offset[1], z + offset[2]);
                     if opaque_cube(neighbor) { continue; }
                     mask[u * mask_v + v] = MeshFaceCell { tile: tile_for(block, face), visible: true };
                 }
@@ -447,7 +448,8 @@ mod tests {
         let mut faces = std::collections::HashSet::new();
         let is_opaque = |id: u16| opaque_ids.contains(&id);
         let read = |x: i32, y: i32, z: i32| -> u16 {
-            if y < 0 || y >= MESH_WORLD_HEIGHT as i32 || x < -1 || x > 16 || z < -1 || z > 16 {
+            if !(0..MESH_WORLD_HEIGHT as i32).contains(&y)
+                || !(-1..=16).contains(&x) || !(-1..=16).contains(&z) {
                 return 0;
             }
             halo[(y as usize * MESH_HALO_SIZE + (z + 1) as usize) * MESH_HALO_SIZE
@@ -459,8 +461,7 @@ mod tests {
                 for x in 0..16 {
                     let id = read(x, y, z);
                     if !is_opaque(id) { continue; }
-                    for face in 0..6usize {
-                        let d = dirs[face];
+                    for (face, d) in dirs.iter().enumerate() {
                         if is_opaque(read(x+d[0], y+d[1], z+d[2])) { continue; }
                         let key = match face {
                             0 => (face as u8, x+1, y, z),
@@ -483,7 +484,7 @@ mod tests {
         assert_eq!(mesh.len() % 6, 0, "each emitted quad must contain two triangles");
         let mut faces = HashSet::new();
         let mut emitted = 0usize;
-        for quad in mesh.chunks_exact(6) {
+        for quad in quads {
             let p = [
                 [quad[0].x, quad[0].y, quad[0].z],
                 [quad[1].x, quad[1].y, quad[1].z],
@@ -525,7 +526,7 @@ mod tests {
         for y in 0..MESH_WORLD_HEIGHT {
             for z in 0..16 {
                 for x in 0..16 {
-                    set_halo(&mut halo, x as i32, y, z as i32, 1);
+                    set_halo(&mut halo, x, y, z, 1);
                 }
             }
         }
@@ -545,7 +546,7 @@ mod tests {
                 for x in 0..16 {
                     state = state.wrapping_mul(1664525).wrapping_add(1013904223);
                     if (state >> 28) < 5 {
-                        set_halo(&mut halo, x as i32, y, z as i32, if state & 1 == 0 { 1 } else { 2 });
+                        set_halo(&mut halo, x, y, z, if state & 1 == 0 { 1 } else { 2 });
                     }
                 }
             }
@@ -556,8 +557,8 @@ mod tests {
             for k in 0..16 {
                 set_halo(&mut halo, -1, y, k, 2);
                 set_halo(&mut halo, 16, y, k, 1);
-                set_halo(&mut halo, k as i32, y, -1, 1);
-                set_halo(&mut halo, k as i32, y, 16, 2);
+                set_halo(&mut halo, k, y, -1, 1);
+                set_halo(&mut halo, k, y, 16, 2);
             }
         }
         let defs = [
