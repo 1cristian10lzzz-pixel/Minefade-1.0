@@ -110,3 +110,10 @@ El defecto de formato de log se corrigió en el commit 004ca5685899eb9b4b0b94eff
 - EntityVisualSystem ahora conserva si cada entidad declara textura, y selecciona el muestreo del atlas cuando existe; si no existe, mantiene el fallback de colores por cara MFModel v1.
 - Se limpia el estado adicional al descargar los modelos y se añade una prueba preventiva para ambos caminos.
 - Esto hace que las texturas RGBA/PNG/TGA convertidas a atlas puedan verse en modelos de mods; no cambia MFMod ni el formato binario.
+
+## Corrección de validación del menú de pausa — 21-12-2026
+
+- Se conserva como base el commit de Minefade 1.1.5 usado por Actions #1127.
+- El fondo oscurecido del panel de pausa ahora ignora los eventos de puntero; el modal conserva los eventos para sus botones.
+- Se añade una prueba de contrato para impedir que el fondo decorativo bloquee «Volver al juego».
+- Pendiente de validar el recorrido real de pausa/reanudación en el emulador Android de CI.
