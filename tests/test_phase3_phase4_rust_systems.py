@@ -71,8 +71,9 @@ def test_phase4_fluid_kernel_is_deterministic_bounded_and_integrated():
     assert "water_and_lava" in SMOKE.lower() or "BlockId::FlowingWater" in SMOKE
 
 
-def test_phase1_pause_smoke_resolves_rmlui_geometry_and_checks_resume_dispatch():
-    assert "pause-shell top=7%" in ANDROID_SMOKE
-    assert "responsive panel geometry" in ANDROID_SMOKE
+def test_phase1_pause_smoke_uses_native_resume_bounds_and_checks_dispatch():
+    assert "HUD pause resume bounds: x=" in ANDROID_SMOKE
+    assert "actual RmlUi button bounds after layout" in ANDROID_SMOKE
+    assert "resume_center_x = x + width * 0.5" in ANDROID_SMOKE
     assert "HUD action received: resume" in ANDROID_SMOKE
     assert "clickable_target_center(root, \"Volver al juego\")" not in ANDROID_SMOKE

@@ -19,8 +19,10 @@ def test_pause_dialog_content_uses_block_flow_to_prevent_intrinsic_width_collaps
     assert "margin: 0dp 0dp 8dp 0dp" in pause
 
 
-def test_emulator_resume_tap_tracks_the_full_width_pause_heading_contract():
-    assert "heading block=80dp" in SMOKE
-    assert "surface_height_dp * 0.07 + 15.0 + 80.0 + 12.0 + 27.0" in SMOKE
+def test_emulator_resume_tap_uses_native_measured_pause_button_bounds():
+    assert "HUD pause resume bounds: x=" in SMOKE
+    assert "resume_center_x = x + width * 0.5" in SMOKE
+    assert "resume_center_y = y + height * 0.5" in SMOKE
+    assert "surface_height_dp * 0.07 + 15.0 + 80.0 + 12.0 + 27.0" not in SMOKE
     assert 'wait_for_log_count("HUD action received: resume"' in SMOKE
     assert '"HUD pause state: visible=0 paused=0"' in SMOKE
