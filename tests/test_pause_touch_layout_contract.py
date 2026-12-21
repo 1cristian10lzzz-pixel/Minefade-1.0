@@ -22,3 +22,10 @@ def test_pause_smoke_checks_the_real_resume_action_not_a_second_pause_tap():
     assert 'wait_for_log_count("HUD action received: resume"' in SMOKE
     assert 'HUD touch action dispatched: resume' in SMOKE
     assert "Second pause-button tap did not resume gameplay" not in SMOKE
+
+def test_pause_dim_never_intercepts_modal_controls():
+    dim_rule = RML.split("#pause-panel .pause-dim {", 1)[1].split("}", 1)[0]
+    shell_rule = RML.split("#pause-panel .pause-shell {", 1)[1].split("}", 1)[0]
+    assert "pointer-events: none;" in dim_rule
+    assert "pointer-events: auto;" in shell_rule
+    assert 'AttachAction("resume", "resume")' in RML
