@@ -484,11 +484,15 @@ button:active { background: #a77b48; }
 #pause-panel .pause-dim {
   position: absolute; left: 0dp; top: 0dp; width: 100%; height: 100%;
   background: rgba(5, 9, 15, 0.76);
+  /* The dim layer is decorative; it must never intercept taps intended for
+     controls inside the pause modal (notably the resume button). */
+  pointer-events: none;
 }
 #pause-panel .pause-shell {
   position: absolute; left: 50%; top: 7%; bottom: 7%; width: 92%;
   max-width: 560dp; margin-left: -46%; padding: 15dp;
   background: #202b38f5; border: 2dp #9aabb8; border-radius: 10dp;
+  pointer-events: auto;
   overflow-y: auto;
   /* RmlUi mobile flex sizing: explicitly stretch content so long labels do not
      collapse the heading into a narrow intrinsic-width column on landscape. */
