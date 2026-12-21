@@ -420,6 +420,8 @@ fn sample_column(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
     sample_column_v1(seed, x, z, flat)
 }
 
+/// # Safety
+/// `output` must be null or point to an aligned, writable `MfTerrainColumn` that remains valid for the call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_terrain_sample_column(
     seed: u32, x: i32, z: i32, generation_version: u32,
@@ -430,6 +432,8 @@ pub unsafe extern "C" fn minefade_terrain_sample_column(
     1
 }
 
+/// # Safety
+/// `columns` must refer to writable storage for at least `COLUMN_COUNT` `MfTerrainColumn` values. For non-flat worlds, `noise_columns` must refer to at least `COLUMN_COUNT` writable `MfTerrainNoiseColumn` values. The ranges must be aligned, valid, exclusive and non-overlapping.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_terrain_generate_chunk(
     seed: u32,
@@ -520,6 +524,8 @@ fn voxel_index(x: usize, y: usize, z: usize) -> usize {
     (y * CHUNK_SIZE + z) * CHUNK_SIZE + x
 }
 
+/// # Safety
+/// Every input pointer must refer to an aligned, readable array of at least the corresponding required capacity (`COLUMN_COUNT` for column arrays, `BLOCK_COUNT` for the output). `output_blocks` must be writable and exclusive; no ranges may overlap.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_terrain_build_chunk(
     seed: u32,
@@ -682,6 +688,8 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
 
 /// Deterministically place trees, roots and biome ground cover after the base
 /// voxel volume has been built. The chunk-local bounds prevent cross-chunk writes.
+/// # Safety
+/// `columns` must refer to at least `COLUMN_COUNT` readable `MfTerrainColumn` values and `output_blocks` to at least `BLOCK_COUNT` writable `u16` values. The ranges must be aligned, valid and non-overlapping.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_terrain_place_vegetation(
     seed: u32,
@@ -836,6 +844,8 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation(
 
 /// Place deterministic natural ruins and mod-defined structures from a flat
 /// snapshot. C++ resolves mod names to validated numeric IDs before crossing FFI.
+/// # Safety
+/// `columns` must refer to `COLUMN_COUNT` readable entries and `output_blocks` to at least `BLOCK_COUNT` writable `u16` entries. When either structure count is positive, its pointer must refer to that many readable aligned entries. All ranges must be valid for the call and non-overlapping.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_terrain_place_structures(
     seed: u32,

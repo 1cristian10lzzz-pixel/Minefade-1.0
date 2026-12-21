@@ -100,6 +100,17 @@ def test_release_documentation_and_local_script_are_signed_only():
     assert "app-debug.apk" not in BUILD_SCRIPT
 
 
+def test_rust_unsafe_functions_document_pointer_and_callback_contracts():
+    rust_root = ROOT / "rust-core/src"
+    for source in rust_root.rglob("*.rs"):
+        lines = source.read_text(encoding="utf-8").splitlines()
+        for index, line in enumerate(lines):
+            if re.search(r'^(?:pub\s+)?unsafe(?:\s+extern\s+"C")?\s+fn\s+\w+', line.strip()):
+                documentation = "\n".join(lines[max(0, index - 12):index])
+                assert "# Safety" in documentation, (
+                    f"{source.relative_to(ROOT)}:{index + 1} is unsafe without a # Safety contract"
+                )
+
 if __name__ == "__main__":
     import pytest
     raise SystemExit(pytest.main([__file__, "-q"]))

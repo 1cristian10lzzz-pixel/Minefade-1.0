@@ -17,6 +17,8 @@ mod navigation;
 
 /// Finds a safe first step in a bounded 5x5 navigation window. The start is
 /// always the centre cell; blocked_mask is a row-major 25-bit occupancy map.
+/// # Safety
+/// `step_x` and `step_z` must each be null or point to aligned, writable `i32` values. Non-null pointers must remain valid and exclusively writable for the duration of the call and must not alias.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_navigation_find_step(
     goal_x: i32, goal_z: i32, blocked_mask: u32,
@@ -33,6 +35,8 @@ pub unsafe extern "C" fn minefade_navigation_find_step(
 }
 
 /// Computes a fluid cell from an immutable six-neighbour snapshot.
+/// # Safety
+/// `output` must be null or point to an aligned, writable `u16` that remains valid for the duration of the call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_fluid_next_cell(
     center: u16, above: u16, below_solid: u8,
@@ -44,6 +48,8 @@ pub unsafe extern "C" fn minefade_fluid_next_cell(
     1
 }
 
+/// # Safety
+/// Each non-null pointer must refer to an aligned, readable array of five `u64` values. Both arrays must remain valid and unmodified for the duration of the call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_render_mesh_revisions_match(
     captured: *const u64, current: *const u64,
@@ -51,6 +57,8 @@ pub unsafe extern "C" fn minefade_render_mesh_revisions_match(
     unsafe { render::render_mesh_revisions_match_ffi(captured, current) }
 }
 
+/// # Safety
+/// Each non-null pointer must refer to aligned, readable storage for six `f32` bounds values and 24 `f32` plane values respectively. The ranges must remain valid and unmodified for the call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_render_aabb_visible(
     bounds: *const f32, planes: *const f32, frustum_valid: u8, margin: f32,
@@ -70,6 +78,8 @@ pub extern "C" fn minefade_lan_validate_block(x: i32, y: i32, z: i32, block_id: 
     lan::validate_block_edit(x, y, z, block_id) as u8
 }
 
+/// # Safety
+/// `a` and `b` must point to six readable `f32` values each, and `output` to six writable `f32` values. All pointers must be aligned and valid for the call; output must not overlap either input.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_lan_interpolate(
     a: *const f32, b: *const f32, alpha: f32, output: *mut f32,
@@ -92,6 +102,8 @@ pub unsafe extern "C" fn minefade_lan_interpolate(
 /// Revalidates the complete installed MFMod v1 tree before runtime activation.
 /// Returns 0 on success, 1 on integrity/schema failure, 2 on invalid arguments,
 /// and 3 when the error message does not fit the supplied buffer.
+/// # Safety
+/// `root` must refer to `root_length` readable bytes and `output` to `output_capacity` writable bytes. Both aligned ranges must remain valid for the call and must not overlap.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_mod_verify_installed_v1(
     root: *const u8, root_length: usize,
@@ -114,6 +126,8 @@ pub unsafe extern "C" fn minefade_mod_verify_installed_v1(
 /// Revalidates every installed MFMod v3 file against manifest size/SHA-256.
 /// Returns 0 on success, 1 on integrity/schema failure, 2 on invalid arguments,
 /// and 3 when the error message does not fit the supplied buffer.
+/// # Safety
+/// `root`, `engine_version`, and `output` must refer to readable byte ranges of their supplied lengths and a writable range of `output_capacity` bytes. All aligned ranges must remain valid for the call and must not overlap.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_mod_verify_installed_v3(
     root: *const u8, root_length: usize,
@@ -148,6 +162,8 @@ pub unsafe extern "C" fn minefade_mod_verify_installed_v3(
 
 /// Validates namespaced, declarative MFMod content before registry activation.
 /// Returns 0 on success, 1 on invalid content, 2 on invalid arguments, 3 on short output.
+/// # Safety
+/// `mod_id` and `input` must refer to readable byte ranges of their supplied lengths, and `output` to `output_capacity` writable bytes. All aligned ranges must remain valid for the call and must not overlap.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_mod_validate_content_v1(
     mod_id: *const u8, mod_id_length: usize,
@@ -296,8 +312,19 @@ pub struct MfDroppedItemState {
     pub age: f32,
 }
 
+/// Optional C callback used by movement collision checks.
+///
+/// # Safety
+/// The callback must obey the C ABI, remain executable for every invocation,
+/// and accept the opaque user-data pointer supplied by the caller.
 pub type MfIsSolidCallback =
     Option<unsafe extern "C" fn(i32, i32, i32, *mut c_void) -> u8>;
+
+/// Optional C callback used to query the terrain surface height.
+///
+/// # Safety
+/// The callback must obey the C ABI, remain executable for every invocation,
+/// and accept the opaque user-data pointer supplied by the caller.
 pub type MfSurfaceHeightCallback =
     Option<unsafe extern "C" fn(i32, i32, *mut c_void) -> i32>;
 
@@ -326,6 +353,8 @@ fn normalize_movement(x: f32, y: f32) -> (f32, f32) {
     (x, y)
 }
 
+/// # Safety
+/// A supplied callback must obey the `MfIsSolidCallback` ABI and remain callable; its `user_data` must be valid for every callback invocation.
 #[inline]
 unsafe fn cell_is_solid(
     callback: MfIsSolidCallback,
@@ -340,6 +369,8 @@ unsafe fn cell_is_solid(
     }
 }
 
+/// # Safety
+/// A supplied callback must obey the `MfIsSolidCallback` ABI and remain callable; its `user_data` must be valid for every callback invocation.
 #[inline]
 unsafe fn collides_at(
     callback: MfIsSolidCallback,
@@ -387,6 +418,8 @@ pub extern "C" fn minefade_core_abi_version() -> u32 {
 
 /// Check that an encoded inventory can accept an item without mutating it.
 /// Each non-empty slot stores item_id * 1000 + quantity.
+/// # Safety
+/// `counts` must be null or point to `slot_count` aligned, readable `u32` entries that remain valid and unmodified for the call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_inventory_can_add(
     counts: *const u32,
@@ -419,6 +452,8 @@ pub unsafe extern "C" fn minefade_inventory_can_add(
     0
 }
 
+/// # Safety
+/// `counts` must be null or point to `slot_count` aligned, writable `u32` entries that remain valid and exclusively accessible for the call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_inventory_add(
     counts: *mut u32,
@@ -456,6 +491,8 @@ pub unsafe extern "C" fn minefade_inventory_add(
 
 
 /// Move two inventory slots or merge compatible stacks. Durable tools never merge.
+/// # Safety
+/// `counts` and `durability` must each point to `slot_count` aligned, writable entries of their respective types. The two ranges must be valid, exclusive and non-overlapping.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_inventory_move_or_merge(
     counts: *mut u32,
@@ -507,6 +544,8 @@ pub unsafe extern "C" fn minefade_inventory_move_or_merge(
 }
 
 /// Split a stack into an empty destination slot, keeping all item counts exact.
+/// # Safety
+/// `counts` and `durability` must each point to `slot_count` aligned, writable entries of their respective types. The two ranges must be valid, exclusive and non-overlapping.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_inventory_split_stack(
     counts: *mut u32,
@@ -539,6 +578,8 @@ pub unsafe extern "C" fn minefade_inventory_split_stack(
     1
 }
 
+/// # Safety
+/// `counts` must be null or point to `slot_count` aligned, readable `u32` entries that remain valid and unmodified for the call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_inventory_selected_item_id(
     counts: *const u32,
@@ -551,6 +592,8 @@ pub unsafe extern "C" fn minefade_inventory_selected_item_id(
     if encoded == 0 { 0 } else { (encoded / 1000).min(u16::MAX as u32) as u16 }
 }
 
+/// # Safety
+/// `counts` must be null or point to `slot_count` aligned, writable `u32` entries that remain valid and exclusively accessible for the call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_inventory_consume_selected(
     counts: *mut u32,
@@ -570,6 +613,8 @@ pub unsafe extern "C" fn minefade_inventory_consume_selected(
     1
 }
 
+/// # Safety
+/// `state` must be null or point to an aligned, initialized, writable `MfPlayerState` that is exclusively accessible for the call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_player_set_movement(
     state: *mut MfPlayerState,
@@ -582,6 +627,8 @@ pub unsafe extern "C" fn minefade_player_set_movement(
     state.movement_y = y;
 }
 
+/// # Safety
+/// `state` must be null or point to an aligned, initialized, writable `MfPlayerState` that is exclusively accessible for the call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_player_rotate(
     state: *mut MfPlayerState,
@@ -596,6 +643,8 @@ pub unsafe extern "C" fn minefade_player_rotate(
     state.yaw = (state.yaw + PI).rem_euclid(2.0 * PI) - PI;
 }
 
+/// # Safety
+/// `state` must be null or point to an aligned, initialized, writable `MfPlayerState` that is exclusively accessible for the call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_player_jump(state: *mut MfPlayerState) {
     let Some(state) = (unsafe { state.as_mut() }) else { return };
@@ -605,6 +654,8 @@ pub unsafe extern "C" fn minefade_player_jump(state: *mut MfPlayerState) {
     }
 }
 
+/// # Safety
+/// `state` must be null or point to an aligned, initialized, writable `MfPlayerState` that is exclusively accessible for the call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_player_swim_up(state: *mut MfPlayerState, fluid_kind: u8) {
     let Some(state) = (unsafe { state.as_mut() }) else { return };
@@ -615,6 +666,8 @@ pub unsafe extern "C" fn minefade_player_swim_up(state: *mut MfPlayerState, flui
 }
 
 
+/// # Safety
+/// `state` must be null or point to an aligned, initialized, writable `MfPlayerState` that is exclusively accessible for the call. A supplied callback must remain callable and its `user_data` valid until the function returns.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_player_update(
     state: *mut MfPlayerState,
@@ -726,6 +779,8 @@ pub unsafe extern "C" fn minefade_player_update(
 }
 
 /// Applies a water/lava swim cycle to the already evaluated base player pose.
+/// # Safety
+/// `output` must be null or point to an aligned, initialized, writable `MfPlayerPose` that is exclusively accessible for the call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_player_apply_fluid_pose(
     fluid_kind: u8, animation_phase: f32, output: *mut MfPlayerPose,
@@ -743,6 +798,8 @@ pub unsafe extern "C" fn minefade_player_apply_fluid_pose(
     output.torso_bob = (phase * 2.4).sin().abs() * 0.018 * strength;
 }
 
+/// # Safety
+/// A non-null `state` must point to an aligned, readable `MfPlayerState`; `output` must point to an aligned, writable `MfPlayerPose`. Both must remain valid for the call and their ranges must not overlap.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_player_compute_pose(
     state: *const MfPlayerState,
@@ -931,6 +988,8 @@ pub unsafe extern "C" fn minefade_player_compute_pose_v2(
     output.foot_lift = finite_or(output.foot_lift, 0.0).clamp(-0.12, 0.16);
 }
 
+/// # Safety
+/// `state` must be null or point to an aligned, initialized, writable `MfEntityState` that is exclusively accessible for the call. Supplied callbacks must remain callable and their `user_data` valid until return.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_entity_update(
     state: *mut MfEntityState,
@@ -959,6 +1018,8 @@ pub unsafe extern "C" fn minefade_entity_update(
     }
 }
 
+/// # Safety
+/// `output` must point to aligned, writable `MfEntityPose` storage valid for the call and not overlapping any readable input range.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_entity_compute_pose(
     kind: i32,
@@ -1072,6 +1133,8 @@ pub unsafe extern "C" fn minefade_entity_compute_pose(
     }
 }
 
+/// # Safety
+/// `state` must be null or point to an aligned, initialized, writable `MfDroppedItemState` that is exclusively accessible for the call. A supplied callback must remain callable and its `user_data` valid until return.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_dropped_item_update(
     state: *mut MfDroppedItemState,
@@ -1126,6 +1189,8 @@ pub unsafe extern "C" fn minefade_dropped_item_update(
     }
 }
 
+/// # Safety
+/// `state` must be null or point to an aligned, initialized, writable `MfEnvironmentState` that is exclusively accessible for the call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_environment_update(
     state: *mut MfEnvironmentState,
@@ -1138,6 +1203,8 @@ pub unsafe extern "C" fn minefade_environment_update(
     state.daylight = (0.17 + (sun + 1.0) * 0.415).clamp(0.17, 1.0);
 }
 
+/// # Safety
+/// `state` must be null or point to an aligned, readable `MfEnvironmentState`; `output_rgb` must be null or point to at least three writable `f32` values. Non-null ranges must remain valid and must not overlap.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_environment_sky_color(
     state: *const MfEnvironmentState,
@@ -1158,6 +1225,8 @@ pub unsafe extern "C" fn minefade_environment_sky_color(
     }
 }
 
+/// # Safety
+/// `state` must be null or point to an aligned, readable `MfEnvironmentState`; `output_xyz` must be null or point to at least three writable `f32` values. Non-null ranges must remain valid and must not overlap.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_environment_sun_direction(
     state: *const MfEnvironmentState,

@@ -84,7 +84,9 @@ pub fn mesh_revisions_match(captured: &[u64; 5], current: &[u64; 5]) -> bool {
     captured == current
 }
 
-pub unsafe fn render_mesh_revisions_match_ffi(
+pub /// # Safety
+/// Each non-null pointer must refer to an aligned, readable array of five `u64` values that remains valid and unmodified for the call.
+unsafe fn render_mesh_revisions_match_ffi(
     captured: *const u64,
     current: *const u64,
 ) -> u8 {
@@ -94,7 +96,9 @@ pub unsafe fn render_mesh_revisions_match_ffi(
     (captured == current) as u8
 }
 
-pub unsafe fn render_aabb_visible_ffi(
+pub /// # Safety
+/// Each non-null pointer must refer to aligned, readable storage for six `f32` bounds values and 24 `f32` plane values. The ranges must remain valid and unmodified for the call.
+unsafe fn render_aabb_visible_ffi(
     bounds: *const f32,
     planes: *const f32,
     frustum_valid: u8,
@@ -321,6 +325,8 @@ fn build_opaque_chunk_mesh(halo: &[u16], definitions: &[MfRenderBlockInfo],
     output
 }
 
+/// # Safety
+/// `halo` must refer to `MESH_HALO_LEN` readable `u16` values, `definitions` to `definition_count` readable `MfRenderBlockInfo` values when non-null, and `output` to an aligned writable `MfRenderMeshBuffer`. Ranges must remain valid for the call and must not overlap.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_render_build_opaque_mesh(
     halo: *const u16, halo_length: usize,
@@ -344,6 +350,8 @@ pub unsafe extern "C" fn minefade_render_build_opaque_mesh(
     1
 }
 
+/// # Safety
+/// `output` must be null or point to an initialized, exclusively owned `MfRenderMeshBuffer`. A non-null vertex pointer must be the live `Vec` allocation previously returned by `minefade_render_build_opaque_mesh`; it must not have been freed or modified.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_render_free_mesh(output: *mut MfRenderMeshBuffer) {
     let Some(buffer) = output.as_mut() else { return; };

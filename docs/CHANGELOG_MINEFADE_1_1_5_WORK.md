@@ -126,3 +126,9 @@ El defecto de formato de log se corrigió en el commit 004ca5685899eb9b4b0b94eff
 - Cada push genera una única APK Release firmada con el keystore persistente; la misma APK multi-ABI se instala en el emulador.
 - ABI de la APK: arm64-v8a, armeabi-v7a y x86_64.
 - Se añade comprobación de firma, versionCode/versionName, ABI y debuggable=false antes de publicar el artefacto.
+
+## Contratos de seguridad FFI Rust — 21-12-2026
+
+- Documentados los requisitos de alineación, longitud, propiedad y exclusividad de los buffers C ABI.
+- Documentada la vida útil y el contrato de los callbacks de colisión/superficie.
+- Añadida una prueba para impedir que nuevas funciones unsafe carezcan de su sección # Safety.

@@ -617,6 +617,8 @@ fn valid_hash(value: &str) -> bool {
 }
 
 /// C ABI: 0 = valid; 1 = invalid package; 2 = invalid arguments.
+/// # Safety
+/// `data` must refer to `length` readable bytes and `error_buffer` to `error_capacity` writable bytes. Both aligned ranges must remain valid for the call and must not overlap.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_mod_validate_v1(
     data: *const u8,
@@ -899,6 +901,8 @@ pub fn install_package(bytes: &[u8], mods_root: &std::path::Path) -> Result<std:
 }
 
 /// C ABI: 0 installed, 1 package/install error, 2 invalid arguments.
+/// # Safety
+/// `data` and `mods_root` must refer to readable byte ranges of their supplied lengths, and `error_buffer` to `error_capacity` writable bytes. All aligned ranges must remain valid for the call and must not overlap.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_mod_install_v1(
     data: *const u8, length: usize,

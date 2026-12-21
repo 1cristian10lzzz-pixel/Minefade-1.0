@@ -131,6 +131,8 @@ fn valid_id(value: &str) -> bool {
 
 /// C ABI: writes a JSON array of package IDs in deterministic load order.
 /// Return 0 on success, 1 on invalid graph, 2 on invalid pointers/size, 3 if output is too small.
+/// # Safety
+/// `input` must refer to `input_length` readable bytes and `output` to `output_capacity` writable bytes. Both aligned ranges must remain valid for the call and must not overlap.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_mod_resolve_v1(
     input: *const u8,
@@ -245,6 +247,8 @@ pub fn has_direct_dependency(json: &[u8], candidate_id: &str, dependency_id: &st
 }
 
 /// C ABI: 1 = dependency exists; 0 = no dependency; 2 = invalid query.
+/// # Safety
+/// `input`, `candidate_id`, and `dependency_id` must each refer to readable byte ranges of their supplied lengths. All aligned ranges must remain valid and unmodified for the call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_mod_has_dependency_v1(
     input: *const u8,
