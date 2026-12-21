@@ -84,9 +84,9 @@ pub fn mesh_revisions_match(captured: &[u64; 5], current: &[u64; 5]) -> bool {
     captured == current
 }
 
-pub /// # Safety
+/// # Safety
 /// Each non-null pointer must refer to an aligned, readable array of five `u64` values that remains valid and unmodified for the call.
-unsafe fn render_mesh_revisions_match_ffi(
+pub unsafe fn render_mesh_revisions_match_ffi(
     captured: *const u64,
     current: *const u64,
 ) -> u8 {
@@ -96,9 +96,9 @@ unsafe fn render_mesh_revisions_match_ffi(
     (captured == current) as u8
 }
 
-pub /// # Safety
+/// # Safety
 /// Each non-null pointer must refer to aligned, readable storage for six `f32` bounds values and 24 `f32` plane values. The ranges must remain valid and unmodified for the call.
-unsafe fn render_aabb_visible_ffi(
+pub unsafe fn render_aabb_visible_ffi(
     bounds: *const f32,
     planes: *const f32,
     frustum_valid: u8,

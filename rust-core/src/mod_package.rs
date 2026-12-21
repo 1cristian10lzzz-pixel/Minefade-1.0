@@ -800,7 +800,7 @@ pub fn install_package(bytes: &[u8], mods_root: &std::path::Path) -> Result<std:
     validate_package(bytes)?;
     let mut archive = ZipArchive::new(Cursor::new(bytes))
         .map_err(|_| "El archivo ZIP dejó de ser legible.".to_string())?;
-    let mut manifest_file = archive.by_name("manifest.json")
+    let manifest_file = archive.by_name("manifest.json")
         .map_err(|_| "Falta manifest.json.".to_string())?;
     let mut manifest_bytes = Vec::new();
     manifest_file.take(MAX_MANIFEST + 1).read_to_end(&mut manifest_bytes)

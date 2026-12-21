@@ -722,7 +722,7 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation(
             let world_x = base_x + x as i32;
             let world_z = base_z + z as i32;
             // Signed division intentionally matches C++ integer division toward zero.
-            let hash_x = ((world_x / 7) as u32).wrapping_mul(0x45d9_f3b);
+            let hash_x = ((world_x / 7) as u32).wrapping_mul(0x045d_9f3b);
             let hash_z = ((world_z / 7) as u32).wrapping_mul(0x119d_e1f3);
             let cell_hash = hash(seed ^ hash_x ^ hash_z);
             let tree_cell = cell_hash % 9 == 0 && x % 7 == 3 && z % 7 == 3;
