@@ -76,12 +76,12 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
 
-#[inline]
 // Preserve generator version 5's exact float32 rounding. Using the nearest
 // mathematical constants changes seeded samples and existing world terrain.
 const INV_SQRT_2_V5: f32 = f32::from_bits(0x3f35_04f2);
 const SQRT_2_V5: f32 = f32::from_bits(0x3fb5_04f3);
 
+#[inline]
 fn noise2d(seed: u32, x: f32, z: f32) -> f32 {
     if !x.is_finite() || !z.is_finite() {
         return 0.0;

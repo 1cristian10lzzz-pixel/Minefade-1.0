@@ -481,7 +481,8 @@ mod tests {
 
     fn emitted_unit_faces(mesh: &[MfRenderVertex]) -> std::collections::HashSet<(u8, i32, i32, i32)> {
         use std::collections::HashSet;
-        assert_eq!(mesh.len() % 6, 0, "each emitted quad must contain two triangles");
+        let (quads, remainder) = mesh.as_chunks::<6>();
+        assert!(remainder.is_empty(), "each emitted quad must contain two triangles");
         let mut faces = HashSet::new();
         let mut emitted = 0usize;
         for quad in quads {
