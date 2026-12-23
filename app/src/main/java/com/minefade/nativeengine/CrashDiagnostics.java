@@ -16,6 +16,7 @@ public final class CrashDiagnostics {
     private static final String TAG = "MinefadeCrashStage";
     private static final String PREFS = "minefade_crash_diagnostics";
     private static final String KEY_TRAIL = "trail";
+    private static final String KEY_ACKNOWLEDGED_EXIT_TIMESTAMP = "acknowledged_exit_timestamp_ms";
     private static final int MAX_TRAIL_CHARS = 12000;
 
     private CrashDiagnostics() {}
@@ -50,40 +51,53 @@ public final class CrashDiagnostics {
         }
     }
 
-    public static String previousProcessExitReport(android.content.Context context) {
-        if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return "";
-        ActivityManager manager = (ActivityManager) context.getSystemService(android.content.Context.ACTIVITY_SERVICE);
-        if (manager == null) return "";
-        try {
-            java.util.List<ApplicationExitInfo> exits =
-                    manager.getHistoricalProcessExitReasons(context.getPackageName(), 0, 8);
-            ApplicationExitInfo latestFailure = null;
-            for (ApplicationExitInfo exit : exits) {
-                final int reason = exit.getReason();
-                final boolean reportable = reason == ApplicationExitInfo.REASON_CRASH
-                        || reason == ApplicationExitInfo.REASON_CRASH_NATIVE
-                        || reason == ApplicationExitInfo.REASON_ANR
-                        || reason == ApplicationExitInfo.REASON_LOW_MEMORY
-                        || reason == ApplicationExitInfo.REASON_SIGNALED
-                        || reason == ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE;
-                if (reportable && (latestFailure == null
-                        || exit.getTimestamp() > latestFailure.getTimestamp())) {
-                    latestFailure = exit;
-                }
+    private static ApplicationExitInfo latestReportableExit(Context context) {
+        if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null;
+        ActivityManager manager = (ActivityManager) context.getSystemService(
+                Context.ACTIVITY_SERVICE);
+        if (manager == null) return null;
+
+        java.util.List<ApplicationExitInfo> exits =
+                manager.getHistoricalProcessExitReasons(context.getPackageName(), 0, 8);
+        ApplicationExitInfo latestFailure = null;
+        for (ApplicationExitInfo exit : exits) {
+            final int reason = exit.getReason();
+            final boolean reportable = reason == ApplicationExitInfo.REASON_CRASH
+                    || reason == ApplicationExitInfo.REASON_CRASH_NATIVE
+                    || reason == ApplicationExitInfo.REASON_ANR
+                    || reason == ApplicationExitInfo.REASON_LOW_MEMORY
+                    || reason == ApplicationExitInfo.REASON_SIGNALED
+                    || reason == ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE;
+            if (reportable && (latestFailure == null
+                    || exit.getTimestamp() > latestFailure.getTimestamp())) {
+                latestFailure = exit;
             }
+        }
+        return latestFailure;
+    }
+
+    public static synchronized String previousProcessExitReport(Context context) {
+        if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return "";
+        try {
+            ApplicationExitInfo latestFailure = latestReportableExit(context);
             if (latestFailure == null) return "";
 
+            SharedPreferences preferences = context.getApplicationContext()
+                    .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            final long acknowledgedExitTimestamp =
+                    preferences.getLong(KEY_ACKNOWLEDGED_EXIT_TIMESTAMP, 0L);
+            if (latestFailure.getTimestamp() <= acknowledgedExitTimestamp) return "";
+
             StringBuilder diagnostic = new StringBuilder(1024);
-            diagnostic.append("La ejecución anterior terminó de forma inesperada.\n")
-                    .append("Motivo Android: ").append(latestFailure.getReason()).append("\n")
-                    .append("Código de salida: ").append(latestFailure.getStatus()).append("\n")
-                    .append("Descripción: ").append(latestFailure.getDescription()).append("\n")
+            diagnostic.append("La ejecución anterior terminó de forma inesperada.\\n")
+                    .append("Motivo Android: ").append(latestFailure.getReason()).append("\\n")
+                    .append("Código de salida: ").append(latestFailure.getStatus()).append("\\n")
+                    .append("Descripción: ").append(latestFailure.getDescription()).append("\\n")
                     .append("Fecha (ms): ").append(latestFailure.getTimestamp())
-                    .append("\nEtiqueta: MinefadeCrashReport");
+                    .append("\\nEtiqueta: MinefadeCrashReport");
 
             // Include the OS tombstone/ANR trace in the same text the user copies.
-            // The previous report showed only signal 11 and hid the native stack
-            // that identifies the exact library and instruction that failed.
+            // Read the full bounded stream so Android 12 native stacks remain parseable.
             String nativeTrace = "";
             try (java.io.InputStream trace = latestFailure.getTraceInputStream()) {
                 if (trace != null) {
@@ -91,8 +105,6 @@ public final class CrashDiagnostics {
                     byte[] buffer = new byte[8192];
                     int total = 0;
                     int read;
-                    // Tombstones contain every thread and may exceed 64 KiB on Android 12.
-                    // Truncating the protobuf makes the parser fall back to unreadable binary text.
                     final int maxTraceBytes = 4 * 1024 * 1024;
                     while (total < maxTraceBytes && (read = trace.read(buffer, 0,
                             Math.min(buffer.length, maxTraceBytes - total))) > 0) {
@@ -101,7 +113,7 @@ public final class CrashDiagnostics {
                     }
                     nativeTrace = NativeCrashTrace.decode(captured.toByteArray());
                     if (total >= maxTraceBytes) {
-                        nativeTrace += "\n[La traza alcanzó el límite de 4 MiB y puede estar incompleta.]";
+                        nativeTrace += "\\n[La traza alcanzó el límite de 4 MiB y puede estar incompleta.]";
                     }
                 }
             } catch (Exception traceError) {
@@ -109,11 +121,11 @@ public final class CrashDiagnostics {
                         "Previous exit trace unavailable", traceError);
             }
             if (!nativeTrace.trim().isEmpty()) {
-                diagnostic.append("\n\n----- TRAZA NATIVA / ANR -----\n").append(nativeTrace);
+                diagnostic.append("\\n\\n----- TRAZA NATIVA / ANR -----\\n").append(nativeTrace);
             } else {
-                diagnostic.append("\n\nAndroid no proporcionó una traza para este cierre.");
+                diagnostic.append("\\n\\nAndroid no proporcionó una traza para este cierre.");
             }
-            diagnostic.append("\n\n----- ETAPAS INTERNAS DE MINEFADE -----\n")
+            diagnostic.append("\\n\\n----- ETAPAS INTERNAS DE MINEFADE -----\\n")
                     .append(report(context));
             String result = diagnostic.toString();
             Log.e("MinefadeCrashReport", result);
@@ -125,6 +137,24 @@ public final class CrashDiagnostics {
         }
     }
 
+    /**
+     * Acknowledge the latest report only after the user closes or copies it.
+     * This prevents an old crash report from blocking the home screen on every launch.
+     */
+    public static synchronized void acknowledgePreviousProcessExitReport(Context context) {
+        if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
+        try {
+            ApplicationExitInfo latestFailure = latestReportableExit(context);
+            if (latestFailure == null) return;
+            SharedPreferences preferences = context.getApplicationContext()
+                    .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            preferences.edit()
+                    .putLong(KEY_ACKNOWLEDGED_EXIT_TIMESTAMP, latestFailure.getTimestamp())
+                    .commit();
+        } catch (RuntimeException error) {
+            Log.w("MinefadeCrashReport", "Could not acknowledge previous exit report", error);
+        }
+    }
 
     public static String report(Context context) {
         if (context == null) return "No hay contexto para leer las etapas guardadas.";
