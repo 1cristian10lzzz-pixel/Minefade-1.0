@@ -1,8 +1,8 @@
 # Auditoría completa de Minefade 1.1.6 — estado de la rama
 
 **Repositorio:** `1cristian10lzzz-pixel/Minefade-1.0`  
-**Release pública usada como base:** Minefade 1.1.5  
-**Estado de partida del código:** commit `6229a4bfad84f5c6f666f29e7466fb25dacca572`  
+**Release pública usada como base:** Minefade 1.1.5 / Android `versionCode 53`  
+**Estado de partida del código:** snapshot de trabajo 1.1.5 / Android `versionCode 54`, commit `6229a4bfad84f5c6f666f29e7466fb25dacca572`  
 **Rama auditada:** `work/minefade-1.1.6-phase1-complete-2026-12-22`  
 **Candidata:** Minefade 1.1.6 / Android `versionCode 55`
 
@@ -85,9 +85,9 @@ Minefade no es todavía un juego escrito íntegramente en Rust:
 
 ### Mods
 
-**Decisión de arquitectura actual:** MFMod v1 es el paquete y runtime canónico documentado en `docs/MFMOD_V1_SPEC.md`. Los formatos históricos v2/v3 solo deben entrar mediante adaptadores de importación/migración; no debe haber runtime paralelo. El paquete v1 es declarativo, ZIP, manifiesto versionado y verificación de hashes. No ejecuta DEX/JAR/SO/APK/WASM ni scripts arbitrarios.
+**Decisión de producto solicitada:** debe existir una sola versión de MFMod, un solo runtime y un solo contrato API vigente. MFMod v1 es la especificación actual; no se deben mantener adaptadores, importadores ni compatibilidad permanente para mods v2/v3. Los creadores deberán actualizar sus mods cuando cambie el contrato; Minefade debe explicar exactamente qué campo/API falla. **Estado observado en el código de esta rama:** `ModManager.java` aún contiene `convertLegacyPackageToV1(..., 2/3)` y el árbol conserva `tests/test_mfmod2.py` y `tests/test_mfmod3.py`. Esto no crea runtimes paralelos, pero sí conserva rutas antiguas que contradicen la política final solicitada. Su retirada completa queda pendiente de la Fase 8 y no se afirma como realizada en Fase 1. El runtime activo v1 es declarativo, ZIP, manifiesto versionado y verificación de hashes; no ejecuta DEX/JAR/SO/APK/WASM ni scripts arbitrarios.
 
-**Pendiente:** completar y validar los registros dinámicos de bloques, objetos, recetas, entidades, biomas, estructuras, sonidos, partículas y UI; eventos, límites de API, capacidades, permisos, diagnóstico de conflictos, staging/rollback y actualización de paquetes. Los autores deben recibir errores accionables y guía de migración cuando cambie el API.
+**Pendiente:** completar y validar los registros dinámicos de bloques, objetos, recetas, entidades, biomas, estructuras, sonidos, partículas y UI; eventos, límites de API, capacidades, permisos, diagnóstico de conflictos, staging/rollback y actualización de paquetes. En la Fase 8 se eliminarán del producto los importadores y tests de MFMod v2/v3; los autores tendrán que publicar una versión actualizada de su mod para el contrato vigente, con errores accionables del validador. No se mantendrá compatibilidad automática con mods antiguos.
 
 **Hallazgo de documentación corregido:** el README antiguo decía “MFMod v3”, mientras la especificación vigente de esta línea designa MFMod v1 como runtime único. La fase 1 actualiza esa descripción; los docs 2.x antiguos quedan como antecedentes, no como fuente de implementación.
 
@@ -121,7 +121,7 @@ La fase 1 corrige ambas causas. Un informe real se muestra solo si no ha sido re
 | Alta | Renderer | Repetir regresiones de caras/chunks y medir memoria/FPS en ARM real. |
 | Alta | Guardado | Pruebas de interrupción, migración y actualización sobre mundos reales respaldados. |
 | Alta | UI táctil | Confirmar pausa, inventario, controles y minimapa en el teléfono físico y varias relaciones de aspecto. |
-| Alta | Mods | Mantener una única ejecución MFMod v1 y cerrar los registros/capacidades pendientes. |
+| Alta | Mods | Retirar los importadores/tests v2/v3 en Fase 8; mantener exclusivamente MFMod v1 y completar registros/capacidades. |
 | Media | Contenido | Auditar las 414 entradas del catálogo por comportamiento completo; ampliar biomas/estructuras/recetas. |
 | Media | Entidades | Completar rigs, animaciones y comportamientos por especie. |
 | Media | LAN | Completar sincronización autoritativa y resiliencia de conexión. |
