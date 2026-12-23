@@ -30,12 +30,16 @@ def test_meshing_workers_only_read_frozen_chunk_snapshots():
     assert "dirtyChunkMeshes_.insert(key);" in WORLD[commit:commit + 500]
 
 
-def test_block_edits_advance_revision_only_when_the_value_changes():
+def test_block_edits_invalidate_only_the_affected_section_when_the_value_changes():
     start = WORLD.index("bool VoxelWorld::SetBlock(")
     end = WORLD.index("bool VoxelWorld::IsSolid(", start)
     method = WORLD[start:end]
     assert "if (stored == block) return true;" in method
-    assert "InvalidateChunkMesh(chunk->x, chunk->z);" in method
+    assert "const int section = y / 16" in method
+    assert "InvalidateChunkSectionMesh(chunkX, chunkZ, section);" in method
+    assert "if (y % 16 == 0 && section > 0)" in method
+    assert "if (y % 16 == 15 && section + 1 < 6)" in method
+    assert "InvalidateChunkSectionMesh(chunkX - 1, chunkZ, section);" in method
     invalidation_start = WORLD.index("void VoxelWorld::InvalidateChunkMesh(")
     invalidation_end = WORLD.index("void VoxelWorld::InvalidateChunkAndNeighbors(", invalidation_start)
     invalidation = WORLD[invalidation_start:invalidation_end]
