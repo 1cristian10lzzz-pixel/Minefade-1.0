@@ -1559,20 +1559,31 @@ int main() {
     sectionMeshWorld.GenerateAround(8, 8, 0);
     assert(sectionMeshWorld.SetBlock(8, 15, 8, BlockId::Stone));
     assert(sectionMeshWorld.SetBlock(8, 16, 8, BlockId::Stone));
-    std::vector<WorldVertex> sectionMeshBefore;
-    sectionMeshWorld.BuildMesh(sectionMeshBefore, 8, 8, 0,
-        nullptr, nullptr, 0u, true, false);
-    assert(!sectionMeshBefore.empty());
+    const auto collectSectionMeshVertexCount = [&]() {
+        std::vector<WorldVertex> unusedMergedMesh;
+        for (int attempt = 0; attempt < 2000 &&
+             sectionMeshWorld.HasPendingMeshBuild(8, 8, 0, false); ++attempt) {
+            sectionMeshWorld.BuildMesh(unusedMergedMesh, 8, 8, 0,
+                nullptr, nullptr, 1u, false, false);
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        assert(!sectionMeshWorld.HasPendingMeshBuild(8, 8, 0, false));
+        std::vector<ChunkMeshView> views;
+        sectionMeshWorld.GetChunkMeshViews(8, 8, 0, views);
+        std::size_t count = 0u;
+        for (const ChunkMeshView& view : views) {
+            if (view.opaque != nullptr) count += view.opaque->size();
+        }
+        return count;
+    };
+    const std::size_t sectionMeshBefore = collectSectionMeshVertexCount();
+    assert(sectionMeshBefore > 0u);
     assert(sectionMeshWorld.SetBlock(8, 16, 8, BlockId::Air));
-    std::vector<WorldVertex> sectionMeshAfterTopBreak;
-    sectionMeshWorld.BuildMesh(sectionMeshAfterTopBreak, 8, 8, 0,
-        nullptr, nullptr, 0u, true, false);
-    assert(sectionMeshAfterTopBreak.size() + 24u <= sectionMeshBefore.size());
+    const std::size_t sectionMeshAfterTopBreak = collectSectionMeshVertexCount();
+    assert(sectionMeshAfterTopBreak + 24u <= sectionMeshBefore);
     assert(sectionMeshWorld.SetBlock(8, 15, 8, BlockId::Air));
-    std::vector<WorldVertex> sectionMeshAfterBothBreaks;
-    sectionMeshWorld.BuildMesh(sectionMeshAfterBothBreaks, 8, 8, 0,
-        nullptr, nullptr, 0u, true, false);
-    assert(sectionMeshAfterBothBreaks.size() < sectionMeshAfterTopBreak.size());
+    const std::size_t sectionMeshAfterBothBreaks = collectSectionMeshVertexCount();
+    assert(sectionMeshAfterBothBreaks < sectionMeshAfterTopBreak);
 
     // Rust owns the hit envelope used by the visible player attack.
     Player attackWindowPlayer;
