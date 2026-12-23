@@ -60,3 +60,11 @@ def test_emulator_failure_artifact_keeps_ui_tree_and_screenshot():
     assert "emulator-world-entry-screen.png" in SMOKE
     assert "Visible labels:" in SMOKE
     assert "path: dist/emulator-*" in WORKFLOW
+
+def test_empty_or_acknowledged_exit_diagnostics_do_not_block_the_home_screen():
+    assert 'previousExitDiagnostic != null && !previousExitDiagnostic.trim().isEmpty()' in MAIN
+    assert "KEY_ACKNOWLEDGED_EXIT_TIMESTAMP" in BREADCRUMBS
+    assert "acknowledgedExitTimestamp" in BREADCRUMBS
+    assert "latestFailure.getTimestamp() <= acknowledgedExitTimestamp" in BREADCRUMBS
+    assert "acknowledgePreviousProcessExitReport(this)" in MAIN
+    assert ".setOnDismissListener" in MAIN
