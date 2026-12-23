@@ -20,7 +20,7 @@ def test_phase2_rust_renderer_is_wired_into_native_build():
     native_world = (ROOT / "app/src/main/cpp/world/VoxelWorld.cpp").read_text(encoding="utf-8")
     assert "minefade_render_build_opaque_mesh_section" in native_world
     assert "minefade_render_free_mesh" in native_world
-    assert "Rust now owns the production greedy mesher" in native_world
+    assert "Rust owns opaque greedy meshing in six independently bounded vertical" in native_world
 
 
 def test_phase2_lan_validation_and_interpolation_are_rust_owned():

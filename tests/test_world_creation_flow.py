@@ -355,7 +355,7 @@ def test_rust_terrain_migration_preserves_seed_flat_world_and_old_save_contracts
     assert "terrain_sampling_is_seeded_stable_and_bounded" in rust
     assert "chunk_batch_matches_single_column_at_negative_and_positive_edges" in rust
     assert "unified_generation_v1_is_deterministic_bounded_and_version_independent" in rust
-    assert "kCurrentGenerationVersion = 6u" in header
+    assert "kCurrentGenerationVersion = 7u" in header
     assert "minefade_terrain_generate_chunk(" in world
     assert "minefade_terrain_build_chunk(" in world
     assert "if (!rustTerrainReady || !rustBuildReady)" in world
