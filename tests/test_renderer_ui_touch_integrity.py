@@ -396,3 +396,12 @@ if __name__ == "__main__":
     for check in checks:
         check()
     print(f"Minefade HUD/touch/GLES regressions passed ({len(checks)} checks).")
+
+
+def test_static_hud_actions_have_layout_rectangle_fallback_for_android_touch():
+    source = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
+    assert "findDirectActionAt" in source
+    assert "GetAbsoluteOffset()" in source
+    assert "HUD touch rectangle fallback" in source
+    assert "releasedControl = findDirectActionAt(x, y)" in source
+    assert "const bool sameControl = releasedControl != nullptr" in source

@@ -2,7 +2,7 @@
 
 **Repositorio principal:** `1cristian10lzzz-pixel/Minefade-1.0`  
 **Última release pública:** Minefade 1.1.5, Android `versionCode 53`  
-**Base de código:** candidata Minefade 1.1.6, Android `versionCode 55`  
+**Base de código:** candidata Minefade 1.1.7, Android `versionCode 56`  
 **Commit base de esta continuación:** `014a6c76847ca69d2638d242f119d3b0e2dcfb83`  
 **Rama de implementación:** `work/minefade-1.1.7-phases1-3-2026-12-23`  
 **Versión candidata:** Minefade 1.1.7, Android `versionCode 56`
@@ -18,6 +18,15 @@ Este plan se aplica al contenido y sistemas existentes del proyecto. No autoriza
 5. No retirar Java ni C++ solo por preferencia de lenguaje. La capa Android, JNI y GLES se sustituye únicamente después de implementar y probar un reemplazo equivalente en Rust. Rust será el núcleo portable y de lógica de juego donde aporte seguridad, consistencia y rendimiento.
 6. Mantener una sola versión y un solo runtime de mods. MFMod v1 es el contrato canónico de la línea 1.1.x. No añadir cargadores, adaptadores ni compatibilidad permanente para formatos antiguos. Los mods incompatibles deben ser actualizados por sus creadores a la API vigente; Minefade debe mostrar el error exacto y la guía técnica. Los importadores y pruebas v2/v3 que aún existen se retirarán en la Fase 8.
 7. Cada actualización registra versión, `versionCode`, commit, archivos tocados, pruebas, APK y limitaciones. No se llama estable a una APK que solo haya compilado.
+
+## Estado de actualización 1.1.7 (candidata, no release)
+
+- Se corrige el enrutamiento táctil de botones estáticos de RmlUi con fallback geométrico por rectángulo; falta confirmar el recorrido de pausa/reanudación en emulador.
+- El modelo del jugador se reconstruye como Adventurer V2 articulado, manteniendo ABI de animación Rust, sockets, armaduras, herramientas y accesorios.
+- El generador visual elimina el atlas externo antiguo de iconos y crea texturas de bloques e iconos de objetos con acabado pixel-art Minefade V2 determinista.
+- La generación de chunks y mallas usa un pool persistente de dos workers, en vez de crear hilos con `std::async` por trabajo.
+- La generación V8 añade acuíferos y bolsas de lava solo a mundos nuevos; versiones 1–7 conservan su comportamiento.
+- La prueba Android de reanudar falló en la ejecución anterior. No hay APK final hasta que se vuelva a validar y empaquetar.
 
 ## Fase 1 — Experiencia base, interfaz, controles y estabilidad
 
@@ -38,18 +47,18 @@ Alcance:
 
 - Auditar el camino de voxels → snapshots → malla CPU → revisión de vecinos → upload GPU → publicación.
 - Secciones verticales para que editar un bloque no reconstruya altura innecesaria; límites entre chunks y caras visibles/internas correctos.
-- Scheduler persistente de generación y meshing con prioridad por cámara, cancelación de tareas obsoletas y presupuesto por frame.
+- Pool persistente de dos workers para generación y meshing, con cola de generación priorizada por cámara, cancelación por epoch y publicación protegida por revisión.
 - Greedy meshing por material/cara y seis secciones verticales de 16 bloques, con halo 18×18×18 que valida vecinos también entre secciones.
 - Guardas de revisión para rechazar meshes obsoletos; el C++ conserva fallback para bloques parciales y transparencia.
-- Continúa pendiente la reconstrucción incremental por sección y el perfilado en dispositivos ARM; no se declarará optimizado sin mediciones.
+- El pool persistente y la malla por seis secciones ya están conectados. Sigue pendiente conservar y reconstruir solo las secciones modificadas, además del perfilado en dispositivos ARM; no se declarará optimizado sin mediciones.
 - Reutilización de VBO/VAO, presupuestos de memoria GPU, LOD y descarga regional segura solo tras persistir modificaciones.
 - Medición p50/p95/p99 de frame time, CPU, GPU, memoria, calor y generación de chunks en Android ARM.
 
 ## Fase 3 — Terreno, biomas, cuevas y estructuras
 
 - Mejorar la generación determinista, relieve, montañas, valles, ríos, lagos, acuíferos, cuevas 3D, vetas y distribución de minerales.
-- Transiciones de bioma por temperatura, humedad, altura y continentalidad; vegetación y árboles con identidad por ambiente.
-- Generación v7: nueva deformación de relieve por erosión, crestas y cortes de río; cámaras y túneles 3D más conectados y entradas de cueva en tierra firme, sin alterar los generadores v1–v6.
+- Transiciones de bioma por temperatura, humedad, altura y continentalidad; vegetación y árboles con identidad por ambiente. Se añadió generación v8 de acuíferos, sin alterar los samplers v1–v7.
+- Generación v7: nueva deformación de relieve por erosión, crestas y cortes de río; cámaras y túneles 3D más conectados y entradas de cueva en tierra firme. Generación v8: acuíferos subterráneos y bolsas profundas de lava; v1–v7 permanecen inmutables.
 - Árboles y estructuras MFMod con anclajes de coordenadas globales y recorte determinista en ambos lados de los límites de chunk; estructuras acotadas a 47×47 bloques.
 - Mejorar densidad y variedad sin regenerar mundos existentes; versionar algoritmos y conservar el generador antiguo para mundos guardados.
 

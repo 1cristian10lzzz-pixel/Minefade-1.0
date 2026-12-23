@@ -353,14 +353,20 @@ float Player::AttackHitWindow() const {
 }
 
 void Player::AppendMesh(std::vector<WorldVertex>& output, const Inventory* inventory) const {
+    // Minefade Adventurer V2: rebuilt from a clean, articulated voxel silhouette.
+    // All limb pivots still consume the Rust pose ABI, so animation timing and
+    // multiplayer state remain deterministic and equipment sockets stay aligned.
     const Vec3 anchor = position;
-    if(contactShadows)
-        AppendContactShadow(output,{anchor.x,anchor.y-0.98f,anchor.z},0.48f,0.34f,1.0f);
+    if (contactShadows)
+        AppendContactShadow(output, {anchor.x, anchor.y - 0.98f, anchor.z},
+                            0.43f, 0.31f, 1.0f);
+
     const MfPlayerState state = ToRustPlayerState(*this);
     MfPlayerActionState actions{};
     actions.kind = actionKind;
     actions.flags = static_cast<std::uint8_t>(
-        ((speedMultiplier >= 1.22f && !crouching) ? 1u : 0u) | (crouching ? 2u : 0u));
+        ((speedMultiplier >= 1.22f && !crouching) ? 1u : 0u) |
+        (crouching ? 2u : 0u));
     actions.amount = actionAmount;
     actions.death_progress = deathProgress;
     actions.fall_amount = (!grounded && verticalVelocity < 0.0f)
@@ -369,186 +375,259 @@ void Player::AppendMesh(std::vector<WorldVertex>& output, const Inventory* inven
     MfPlayerPoseV2 animated{};
     minefade_player_compute_pose_v2(&state, &actions, animationQuality,
         animationsEnabled ? 1u : 0u, fluidState, walkPhase + animationTime, &animated);
-    MfPlayerPose& pose = animated.base;
-    const float stride = pose.left_leg_pitch * 0.45f;
-    // Original Minefade adventurer silhouette: boots, trousers, tunic, arms, hands,
-    // face and hair. Every part is transformed by the player's yaw, not world axes.
-    static constexpr std::array<std::array<float,3>,6> hairPalette{{
-        {{0.48f,0.29f,0.17f}},{{0.19f,0.16f,0.18f}},{{0.72f,0.50f,0.24f}},
-        {{0.25f,0.39f,0.50f}},{{0.42f,0.30f,0.23f}},{{0.78f,0.70f,0.55f}}
+    const MfPlayerPose& pose = animated.base;
+
+    static constexpr std::array<std::array<float, 3>, 6> hairPalette{{
+        {{0.34f,0.19f,0.11f}}, {{0.12f,0.12f,0.15f}}, {{0.72f,0.47f,0.20f}},
+        {{0.19f,0.31f,0.43f}}, {{0.39f,0.24f,0.17f}}, {{0.72f,0.69f,0.61f}}
     }};
+    static constexpr std::array<std::array<float, 3>, 6> eyePalette{{
+        {{0.38f,0.25f,0.14f}}, {{0.23f,0.55f,0.77f}}, {{0.20f,0.57f,0.35f}},
+        {{0.46f,0.53f,0.61f}}, {{0.10f,0.12f,0.18f}}, {{0.76f,0.52f,0.18f}}
+    }};
+    const auto& skin = kPlayerSkinPalette[static_cast<std::size_t>(appearance[0])];
+    const auto& hair = hairPalette[static_cast<std::size_t>(appearance[1])];
+    const auto& tunic = kPlayerOutfitPalette[static_cast<std::size_t>(appearance[3])];
+    const auto& armour = kPlayerArmourPalette[static_cast<std::size_t>(appearance[4])];
+    const auto& eyes = eyePalette[static_cast<std::size_t>(appearance[2])];
+    const int hairstyle = appearance[1];
+    const int accessory = appearance[5];
+
+    const std::array<float, 3> leather{{0.25f,0.15f,0.10f}};
+    const std::array<float, 3> leatherLight{{0.42f,0.27f,0.16f}};
+    const std::array<float, 3> clothDark{{
+        std::max(0.0f,tunic[0]*0.58f), std::max(0.0f,tunic[1]*0.58f),
+        std::max(0.0f,tunic[2]*0.58f)}};
+    const std::array<float, 3> trim{{0.84f,0.63f,0.27f}};
+    const std::array<float, 3> trousers{{0.16f,0.22f,0.36f}};
+    const std::array<float, 3> bootLeather{{0.23f,0.14f,0.10f}};
+    const std::array<float, 3> sole{{0.075f,0.065f,0.055f}};
+    const std::array<float, 3> mouth{{0.38f,0.16f,0.13f}};
+    const float torsoBob = pose.torso_bob;
+    const float stride = pose.left_leg_pitch * 0.38f;
+    const Vec3 torsoPivot{0.0f,1.20f,0.0f};
+    const Vec3 headPivot{0.0f,1.73f,0.0f};
+    const Vec3 leftArmPivot = AttachmentSystem::LeftArmPivot();
+    const Vec3 rightArmPivot = AttachmentSystem::RightArmPivot();
+    const Vec3 leftLegPivot = AttachmentSystem::LeftLegPivot();
+    const Vec3 rightLegPivot = AttachmentSystem::RightLegPivot();
+
+    const auto animatedBox = [&](const Vec3& center, const Vec3& half,
+                                 const std::array<float,3>& color,
+                                 const Vec3& pivot, const Vec3& rotation) {
+        AppendPlayerBoxAnimated(output, anchor, yaw, center, half, color, pivot, rotation);
+    };
+    const auto staticBox = [&](const Vec3& center, const Vec3& half,
+                               const std::array<float,3>& color) {
+        AppendPlayerBox(output, anchor, yaw, center, half, color);
+    };
+
     EquipmentVisualProfile helmetProfile, chestProfile, legProfile, bootProfile;
     const bool hasHelmet = EquipmentRegistry::ResolveArmor(inventory, 0u, helmetProfile);
     const bool hasChestplate = EquipmentRegistry::ResolveArmor(inventory, 1u, chestProfile);
     const bool hasLeggings = EquipmentRegistry::ResolveArmor(inventory, 2u, legProfile);
     const bool hasBoots = EquipmentRegistry::ResolveArmor(inventory, 3u, bootProfile);
-    const auto& skin=kPlayerSkinPalette[static_cast<std::size_t>(appearance[0])];
-    const auto& hair=hairPalette[static_cast<std::size_t>(appearance[1])];
-    const auto& tunic=kPlayerOutfitPalette[static_cast<std::size_t>(appearance[3])];
-    const auto& armour=kPlayerArmourPalette[static_cast<std::size_t>(appearance[4])];
-    const int hairstyle=appearance[1];
-    const int accessory=appearance[5];
-    const std::array<float, 3> trim{{0.88f, 0.66f, 0.28f}};
-    const std::array<float, 3> trousers{{0.19f, 0.25f, 0.43f}};
-    const std::array<float, 3> boots{{0.25f, 0.16f, 0.11f}};
 
-    if (!hasChestplate) {
-        AppendPlayerBoxAnimated(output, anchor, yaw,
-            {0.0f, 1.08f + pose.torso_bob, 0.0f}, {0.32f, 0.40f, 0.19f}, tunic,
-            {0.0f, 1.08f, 0.0f}, {pose.torso_pitch, 0.0f, animated.torso_roll});
-        AppendPlayerBoxAnimated(output, anchor, yaw,
-            {0.0f, 1.37f + pose.torso_bob, 0.0f}, {0.33f, 0.10f, 0.195f}, trim,
-            {0.0f, 1.37f, 0.0f}, {pose.torso_pitch * 0.6f, 0.0f, animated.torso_roll * 0.6f});
-    }
-
-    const float torsoOffset = pose.torso_bob;
-    if (!hasChestplate) {
-        AppendPlayerBoxAnimated(output,anchor,yaw,{-0.43f,1.08f+torsoOffset,0.0f},{0.145f,0.34f,0.145f},tunic,
-            {-0.43f,1.38f,0.0f},{pose.left_arm_pitch,animated.left_arm_roll,0.0f});
-        AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,1.08f+torsoOffset,0.0f},{0.145f,0.34f,0.145f},tunic,
-            {0.43f,1.38f,0.0f},{pose.right_arm_pitch,animated.right_arm_roll,0.0f});
-    }
-    const Vec3 leftArmPivot = AttachmentSystem::LeftArmPivot();
-    const Vec3 rightArmPivot = AttachmentSystem::RightArmPivot();
-    // Hands share the upper-arm pivots, keeping tool grips aligned during animation.
-    AppendPlayerBoxAnimated(output,anchor,yaw,{-0.43f,0.68f+torsoOffset,0.0f},
-        {0.135f,0.12f,0.14f},skin,leftArmPivot,{pose.left_arm_pitch,animated.left_arm_roll,0.0f});
-    AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,0.68f+torsoOffset,0.0f},
-        {0.135f,0.12f,0.14f},skin,rightArmPivot,{pose.right_arm_pitch,animated.right_arm_roll,0.0f});
-
+    // Lower body: pelvis, articulated thighs, shin panels and layered boots.
     if (!hasLeggings) {
-        AppendPlayerBoxAnimated(output,anchor,yaw,{-0.17f,0.43f+stride,0.0f},{0.16f,0.37f,0.16f},trousers,
-            {-0.17f,0.80f,0.0f},{pose.left_leg_pitch,0.0f,0.0f});
-        AppendPlayerBoxAnimated(output,anchor,yaw,{0.17f,0.43f-stride,0.0f},{0.16f,0.37f,0.16f},trousers,
-            {0.17f,0.80f,0.0f},{pose.right_leg_pitch,0.0f,0.0f});
+        animatedBox({0.0f,0.78f+torsoBob,0.0f},{0.235f,0.16f,0.17f},
+                    trousers,torsoPivot,{pose.torso_pitch*0.35f,0.0f,animated.torso_roll*0.25f});
+        animatedBox({-0.145f,0.43f+stride,0.0f},{0.145f,0.31f,0.155f},
+                    trousers,leftLegPivot,{pose.left_leg_pitch,0.0f,0.0f});
+        animatedBox({0.145f,0.43f-stride,0.0f},{0.145f,0.31f,0.155f},
+                    trousers,rightLegPivot,{pose.right_leg_pitch,0.0f,0.0f});
+        staticBox({-0.145f,0.51f,0.157f},{0.105f,0.11f,0.018f},clothDark);
+        staticBox({0.145f,0.51f,0.157f},{0.105f,0.11f,0.018f},clothDark);
     }
     if (!hasBoots) {
-        AppendPlayerBoxAnimated(output,anchor,yaw,{-0.17f,0.105f+stride,0.025f},{0.165f,0.105f,0.205f},boots,
-            {-0.17f,0.80f,0.0f},{pose.left_leg_pitch,0.0f,0.0f});
-        AppendPlayerBoxAnimated(output,anchor,yaw,{0.17f,0.105f-stride,0.025f},{0.165f,0.105f,0.205f},boots,
-            {0.17f,0.80f,0.0f},{pose.right_leg_pitch,0.0f,0.0f});
+        animatedBox({-0.145f,0.13f+stride,0.055f},{0.16f,0.12f,0.225f},
+                    bootLeather,leftLegPivot,{pose.left_leg_pitch,0.0f,0.0f});
+        animatedBox({0.145f,0.13f-stride,0.055f},{0.16f,0.12f,0.225f},
+                    bootLeather,rightLegPivot,{pose.right_leg_pitch,0.0f,0.0f});
+        animatedBox({-0.145f,0.045f+stride,0.075f},{0.162f,0.035f,0.225f},
+                    sole,leftLegPivot,{pose.left_leg_pitch,0.0f,0.0f});
+        animatedBox({0.145f,0.045f-stride,0.075f},{0.162f,0.035f,0.225f},
+                    sole,rightLegPivot,{pose.right_leg_pitch,0.0f,0.0f});
+        staticBox({-0.145f,0.17f+stride,0.245f},{0.10f,0.045f,0.018f},leatherLight);
+        staticBox({0.145f,0.17f-stride,0.245f},{0.10f,0.045f,0.018f},leatherLight);
     }
 
-    AppendPlayerBoxAnimated(output,anchor,yaw,{0.0f,1.63f+pose.torso_bob,0.015f},{0.25f,0.25f,0.245f},skin,
-        {0.0f,1.63f,0.015f},{pose.head_pitch,pose.head_yaw,0.0f});
+    // Torso: shaped tunic, inset chest panel, shoulder mantle, collar and belt.
+    if (!hasChestplate) {
+        animatedBox({0.0f,1.20f+torsoBob,0.0f},{0.315f,0.34f,0.18f},
+                    tunic,torsoPivot,{pose.torso_pitch,0.0f,animated.torso_roll});
+        animatedBox({0.0f,1.46f+torsoBob,0.0f},{0.34f,0.105f,0.19f},
+                    clothDark,torsoPivot,{pose.torso_pitch*0.7f,0.0f,animated.torso_roll*0.7f});
+        animatedBox({0.0f,1.21f+torsoBob,0.187f},{0.205f,0.25f,0.018f},
+                    clothDark,torsoPivot,{pose.torso_pitch,0.0f,animated.torso_roll});
+        animatedBox({0.0f,1.48f+torsoBob,0.0f},{0.16f,0.055f,0.205f},
+                    trim,torsoPivot,{pose.torso_pitch*0.5f,0.0f,animated.torso_roll*0.5f});
+        staticBox({0.0f,1.14f+torsoBob,0.209f},{0.026f,0.19f,0.014f},trim);
+        for (int button=0; button<3; ++button) {
+            staticBox({0.0f,1.30f-static_cast<float>(button)*0.105f+torsoBob,0.211f},
+                      {0.018f,0.018f,0.012f},trim);
+        }
+    }
+    staticBox({0.0f,0.79f+torsoBob,0.0f},{0.325f,0.055f,0.195f},leather);
+    staticBox({0.0f,0.79f+torsoBob,0.199f},{0.065f,0.055f,0.018f},trim);
+    staticBox({-0.245f,0.91f+torsoBob,0.0f},{0.075f,0.105f,0.11f},leatherLight);
+    staticBox({-0.245f,0.91f+torsoBob,0.112f},{0.045f,0.045f,0.012f},trim);
+    staticBox({0.245f,0.91f+torsoBob,0.0f},{0.075f,0.105f,0.11f},leather);
+
+    // Arms: separate shoulder caps, upper sleeves, forearms, cuffs and hands.
+    if (!hasChestplate) {
+        animatedBox({-0.405f,1.24f+torsoBob,0.0f},{0.155f,0.255f,0.15f},
+                    tunic,leftArmPivot,{pose.left_arm_pitch,animated.left_arm_roll,0.0f});
+        animatedBox({0.405f,1.24f+torsoBob,0.0f},{0.155f,0.255f,0.15f},
+                    tunic,rightArmPivot,{pose.right_arm_pitch,animated.right_arm_roll,0.0f});
+        animatedBox({-0.405f,1.43f+torsoBob,0.0f},{0.17f,0.105f,0.16f},
+                    clothDark,leftArmPivot,{pose.left_arm_pitch,animated.left_arm_roll,0.0f});
+        animatedBox({0.405f,1.43f+torsoBob,0.0f},{0.17f,0.105f,0.16f},
+                    clothDark,rightArmPivot,{pose.right_arm_pitch,animated.right_arm_roll,0.0f});
+    }
+    animatedBox({-0.405f,0.91f+torsoBob,0.0f},{0.135f,0.16f,0.14f},
+                clothDark,leftArmPivot,{pose.left_arm_pitch,animated.left_arm_roll,0.0f});
+    animatedBox({0.405f,0.91f+torsoBob,0.0f},{0.135f,0.16f,0.14f},
+                clothDark,rightArmPivot,{pose.right_arm_pitch,animated.right_arm_roll,0.0f});
+    animatedBox({-0.405f,0.755f+torsoBob,0.0f},{0.14f,0.045f,0.145f},
+                trim,leftArmPivot,{pose.left_arm_pitch,animated.left_arm_roll,0.0f});
+    animatedBox({0.405f,0.755f+torsoBob,0.0f},{0.14f,0.045f,0.145f},
+                trim,rightArmPivot,{pose.right_arm_pitch,animated.right_arm_roll,0.0f});
+    animatedBox({-0.405f,0.66f+torsoBob,0.0f},{0.12f,0.095f,0.125f},
+                skin,leftArmPivot,{pose.left_arm_pitch,animated.left_arm_roll,0.0f});
+    animatedBox({0.405f,0.66f+torsoBob,0.0f},{0.12f,0.095f,0.125f},
+                skin,rightArmPivot,{pose.right_arm_pitch,animated.right_arm_roll,0.0f});
+
+    // Neck, jaw, head, ears and a readable face with blink-aware eyelids.
+    animatedBox({0.0f,1.56f+torsoBob,0.0f},{0.095f,0.12f,0.105f},
+                skin,torsoPivot,{pose.torso_pitch*0.6f,0.0f,animated.torso_roll*0.5f});
+    animatedBox({0.0f,1.77f+torsoBob,0.015f},{0.255f,0.265f,0.235f},
+                skin,headPivot,{pose.head_pitch,pose.head_yaw,0.0f});
+    animatedBox({-0.265f,1.77f+torsoBob,0.015f},{0.055f,0.105f,0.095f},
+                skin,headPivot,{pose.head_pitch,pose.head_yaw,0.0f});
+    animatedBox({0.265f,1.77f+torsoBob,0.015f},{0.055f,0.105f,0.095f},
+                skin,headPivot,{pose.head_pitch,pose.head_yaw,0.0f});
+    animatedBox({0.0f,1.68f+torsoBob,0.246f},{0.055f,0.065f,0.045f},
+                skin,headPivot,{pose.head_pitch,pose.head_yaw,0.0f});
+    const float eyeOpen = std::max(0.08f,1.0f-pose.eyelid*0.92f);
+    animatedBox({-0.105f,1.80f+torsoBob,0.239f},{0.038f,0.046f*eyeOpen,0.018f},
+                eyes,headPivot,{pose.head_pitch,pose.head_yaw,0.0f});
+    animatedBox({0.105f,1.80f+torsoBob,0.239f},{0.038f,0.046f*eyeOpen,0.018f},
+                eyes,headPivot,{pose.head_pitch,pose.head_yaw,0.0f});
+    animatedBox({-0.105f,1.848f+torsoBob,0.236f},{0.048f,0.012f,0.02f},
+                hair,headPivot,{pose.head_pitch,pose.head_yaw,0.0f});
+    animatedBox({0.105f,1.848f+torsoBob,0.236f},{0.048f,0.012f,0.02f},
+                hair,headPivot,{pose.head_pitch,pose.head_yaw,0.0f});
+    animatedBox({0.0f,1.605f+torsoBob,0.242f},{0.055f,0.018f,0.015f},
+                mouth,headPivot,{pose.head_pitch,pose.head_yaw,0.0f});
+
+    // Hair cap and rear volume; hairstyle choices alter the actual mesh silhouette.
     if (!hasHelmet) {
-        AppendPlayerBoxAnimated(output,anchor,yaw,{0.0f,1.83f+pose.torso_bob,-0.015f},{0.255f,0.075f,0.255f},hair,
-            {0.0f,1.63f,0.015f},{pose.head_pitch,pose.head_yaw,0.0f});
-        AppendPlayerBoxAnimated(output,anchor,yaw,{0.0f,1.63f+pose.torso_bob,-0.225f},{0.255f,0.10f,0.045f},hair,
-            {0.0f,1.63f,0.015f},{pose.head_pitch,pose.head_yaw,0.0f});
-        // Hairstyle slots alter the actual native silhouette, not just the menu swatch.
-        if(hairstyle==1||hairstyle==2) {
-            AppendPlayerBox(output,anchor,yaw,{-0.19f,1.72f,0.19f},{0.10f,0.18f,0.12f},hair);
-        } else if(hairstyle==3||hairstyle==4) {
-            AppendPlayerBox(output,anchor,yaw,{0.23f,1.43f,-0.02f},{0.085f,0.34f,0.10f},hair);
-        } else if(hairstyle==5) {
-            AppendPlayerBox(output,anchor,yaw,{0.0f,1.99f,-0.015f},{0.11f,0.16f,0.12f},hair);
+        animatedBox({0.0f,2.005f+torsoBob,-0.015f},{0.26f,0.075f,0.25f},
+                    hair,headPivot,{pose.head_pitch,pose.head_yaw,0.0f});
+        animatedBox({0.0f,1.78f+torsoBob,-0.218f},{0.25f,0.235f,0.045f},
+                    hair,headPivot,{pose.head_pitch,pose.head_yaw,0.0f});
+        animatedBox({-0.235f,1.86f+torsoBob,-0.005f},{0.045f,0.14f,0.16f},
+                    hair,headPivot,{pose.head_pitch,pose.head_yaw,0.0f});
+        animatedBox({0.235f,1.86f+torsoBob,-0.005f},{0.045f,0.14f,0.16f},
+                    hair,headPivot,{pose.head_pitch,pose.head_yaw,0.0f});
+        if (hairstyle==1 || hairstyle==2) {
+            animatedBox({-0.19f,1.69f+torsoBob,0.10f},{0.08f,0.19f,0.12f},
+                        hair,headPivot,{pose.head_pitch,pose.head_yaw,0.0f});
+        } else if (hairstyle==3 || hairstyle==4) {
+            animatedBox({0.23f,1.60f+torsoBob,-0.02f},{0.075f,0.30f,0.10f},
+                        hair,headPivot,{pose.head_pitch,pose.head_yaw,0.0f});
+        } else if (hairstyle==5) {
+            animatedBox({0.0f,2.11f+torsoBob,-0.015f},{0.12f,0.13f,0.12f},
+                        hair,headPivot,{pose.head_pitch,pose.head_yaw,0.0f});
         }
     }
 
-    // Skin/eye palettes, armour overlays and accessories are applied on the in-world avatar.
-    static constexpr std::array<std::array<float,3>,6> eyePalette{{
-        {{0.48f,0.34f,0.20f}},{{0.30f,0.62f,0.82f}},{{0.29f,0.67f,0.43f}},
-        {{0.52f,0.60f,0.68f}},{{0.13f,0.15f,0.22f}},{{0.82f,0.62f,0.25f}}
-    }};
-    const auto& eye=eyePalette[static_cast<std::size_t>(appearance[2])];
-    const std::array<float,3> belt{{0.11f,0.16f,0.21f}};
-    const float eyeOpen = std::max(0.08f, 1.0f - pose.eyelid * 0.92f);
-    AppendPlayerBoxAnimated(output,anchor,yaw,{-0.105f,1.66f+pose.torso_bob,0.245f},
-        {0.035f,0.045f*eyeOpen,0.018f},eye,{0.0f,1.63f,0.015f},{pose.head_pitch,pose.head_yaw,0.0f});
-    AppendPlayerBoxAnimated(output,anchor,yaw,{0.105f,1.66f+pose.torso_bob,0.245f},
-        {0.035f,0.045f*eyeOpen,0.018f},eye,{0.0f,1.63f,0.015f},{pose.head_pitch,pose.head_yaw,0.0f});
-    AppendPlayerBox(output, anchor, yaw, {0.0f,1.57f,0.252f},{0.045f,0.035f,0.018f},trim);
-    AppendPlayerBox(output, anchor, yaw, {0.0f,0.77f,0.0f},{0.325f,0.055f,0.198f},belt);
-    AppendPlayerBox(output, anchor, yaw, {-0.22f,1.32f,0.0f},{0.13f,0.08f,0.205f},trim);
-    AppendPlayerBox(output, anchor, yaw, {0.22f,1.32f,0.0f},{0.13f,0.08f,0.205f},trim);
-
-    if(appearance[4]>0 && !hasChestplate) {
-        AppendPlayerBox(output,anchor,yaw,{0.0f,1.08f,0.205f},{0.30f,0.25f,0.045f},armour);
-        AppendPlayerBox(output,anchor,yaw,{-0.43f,1.34f,0.0f},{0.17f,0.12f,0.18f},armour);
-        AppendPlayerBox(output,anchor,yaw,{0.43f,1.34f,0.0f},{0.17f,0.12f,0.18f},armour);
+    // Optional cosmetic armour tint remains separate from equipped protection.
+    if (appearance[4] > 0 && !hasChestplate) {
+        staticBox({0.0f,1.20f+torsoBob,0.204f},{0.27f,0.22f,0.035f},armour);
+        staticBox({-0.405f,1.39f+torsoBob,0.0f},{0.17f,0.12f,0.17f},armour);
+        staticBox({0.405f,1.39f+torsoBob,0.0f},{0.17f,0.12f,0.17f},armour);
     }
 
     EquipmentVisualProfile equipment;
-    if (hasHelmet && EquipmentRegistry::ResolveArmor(inventory, 0u, equipment)) {
+    if (hasHelmet && EquipmentRegistry::ResolveArmor(inventory,0u,equipment)) {
         const Vec3 pivot = AttachmentSystem::Socket(EquipmentSocket::Head);
-        AppendPlayerBoxAnimated(output,anchor,yaw,{0.0f,1.72f,0.015f},
-            {0.275f,0.17f,0.265f},equipment.material,pivot,{pose.head_pitch,pose.head_yaw,0.0f});
-        AppendPlayerBoxAnimated(output,anchor,yaw,{0.0f,1.60f,0.245f},
-            {0.245f,0.045f,0.035f},equipment.material,pivot,{pose.head_pitch,pose.head_yaw,0.0f});
+        animatedBox({0.0f,1.86f,0.015f},{0.285f,0.19f,0.27f},
+                    equipment.material,pivot,{pose.head_pitch,pose.head_yaw,0.0f});
+        animatedBox({0.0f,1.72f,0.25f},{0.245f,0.045f,0.04f},
+                    equipment.material,pivot,{pose.head_pitch,pose.head_yaw,0.0f});
     }
-    if (hasChestplate && EquipmentRegistry::ResolveArmor(inventory, 1u, equipment)) {
+    if (hasChestplate && EquipmentRegistry::ResolveArmor(inventory,1u,equipment)) {
         const Vec3 pivot = AttachmentSystem::Socket(EquipmentSocket::Torso);
-        AppendPlayerBoxAnimated(output,anchor,yaw,{0.0f,1.08f,0.205f},
-            {0.345f,0.365f,0.065f},equipment.material,pivot,{pose.torso_pitch,0.0f,0.0f});
-        AppendPlayerBoxAnimated(output,anchor,yaw,{-0.43f,1.34f,0.0f},
-            {0.18f,0.13f,0.18f},equipment.material,leftArmPivot,{pose.left_arm_pitch,0.0f,0.0f});
-        AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,1.34f,0.0f},
-            {0.18f,0.13f,0.18f},equipment.material,rightArmPivot,{pose.right_arm_pitch,0.0f,0.0f});
+        animatedBox({0.0f,1.20f,0.205f},{0.34f,0.34f,0.075f},
+                    equipment.material,pivot,{pose.torso_pitch,0.0f,animated.torso_roll});
+        animatedBox({-0.405f,1.40f,0.0f},{0.18f,0.16f,0.17f},
+                    equipment.material,leftArmPivot,{pose.left_arm_pitch,animated.left_arm_roll,0.0f});
+        animatedBox({0.405f,1.40f,0.0f},{0.18f,0.16f,0.17f},
+                    equipment.material,rightArmPivot,{pose.right_arm_pitch,animated.right_arm_roll,0.0f});
     }
-    if (hasLeggings && EquipmentRegistry::ResolveArmor(inventory, 2u, equipment)) {
-        AppendPlayerBoxAnimated(output,anchor,yaw,{-0.17f,0.43f+stride,0.0f},
-            {0.175f,0.36f,0.175f},equipment.material,
-            AttachmentSystem::LeftLegPivot(),{pose.left_leg_pitch,0.0f,0.0f});
-        AppendPlayerBoxAnimated(output,anchor,yaw,{0.17f,0.43f-stride,0.0f},
-            {0.175f,0.36f,0.175f},equipment.material,
-            AttachmentSystem::RightLegPivot(),{pose.right_leg_pitch,0.0f,0.0f});
+    if (hasLeggings && EquipmentRegistry::ResolveArmor(inventory,2u,equipment)) {
+        animatedBox({-0.145f,0.45f+stride,0.0f},{0.17f,0.32f,0.18f},
+                    equipment.material,leftLegPivot,{pose.left_leg_pitch,0.0f,0.0f});
+        animatedBox({0.145f,0.45f-stride,0.0f},{0.17f,0.32f,0.18f},
+                    equipment.material,rightLegPivot,{pose.right_leg_pitch,0.0f,0.0f});
     }
-    if (hasBoots && EquipmentRegistry::ResolveArmor(inventory, 3u, equipment)) {
-        AppendPlayerBoxAnimated(output,anchor,yaw,{-0.17f,0.105f+stride,0.035f},
-            {0.175f,0.115f,0.225f},equipment.material,
-            AttachmentSystem::LeftLegPivot(),{pose.left_leg_pitch,0.0f,0.0f});
-        AppendPlayerBoxAnimated(output,anchor,yaw,{0.17f,0.105f-stride,0.035f},
-            {0.175f,0.115f,0.225f},equipment.material,
-            AttachmentSystem::RightLegPivot(),{pose.right_leg_pitch,0.0f,0.0f});
+    if (hasBoots && EquipmentRegistry::ResolveArmor(inventory,3u,equipment)) {
+        animatedBox({-0.145f,0.13f+stride,0.06f},{0.17f,0.13f,0.23f},
+                    equipment.material,leftLegPivot,{pose.left_leg_pitch,0.0f,0.0f});
+        animatedBox({0.145f,0.13f-stride,0.06f},{0.17f,0.13f,0.23f},
+                    equipment.material,rightLegPivot,{pose.right_leg_pitch,0.0f,0.0f});
     }
 
-    // Held tools use the animated right-hand socket. First-person remains
-    // the existing FirstPersonRenderer, so the game has no duplicate viewmodel.
-    if (EquipmentRegistry::ResolveHeldWeapon(inventory, equipment)) {
-        const Vec3 wood{0.48f,0.31f,0.16f};
-        const Vec3 rightPivot = AttachmentSystem::RightArmPivot();
-        AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,0.51f,0.10f},
-            {0.035f,0.17f,0.035f},{wood.x,wood.y,wood.z},rightPivot,{pose.right_arm_pitch + animated.weapon_pitch,animated.right_arm_roll,0.0f});
+    // Held and stowed tools follow the same articulated hand/back sockets.
+    if (EquipmentRegistry::ResolveHeldWeapon(inventory,equipment)) {
+        const Vec3 wood{0.43f,0.27f,0.14f};
+        const Vec3 toolPivot = AttachmentSystem::RightArmPivot();
+        animatedBox({0.405f,0.48f,0.13f},{0.035f,0.18f,0.035f},
+                    {wood.x,wood.y,wood.z},toolPivot,
+                    {pose.right_arm_pitch+animated.weapon_pitch,animated.right_arm_roll,0.0f});
         if (equipment.key.find("_sword") != std::string_view::npos) {
-            AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,0.25f,0.10f},
-                {0.045f,0.20f,0.028f},equipment.material,rightPivot,{pose.right_arm_pitch + animated.weapon_pitch,animated.right_arm_roll,0.0f});
-            AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,0.43f,0.10f},
-                {0.09f,0.025f,0.04f},equipment.material,rightPivot,{pose.right_arm_pitch,0.0f,0.0f});
+            animatedBox({0.405f,0.25f,0.13f},{0.045f,0.20f,0.03f},
+                        equipment.material,toolPivot,
+                        {pose.right_arm_pitch+animated.weapon_pitch,animated.right_arm_roll,0.0f});
+            animatedBox({0.405f,0.43f,0.13f},{0.095f,0.025f,0.045f},
+                        trim,toolPivot,{pose.right_arm_pitch,0.0f,0.0f});
         } else if (equipment.key.find("_pickaxe") != std::string_view::npos) {
-            AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,0.76f,0.10f},
-                {0.18f,0.035f,0.04f},equipment.material,rightPivot,{pose.right_arm_pitch,0.0f,0.0f});
+            animatedBox({0.405f,0.75f,0.13f},{0.19f,0.035f,0.04f},
+                        equipment.material,toolPivot,{pose.right_arm_pitch,0.0f,0.0f});
         } else if (equipment.key.find("_axe") != std::string_view::npos) {
-            AppendPlayerBoxAnimated(output,anchor,yaw,{0.54f,0.70f,0.10f},
-                {0.095f,0.12f,0.05f},equipment.material,rightPivot,{pose.right_arm_pitch,0.0f,0.0f});
+            animatedBox({0.54f,0.67f,0.13f},{0.10f,0.14f,0.05f},
+                        equipment.material,toolPivot,{pose.right_arm_pitch,0.0f,0.0f});
         } else if (equipment.key.find("_shovel") != std::string_view::npos) {
-            AppendPlayerBoxAnimated(output,anchor,yaw,{0.43f,0.76f,0.10f},
-                {0.065f,0.11f,0.04f},equipment.material,rightPivot,{pose.right_arm_pitch,0.0f,0.0f});
+            animatedBox({0.405f,0.76f,0.13f},{0.07f,0.12f,0.04f},
+                        equipment.material,toolPivot,{pose.right_arm_pitch,0.0f,0.0f});
         } else {
-            AppendPlayerBoxAnimated(output,anchor,yaw,{0.54f,0.71f,0.10f},
-                {0.12f,0.03f,0.035f},equipment.material,rightPivot,{pose.right_arm_pitch,0.0f,0.0f});
+            animatedBox({0.54f,0.70f,0.13f},{0.13f,0.03f,0.04f},
+                        equipment.material,toolPivot,{pose.right_arm_pitch,0.0f,0.0f});
         }
     }
-    if (EquipmentRegistry::ResolveStowedSword(inventory, equipment)) {
+    if (EquipmentRegistry::ResolveStowedSword(inventory,equipment)) {
         const Vec3 pivot = AttachmentSystem::Socket(EquipmentSocket::Back);
-        const std::array<float,3> sheath{{0.27f,0.19f,0.13f}};
-        AppendPlayerBoxAnimated(output,anchor,yaw,{0.0f,0.90f,-0.23f},
-            {0.035f,0.19f,0.035f},sheath,pivot,{0.0f,0.0f,-0.42f});
-        AppendPlayerBoxAnimated(output,anchor,yaw,{0.0f,1.23f,-0.23f},
-            {0.045f,0.22f,0.025f},equipment.material,pivot,{0.0f,0.0f,-0.42f});
-        AppendPlayerBoxAnimated(output,anchor,yaw,{0.0f,1.04f,-0.23f},
-            {0.09f,0.025f,0.04f},equipment.material,pivot,{0.0f,0.0f,-0.42f});
+        animatedBox({0.0f,0.96f,-0.235f},{0.035f,0.20f,0.035f},
+                    leather,pivot,{0.0f,0.0f,-0.38f});
+        animatedBox({0.0f,1.27f,-0.235f},{0.045f,0.22f,0.025f},
+                    equipment.material,pivot,{0.0f,0.0f,-0.38f});
+        animatedBox({0.0f,1.07f,-0.235f},{0.09f,0.025f,0.04f},
+                    trim,pivot,{0.0f,0.0f,-0.38f});
     }
-    if(accessory==1) {
-        AppendPlayerBox(output,anchor,yaw,{-0.34f,1.42f,0.0f},{0.20f,0.12f,0.22f},trim);
-    } else if(accessory==2) {
-        AppendPlayerBox(output,anchor,yaw,{0.0f,1.00f,-0.235f},{0.30f,0.62f,0.035f},hair);
-    } else if(accessory==3) {
-        AppendPlayerBox(output,anchor,yaw,{0.0f,1.26f,0.25f},{0.075f,0.085f,0.025f},trim);
-    } else if(accessory==4) {
-        AppendPlayerBox(output,anchor,yaw,{0.0f,2.03f,-0.015f},{0.27f,0.035f,0.26f},trim);
-    } else if(accessory==5) {
-        AppendPlayerBox(output,anchor,yaw,{0.0f,1.08f,-0.245f},{0.22f,0.30f,0.09f},armour);
+
+    // Six cosmetic accessories have real geometry, not menu-only colour chips.
+    if (accessory==1) {
+        staticBox({-0.35f,1.49f,0.0f},{0.19f,0.10f,0.22f},trim);
+    } else if (accessory==2) {
+        staticBox({0.0f,1.04f,-0.24f},{0.30f,0.62f,0.035f},hair);
+    } else if (accessory==3) {
+        staticBox({0.0f,1.67f,0.275f},{0.075f,0.075f,0.025f},trim);
+    } else if (accessory==4) {
+        staticBox({0.0f,2.09f,-0.015f},{0.27f,0.035f,0.26f},trim);
+    } else if (accessory==5) {
+        staticBox({0.0f,1.16f,-0.245f},{0.23f,0.30f,0.075f},armour);
     }
 }
 

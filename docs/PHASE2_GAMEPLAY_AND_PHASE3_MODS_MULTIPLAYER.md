@@ -1,3 +1,5 @@
+> **AVISO: documento histórico, no es la hoja de ruta vigente de Minefade 1.1.x.** Las referencias a Minefade 2.x, MFMod v2/v3 y a una fase 3 de mods/multijugador no deben usarse para implementar cambios nuevos en la línea actual. La hoja de ruta vigente está en `docs/MINEFADE_10_PHASES_ROADMAP.md`: la Fase 2 es el renderer y la Fase 3 es terreno/biomas/cuevas/estructuras. MFMod v1 es el contrato canónico de 1.1.x; no se deben añadir cargadores ni runtimes paralelos. La retirada del código histórico restante se realizará en la fase específica de limpieza de mods.
+
 # Minefade 2.0 — fases 2 y 3: mundo, supervivencia, mods y multijugador
 
 ## Objetivo y regla de compatibilidad

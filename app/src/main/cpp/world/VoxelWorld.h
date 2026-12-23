@@ -92,11 +92,16 @@ public:
     static constexpr int kWorldHeight = 96;
     static constexpr int kSeaLevel = 34;
     // Existing generation versions are preserved; newly created worlds use version 7.
-    static constexpr std::uint32_t kCurrentGenerationVersion = 7u;
+    static constexpr std::uint32_t kCurrentGenerationVersion = 8u;
     static constexpr std::size_t kChunkVolume =
         static_cast<std::size_t>(kChunkSize * kWorldHeight * kChunkSize);
 
     explicit VoxelWorld(std::uint32_t seed = 0x4D464445u, bool flatWorld = false, bool generateStructures = true);
+    ~VoxelWorld();
+    VoxelWorld(VoxelWorld&&) noexcept = default;
+    VoxelWorld& operator=(VoxelWorld&&) noexcept = default;
+    VoxelWorld(const VoxelWorld&) = delete;
+    VoxelWorld& operator=(const VoxelWorld&) = delete;
 
     void GenerateAround(int worldX, int worldZ, int radiusInChunks = 1);
     // Restore per-world terrain settings after loading an existing save so

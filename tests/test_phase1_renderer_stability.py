@@ -216,3 +216,17 @@ def test_world_save_loader_bounds_file_size_and_chunk_coordinates():
     assert "kMaxSavedPlayerXZ" in world
     assert "loadedPlayer.y < -kMaxSavedPlayerY" in world
     assert "for (const auto& entry : chunks_)" in world
+
+
+def test_chunk_and_mesh_jobs_use_the_persistent_mobile_worker_pool():
+    source = (ROOT / "app/src/main/cpp/world/VoxelWorld.cpp").read_text(encoding="utf-8")
+    header = (ROOT / "app/src/main/cpp/world/VoxelWorld.h").read_text(encoding="utf-8")
+    assert "class PersistentWorldWorkerPool" in source
+    assert "PersistentWorldWorkerPool& WorldWorkerPool()" in source
+    assert "workers_.emplace_back([this] { WorkerLoop(); })" in source
+    assert "job.future = WorldWorkerPool().Submit(" in source
+    assert "pendingMeshBuild_ = WorldWorkerPool().Submit(" in source
+    assert "std::async(std::launch::async" not in source
+    assert "~VoxelWorld();" in header
+    assert "VoxelWorld(VoxelWorld&&) noexcept = default" in header
+    assert "CancelBackgroundWork();" in source[source.index("VoxelWorld::~VoxelWorld()"):source.index("VoxelWorld::~VoxelWorld()") + 160]

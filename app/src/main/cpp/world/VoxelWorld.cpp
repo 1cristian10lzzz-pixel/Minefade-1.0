@@ -6,6 +6,11 @@
 #include <array>
 #include <cmath>
 #include <chrono>
+#include <condition_variable>
+#include <functional>
+#include <mutex>
+#include <thread>
+#include <type_traits>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -19,6 +24,90 @@
 
 namespace minefade {
 namespace {
+
+// Fixed-size workers are created once for the process lifetime. Chunk jobs are
+// enqueued by the camera-prioritized generation queue; mesh publication keeps
+// its separate single-flight/revision guard. This avoids spawning and joining
+// an operating-system thread for every chunk or mesh rebuild on mobile.
+class PersistentWorldWorkerPool {
+public:
+    explicit PersistentWorldWorkerPool(std::size_t workerCount) {
+        workers_.reserve(workerCount);
+        for (std::size_t index = 0; index < workerCount; ++index) {
+            try {
+                workers_.emplace_back([this] { WorkerLoop(); });
+            } catch (const std::system_error&) {
+                // A partially available pool remains useful. Submit() executes
+                // inline only when no worker could be created at all.
+                break;
+            }
+        }
+    }
+
+    ~PersistentWorldWorkerPool() {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            stopping_ = true;
+        }
+        condition_.notify_all();
+        for (std::thread& worker : workers_) {
+            if (worker.joinable()) worker.join();
+        }
+    }
+
+    PersistentWorldWorkerPool(const PersistentWorldWorkerPool&) = delete;
+    PersistentWorldWorkerPool& operator=(const PersistentWorldWorkerPool&) = delete;
+
+    template <typename Function>
+    auto Submit(Function&& function) -> std::future<std::invoke_result_t<Function>> {
+        using Result = std::invoke_result_t<Function>;
+        auto task = std::make_shared<std::packaged_task<Result()>>(
+            std::forward<Function>(function));
+        std::future<Result> future = task->get_future();
+        bool executeInline = false;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (stopping_ || workers_.empty()) {
+                executeInline = true;
+            } else {
+                tasks_.emplace_back([task] { (*task)(); });
+            }
+        }
+        if (executeInline) {
+            (*task)();
+        } else {
+            condition_.notify_one();
+        }
+        return future;
+    }
+
+private:
+    void WorkerLoop() {
+        for (;;) {
+            std::function<void()> task;
+            {
+                std::unique_lock<std::mutex> lock(mutex_);
+                condition_.wait(lock, [this] { return stopping_ || !tasks_.empty(); });
+                if (stopping_ && tasks_.empty()) return;
+                task = std::move(tasks_.front());
+                tasks_.pop_front();
+            }
+            task();
+        }
+    }
+
+    std::mutex mutex_;
+    std::condition_variable condition_;
+    std::deque<std::function<void()>> tasks_;
+    std::vector<std::thread> workers_;
+    bool stopping_{false};
+};
+
+PersistentWorldWorkerPool& WorldWorkerPool() {
+    static PersistentWorldWorkerPool pool(2u);
+    return pool;
+}
+
 constexpr float kEpsilon = 0.0001f;
 constexpr std::uint32_t kMaxSavedChunks = 4096u;
 // Keep chunk-to-world coordinate arithmetic safely inside signed 32-bit range.
@@ -367,6 +456,10 @@ std::uint16_t RemapLegacyInventoryId(std::uint16_t oldId) {
 }
 
 } // namespace
+
+VoxelWorld::~VoxelWorld() {
+    CancelBackgroundWork();
+}
 
 VoxelWorld::VoxelWorld(std::uint32_t seed, bool flatWorld, bool generateStructures)
     : seed_(seed), flatWorld_(flatWorld), generateStructures_(generateStructures) {}
@@ -995,7 +1088,7 @@ void VoxelWorld::StartNextChunkJob() {
         job.key = key;
         job.requestEpoch = generationRequestEpoch_;
         try {
-            job.future = std::async(std::launch::async, [this, chunkX, chunkZ]() {
+            job.future = WorldWorkerPool().Submit([this, chunkX, chunkZ]() {
                 if (!HasStoredChunk(chunkX, chunkZ)) return MakeChunk(chunkX, chunkZ);
                 Chunk restored;
                 if (!LoadStoredChunk(chunkX, chunkZ, restored))
@@ -1662,7 +1755,7 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                     }
                     const std::uint32_t snapshotSeed = seed_;
                     try {
-                        pendingMeshBuild_ = std::async(std::launch::async,
+                        pendingMeshBuild_ = WorldWorkerPool().Submit(
                             [snapshotSeed, targetKey, sourceRevision, neighbourhoodRevisions,
                              centerWorldX, centerWorldZ, radiusInChunks, targetLod, lodEnabled,
                              snapshotChunks = std::move(snapshotChunks),
@@ -2065,7 +2158,7 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
         std::vector<std::future<void>> jobs;
         jobs.reserve(workerCount);
         for (std::size_t worker=0;worker<workerCount;++worker) {
-            jobs.push_back(std::async(std::launch::async,[&,worker,workerCount] {
+            jobs.push_back(WorldWorkerPool().Submit([&,worker,workerCount] {
                 for (std::size_t i=worker;i<selected.size();i+=workerCount) buildOneChunk(i);
             }));
         }

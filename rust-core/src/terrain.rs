@@ -576,6 +576,31 @@ fn voxel_index(x: usize, y: usize, z: usize) -> usize {
     (y * CHUNK_SIZE + z) * CHUNK_SIZE + x
 }
 
+#[inline]
+fn cave_aquifer_fluid(
+    generation_version: u32,
+    y: i32,
+    cave_climate: f32,
+    cave_a: f32,
+    cave_b: f32,
+    cavern: f32,
+) -> u16 {
+    // V1-V7 terrain is immutable for existing saves. V8 adds deterministic
+    // underground water tables and deep lava pockets only to newly generated
+    // chunks, using the same world-space noise fields as the cave network.
+    if generation_version < 8 {
+        return 0;
+    }
+    if y <= 8 && cave_climate < -0.55 && cave_b > 0.12 && cavern > 0.55 {
+        return 11; // lava
+    }
+    let water_table = 18.0 + cave_climate * 8.0 + cave_a * 5.0;
+    if y <= 30 && (y as f32) < water_table && cave_b > -0.45 && cavern > 0.52 {
+        return 9; // still water
+    }
+    0
+}
+
 /// # Safety
 /// Every input pointer must refer to an aligned, readable array of at least the corresponding required capacity (`COLUMN_COUNT` for column arrays, `BLOCK_COUNT` for the output). `output_blocks` must be writable and exclusive; no ranges may overlap.
 #[no_mangle]
@@ -706,6 +731,11 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
                         } else if y < 14 && cave_climate < -0.70 && cavern > 0.60
                             && cave_hash(19, 23, 5) % 31 == 0 {
                             block = 326;
+                        }
+                        if block == 0 {
+                            block = cave_aquifer_fluid(
+                                generation_version, y, cave_climate, cave_a, cave_b, cavern,
+                            );
                         }
                     } else {
                         let ore = noise.ore[y as usize];
@@ -1334,6 +1364,18 @@ mod tests {
         assert_eq!(flat.biome, PLAINS);
     }
 
+
+    #[test]
+    fn terrain_v8_adds_deterministic_aquifers_without_changing_v7() {
+        assert_eq!(cave_aquifer_fluid(7, 12, 0.8, 0.6, 0.2, 0.8), 0);
+        assert_eq!(cave_aquifer_fluid(8, 12, 0.8, 0.6, 0.2, 0.8), 9);
+        assert_eq!(cave_aquifer_fluid(8, 4, -0.8, 0.4, 0.2, 0.8), 11);
+        assert_eq!(
+            cave_aquifer_fluid(8, 12, 0.8, 0.6, 0.2, 0.8),
+            cave_aquifer_fluid(8, 12, 0.8, 0.6, 0.2, 0.8),
+        );
+        assert_eq!(cave_aquifer_fluid(8, 40, 0.8, 0.6, 0.2, 0.8), 0);
+    }
 
     #[test]
     fn terrain_v7_chunk_build_is_deterministic_with_cave_and_ore_fields() {

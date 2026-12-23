@@ -25,60 +25,8 @@ CELL = TILE + GUTTER
 ROWS = 27  # recalculated from the actual catalog in main()
 WIDTH, HEIGHT = COLS * CELL, ROWS * CELL
 FACE_TOP, FACE_SIDE, FACE_BOTTOM = 0, 1, 2
-USER_ICON_SOURCE = ROOT / 'tools/assets/minefade_user_item_icons_v1.bin.z'
-USER_ICON_KEYS = (
-    'minefade_copper_boots', 'minefade_copper_chestplate', 'minefade_copper_helmet',
-    'minefade_copper_leggings', 'minefade_diamond_axe', 'minefade_diamond_boots',
-    'minefade_diamond_chestplate', 'minefade_diamond_helmet', 'minefade_diamond_hoe',
-    'minefade_diamond_leggings', 'minefade_diamond_pickaxe', 'minefade_diamond_shovel',
-    'minefade_diamond_sword', 'minefade_emerald_boots', 'minefade_emerald_chestplate',
-    'minefade_emerald_helmet', 'minefade_emerald_leggings', 'minefade_gold_axe',
-    'minefade_gold_boots', 'minefade_gold_chestplate', 'minefade_gold_helmet',
-    'minefade_gold_hoe', 'minefade_gold_leggings', 'minefade_gold_pickaxe',
-    'minefade_gold_shovel', 'minefade_gold_sword', 'minefade_iron_axe',
-    'minefade_iron_boots', 'minefade_iron_chestplate', 'minefade_iron_helmet',
-    'minefade_iron_hoe', 'minefade_iron_leggings', 'minefade_iron_pickaxe',
-    'minefade_iron_shovel', 'minefade_iron_sword', 'minefade_stone_axe',
-    'minefade_stone_boots', 'minefade_stone_chestplate', 'minefade_stone_helmet',
-    'minefade_stone_hoe', 'minefade_stone_leggings', 'minefade_stone_pickaxe',
-    'minefade_stone_shovel', 'minefade_stone_sword', 'minefade_wooden_axe',
-    'minefade_wooden_boots', 'minefade_wooden_chestplate', 'minefade_wooden_helmet',
-    'minefade_wooden_hoe', 'minefade_wooden_leggings', 'minefade_wooden_pickaxe',
-    'minefade_wooden_shovel', 'minefade_wooden_sword',
-)
-USER_ICON_PAYLOAD_SHA256 = '4465ecabfcb2afe2073d87b1a160d69410d3a8b3dab36746bacc5a82e329be2d'
+# Item icons are now generated procedurally by Minefade; the archived source pack is not loaded.
 
-
-def load_user_item_icons() -> dict[str, bytes]:
-    compressed = USER_ICON_SOURCE.read_bytes()
-    payload = zlib.decompress(compressed)
-    expected_length = 256 * 3 + len(USER_ICON_KEYS) * TILE * TILE * 2
-    if len(payload) != expected_length:
-        raise RuntimeError(
-            f'User item icon atlas has {len(payload)} bytes; expected {expected_length}.'
-        )
-    if hashlib.sha256(payload).hexdigest() != USER_ICON_PAYLOAD_SHA256:
-        raise RuntimeError('User item icon atlas checksum mismatch.')
-    palette = payload[:256 * 3]
-    pixel_count = len(USER_ICON_KEYS) * TILE * TILE
-    indices = payload[256 * 3:256 * 3 + pixel_count]
-    alpha = payload[256 * 3 + pixel_count:]
-    result: dict[str, bytes] = {}
-    for sprite_index, key in enumerate(USER_ICON_KEYS):
-        start = sprite_index * TILE * TILE
-        tile = bytearray(TILE * TILE * 4)
-        for pixel in range(TILE * TILE):
-            color_index = indices[start + pixel] * 3
-            out = pixel * 4
-            tile[out:out + 3] = palette[color_index:color_index + 3]
-            tile[out + 3] = alpha[start + pixel]
-        result[key] = bytes(tile)
-    return result
-
-
-USER_ITEM_ICONS = load_user_item_icons()
-
-# Non-placeable Minefade progression items, appended after all stable block IDs.
 SYNTHETIC_ITEMS = {
     'minefade_stick': {
         'minefade_item': True,
@@ -1158,11 +1106,65 @@ def make_mineral_tile(key: str, face: int, block_idx: int) -> bytes:
     return b''.join(bytes(px) for px in pixels)
 
 
+def finish_tile(key: str, face: int, block_idx: int, source: bytes, icon: bool = False) -> bytes:
+    """Apply the shared Minefade V2 pixel-art finish to every block and item tile.
+
+    The pass adds a restrained one-pixel bevel, directional ambient occlusion,
+    deterministic microtexture and crisp sprite outlines without changing IDs,
+    UV layout, atlas dimensions or alpha semantics.
+    """
+    if len(source) != TILE * TILE * 4:
+        raise ValueError(f"{key}: generated tile has an invalid RGBA byte count")
+    pixels = [tuple(source[i:i + 4]) for i in range(0, len(source), 4)]
+    result = bytearray(len(source))
+    seed = int.from_bytes(hashlib.sha256(
+        f"minefade-v2-finish:{key}:{face}:{block_idx}".encode()).digest()[:8], "big")
+    rng = random.Random(seed)
+    for y in range(TILE):
+        for x in range(TILE):
+            index = y * TILE + x
+            red, green, blue, alpha = pixels[index]
+            if alpha == 0:
+                if icon:
+                    neighbours = [
+                        pixels[ny * TILE + nx][3]
+                        for nx, ny in ((x-1,y),(x+1,y),(x,y-1),(x,y+1))
+                        if 0 <= nx < TILE and 0 <= ny < TILE
+                    ]
+                    if any(value > 0 for value in neighbours):
+                        result[index*4:index*4+4] = bytes((24, 27, 31, 230))
+                continue
+            grain = rng.randint(-2, 2)
+            shade = 1.0
+            if x == 0 or y == 0:
+                shade *= 1.055
+            if x == TILE-1 or y == TILE-1:
+                shade *= 0.91
+            if x in (0, TILE-1) and y in (0, TILE-1):
+                shade *= 0.92
+            if face == FACE_TOP and (x == 0 or y == 0):
+                shade *= 1.025
+            elif face == FACE_BOTTOM:
+                shade *= 0.96
+            if icon:
+                # Icons float on transparent inventory backgrounds with a dark
+                # silhouette edge and a top-left material glint.
+                if y <= 2 and x in (3, 4, 5, 10, 11, 12):
+                    shade *= 1.09
+                if x in (2, 13) and y in (4, 5, 10, 11):
+                    shade *= 0.90
+            values = (
+                max(0, min(255, int(red * shade) + grain)),
+                max(0, min(255, int(green * shade) + grain)),
+                max(0, min(255, int(blue * shade) + grain)),
+                alpha,
+            )
+            result[index*4:index*4+4] = bytes(values)
+    return bytes(result)
+
+
 def make_tile(key: str, face: int, block_idx: int) -> bytes:
-    # Use the exact user-provided pixel art for existing tools and armor IDs.
-    # No item IDs or recipes are introduced by this asset replacement.
-    if key in USER_ITEM_ICONS:
-        return USER_ITEM_ICONS[key]
+    # All Minefade item icons are generated by the same deterministic art pipeline.
     if key in SYNTHETIC_ITEMS:
         # Original pixel-art icons for tools, ores, ingots and armor pieces.
         material_colors = {
@@ -1202,10 +1204,10 @@ def make_tile(key: str, face: int, block_idx: int) -> bytes:
                     elif key.endswith('_sword') and abs(x-(13-y*0.55))<=1.1 and y<=10: rgba=(*base,255)
                     elif key.endswith('_hoe') and 2<=y<=5 and 8<=x<=14 and abs((y-3)-(x-10)*0.15)<=1.3: rgba=(*base,255)
                 pixels.append(bytes(rgba))
-        return b''.join(pixels)
+        return finish_tile(key, face, block_idx, b''.join(pixels), icon=True)
     mineral_keys = ('_ore', 'ancient_debris', 'amethyst', 'copper_ore')
     if any(token in key.lower() for token in mineral_keys):
-        return make_mineral_tile(key, face, block_idx)
+        return finish_tile(key, face, block_idx, make_mineral_tile(key, face, block_idx))
     base = palette(key, face)
     # Turf has a grassy top and soil sides; never use the dirt tile for all faces.
     if key == 'grass' or key.endswith('_grass'):
@@ -1421,7 +1423,7 @@ def make_tile(key: str, face: int, block_idx: int) -> bytes:
                 max(0, min(255, int((r + n) * face_shade))),
                 max(0, min(255, int((g + n) * face_shade))),
                 max(0, min(255, int((b + n) * face_shade))), a))
-    return b''.join(bytes(px) for px in pixels)
+    return finish_tile(key, face, block_idx, b''.join(bytes(px) for px in pixels))
 
 def png_chunk(tag: bytes, data: bytes) -> bytes:
     return struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data)&0xffffffff)
@@ -1506,6 +1508,8 @@ def main():
     save_png(OUT_PNG,bytes(atlas))
     atlas_sha256=hashlib.sha256(atlas).hexdigest()
     atlas_manifest={
+        'visual_style':'Minefade V2 original pixel-art, procedural deterministic materials and icons',
+        'generator_version':2,
         'pixel_format':'RGBA8',
         'width':WIDTH,
         'height':HEIGHT,

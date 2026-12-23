@@ -1669,11 +1669,49 @@ bool RmlUiRuntime::Touch(int action, int pointerId, float x, float y) {
                 holdActionElementIds_.end();
     };
 
+    // RmlUi's DOM hit-test can return the pause shell (or a decorative child)
+    // instead of the button underneath on some Android GLES viewport/inset
+    // combinations. Resolve registered static controls against their actual
+    // laid-out rectangles as a fallback; this keeps the same pointer-owned
+    // down/up contract and never dispatches on a cancelled or mismatched tap.
+    const auto findDirectActionAt = [this](float touchX, float touchY) -> Rml::Element* {
+        Rml::Element* best = nullptr;
+        float bestArea = 1.0e30f;
+        for (const auto& entry : touchActionByElementId_) {
+            if (std::find(holdActionElementIds_.begin(), holdActionElementIds_.end(),
+                          entry.first) != holdActionElementIds_.end()) continue;
+            Rml::Element* element = document_ != nullptr
+                ? document_->GetElementById(entry.first) : nullptr;
+            if (element == nullptr) continue;
+            const float width = element->GetClientWidth();
+            const float height = element->GetClientHeight();
+            if (!(width > 0.0f && height > 0.0f)) continue;
+            const Rml::Vector2f offset = element->GetAbsoluteOffset();
+            if (touchX < offset.x || touchY < offset.y ||
+                touchX >= offset.x + width || touchY >= offset.y + height) continue;
+            const float area = width * height;
+            if (area < bestArea) {
+                best = element;
+                bestArea = area;
+            }
+        }
+        return best;
+    };
+
     if (action == 0) {
         const int px = static_cast<int>(x);
         const int py = static_cast<int>(y);
         context_->ProcessMouseMove(px, py, 0);
         Rml::Element* control = findControlAt(x, y);
+        if (!hasDirectAction(control)) {
+            Rml::Element* rectangleControl = findDirectActionAt(x, y);
+            if (rectangleControl != nullptr) {
+                control = rectangleControl;
+                __android_log_print(ANDROID_LOG_INFO, kTag,
+                    "HUD touch rectangle fallback: id=%s x=%d y=%d",
+                    control->GetId().c_str(), px, py);
+            }
+        }
 
         // A second finger may continue camera movement or use a dynamic inventory
         // entry, but it cannot steal or double-fire a core HUD button already held.
@@ -1727,6 +1765,9 @@ bool RmlUiRuntime::Touch(int action, int pointerId, float x, float y) {
         if (action == 3 || action == 1) {
             const bool releasedNormally = action == 1;
             Rml::Element* releasedControl = releasedNormally ? findControlAt(x, y) : nullptr;
+            if (releasedNormally && !hasDirectAction(releasedControl)) {
+                releasedControl = findDirectActionAt(x, y);
+            }
             const bool sameControl = releasedControl != nullptr &&
                 releasedControl->GetId() == touchCapturedElementId_;
             const std::string dispatchedAction = touchCapturedAction_;

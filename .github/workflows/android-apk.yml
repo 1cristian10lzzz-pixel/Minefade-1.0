@@ -75,12 +75,24 @@ jobs:
           sha256sum "${generated_files[@]}" > "$RUNNER_TEMP/generated-assets-first.sha256"
           git add -- app/src/main/assets/audio "${generated_files[@]}"
           if ! git diff --cached --quiet; then
-            echo "::notice::Generated assets were refreshed from committed source catalog and user-provided icon sprites. The APK will use these regenerated files."
+            echo "::notice::Generated assets were refreshed from Minefade V2 deterministic procedural textures and icons. The APK will use these regenerated files."
             git diff --cached --stat | tee dist-generated-assets.txt
           fi
           python3 tools/generate_block_catalog.py
           sha256sum "${generated_files[@]}" > "$RUNNER_TEMP/generated-assets-second.sha256"
           diff -u "$RUNNER_TEMP/generated-assets-first.sha256" "$RUNNER_TEMP/generated-assets-second.sha256"
+
+      - name: Upload generated Minefade V2 visual assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: Minefade-1.1.7-visual-assets
+          path: |
+            app/src/main/assets/textures/block_atlas.rgba
+            app/src/main/assets/data/minefade_block_catalog.json
+            app/src/main/cpp/blocks/BlockAtlasManifest.h
+            docs/block_atlas_preview.png
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Compile MAES external sheep model and texture
         run: python3 tools/mfmodelc.py

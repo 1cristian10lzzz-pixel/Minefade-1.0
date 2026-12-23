@@ -1,3 +1,12 @@
+# Minefade 1.1.7 (candidata)
+
+- Corrección de entrada táctil RmlUi: fallback por geometría de controles registrados, sin alterar la captura down/up ni cancelar el comportamiento multitáctil.
+- Modelo de jugador Adventurer V2 reconstruido con articulación, silueta, rostro, cabello, botas, capas de ropa, accesorios y sockets de equipo.
+- Atlas V2: texturas procedimentales originales para los bloques y generación interna de iconos de herramientas/armaduras/objetos; se elimina la dependencia del sprite externo antiguo.
+- Pool persistente de dos workers para generación de chunks y compilación de mallas; evita crear hilos por cada tarea.
+- Generación de mundo V8 con acuíferos subterráneos y bolsas profundas de lava. Las versiones V1–V7 permanecen preservadas.
+- La versión sigue siendo candidata hasta pasar todas las pruebas y producir APK Release firmada.
+
 ## Candidata Minefade 1.1.7 — fases 1, 2 y 3
 - Android versionCode 56 / versionName 1.1.7.
 - Rust ZIP reader upgraded to 9.10.1 to close dependency security advisories; invalid UTF-8 ZIP entry names now fail explicitly.
