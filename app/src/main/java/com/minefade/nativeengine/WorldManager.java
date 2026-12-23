@@ -384,7 +384,7 @@ public final class WorldManager {
         }
         FileDescriptor descriptor = Os.open(
                 directory.getAbsolutePath(),
-                OsConstants.O_RDONLY | OsConstants.O_DIRECTORY,
+                OsConstants.O_RDONLY,
                 0);
         try {
             Os.fsync(descriptor);

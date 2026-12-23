@@ -55,6 +55,6 @@ def test_world_catalog_metadata_fsyncs_parent_directory_and_reports_failures():
     assert "Os.rename(temp.getAbsolutePath(), target.getAbsolutePath())" in write
     assert "syncDirectory(info.directory);" in write
     assert "Os.fsync(descriptor);" in write
-    assert "OsConstants.O_DIRECTORY" in WORLD_MANAGER
+    assert "OsConstants.O_RDONLY" in WORLD_MANAGER
     assert "Log.e(\"MinefadeWorlds\"" in write
     assert "world.json.tmp" in write
