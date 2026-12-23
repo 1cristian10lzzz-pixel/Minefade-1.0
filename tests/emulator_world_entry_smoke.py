@@ -101,6 +101,39 @@ def labels_now():
     return labels_from_root(hierarchy())
 
 
+def dismiss_previous_exit_diagnostic(timeout: int = 8) -> bool:
+    """Preserve a genuine previous-exit report, then close its localized dialog."""
+    labels = labels_now()
+    title_marker = "diagnóstico del cierre anterior"
+    if not any(title_marker in label.casefold() for label in labels):
+        return False
+
+    ROOT.mkdir(parents=True, exist_ok=True)
+    report_path = ROOT / "emulator-previous-exit-diagnostic.txt"
+    report_path.write_text("\\n\\n".join(labels) + "\\n", encoding="utf-8")
+
+    close_labels = {"cerrar", "close", "got it", "ok"}
+    close_target = next(
+        (label for label in labels if label.strip().casefold() in close_labels),
+        None,
+    )
+    if close_target is None:
+        fail(
+            "A previous-exit diagnostic is visible but has no recognized close action. "
+            "The full diagnostic was preserved at "
+            f"{report_path.as_posix()}. Visible labels: " + " | ".join(labels[:80])
+        )
+
+    tap_text(close_target, timeout=timeout)
+    remaining_labels = labels_now()
+    if any(title_marker in label.casefold() for label in remaining_labels):
+        fail(
+            "The previous-exit diagnostic remained visible after its close action. "
+            "Visible labels: " + " | ".join(remaining_labels[:80])
+        )
+    return True
+
+
 def bounds_center(node):
     numbers = [int(part) for part in re.findall(r"-?\d+", node.attrib.get("bounds", ""))]
     if len(numbers) != 4:
@@ -484,7 +517,7 @@ def main():
     # Fresh Android emulator images show a one-time immersive-mode confirmation
     # above the app. Dismiss it before trying to interact with Minefade's menu.
     try:
-        tap_text("Got it", timeout=8)
+        dismiss_previous_exit_diagnostic(timeout=8)
     except SystemExit:
         pass
     tap_text("JUGAR")
