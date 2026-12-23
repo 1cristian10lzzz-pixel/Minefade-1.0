@@ -551,14 +551,14 @@ void Player::AppendMesh(std::vector<WorldVertex>& output, const Inventory* inven
     }
 
     EquipmentVisualProfile equipment;
-    if (hasHelmet && EquipmentRegistry::ResolveArmor(inventory,0u,equipment)) {
+    if (hasHelmet && EquipmentRegistry::ResolveArmor(inventory, 0u, equipment)) {
         const Vec3 pivot = AttachmentSystem::Socket(EquipmentSocket::Head);
         animatedBox({0.0f,1.86f,0.015f},{0.285f,0.19f,0.27f},
                     equipment.material,pivot,{pose.head_pitch,pose.head_yaw,0.0f});
         animatedBox({0.0f,1.72f,0.25f},{0.245f,0.045f,0.04f},
                     equipment.material,pivot,{pose.head_pitch,pose.head_yaw,0.0f});
     }
-    if (hasChestplate && EquipmentRegistry::ResolveArmor(inventory,1u,equipment)) {
+    if (hasChestplate && EquipmentRegistry::ResolveArmor(inventory, 1u, equipment)) {
         const Vec3 pivot = AttachmentSystem::Socket(EquipmentSocket::Torso);
         animatedBox({0.0f,1.20f,0.205f},{0.34f,0.34f,0.075f},
                     equipment.material,pivot,{pose.torso_pitch,0.0f,animated.torso_roll});
@@ -567,13 +567,13 @@ void Player::AppendMesh(std::vector<WorldVertex>& output, const Inventory* inven
         animatedBox({0.405f,1.40f,0.0f},{0.18f,0.16f,0.17f},
                     equipment.material,rightArmPivot,{pose.right_arm_pitch,animated.right_arm_roll,0.0f});
     }
-    if (hasLeggings && EquipmentRegistry::ResolveArmor(inventory,2u,equipment)) {
+    if (hasLeggings && EquipmentRegistry::ResolveArmor(inventory, 2u, equipment)) {
         animatedBox({-0.145f,0.45f+stride,0.0f},{0.17f,0.32f,0.18f},
                     equipment.material,leftLegPivot,{pose.left_leg_pitch,0.0f,0.0f});
         animatedBox({0.145f,0.45f-stride,0.0f},{0.17f,0.32f,0.18f},
                     equipment.material,rightLegPivot,{pose.right_leg_pitch,0.0f,0.0f});
     }
-    if (hasBoots && EquipmentRegistry::ResolveArmor(inventory,3u,equipment)) {
+    if (hasBoots && EquipmentRegistry::ResolveArmor(inventory, 3u, equipment)) {
         animatedBox({-0.145f,0.13f+stride,0.06f},{0.17f,0.13f,0.23f},
                     equipment.material,leftLegPivot,{pose.left_leg_pitch,0.0f,0.0f});
         animatedBox({0.145f,0.13f-stride,0.06f},{0.17f,0.13f,0.23f},
@@ -581,7 +581,7 @@ void Player::AppendMesh(std::vector<WorldVertex>& output, const Inventory* inven
     }
 
     // Held and stowed tools follow the same articulated hand/back sockets.
-    if (EquipmentRegistry::ResolveHeldWeapon(inventory,equipment)) {
+    if (EquipmentRegistry::ResolveHeldWeapon(inventory, equipment)) {
         const Vec3 wood{0.43f,0.27f,0.14f};
         const Vec3 toolPivot = AttachmentSystem::RightArmPivot();
         animatedBox({0.405f,0.48f,0.13f},{0.035f,0.18f,0.035f},
@@ -607,7 +607,7 @@ void Player::AppendMesh(std::vector<WorldVertex>& output, const Inventory* inven
                         equipment.material,toolPivot,{pose.right_arm_pitch,0.0f,0.0f});
         }
     }
-    if (EquipmentRegistry::ResolveStowedSword(inventory,equipment)) {
+    if (EquipmentRegistry::ResolveStowedSword(inventory, equipment)) {
         const Vec3 pivot = AttachmentSystem::Socket(EquipmentSocket::Back);
         animatedBox({0.0f,0.96f,-0.235f},{0.035f,0.20f,0.035f},
                     leather,pivot,{0.0f,0.0f,-0.38f});

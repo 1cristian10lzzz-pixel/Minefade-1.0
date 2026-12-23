@@ -67,13 +67,13 @@ def test_fps_visibility_toggle_and_wordmark_are_present():
     assert 'text("EXPLORA' not in HOME
 
 
-def test_versioned_world_generators_preserve_v1_and_enable_v2_for_new_worlds():
+def test_versioned_world_generators_preserve_v1_to_v7_and_enable_v8_for_new_worlds():
     assert "fn sample_column_v1(" in TERRAIN
     assert "fn sample_column_v2(" in TERRAIN
     assert "fn sample_column_for_version" in TERRAIN
     assert "if generation_version >= 5" in TERRAIN
     assert "sample_column_v1(seed, x, z, flat)" in TERRAIN
-    assert "kCurrentGenerationVersion = 7u" in WORLD_H
+    assert "kCurrentGenerationVersion = 8u" in WORLD_H
     assert "if generation_version >= 6 { sample_column_v3" in TERRAIN
     assert "sample_column_v2(seed, x, z, flat)" in TERRAIN
     assert "REDWOOD_GRASS" in TERRAIN and "AUTUMN_GRASS" in TERRAIN and "ALPINE_GRASS" in TERRAIN
@@ -85,7 +85,7 @@ def test_versioned_world_generators_preserve_v1_and_enable_v2_for_new_worlds():
     smoke = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
     assert "legacyV3Loaded.Load(v3Path" in smoke
     assert "oldV4Loaded.Load(oldV4Path" in smoke
-    assert "static_assert(VoxelWorld::kCurrentGenerationVersion == 7u)" in smoke
+    assert "static_assert(VoxelWorld::kCurrentGenerationVersion == 8u)" in smoke
     assert "static_cast<std::uint16_t>(BlockId::RedwoodLog) == 439u" in smoke
     assert "static_cast<std::uint16_t>(BlockId::AlpineGrass) == 486u" in smoke
 
@@ -197,8 +197,8 @@ def test_grass_atlas_faces_have_grassy_blades_and_a_distinct_soil_layer():
     bottom_colors = [rgb(bottom, x, y) for y in range(GENERATOR.TILE) for x in range(GENERATOR.TILE)]
     assert sum(r for r, g, b in bottom_colors) / len(bottom_colors) > sum(g for r, g, b in bottom_colors) / len(bottom_colors)
 
-def test_generation_v7_preserves_old_sampler_and_adds_cross_chunk_tree_and_structure_ownership():
-    assert "kCurrentGenerationVersion = 7u" in WORLD_H
+def test_generation_v7_is_preserved_and_v8_adds_aquifers_without_resetting_old_worlds():
+    assert "kCurrentGenerationVersion = 8u" in WORLD_H
     assert "minefade_terrain_place_vegetation_v7" in WORLD_CPP
     assert "place_cross_chunk_trees" in TERRAIN
     assert "sample_column_for_version(seed, anchor_x, anchor_z, false, 7)" in TERRAIN
@@ -207,6 +207,8 @@ def test_generation_v7_preserves_old_sampler_and_adds_cross_chunk_tree_and_struc
     assert "structure_stage_clips_one_seeded_mod_structure_across_a_chunk_seam" in TERRAIN
     assert "generation_v7_tree_canopy_is_clipped_into_both_neighbor_chunks" in TERRAIN
     assert "terrain_generation_v7_adds_deterministic_erosion_without_changing_v6" in TERRAIN
+    assert "terrain_v8_adds_deterministic_aquifers_without_changing_v7" in TERRAIN
+    assert "fn cave_aquifer_fluid(" in TERRAIN
 
 def test_mod_structure_parser_accepts_only_the_documented_cross_chunk_radius():
     registry = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.cpp").read_text(encoding="utf-8")

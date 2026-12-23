@@ -31,7 +31,7 @@
 using namespace minefade;
 
 int main() {
-    static_assert(VoxelWorld::kCurrentGenerationVersion == 7u);
+    static_assert(VoxelWorld::kCurrentGenerationVersion == 8u);
     static_assert(static_cast<std::uint16_t>(BlockId::RedwoodLog) == 439u);
     static_assert(static_cast<std::uint16_t>(BlockId::RedwoodLeaves) == 442u);
     static_assert(static_cast<std::uint16_t>(BlockId::AutumnLog) == 454u);

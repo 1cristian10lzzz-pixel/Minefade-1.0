@@ -36,8 +36,11 @@ def test_partial_opaque_voxels_do_not_cull_whole_cube_faces():
 
 
 def test_mobile_single_chunk_meshing_uses_immutable_background_snapshot():
-    assert "pendingMeshBuild_ = std::async(std::launch::async" in WORLD
+    assert "pendingMeshBuild_ = WorldWorkerPool().Submit(" in WORLD
     assert "snapshot.BuildMesh(" in WORLD
+    assert "job.future = WorldWorkerPool().Submit(" in WORLD
+    assert "class PersistentWorldWorkerPool" in WORLD
+    assert "std::async(std::launch::async" not in WORLD
     assert "minefade_render_mesh_revisions_match(" in WORLD
     assert "completed.neighbourhoodRevisions.data(), liveRevisions.data()" in WORLD
     assert "mutable std::future<AsyncMeshBuildResult> pendingMeshBuild_" in HEADER
@@ -217,7 +220,7 @@ def test_main_menu_style_refresh_preserves_navigation_handlers():
     assert '() -> showSection("settings")' in home
 
 def test_versioned_terrain_keeps_legacy_world_algorithms_stable():
-    assert "kCurrentGenerationVersion = 7u" in HEADER
+    assert "kCurrentGenerationVersion = 8u" in HEADER
     assert "sample_column_for_version" in RUST_TERRAIN
     assert "generationVersion_" in WORLD
     assert "generationVersion_ = loadedGenerationVersion" in WORLD
