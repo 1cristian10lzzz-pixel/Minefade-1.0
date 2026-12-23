@@ -15,7 +15,7 @@ Este plan se aplica al contenido y sistemas existentes del proyecto. No autoriza
 3. Mantener IDs estables de bloques, objetos, entidades, biomas y recetas; no borrar assets ni archivos de mundo salvo que se demuestre que son obsoletos y exista una sustitución verificada.
 4. Preservar lectura de mundos MFVOX001–004 y los sidecars que no se conozcan. Las migraciones deben ser versionadas, recuperables y probadas con copias de mundos reales.
 5. No retirar Java ni C++ solo por preferencia de lenguaje. La capa Android, JNI y GLES se sustituye únicamente después de implementar y probar un reemplazo equivalente en Rust. Rust será el núcleo portable y de lógica de juego donde aporte seguridad, consistencia y rendimiento.
-6. Mantener un único runtime de mods. MFMod v1 es el formato canónico documentado en la línea 1.1.5; formatos antiguos solo pueden entrar por adaptadores que normalicen a ese runtime, nunca mediante varios cargadores paralelos. Cambios incompatibles deben producir diagnósticos concretos y una guía de actualización para los autores.
+6. Mantener una sola versión y un solo runtime de mods. MFMod v1 es el contrato canónico de la línea 1.1.x. No añadir cargadores, adaptadores ni compatibilidad permanente para formatos antiguos. Los mods incompatibles deben ser actualizados por sus creadores a la API vigente; Minefade debe mostrar el error exacto y la guía técnica. Los importadores y pruebas v2/v3 que aún existen se retirarán en la Fase 8.
 7. Cada actualización registra versión, `versionCode`, commit, archivos tocados, pruebas, APK y limitaciones. No se llama estable a una APK que solo haya compilado.
 
 ## Fase 1 — Experiencia base, interfaz, controles y estabilidad
@@ -84,7 +84,7 @@ Alcance:
 - Bloques, objetos, recetas, entidades, biomas, estructuras, sonidos, partículas, texturas, modelos y UI declarativa, según capacidades soportadas.
 - Dependencias, conflictos, orden, permisos/capacidades, hashes, validación, instalación en staging, backup, rollback y actualización transaccional.
 - Scripts solo si existe sandbox verificable; no ejecutar DEX/JAR, bibliotecas nativas ni código arbitrario descargado.
-- Adaptadores antiguos exclusivamente para convertir y validar; el runtime no mantiene varias implementaciones. Publicar documentación y diagnósticos para que los autores actualicen sus mods cuando cambie la API.
+- Retirar los importadores, validadores, herramientas y pruebas dedicadas a MFMod v2/v3; no mantenerlos como rutas de compatibilidad. El único paquete aceptado por el juego será MFMod v1. Cuando cambie el contrato, los creadores deberán actualizar sus mods y Minefade ofrecerá diagnósticos precisos, validación previa y documentación de migración manual. No se conservará un runtime paralelo ni se traducirán automáticamente mods antiguos.
 
 ## Fase 9 — LAN y multijugador
 
