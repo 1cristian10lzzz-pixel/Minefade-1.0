@@ -250,4 +250,4 @@ def test_section_cache_preserves_other_ranges_and_rebuilds_partial_geometry_safe
     assert "result.partialOpaqueOffset = result.opaque.size()" in source
     assert "result.transparent.clear()" in source
     smoke = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
-    assert "sectionMeshAfterTopBreak.size() + 24u <= sectionMeshBefore.size()" in smoke
+    assert "sectionMeshAfterTopBreak + 24u <= sectionMeshBefore" in smoke
