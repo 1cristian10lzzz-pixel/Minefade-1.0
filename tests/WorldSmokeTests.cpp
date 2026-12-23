@@ -123,7 +123,7 @@ int main() {
     }
     assert(hasGroundCover);
     const MfTerrainStructureDefinition structureDefinition{
-        0u, 1.0f, 0u, 1u, 0u, {0u, 0u, 0u}
+        0u, 1.0f, 0u, 1u, 0u, 0, 0, 0
     };
     const MfTerrainStructureBlock structureBlock{0, 2, 0, 500u};
     assert(minefade_terrain_place_structures(
@@ -1568,7 +1568,7 @@ int main() {
     // Load the generated MFMod package through Rust integrity validation and
     // the real C++ registry, with the exact same enabled marker as Android.
     const char* frontierModsPath = std::getenv("MINEFADE_FRONTIER_DEMO_ROOT");
-    assert(frontierModsPath != nullptr && frontierModsPath[0] != '\\0');
+    assert(frontierModsPath != nullptr && frontierModsPath[0] != '\0');
     const std::filesystem::path frontierModsDirectory(frontierModsPath);
     assert(std::filesystem::is_directory(frontierModsDirectory / "frontier_demo"));
     std::vector<std::uint8_t> baseAtlas(kBlockAtlasByteCount, 0u);

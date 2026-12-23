@@ -1893,7 +1893,8 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
             if (rustMesh.length != 0u) {
                 const std::size_t first = result.opaque.size();
                 result.opaque.resize(first + rustMesh.length);
-                std::memcpy(result.opaque.data() + first, rustMesh.vertices,
+                std::memcpy(static_cast<void*>(result.opaque.data() + first),
+                            static_cast<const void*>(rustMesh.vertices),
                             rustMesh.length * sizeof(WorldVertex));
             }
             minefade_render_free_mesh(&rustMesh);
