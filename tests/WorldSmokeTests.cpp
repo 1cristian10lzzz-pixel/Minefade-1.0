@@ -1514,7 +1514,7 @@ int main() {
     std::filesystem::create_directories(lazyRoot);
     const std::string lazySavePath = (lazyRoot / "world.mfworld").string();
     VoxelWorld lazySource(0x55112233u, true, false);
-    assert(lazySource.GenerationVersion() == 7u);
+    assert(lazySource.GenerationVersion() == 8u);
     lazySource.GenerateAround(8, 8, 1);
     assert(lazySource.ChunkCount() == 9u);
     assert(lazySource.SetBlock(8, 95, 8, BlockId::Stone));
@@ -1531,7 +1531,7 @@ int main() {
     Vec3 lazyPlayer{};
     std::array<std::uint32_t, 36> lazyInventory{};
     assert(lazyReload.Load(lazySavePath, lazyPlayer, lazyInventory));
-    assert(lazyReload.GenerationVersion() == 7u);
+    assert(lazyReload.GenerationVersion() == 8u);
     assert(lazyReload.ChunkCount() == 9u);
     assert(lazyReload.ChunkStorageBytes() == 0u);
     lazyReload.SetGenerationOptions(true, false);
