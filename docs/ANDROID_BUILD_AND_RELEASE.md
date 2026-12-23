@@ -4,7 +4,7 @@
 
 `versionCode = 55` · `versionName = 1.1.6`
 
-La base del trabajo es la fuente de Minefade 1.1.6 identificada por el flujo de Android #1127. La rama de mantenimiento conserva ese árbol y cada versión posterior aumenta `versionCode`; nunca se reutiliza un código menor.
+La base del salto 1.1.6 es el estado posterior a Minefade 1.1.5, workflow Android #1127, revisado en el commit `6229a4bfad84f5c6f666f29e7466fb25dacca572`. La rama de trabajo de esta actualización es `work/minefade-1.1.6-phase1-complete-2026-12-22`. El código Android aumenta de 54 a 55; nunca se reutiliza un código menor.
 
 ## Compilación remota automática
 
@@ -55,7 +55,7 @@ Si falla el smoke test, no se publica el artefacto final. Revisa los registros y
 
 ## Versionado, firma y transición desde builds antiguas
 
-El módulo conserva `applicationId = com.minefade.nativeengine` y `versionName = 1.1.6`. Esta reconstrucción usa `versionCode = 55). Todas las APK Release de Minefade deben conservar el mismo certificado de producción; no regeneres el keystore ni reduzcas el versionCode.
+El módulo conserva `applicationId = com.minefade.nativeengine` y `versionName = 1.1.6`. Esta actualización usa `versionCode = 55`. Todas las APK Release de Minefade deben conservar el mismo certificado de producción; no regeneres el keystore ni reduzcas el versionCode.
 
 Para la firma, GitHub Actions necesita estos cuatro secretos en **Settings > Secrets and variables > Actions**:
 
