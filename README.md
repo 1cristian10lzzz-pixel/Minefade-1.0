@@ -16,7 +16,7 @@ El flujo oficial es [android-apk.yml](.github/workflows/android-apk.yml). Ejecut
 
 Una compilación no se considera validada solo porque el APK se haya generado. Para publicar una Release deben pasar también las pruebas de arranque, entrada al mundo, guardado y reentrada.
 
-**Última validación de la base anterior:** el workflow Android #1204 pasó Python, Rust, C++, compilación y verificación de firma; el test de entrada al mundo falló al buscar el selector inglés `Got it`, mientras la interfaz mostraba el diálogo localizado de diagnóstico. La rama 1.1.6 corrige también el aviso vacío que podía abrirse sin un cierre reportable. El nuevo workflow #1221 está en ejecución; hasta que termine no se declara una APK distribuible.
+**Última validación de la base anterior:** el workflow Android #1204 pasó Python, Rust, C++, compilación y verificación de firma; el test de entrada al mundo falló al buscar el selector inglés `Got it`, mientras la interfaz mostraba el diálogo localizado de diagnóstico. La rama 1.1.6 corrige también el aviso vacío que podía abrirse sin un cierre reportable. La compilación de distribución debe validarse en el workflow del commit final de esta rama; no se declara una APK distribuible mientras ese recorrido Android no concluya correctamente.
 
 ## Reglas del repositorio
 
