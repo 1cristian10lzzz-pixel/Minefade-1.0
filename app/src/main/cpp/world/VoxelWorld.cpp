@@ -1059,8 +1059,8 @@ void VoxelWorld::InvalidateChunkMesh(int chunkX, int chunkZ) {
     worldRevision_ = worldRevision_ == std::numeric_limits<std::uint64_t>::max()
         ? 1u : worldRevision_ + 1u;
     dirtyChunkMeshes_.insert({chunkX, chunkZ});
-    ChunkMeshCache& cache = chunkMeshCache_[{chunkX, chunkZ}];
-    cache.dirtySections = 0x3fu;
+    const auto cached = chunkMeshCache_.find({chunkX, chunkZ});
+    if (cached != chunkMeshCache_.end()) cached->second.dirtySections = 0x3fu;
     // Preserve sectionCacheValid=false after a compatibility fallback so the
     // next rebuild clears the full-chunk fallback mesh before trying Rust again.
     // Neighbour edits affect this mesh too. Each affected chunk advances its
@@ -1077,12 +1077,15 @@ void VoxelWorld::InvalidateChunkSectionMesh(int chunkX, int chunkZ, int section)
         ? 1u : worldRevision_ + 1u;
     const auto key = std::make_pair(chunkX, chunkZ);
     dirtyChunkMeshes_.insert(key);
-    ChunkMeshCache& cache = chunkMeshCache_[key];
-    if (!cache.sectionCacheValid) {
-        cache.dirtySections = 0x3fu;
-    } else {
-        cache.dirtySections = static_cast<std::uint8_t>(
-            cache.dirtySections | static_cast<std::uint8_t>(1u << section));
+    const auto cached = chunkMeshCache_.find(key);
+    if (cached != chunkMeshCache_.end()) {
+        ChunkMeshCache& cache = cached->second;
+        if (!cache.sectionCacheValid) {
+            cache.dirtySections = 0x3fu;
+        } else {
+            cache.dirtySections = static_cast<std::uint8_t>(
+                cache.dirtySections | static_cast<std::uint8_t>(1u << section));
+        }
     }
     if (Chunk* chunk = FindChunk(chunkX, chunkZ)) {
         chunk->revision = chunk->revision == std::numeric_limits<std::uint64_t>::max()
@@ -1694,8 +1697,9 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                     // Any source or halo neighbour edit invalidates face visibility
                     // at chunk seams; never publish the stale snapshot.
                     dirtyChunkMeshes_.insert(completed.key);
-                    ChunkMeshCache& staleCache = chunkMeshCache_[completed.key];
-                    staleCache.dirtySections = 0x3fu;
+                    const auto staleCache = chunkMeshCache_.find(completed.key);
+                    if (staleCache != chunkMeshCache_.end())
+                        staleCache->second.dirtySections = 0x3fu;
                 }
             } catch (...) {
                 // Retain the safe synchronous builder as a last-resort fallback
@@ -2293,8 +2297,9 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
         // publish a mesh from a snapshot older than the current chunk revision.
         if (selected[i]->revision != snapshots[selectedSnapshotIndices[i]].revision) {
             dirtyChunkMeshes_.insert(key);
-            ChunkMeshCache& staleCache = chunkMeshCache_[key];
-            staleCache.dirtySections = 0x3fu;
+            const auto staleCache = chunkMeshCache_.find(key);
+            if (staleCache != chunkMeshCache_.end())
+                staleCache->second.dirtySections = 0x3fu;
             continue;
         }
         ChunkMeshData& fresh = built[i];
