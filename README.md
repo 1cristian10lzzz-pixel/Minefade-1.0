@@ -4,11 +4,11 @@ Repositorio principal y exclusivo de la línea **Minefade 1.x**. No importar có
 
 ## Estado actual
 
-- Versión Android de esta base: **1.1.5** (`versionCode 54`).
+- Versión Android candidata de esta rama: **1.1.6** (`versionCode 55`); la última release publicada que sirve de base es 1.1.5 (`versionCode 53`).
 - `applicationId`: `com.minefade.nativeengine`.
 - Motor nativo: Java/Android + C++/OpenGL ES + Rust.
-- Sistema de mods: MFMod v3, con validación de manifiesto, compatibilidad de motor y hashes SHA-256.
-- Rama de consolidación: `release/1.1.5-repository-refresh`.
+- Sistema de mods: **un solo runtime canónico MFMod v1**. Los formatos históricos v2/v3 solo se importan mediante adaptadores de migración; no se cargan en runtimes paralelos.
+- Rama de implementación actual: `work/minefade-1.1.6-phase1-complete-2026-12-22` (base commit `6229a4bfad84f5c6f666f29e7466fb25dacca572`).
 
 ## Compilación y validación
 
@@ -16,7 +16,7 @@ El flujo oficial es [android-apk.yml](.github/workflows/android-apk.yml). Ejecut
 
 Una compilación no se considera validada solo porque el APK se haya generado. Para publicar una Release deben pasar también las pruebas de arranque, entrada al mundo, guardado y reentrada.
 
-**Última validación conocida:** el flujo #601 compiló el APK Release firmado y pasó las pruebas Python, Rust y C++; falló en la prueba de inicio/entrada al mundo del emulador. Por tanto, ese APK quedó como candidato de compilación, no como versión verificada para distribución.
+**Última validación de la base anterior:** el workflow Android #1204 pasó Python, Rust, C++, compilación y verificación de firma; el test de entrada al mundo falló al buscar el selector inglés `Got it`, mientras la interfaz mostraba el diálogo localizado de diagnóstico. La rama 1.1.6 corrige también el aviso vacío que podía abrirse sin un cierre reportable. El nuevo workflow #1221 está en ejecución; hasta que termine no se declara una APK distribuible.
 
 ## Reglas del repositorio
 
@@ -29,8 +29,8 @@ Una compilación no se considera validada solo porque el APK se haya generado. P
 
 ## Trabajo pendiente prioritario
 
-1. Resolver el cierre durante la primera entrada al mundo y verificar el renderer en emulador/dispositivo.
-2. Consolidar los controles táctiles en un único sistema configurable.
-3. Validar el importador, runtime y compatibilidad de mods MFMod v3.
-4. Integrar LevelPlay Android cuando estén disponibles el App Key y los IDs de anuncios; los anuncios no deben bloquear el juego.
-5. Publicar APK y ZIP de Actions solo después de pasar todas las pruebas de distribución.
+1. Cerrar la validación Android de la fase 1 y confirmar el recorrido completo de mundo/pausa/guardado.
+2. Medir y corregir el renderer/streaming en dispositivos ARM, sin regresiones de caras ni chunks.
+3. Completar catálogo y contenido de terreno, biomas, entidades, animaciones, combate, agua y clima.
+4. Completar el runtime único MFMod v1 y el multiplayer LAN autoritativo.
+5. Publicar APK/ZIP solo después de pasar todas las pruebas de firma, emulador y dispositivo.
