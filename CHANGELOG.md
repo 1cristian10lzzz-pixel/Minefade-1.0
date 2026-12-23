@@ -1,5 +1,6 @@
 ## Candidata Minefade 1.1.7 — fases 1, 2 y 3
 - Android versionCode 56 / versionName 1.1.7.
+- Rust ZIP reader upgraded to 9.10.1 to close dependency security advisories; invalid UTF-8 ZIP entry names now fail explicitly.
 - Fase 1: catálogo de mundos con sincronización del directorio tras el reemplazo atómico de metadatos y diagnóstico visible de errores de escritura.
 - Fase 2: meshing opaco Rust dividido en seis secciones verticales de 16 bloques; halo 18×18×18 por sección para ocultar correctamente caras en costuras verticales; fallback C++ conservado.
 - Fase 3: generador de terreno v7 con erosión/crestas/ríos, cámaras y entradas de cueva; árboles de anclaje global que comparten copas entre chunks; estructuras de mods deterministas que se recortan a los chunks vecinos.

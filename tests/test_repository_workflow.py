@@ -114,3 +114,9 @@ def test_rust_unsafe_functions_document_pointer_and_callback_contracts():
 if __name__ == "__main__":
     import pytest
     raise SystemExit(pytest.main([__file__, "-q"]))
+
+def test_rust_zip_dependency_is_patched_and_invalid_names_fail_closed():
+    cargo = (ROOT / "rust-core/Cargo.toml").read_text(encoding="utf-8")
+    package = (ROOT / "rust-core/src/mod_package.rs").read_text(encoding="utf-8")
+    assert 'version = "=9.10.1"' in cargo
+    assert 'entry.name().map_err' in package

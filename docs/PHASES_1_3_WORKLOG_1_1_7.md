@@ -5,6 +5,7 @@
 - Base: 014a6c76847ca69d2638d242f119d3b0e2dcfb83
 - Versión candidata: 1.1.7, Android versionCode 56
 - No es una Release hasta que CI produzca y valide el APK firmado.
+- Seguridad Rust: `zip` fijado en 9.10.1, por encima de las versiones afectadas por advisories ZIP; la lectura de nombres del archivo maneja errores explícitamente.
 
 ## Fase 1 — experiencia y persistencia
 - Se conserva la corrección del diálogo de diagnóstico vacío y el smoke test que usa los textos reales localizados.

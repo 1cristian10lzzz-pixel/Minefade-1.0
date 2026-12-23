@@ -412,7 +412,7 @@ pub fn validate_package(bytes: &[u8]) -> Result<(), String> {
 
     for index in 0..zip.len() {
         let mut entry = zip.by_index(index).map_err(|_| "Entrada ZIP ilegible.".to_string())?;
-        let name = entry.name().to_owned();
+        let name = entry.name().map_err(|_| "Nombre ZIP no UTF-8.".to_string())?.to_owned();
         let checked_name = if entry.is_dir() { name.trim_end_matches('/') } else { name.as_str() };
         if !safe_path(checked_name) || !names.insert(name.clone()) {
             return Err(format!("Ruta insegura o duplicada: {name}"));
