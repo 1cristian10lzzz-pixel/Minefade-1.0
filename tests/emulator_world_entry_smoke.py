@@ -101,6 +101,33 @@ def labels_now():
     return labels_from_root(hierarchy())
 
 
+def dismiss_immersive_mode_tutorial(timeout: int = 8) -> bool:
+    """Dismiss Android's first-run full-screen overlay before app UI automation."""
+    labels = labels_now()
+    markers = ("viewing full screen", "to exit, swipe down from the top")
+    if not any(marker in label.casefold() for marker in markers for label in labels):
+        return False
+
+    close_target = next(
+        (label for label in labels if label.strip().casefold() in {"got it", "ok", "okay"}),
+        None,
+    )
+    if close_target is None:
+        fail(
+            "Android's immersive-mode tutorial is visible but has no recognized close action. "
+            "Visible labels: " + " | ".join(labels[:80])
+        )
+
+    tap_text(close_target, timeout=timeout)
+    remaining_labels = labels_now()
+    if any(marker in label.casefold() for marker in markers for label in remaining_labels):
+        fail(
+            "Android's immersive-mode tutorial remained visible after its close action. "
+            "Visible labels: " + " | ".join(remaining_labels[:80])
+        )
+    return True
+
+
 def dismiss_previous_exit_diagnostic(timeout: int = 8) -> bool:
     """Preserve a genuine previous-exit report, then close its localized dialog."""
     labels = labels_now()
@@ -516,10 +543,8 @@ def main():
     ROOT.mkdir(parents=True, exist_ok=True)
     # Fresh Android emulator images show a one-time immersive-mode confirmation
     # above the app. Dismiss it before trying to interact with Minefade's menu.
-    try:
-        dismiss_previous_exit_diagnostic(timeout=8)
-    except SystemExit:
-        pass
+    dismiss_immersive_mode_tutorial(timeout=8)
+    dismiss_previous_exit_diagnostic(timeout=8)
     tap_text("JUGAR")
     tap_text("CREAR MI PRIMER MUNDO")
     tap_first_edit_text()

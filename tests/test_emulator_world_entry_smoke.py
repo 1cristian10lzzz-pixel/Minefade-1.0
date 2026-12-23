@@ -101,3 +101,25 @@ def test_smoke_uses_current_localized_diagnostic_not_stale_english_selector():
     assert 'dismiss_previous_exit_diagnostic(timeout=8)' in SMOKE
     assert 'tap_text("Got it", timeout=8)' not in SMOKE
     assert "emulator-previous-exit-diagnostic.txt" in SMOKE
+
+def test_android_immersive_tutorial_is_dismissed_before_home_menu_taps(
+        monkeypatch):
+    snapshots = iter((
+        ["Viewing full screen", "To exit, swipe down from the top.", "Got it"],
+        ["JUGAR", "AVATAR", "AJUSTES"],
+    ))
+    monkeypatch.setattr(smoke, "labels_now", lambda: next(snapshots))
+    taps = []
+    monkeypatch.setattr(smoke, "tap_text", lambda target, timeout=90: taps.append((target, timeout)))
+
+    assert smoke.dismiss_immersive_mode_tutorial(timeout=8) is True
+    assert taps == [("Got it", 8)]
+
+
+def test_android_immersive_tutorial_is_noop_when_not_visible(monkeypatch):
+    monkeypatch.setattr(smoke, "labels_now", lambda: ["JUGAR", "AVATAR"])
+    monkeypatch.setattr(
+        smoke, "tap_text",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("unexpected tap")),
+    )
+    assert smoke.dismiss_immersive_mode_tutorial() is False
