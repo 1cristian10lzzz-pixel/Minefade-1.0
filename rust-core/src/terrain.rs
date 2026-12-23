@@ -658,22 +658,37 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
                     let cavern = noise.cavern[y as usize];
                     // V1 stays bit-for-bit stable for existing worlds. V2 uses
                     // domain-warped fields for larger connected rooms and less uniform tunnels.
-                    let (broad_cavern, winding_tunnel, spaghetti_tunnel) = if generation_version >= 5 {
-                        let cave_gate = 0.665 + fy * 0.00035;
-                        (
-                            y > 8 && y < height - 8 && cavern > 0.70 && cave_b > -0.08,
-                            y > 5 && y < height - 5 && cave_a > cave_gate && cave_b > 0.02,
-                            y > 7 && y < height - 6 && cave_a > 0.57 && cave_b > 0.22 && cavern < 0.91,
-                        )
-                    } else {
+                    let (broad_cavern, winding_tunnel, spaghetti_tunnel, surface_entrance) =
+                        if generation_version >= 7 {
+                            let cave_gate = 0.645 + fy * 0.00030;
+                            (
+                                y > 8 && y < height - 8 && cavern > 0.69 && cave_b > -0.12,
+                                y > 5 && y < height - 5 && cave_a > cave_gate && cave_b > -0.01,
+                                y > 7 && y < height - 6 && cave_a > 0.55 && cave_b > 0.19 && cavern < 0.94,
+                                height > SEA_LEVEL + 4 && !matches!(biome, OCEAN | WARM_OCEAN | LUKEWARM_OCEAN
+                                    | COLD_OCEAN | DEEP_OCEAN | DEEP_COLD_OCEAN
+                                    | DEEP_FROZEN_OCEAN | RIVER | SWAMP | MANGROVE_SWAMP | BEACH)
+                                    && y > height - 14 && y < height - 3
+                                    && cave_a > 0.79 && cave_b > 0.42 && cavern > 0.50,
+                            )
+                        } else if generation_version >= 5 {
+                            let cave_gate = 0.665 + fy * 0.00035;
+                            (
+                                y > 8 && y < height - 8 && cavern > 0.70 && cave_b > -0.08,
+                                y > 5 && y < height - 5 && cave_a > cave_gate && cave_b > 0.02,
+                                y > 7 && y < height - 6 && cave_a > 0.57 && cave_b > 0.22 && cavern < 0.91,
+                                false,
+                            )
+                        } else {
                         let cave_gate = 0.645 + fy * 0.00050;
                         (
                             y > 9 && y < height - 9 && cavern > 0.67 && cave_b > -0.01,
                             y > 6 && y < height - 6 && cave_a > cave_gate && cave_b > 0.08,
                             y > 8 && y < height - 7 && cave_a > 0.54 && cave_b > 0.28 && cavern < 0.87,
+                            false,
                         )
                     };
-                    if broad_cavern || winding_tunnel || spaghetti_tunnel {
+                    if broad_cavern || winding_tunnel || spaghetti_tunnel || surface_entrance {
                         block = 0;
                         let cave_climate = noise.cave_climate;
                         let cave_hash = |a: i32, b: i32, c: i32| -> u32 {
@@ -742,6 +757,7 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
 /// voxel volume has been built. The chunk-local bounds prevent cross-chunk writes.
 /// # Safety
 /// `columns` must refer to at least `COLUMN_COUNT` readable `MfTerrainColumn` values and `output_blocks` to at least `BLOCK_COUNT` writable `u16` values. The ranges must be aligned, valid and non-overlapping.
+#[allow(clippy::too_many_arguments)]
 unsafe fn place_vegetation_impl(
     seed: u32,
     chunk_x: i32,
@@ -900,6 +916,7 @@ unsafe fn place_vegetation_impl(
     1
 }
 
+#[allow(clippy::too_many_arguments)]
 fn place_tree_anchor_in_chunk(
     blocks: &mut [u16],
     chunk_base_x: i32,
@@ -1039,6 +1056,8 @@ fn place_cross_chunk_trees(seed: u32, chunk_x: i32, chunk_z: i32, blocks: &mut [
 }
 
 /// Legacy path for worlds generated with versions 1-6.
+/// # Safety
+/// The column and output pointers must reference their declared readable and writable lengths.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_terrain_place_vegetation(
     seed: u32, chunk_x: i32, chunk_z: i32,
@@ -1054,6 +1073,8 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation(
 }
 
 /// Version 7 clips deterministic world-space tree crowns into all intersecting chunks.
+/// # Safety
+/// The column and output pointers must reference their declared readable and writable lengths.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_terrain_place_vegetation_v7(
     seed: u32, chunk_x: i32, chunk_z: i32,
@@ -1311,6 +1332,41 @@ mod tests {
         let flat = sample_column_for_version(42, -500, 900, true, 7);
         assert_eq!(flat.height, 3);
         assert_eq!(flat.biome, PLAINS);
+    }
+
+
+    #[test]
+    fn terrain_v7_chunk_build_is_deterministic_with_cave_and_ore_fields() {
+        let seed = 0x4d464445;
+        let mut columns = [MfTerrainColumn::default(); COLUMN_COUNT];
+        let mut noise = vec![MfTerrainNoiseColumn::default(); COLUMN_COUNT];
+        assert_eq!(unsafe {
+            minefade_terrain_generate_chunk(
+                seed, -3, 4, 7, 0, columns.as_mut_ptr(), COLUMN_COUNT as u32,
+                noise.as_mut_ptr(), COLUMN_COUNT as u32,
+            )
+        }, 1);
+        let mut surface = [0u16; COLUMN_COUNT];
+        let mut filler = [0u16; COLUMN_COUNT];
+        let mut first = vec![0u16; BLOCK_COUNT];
+        let mut second = vec![0u16; BLOCK_COUNT];
+        for output in [&mut first, &mut second] {
+            assert_eq!(unsafe {
+                minefade_terrain_build_chunk(
+                    seed, -3, 4, 7, columns.as_ptr(), COLUMN_COUNT as u32,
+                    noise.as_ptr(), COLUMN_COUNT as u32,
+                    surface.as_ptr(), filler.as_ptr(), COLUMN_COUNT as u32,
+                    output.as_mut_ptr(), BLOCK_COUNT as u32,
+                )
+            }, 1);
+        }
+        assert_eq!(first, second);
+        assert!(noise.iter().all(|column| {
+            column.cave_a.iter().all(|value| value.is_finite())
+                && column.cave_b.iter().all(|value| value.is_finite())
+                && column.cavern.iter().all(|value| value.is_finite())
+                && column.ore.iter().all(|value| value.is_finite())
+        }));
     }
 
     #[test]

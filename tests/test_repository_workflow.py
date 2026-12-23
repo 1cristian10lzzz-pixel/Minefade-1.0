@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repository checks for the signed-only Minefade 1.1.6 Android pipeline."""
+"""Repository checks for the signed-only Minefade 1.1.7 Android pipeline."""
 from pathlib import Path
 import re
 

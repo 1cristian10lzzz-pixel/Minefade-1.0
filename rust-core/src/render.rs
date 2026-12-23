@@ -481,6 +481,9 @@ fn build_opaque_section_mesh(
 
 /// FFI entry point for one vertical 16-cube section with a one-block halo.
 /// The output vertices retain absolute world coordinates.
+/// # Safety
+/// The halo and definition pointers must reference their declared readable
+/// lengths, and output must be a valid writable mesh buffer.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_render_build_opaque_mesh_section(
     halo: *const u16,

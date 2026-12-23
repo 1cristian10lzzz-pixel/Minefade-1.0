@@ -49,7 +49,7 @@ Alcance:
 
 - Mejorar la generación determinista, relieve, montañas, valles, ríos, lagos, acuíferos, cuevas 3D, vetas y distribución de minerales.
 - Transiciones de bioma por temperatura, humedad, altura y continentalidad; vegetación y árboles con identidad por ambiente.
-- Generación v7: nueva deformación de relieve por erosión, crestas y cortes de río sin alterar los generadores v1–v6.
+- Generación v7: nueva deformación de relieve por erosión, crestas y cortes de río; cámaras y túneles 3D más conectados y entradas de cueva en tierra firme, sin alterar los generadores v1–v6.
 - Árboles y estructuras MFMod con anclajes de coordenadas globales y recorte determinista en ambos lados de los límites de chunk; estructuras acotadas a 47×47 bloques.
 - Mejorar densidad y variedad sin regenerar mundos existentes; versionar algoritmos y conservar el generador antiguo para mundos guardados.
 

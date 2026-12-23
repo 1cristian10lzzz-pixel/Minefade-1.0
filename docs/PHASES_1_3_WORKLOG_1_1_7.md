@@ -22,11 +22,11 @@
 - Pendiente: caché de secciones dirty, upload GPU por sección y perfilado real de FPS/memoria en ARM.
 
 ## Fase 3 — terreno, biomas y estructuras
-- Se crea generación v7; el sampler v4 conserva la clasificación climática v3 y aplica erosión, crestas y cortes de río deterministas.
+- Se crea generación v7; el sampler v4 conserva la clasificación climática v3 y aplica erosión, crestas y cortes de río deterministas; el builder v7 amplía cámaras/túneles 3D y habilita entradas de cueva solo en tierra firme.
 - Los mundos v1–v6 siguen seleccionando sus generadores originales.
 - Vegetación v7 calcula anclajes en coordenadas globales; cada chunk coloca solo la porción de tronco/copa que le corresponde, eliminando copas cortadas por fronteras.
 - Estructuras MFMod v7 usan offsets de anclaje de chunk vecino; se comparten los bloques del snapshot y cada chunk coloca únicamente su porción local. Los offsets se limitan a ±23 bloques y anclajes vecinos ±1 chunk.
-- Pruebas cubren árboles y estructuras que cruzan una frontera y continuidad de muestreo en coordenadas negativas/positivas.
+- Pruebas cubren árboles y estructuras que cruzan una frontera, continuidad de muestreo en coordenadas negativas/positivas y determinismo del volumen con ruido de cuevas/minerales.
 - Pendiente: validar capturas visuales de biomas/estructuras, densidad de cuevas/minerales y tiempos de generación en ARM.
 
 ## Integridad

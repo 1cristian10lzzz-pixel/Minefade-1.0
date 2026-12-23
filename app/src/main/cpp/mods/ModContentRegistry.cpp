@@ -1143,9 +1143,10 @@ bool ModContentRegistry::LoadPackage(const std::filesystem::path& packageRoot,
                 if (!(*position)[0].Number(x) || !(*position)[1].Number(y) ||
                     !(*position)[2].Number(z) || std::floor(x) != x ||
                     std::floor(y) != y || std::floor(z) != z ||
-                    x < -64.0 || x > 64.0 || y < -64.0 || y > 64.0 ||
-                    z < -64.0 || z > 64.0) {
-                    error = "coordenada de estructura fuera de rango"; return false;
+                    x < -23.0 || x > 23.0 || y < -64.0 || y > 64.0 ||
+                    z < -23.0 || z > 23.0) {
+                    error = "estructura fuera de rango: x/z deben estar entre -23 y 23, y entre -64 y 64";
+                    return false;
                 }
                 structure.blocks.push_back({static_cast<int>(x), static_cast<int>(y),
                                              static_cast<int>(z), GetString(block, "block")});

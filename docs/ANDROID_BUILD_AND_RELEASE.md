@@ -4,7 +4,7 @@
 
 `versionCode = 56` · `versionName = 1.1.7`
 
-La base del salto 1.1.7 es el estado posterior a Minefade 1.1.5, workflow Android #1127, revisado en el commit `6229a4bfad84f5c6f666f29e7466fb25dacca572`. La rama de trabajo de esta actualización es `work/minefade-1.1.7-phase1-complete-2026-12-22`. El código Android aumenta de 54 a 55; nunca se reutiliza un código menor.
+La base de código de esta continuación es la candidata 1.1.6 tras corregir los fixtures y la política de cargo-deny, commit `014a6c76847ca69d2638d242f119d3b0e2dcfb83`. La rama de trabajo es `work/minefade-1.1.7-phases1-3-2026-12-23`. El código Android aumenta de 55 a 56; nunca se reutiliza un código menor.
 
 ## Compilación remota automática
 

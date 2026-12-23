@@ -207,3 +207,16 @@ def test_generation_v7_preserves_old_sampler_and_adds_cross_chunk_tree_and_struc
     assert "structure_stage_clips_one_seeded_mod_structure_across_a_chunk_seam" in TERRAIN
     assert "generation_v7_tree_canopy_is_clipped_into_both_neighbor_chunks" in TERRAIN
     assert "terrain_generation_v7_adds_deterministic_erosion_without_changing_v6" in TERRAIN
+
+def test_mod_structure_parser_accepts_only_the_documented_cross_chunk_radius():
+    registry = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
+    assert "x < -23.0 || x > 23.0" in registry
+    assert "z < -23.0 || z > 23.0" in registry
+    assert "estructura fuera de rango" in registry
+
+def test_generation_v7_adds_surface_cave_entrances_without_touching_legacy_worlds():
+    terrain = (ROOT / "rust-core/src/terrain.rs").read_text(encoding="utf-8")
+    assert "generation_version >= 7" in terrain
+    assert "surface_entrance" in terrain
+    assert "height > SEA_LEVEL + 4" in terrain
+    assert "terrain_v7_chunk_build_is_deterministic_with_cave_and_ore_fields" in terrain
