@@ -180,7 +180,7 @@ public final class MainActivity extends Activity {
         // Deliberately do not touch NativeBridge here. The menu must still work
         // if the native library is missing on a device or an ABI is unsupported.
         showHome();
-        if (previousExitDiagnostic != null) {
+        if (previousExitDiagnostic != null && !previousExitDiagnostic.trim().isEmpty()) {
             new AlertDialog.Builder(this)
                     .setTitle("Diagnóstico del cierre anterior")
                     .setMessage(previousExitDiagnostic + "\n\nCopia este texto y envíalo para identificar el fallo.")
@@ -193,6 +193,8 @@ public final class MainActivity extends Activity {
                         }
                     })
                     .setPositiveButton("CERRAR", null)
+                    .setOnDismissListener(dialog ->
+                            CrashDiagnostics.acknowledgePreviousProcessExitReport(this))
                     .show();
         }
     }
