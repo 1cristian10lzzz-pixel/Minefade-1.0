@@ -1,3 +1,13 @@
+## Candidata Minefade 1.1.6 — Fase 1: experiencia base y estabilidad
+
+- Corrige el falso diálogo de “Diagnóstico del cierre anterior” cuando Android no devuelve un cierre reportable; un informe auténtico solo se vuelve a mostrar si su timestamp supera el último que el usuario ya cerró o copió.
+- Conserva la traza de cierres nativos/ANR y evita que un diagnóstico antiguo bloquee el menú en cada lanzamiento.
+- Actualiza la automatización Android para usar el botón localizado `CERRAR`, guardar los diagnósticos reales y verificar que desaparece el diálogo antes de continuar.
+- Mantiene el HUD, controles multitáctiles, minimapa de textura, inventario, fabricación, menús, MFVOX y runtime MFMod canónico existentes.
+- No renumera IDs ni cambia formatos de mundo, sidecars, generación de mundos, assets o paquetes de mods.
+- Android versionCode 55 / versionName 1.1.6.
+- Estado: candidata de trabajo. La APK solo se considera distribuible cuando la suite, firma y recorrido Android completo terminen correctamente; la validación física ARM continúa siendo necesaria.
+
 ## Minefade 1.1.5 — protección de pila al abrir mundos
 
 - Mueve el volumen de bloques de cada chunk (24.576 bloques) desde el interior del objeto C++ a almacenamiento dinámico en el heap; los objetos Chunk y las copias de snapshots dejan de reservar ese volumen dentro de cada frame de pila.
