@@ -204,8 +204,10 @@ jobs:
           set -euo pipefail
           APK_NAME="Minefade-1.1.7-release.apk"
           PACKAGE_NAME="Minefade-1.1.7-RELEASE-APK.zip"
-          printf '%s\n' "Signed Release APK using the persistent production certificate. It has passed the Android emulator smoke tests in this workflow before final publication." > dist/BUILD-STATUS.txt
+          printf '%s\n' "Signed Release APK built; signature, version and ABI checks passed. Android emulator validation is pending." > dist/BUILD-STATUS.txt
           test -s "dist/$APK_NAME"
+          (cd dist && sha256sum "$APK_NAME" > SHA256SUMS.txt)
+          (cd dist && sha256sum -c SHA256SUMS.txt)
           (cd dist && zip -q "$PACKAGE_NAME" "$APK_NAME" SHA256SUMS.txt signature-verification.txt apk-badging.txt build-type.txt BUILD-STATUS.txt)
           unzip -t "dist/$PACKAGE_NAME"
           sha256sum "dist/$PACKAGE_NAME" > dist/PACKAGE-SHA256.txt
@@ -273,7 +275,19 @@ jobs:
             adb shell pidof com.minefade.nativeengine > dist/emulator-pid.txt
             python3 tests/emulator_startup_smoke.py stability
 
-      - name: Upload signed Release APK artifact only
+      - name: Finalize emulator-validated Release ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_NAME="Minefade-1.1.7-release.apk"
+          PACKAGE_NAME="Minefade-1.1.7-RELEASE-APK.zip"
+          printf '%s\n' "Signed Release APK passed signature, version, ABI and Android emulator startup, world-entry, pause/resume and stability smoke tests." > dist/BUILD-STATUS.txt
+          (cd dist && zip -q -FS "$PACKAGE_NAME" "$APK_NAME" SHA256SUMS.txt signature-verification.txt apk-badging.txt build-type.txt BUILD-STATUS.txt)
+          unzip -t "dist/$PACKAGE_NAME"
+          unzip -p "dist/$PACKAGE_NAME" BUILD-STATUS.txt | grep -q "passed signature, version, ABI and Android emulator"
+          sha256sum "dist/$PACKAGE_NAME" > dist/PACKAGE-SHA256.txt
+
+      - name: Upload validated signed Release APK and ZIP
         if: success()
         uses: actions/upload-artifact@v7
         with:

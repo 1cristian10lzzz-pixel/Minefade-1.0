@@ -72,13 +72,17 @@ def test_only_the_signed_release_artifact_is_uploaded_after_android_smoke():
     package_step = WORKFLOW.index("- name: Package signed Release APK and verification evidence")
     candidate_step = WORKFLOW.index("- name: Upload APK ZIP candidate before emulator validation")
     emulator_step = WORKFLOW.index("- name: Install and launch Minefade in Android emulator")
-    apk_step = WORKFLOW.index("- name: Upload signed Release APK artifact only")
+    finalize_step = WORKFLOW.index("- name: Finalize emulator-validated Release ZIP")
+    apk_step = WORKFLOW.index("- name: Upload validated signed Release APK and ZIP")
     symbols_step = WORKFLOW.index("- name: Upload native debug symbols separately")
     diagnostics_step = WORKFLOW.index("- name: Upload emulator diagnostics")
-    assert package_step < candidate_step < emulator_step < apk_step < symbols_step < diagnostics_step
+    assert package_step < candidate_step < emulator_step < finalize_step < apk_step < symbols_step < diagnostics_step
     assert "Minefade-1.1.7-RELEASE-APK.zip" in WORKFLOW
     assert "Minefade-1.1.7-VALIDATION-APK.zip" not in WORKFLOW
-    apk_upload = WORKFLOW.split("- name: Upload signed Release APK artifact only", 1)[1].split("- name:", 1)[0]
+    assert "Android emulator validation is pending." in WORKFLOW
+    assert "sha256sum -c SHA256SUMS.txt" in WORKFLOW
+    assert "BUILD-STATUS.txt" in WORKFLOW
+    apk_upload = WORKFLOW.split("- name: Upload validated signed Release APK and ZIP", 1)[1].split("- name:", 1)[0]
     assert "if: success()" in apk_upload
     assert "dist/Minefade-1.1.7-release.apk" in apk_upload
     assert "dist/Minefade-1.1.7-RELEASE-APK.zip" in apk_upload
@@ -120,3 +124,10 @@ def test_rust_zip_dependency_is_patched_and_invalid_names_fail_closed():
     package = (ROOT / "rust-core/src/mod_package.rs").read_text(encoding="utf-8")
     assert 'version = "=9.10.1"' in cargo
     assert 'entry.name().map_err' in package
+
+def test_private_rust_core_is_excluded_from_crate_license_gate_without_inventing_a_license():
+    cargo = (ROOT / "rust-core/Cargo.toml").read_text(encoding="utf-8")
+    deny = (ROOT / "rust-core/deny.toml").read_text(encoding="utf-8")
+    assert "publish = false" in cargo
+    assert "[licenses.private]" in deny
+    assert "ignore = true" in deny
