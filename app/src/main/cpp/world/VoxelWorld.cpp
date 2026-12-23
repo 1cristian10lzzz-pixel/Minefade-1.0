@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <chrono>
+#include <cstddef>
 #include <condition_variable>
 #include <functional>
 #include <mutex>
@@ -1058,9 +1059,31 @@ void VoxelWorld::InvalidateChunkMesh(int chunkX, int chunkZ) {
     worldRevision_ = worldRevision_ == std::numeric_limits<std::uint64_t>::max()
         ? 1u : worldRevision_ + 1u;
     dirtyChunkMeshes_.insert({chunkX, chunkZ});
-    // Neighbour edits affect this mesh too. Advance every resident chunk's
-    // revision so asynchronous results based on older neighbour voxels are
-    // rejected, not just results for the chunk containing the edited block.
+    ChunkMeshCache& cache = chunkMeshCache_[{chunkX, chunkZ}];
+    cache.dirtySections = 0x3fu;
+    // Preserve sectionCacheValid=false after a compatibility fallback so the
+    // next rebuild clears the full-chunk fallback mesh before trying Rust again.
+    // Neighbour edits affect this mesh too. Each affected chunk advances its
+    // own revision so background snapshots cannot publish stale boundary faces.
+    if (Chunk* chunk = FindChunk(chunkX, chunkZ)) {
+        chunk->revision = chunk->revision == std::numeric_limits<std::uint64_t>::max()
+            ? 1u : chunk->revision + 1u;
+    }
+}
+
+void VoxelWorld::InvalidateChunkSectionMesh(int chunkX, int chunkZ, int section) {
+    if (section < 0 || section >= 6) return;
+    worldRevision_ = worldRevision_ == std::numeric_limits<std::uint64_t>::max()
+        ? 1u : worldRevision_ + 1u;
+    const auto key = std::make_pair(chunkX, chunkZ);
+    dirtyChunkMeshes_.insert(key);
+    ChunkMeshCache& cache = chunkMeshCache_[key];
+    if (!cache.sectionCacheValid) {
+        cache.dirtySections = 0x3fu;
+    } else {
+        cache.dirtySections = static_cast<std::uint8_t>(
+            cache.dirtySections | static_cast<std::uint8_t>(1u << section));
+    }
     if (Chunk* chunk = FindChunk(chunkX, chunkZ)) {
         chunk->revision = chunk->revision == std::numeric_limits<std::uint64_t>::max()
             ? 1u : chunk->revision + 1u;
@@ -1388,11 +1411,18 @@ bool VoxelWorld::SetBlock(int x,int y,int z,BlockId block) {
 
     const BlockId previous = stored;
     stored = block;
-    InvalidateChunkMesh(chunk->x, chunk->z);
-    if (localX == 0) InvalidateChunkMesh(chunk->x - 1, chunk->z);
-    if (localX == kChunkSize - 1) InvalidateChunkMesh(chunk->x + 1, chunk->z);
-    if (localZ == 0) InvalidateChunkMesh(chunk->x, chunk->z - 1);
-    if (localZ == kChunkSize - 1) InvalidateChunkMesh(chunk->x, chunk->z + 1);
+    const int chunkX = chunk->x;
+    const int chunkZ = chunk->z;
+    const int section = y / 16;
+    InvalidateChunkSectionMesh(chunkX, chunkZ, section);
+    if (localX == 0) InvalidateChunkSectionMesh(chunkX - 1, chunkZ, section);
+    if (localX == kChunkSize - 1) InvalidateChunkSectionMesh(chunkX + 1, chunkZ, section);
+    if (localZ == 0) InvalidateChunkSectionMesh(chunkX, chunkZ - 1, section);
+    if (localZ == kChunkSize - 1) InvalidateChunkSectionMesh(chunkX, chunkZ + 1, section);
+    if (y % 16 == 0 && section > 0)
+        InvalidateChunkSectionMesh(chunkX, chunkZ, section - 1);
+    if (y % 16 == 15 && section + 1 < 6)
+        InvalidateChunkSectionMesh(chunkX, chunkZ, section + 1);
 
     // Breaking any cactus segment removes every segment above it.
     if (previous == BlockId::Cactus && block != BlockId::Cactus &&
@@ -1664,6 +1694,8 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                     // Any source or halo neighbour edit invalidates face visibility
                     // at chunk seams; never publish the stale snapshot.
                     dirtyChunkMeshes_.insert(completed.key);
+                    ChunkMeshCache& staleCache = chunkMeshCache_[completed.key];
+                    staleCache.dirtySections = 0x3fu;
                 }
             } catch (...) {
                 // Retain the safe synchronous builder as a last-resort fallback
@@ -1735,13 +1767,20 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
 
                     ChunkMeshCache placeholder;
                     const auto previous = chunkMeshCache_.find(key);
-                    // Mark neighbour placeholders with the LOD expected for
-                    // this camera ring; only the explicitly dirty target should
-                    // be rebuilt by the one-chunk async worker.
+                    // Preserve the target's section ranges and dirty mask so a
+                    // background rebuild can replace only the edited section.
+                    // Neighbour entries need only LOD/revision metadata.
+                    if (key == targetKey && previous != chunkMeshCache_.end())
+                        placeholder = previous->second;
                     placeholder.lod = SelectChunkLod(key.first, key.second,
                         centerChunkX, centerChunkZ, lodEnabled);
                     placeholder.revision = previous == chunkMeshCache_.end()
                         ? 0u : previous->second.revision;
+                    if (key == targetKey &&
+                        (previous == chunkMeshCache_.end() ||
+                         previous->second.lod != targetLod)) {
+                        placeholder.dirtySections = 0x3fu;
+                    }
                     snapshotCaches.emplace(key, std::move(placeholder));
                     if (key == targetKey) snapshotDirty.insert(key);
                 }
@@ -1827,6 +1866,14 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
             centerChunkX, centerChunkZ, lodEnabled);
         const auto key = std::make_pair(chunk.x, chunk.z);
         const auto cached = chunkMeshCache_.find(key);
+        if (cached != chunkMeshCache_.end()) {
+            built[i] = cached->second;
+        } else {
+            built[i].dirtySections = 0x3fu;
+        }
+        if (cached == chunkMeshCache_.end() || cached->second.lod != expectedLod) {
+            built[i].dirtySections = 0x3fu;
+        }
         needsBuild[i] = cached == chunkMeshCache_.end() ||
             dirtyChunkMeshes_.find(key) != dirtyChunkMeshes_.end() ||
             cached->second.lod != expectedLod;
@@ -1911,8 +1958,35 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
         const int baseX=chunk.x*kChunkSize, baseZ=chunk.z*kChunkSize;
         // Chunk boundaries remain GPU batching boundaries only; geometry and
         // face rules are identical at every camera distance.
-        result.lod = SelectChunkLod(chunk.x, chunk.z,
+        const int expectedLod = SelectChunkLod(chunk.x, chunk.z,
             centerChunkX, centerChunkZ, lodEnabled);
+        if (!result.sectionCacheValid || result.lod != expectedLod) {
+            result.opaque.clear();
+            result.opaqueSectionOffsets.fill(0u);
+            result.opaqueSectionCounts.fill(0u);
+            result.partialOpaqueOffset = 0u;
+            result.partialOpaqueCount = 0u;
+            result.dirtySections = 0x3fu;
+            result.sectionCacheValid = true;
+        } else if (result.partialOpaqueCount > 0u) {
+            const bool tailIsValid = result.partialOpaqueOffset <= result.opaque.size() &&
+                result.partialOpaqueCount == result.opaque.size() - result.partialOpaqueOffset;
+            if (tailIsValid) {
+                result.opaque.erase(result.opaque.begin() +
+                    static_cast<std::ptrdiff_t>(result.partialOpaqueOffset), result.opaque.end());
+            } else {
+                result.opaque.clear();
+                result.opaqueSectionOffsets.fill(0u);
+                result.opaqueSectionCounts.fill(0u);
+                result.dirtySections = 0x3fu;
+                result.sectionCacheValid = true;
+            }
+            result.partialOpaqueOffset = 0u;
+            result.partialOpaqueCount = 0u;
+        }
+        if (result.dirtySections == 0u) result.dirtySections = 0x3fu;
+        result.transparent.clear();
+        result.lod = expectedLod;
 
         // Rust owns opaque greedy meshing in six independently bounded vertical
         // sections. Each section receives a one-block halo above and below.
@@ -1955,6 +2029,8 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
 
         bool allSectionsBuilt = true;
         for (std::size_t section = 0; section < kMeshSectionCount; ++section) {
+            const std::uint8_t sectionBit = static_cast<std::uint8_t>(1u << section);
+            if ((result.dirtySections & sectionBit) == 0u) continue;
             for (int haloY = -1; haloY <= static_cast<int>(kMeshSectionHeight); ++haloY) {
                 const int worldY = static_cast<int>(section * kMeshSectionHeight) + haloY;
                 for (int haloZ = -1; haloZ <= kChunkSize; ++haloZ) {
@@ -1983,17 +2059,56 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
             }
             static_assert(sizeof(WorldVertex) == sizeof(MfRenderVertex),
                           "Rust/C++ mesh vertex ABI must stay identical");
+            const std::size_t offset = result.opaqueSectionOffsets[section];
+            const std::size_t oldCount = result.opaqueSectionCounts[section];
+            if (offset > result.opaque.size() || oldCount > result.opaque.size() - offset) {
+                allSectionsBuilt = false;
+                minefade_render_free_mesh(&rustMesh);
+                break;
+            }
+            std::vector<WorldVertex> sectionVertices;
             if (rustMesh.length != 0u) {
-                const std::size_t first = result.opaque.size();
-                result.opaque.resize(first + rustMesh.length);
-                std::memcpy(static_cast<void*>(result.opaque.data() + first),
+                sectionVertices.resize(rustMesh.length);
+                std::memcpy(static_cast<void*>(sectionVertices.data()),
                             static_cast<const void*>(rustMesh.vertices),
                             rustMesh.length * sizeof(WorldVertex));
             }
             minefade_render_free_mesh(&rustMesh);
+
+            const auto first = result.opaque.begin() + static_cast<std::ptrdiff_t>(offset);
+            result.opaque.erase(first, first + static_cast<std::ptrdiff_t>(oldCount));
+            result.opaque.insert(result.opaque.begin() + static_cast<std::ptrdiff_t>(offset),
+                                 sectionVertices.begin(), sectionVertices.end());
+            const std::ptrdiff_t delta =
+                static_cast<std::ptrdiff_t>(sectionVertices.size()) -
+                static_cast<std::ptrdiff_t>(oldCount);
+            for (std::size_t later = section + 1u; later < kMeshSectionCount; ++later) {
+                if (delta >= 0) {
+                    result.opaqueSectionOffsets[later] += static_cast<std::size_t>(delta);
+                } else {
+                    result.opaqueSectionOffsets[later] -= static_cast<std::size_t>(-delta);
+                }
+            }
+            result.opaqueSectionCounts[section] = sectionVertices.size();
+            result.dirtySections = static_cast<std::uint8_t>(
+                result.dirtySections & static_cast<std::uint8_t>(~sectionBit));
         }
         rustMesherSucceeded = allSectionsBuilt;
-        if (!rustMesherSucceeded) result.opaque.clear();
+        if (rustMesherSucceeded) {
+            result.dirtySections = 0u;
+            result.sectionCacheValid = true;
+        } else {
+            // The compatibility greedy mesher rebuilds the whole opaque chunk.
+            // Mark this cache non-incremental so the next edit safely retries all
+            // sections instead of splicing into an incompatible vertex layout.
+            result.opaque.clear();
+            result.opaqueSectionOffsets.fill(0u);
+            result.opaqueSectionCounts.fill(0u);
+            result.partialOpaqueOffset = 0u;
+            result.partialOpaqueCount = 0u;
+            result.dirtySections = 0x3fu;
+            result.sectionCacheValid = false;
+        }
 
         struct FaceCell { std::uint16_t tile{0}; bool visible{false}; };
         const auto coordinates = [&](int face,int slice,int u,int v) {
@@ -2102,9 +2217,9 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
         }
         }
 
-        // Non-cube geometry and transparent cube surfaces retain their original
-        // block shapes. Distant chunks use cheaper silhouettes: tiny plants/thin
-        // details disappear at LOD2 and compound shapes collapse to one cube.
+        // Non-cube opaque geometry is a small tail rebuilt per chunk; transparent
+        // geometry is also refreshed as a whole because it is sparse and order-sensitive.
+        std::vector<WorldVertex> partialOpaque;
         for (int y=0;y<kWorldHeight;++y) {
             for (int z=0;z<kChunkSize;++z) {
                 for (int x=0;x<kChunkSize;++x) {
@@ -2124,7 +2239,7 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                     const int wx=baseX+x, wz=baseZ+z;
                     const bool transparent=(def->flags&(BlockTransparent|BlockFluid))!=0u;
                     std::vector<WorldVertex>& destination=transparent
-                        ? result.transparent : result.opaque;
+                        ? result.transparent : partialOpaque;
                     if (def->shape!=BlockShape::Cube) {
                         AppendBlockShape(destination, wx, y, wz, block, *def, getMeshBlock);
                         continue;
@@ -2145,6 +2260,9 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                 }
             }
         }
+        result.partialOpaqueOffset = result.opaque.size();
+        result.partialOpaqueCount = partialOpaque.size();
+        result.opaque.insert(result.opaque.end(), partialOpaque.begin(), partialOpaque.end());
     };
 
     // Up to two independent CPU workers build disjoint chunk meshes. The result
@@ -2175,6 +2293,8 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
         // publish a mesh from a snapshot older than the current chunk revision.
         if (selected[i]->revision != snapshots[selectedSnapshotIndices[i]].revision) {
             dirtyChunkMeshes_.insert(key);
+            ChunkMeshCache& staleCache = chunkMeshCache_[key];
+            staleCache.dirtySections = 0x3fu;
             continue;
         }
         ChunkMeshData& fresh = built[i];

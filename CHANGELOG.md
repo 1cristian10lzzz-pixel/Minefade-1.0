@@ -4,6 +4,7 @@
 - Modelo de jugador Adventurer V2 reconstruido con articulación, silueta, rostro, cabello, botas, capas de ropa, accesorios y sockets de equipo.
 - Atlas V2: texturas procedimentales originales para los bloques y generación interna de iconos de herramientas/armaduras/objetos; se elimina la dependencia del sprite externo antiguo.
 - Pool persistente de dos workers para generación de chunks y compilación de mallas; evita crear hilos por cada tarea.
+- Caché incremental de mallas opacas por seis secciones: una edición reemplaza solo sus rangos y mantiene las secciones no modificadas; geometría parcial y transparente se reconstruye con seguridad.
 - Generación de mundo V8 con acuíferos subterráneos y bolsas profundas de lava. Las versiones V1–V7 permanecen preservadas.
 - La versión sigue siendo candidata hasta pasar todas las pruebas y producir APK Release firmada.
 

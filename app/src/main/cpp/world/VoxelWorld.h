@@ -187,6 +187,15 @@ private:
     struct ChunkMeshCache {
         std::vector<WorldVertex> opaque;
         std::vector<WorldVertex> transparent;
+        // Opaque full-cube geometry is stored contiguously by vertical section.
+        // Offsets/counts let a block edit replace only its 16-block section
+        // without retaining six duplicate vertex buffers.
+        std::array<std::size_t, 6> opaqueSectionOffsets{};
+        std::array<std::size_t, 6> opaqueSectionCounts{};
+        std::size_t partialOpaqueOffset{0};
+        std::size_t partialOpaqueCount{0};
+        std::uint8_t dirtySections{0x3fu};
+        bool sectionCacheValid{true};
         int lod{0};
         std::uint64_t revision{0};
         float minY{0.0f};
@@ -224,6 +233,7 @@ private:
     const Chunk* FindChunk(int chunkX, int chunkZ) const;
     Chunk* FindChunk(int chunkX, int chunkZ);
     void InvalidateChunkMesh(int chunkX, int chunkZ);
+    void InvalidateChunkSectionMesh(int chunkX, int chunkZ, int section);
     void InvalidateChunkAndNeighbors(int chunkX, int chunkZ);
 
     std::uint32_t seed_;

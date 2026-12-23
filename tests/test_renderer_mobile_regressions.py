@@ -237,3 +237,17 @@ def test_saved_chunks_are_lazy_loaded_and_evicted_only_after_durable_save():
     pause = ENGINE.split("bool Engine::Pause()", 1)[1].split("void Engine::Resume()", 1)[0]
     assert pause.index("SaveWorld()") < pause.index("PruneResidentChunks")
     assert "VoxelWorld::ChunkStorageBytes() const noexcept" in WORLD
+
+
+def test_section_cache_preserves_other_ranges_and_rebuilds_partial_geometry_safely():
+    header = (ROOT / "app/src/main/cpp/world/VoxelWorld.h").read_text(encoding="utf-8")
+    source = (ROOT / "app/src/main/cpp/world/VoxelWorld.cpp").read_text(encoding="utf-8")
+    assert "opaqueSectionOffsets" in header
+    assert "opaqueSectionCounts" in header
+    assert "partialOpaqueCount" in header
+    assert "InvalidateChunkSectionMesh" in source
+    assert "result.opaque.insert(result.opaque.begin()" in source
+    assert "result.partialOpaqueOffset = result.opaque.size()" in source
+    assert "result.transparent.clear()" in source
+    smoke = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
+    assert "sectionMeshAfterTopBreak.size() + 24u <= sectionMeshBefore.size()" in smoke

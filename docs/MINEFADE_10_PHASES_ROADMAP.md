@@ -50,7 +50,7 @@ Alcance:
 - Pool persistente de dos workers para generación y meshing, con cola de generación priorizada por cámara, cancelación por epoch y publicación protegida por revisión.
 - Greedy meshing por material/cara y seis secciones verticales de 16 bloques, con halo 18×18×18 que valida vecinos también entre secciones.
 - Guardas de revisión para rechazar meshes obsoletos; el C++ conserva fallback para bloques parciales y transparencia.
-- El pool persistente y la malla por seis secciones ya están conectados. Sigue pendiente conservar y reconstruir solo las secciones modificadas, además del perfilado en dispositivos ARM; no se declarará optimizado sin mediciones.
+- El pool persistente y la caché incremental por sección ya están conectados; solo se sustituye el rango vertical modificado y se refrescan las colas de geometría parcial/transparente de forma segura. Sigue pendiente el perfilado en dispositivos ARM; no se declarará optimizado sin mediciones.
 - Reutilización de VBO/VAO, presupuestos de memoria GPU, LOD y descarga regional segura solo tras persistir modificaciones.
 - Medición p50/p95/p99 de frame time, CPU, GPU, memoria, calor y generación de chunks en Android ARM.
 
@@ -117,7 +117,7 @@ Alcance:
 ## Estado
 
 - Fase 1: corrección del diagnóstico vacío, cierre de informe localizado, guardado atómico nativo y fsync del directorio del catálogo de mundos; pruebas de pausa/guardado y emulador ampliadas. Gate Android y prueba física siguen pendientes.
-- Fase 2: renderer Rust por seis secciones verticales de 16 bloques, halo 18³ y test de oclusión en las costuras y de argumentos FFI inválidos. El fallback C++ sigue disponible para geometría parcial/transparente. Pendiente: caché de reconstrucción incremental por sección y benchmarks ARM.
+- Fase 2: renderer Rust por seis secciones verticales de 16 bloques, halo 18³ y test de oclusión en las costuras y de argumentos FFI inválidos. El fallback C++ sigue disponible para geometría parcial/transparente. Implementado en 1.1.7: caché incremental por sección; pendiente benchmarks ARM.
 - Fase 3: generación v7 versionada; relieve con erosión/crestas/ríos; árboles con anclajes globales y copas compartidas entre chunks; estructuras de mods con anclajes vecinos y clipping determinista. Los mundos v1–v6 conservan sus samplers/vegetación previos.
 - Fases 4–10: no forman parte de esta actualización.
 - Ninguna fase se declara cerrada hasta que sus pruebas y el APK Release firmado superen CI. La prueba física ARM y la actualización sobre la instalación real del usuario solo pueden certificarse con un dispositivo y una copia de seguridad reales.

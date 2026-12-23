@@ -230,3 +230,19 @@ def test_chunk_and_mesh_jobs_use_the_persistent_mobile_worker_pool():
     assert "~VoxelWorld();" in header
     assert "VoxelWorld(VoxelWorld&&) noexcept = default" in header
     assert "CancelBackgroundWork();" in source[source.index("VoxelWorld::~VoxelWorld()"):source.index("VoxelWorld::~VoxelWorld()") + 160]
+
+
+def test_block_edits_invalidate_only_the_affected_vertical_mesh_sections():
+    header = (ROOT / "app/src/main/cpp/world/VoxelWorld.h").read_text(encoding="utf-8")
+    source = (ROOT / "app/src/main/cpp/world/VoxelWorld.cpp").read_text(encoding="utf-8")
+    assert "opaqueSectionOffsets" in header
+    assert "opaqueSectionCounts" in header
+    assert "partialOpaqueOffset" in header
+    assert "dirtySections{0x3fu}" in header
+    assert "InvalidateChunkSectionMesh(int chunkX, int chunkZ, int section)" in source
+    assert "const int section = y / 16" in source
+    assert "result.dirtySections & sectionBit" in source
+    assert "result.opaque.erase(" in source
+    assert "result.opaqueSectionOffsets[later]" in source
+    assert "std::vector<WorldVertex> partialOpaque" in source
+    assert "result.sectionCacheValid = false" in source

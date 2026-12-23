@@ -1552,6 +1552,28 @@ int main() {
     assert(lazyThirdLoad.GetBlock(8, 94, 8) == BlockId::Dirt);
     std::filesystem::remove_all(lazyRoot, lazyError);
 
+    // Opaque meshing keeps independent 16-block section ranges. Editing
+    // across a vertical section seam must remove stale faces and reveal the
+    // newly exposed face without rebuilding or retaining ghost geometry.
+    VoxelWorld sectionMeshWorld(0x51EC710u, true, false);
+    sectionMeshWorld.GenerateAround(8, 8, 0);
+    assert(sectionMeshWorld.SetBlock(8, 15, 8, BlockId::Stone));
+    assert(sectionMeshWorld.SetBlock(8, 16, 8, BlockId::Stone));
+    std::vector<WorldVertex> sectionMeshBefore;
+    sectionMeshWorld.BuildMesh(sectionMeshBefore, 8, 8, 0,
+        nullptr, nullptr, 0u, true, false);
+    assert(!sectionMeshBefore.empty());
+    assert(sectionMeshWorld.SetBlock(8, 16, 8, BlockId::Air));
+    std::vector<WorldVertex> sectionMeshAfterTopBreak;
+    sectionMeshWorld.BuildMesh(sectionMeshAfterTopBreak, 8, 8, 0,
+        nullptr, nullptr, 0u, true, false);
+    assert(sectionMeshAfterTopBreak.size() + 24u <= sectionMeshBefore.size());
+    assert(sectionMeshWorld.SetBlock(8, 15, 8, BlockId::Air));
+    std::vector<WorldVertex> sectionMeshAfterBothBreaks;
+    sectionMeshWorld.BuildMesh(sectionMeshAfterBothBreaks, 8, 8, 0,
+        nullptr, nullptr, 0u, true, false);
+    assert(sectionMeshAfterBothBreaks.size() < sectionMeshAfterTopBreak.size());
+
     // Rust owns the hit envelope used by the visible player attack.
     Player attackWindowPlayer;
     attackWindowPlayer.actionKind = 1u;

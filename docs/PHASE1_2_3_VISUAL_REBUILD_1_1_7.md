@@ -16,7 +16,7 @@
 
 ## Límites aún sujetos a pruebas
 
-- La reconstrucción incremental de una sola sección vertical por edición todavía no está implementada; la malla se divide en seis secciones durante la compilación, pero la caché sigue siendo por chunk.
+- La caché conserva seis rangos contiguos de geometría opaca y sustituye solo la sección vertical afectada; las caras parciales y transparentes se actualizan de forma segura. El perfilado ARM sigue pendiente.
 - La validación de reanudar desde pausa falló en el último emulador; la nueva corrección táctil debe superar ese recorrido antes de declarar fase 1.
 - Se requiere perfilado sostenido en dispositivos ARM Mali/Adreno para afirmar mejoras reales de FPS, calor y memoria.
 - La renovación del atlas y del jugador necesita inspección visual en el APK y pruebas de todos los iconos/IDs.
