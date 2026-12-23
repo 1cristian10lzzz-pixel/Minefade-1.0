@@ -89,12 +89,12 @@ public final class CrashDiagnostics {
             if (latestFailure.getTimestamp() <= acknowledgedExitTimestamp) return "";
 
             StringBuilder diagnostic = new StringBuilder(1024);
-            diagnostic.append("La ejecución anterior terminó de forma inesperada.\\n")
-                    .append("Motivo Android: ").append(latestFailure.getReason()).append("\\n")
-                    .append("Código de salida: ").append(latestFailure.getStatus()).append("\\n")
-                    .append("Descripción: ").append(latestFailure.getDescription()).append("\\n")
+            diagnostic.append("La ejecución anterior terminó de forma inesperada.\n")
+                    .append("Motivo Android: ").append(latestFailure.getReason()).append("\n")
+                    .append("Código de salida: ").append(latestFailure.getStatus()).append("\n")
+                    .append("Descripción: ").append(latestFailure.getDescription()).append("\n")
                     .append("Fecha (ms): ").append(latestFailure.getTimestamp())
-                    .append("\\nEtiqueta: MinefadeCrashReport");
+                    .append("\nEtiqueta: MinefadeCrashReport");
 
             // Include the OS tombstone/ANR trace in the same text the user copies.
             // Read the full bounded stream so Android 12 native stacks remain parseable.
@@ -113,7 +113,7 @@ public final class CrashDiagnostics {
                     }
                     nativeTrace = NativeCrashTrace.decode(captured.toByteArray());
                     if (total >= maxTraceBytes) {
-                        nativeTrace += "\\n[La traza alcanzó el límite de 4 MiB y puede estar incompleta.]";
+                        nativeTrace += "\n[La traza alcanzó el límite de 4 MiB y puede estar incompleta.]";
                     }
                 }
             } catch (Exception traceError) {
@@ -121,11 +121,11 @@ public final class CrashDiagnostics {
                         "Previous exit trace unavailable", traceError);
             }
             if (!nativeTrace.trim().isEmpty()) {
-                diagnostic.append("\\n\\n----- TRAZA NATIVA / ANR -----\\n").append(nativeTrace);
+                diagnostic.append("\n\n----- TRAZA NATIVA / ANR -----\n").append(nativeTrace);
             } else {
-                diagnostic.append("\\n\\nAndroid no proporcionó una traza para este cierre.");
+                diagnostic.append("\n\nAndroid no proporcionó una traza para este cierre.");
             }
-            diagnostic.append("\\n\\n----- ETAPAS INTERNAS DE MINEFADE -----\\n")
+            diagnostic.append("\n\n----- ETAPAS INTERNAS DE MINEFADE -----\n")
                     .append(report(context));
             String result = diagnostic.toString();
             Log.e("MinefadeCrashReport", result);
