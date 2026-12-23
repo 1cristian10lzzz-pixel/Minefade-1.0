@@ -8,7 +8,7 @@
 
 ## 1. Inventario verificable del repositorio
 
-El árbol auditado contiene 317 entradas (270 archivos) en el commit de la rama que introduce esta actualización. Los conteos siguientes se obtuvieron por extensión/ruta, no como líneas de código ni como medida de calidad:
+El árbol de código del commit `1b1d8d31f45df5be1e0955bfba77bc95b26176ac` contiene 317 entradas (270 archivos), antes de añadir los tres documentos nuevos de auditoría, hoja de ruta y registro de fase. Los conteos siguientes se obtuvieron por extensión/ruta, no como líneas de código ni como medida de calidad:
 
 | Área | Inventario |
 |---|---:|
@@ -131,7 +131,7 @@ La fase 1 corrige ambas causas. Un informe real se muestra solo si no ha sido re
 ## 6. Integridad y límites de esta auditoría
 
 - La rama de trabajo parte exactamente del commit indicado y no está basada en la rama antigua 1.0.x ni en PR 1.1.6 cerradas sin fusionar.
-- La comparación de esta actualización con el commit base muestra 15 commits por delante y 0 por detrás; no hay archivos eliminados en el diff de la fase 1.
+- La comparación final del commit `9a92a2a421a1863415e3f255a93fa1b3771a9d61` con el commit base muestra 19 commits por delante y 0 por detrás; no hay archivos eliminados en el diff de la fase 1.
 - Los cambios de la fase 1 se limitan al diagnóstico de cierre, automatización, pruebas, metadatos de versión y documentación.
 - No se ha ejecutado una prueba física en el dispositivo del usuario desde este entorno. Un workflow en emulador no demuestra FPS, táctil, temperatura o compatibilidad de una GPU física.
 - La versión 1.1.6 es candidata de esta rama; no afirmar que es una Release estable hasta que pase el workflow completo y la validación física.
