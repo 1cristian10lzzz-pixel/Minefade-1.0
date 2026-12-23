@@ -1,7 +1,8 @@
 # Plan maestro de mejora de Minefade — 10 fases
 
 **Repositorio principal:** `1cristian10lzzz-pixel/Minefade-1.0`  
-**Versión de partida examinada:** Minefade 1.1.5, Android `versionCode 54`  
+**Última release pública:** Minefade 1.1.5, Android `versionCode 53`  
+**Snapshot fuente utilizado:** Minefade 1.1.5, Android `versionCode 54`  
 **Commit de partida de esta línea de trabajo:** `6229a4bfad84f5c6f666f29e7466fb25dacca572`  
 **Rama de implementación:** `work/minefade-1.1.6-phase1-complete-2026-12-22`  
 **Versión candidata de esta actualización:** Minefade 1.1.6, Android `versionCode 55`
