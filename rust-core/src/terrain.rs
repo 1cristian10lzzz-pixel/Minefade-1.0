@@ -1222,7 +1222,7 @@ pub unsafe extern "C" fn minefade_terrain_place_structures(
             (-23..=23).contains(&(block.x as i32))
                 && (-23..=23).contains(&(block.z as i32))
                 && anchor_y + block.y as i32 >= 0
-                && anchor_y + block.y as i32 < WORLD_HEIGHT as i32
+                && anchor_y + (block.y as i32) < WORLD_HEIGHT as i32
                 && block.block_id != 0
         });
         if !valid {
@@ -1680,7 +1680,9 @@ mod tests {
             first_block: 4,
             block_count: 2,
             replace_existing: 0,
-            reserved: [0; 3],
+            anchor_offset_x: 0,
+            anchor_offset_z: 0,
+            reserved: 0,
         }];
         let structure_blocks = [MfTerrainStructureBlock::default(); 1];
         assert_eq!(unsafe {
