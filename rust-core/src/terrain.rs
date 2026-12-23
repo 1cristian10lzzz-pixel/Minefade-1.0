@@ -1346,8 +1346,8 @@ mod tests {
                 noise.as_mut_ptr(), COLUMN_COUNT as u32,
             )
         }, 1);
-        let mut surface = [0u16; COLUMN_COUNT];
-        let mut filler = [0u16; COLUMN_COUNT];
+        let surface = [0u16; COLUMN_COUNT];
+        let filler = [0u16; COLUMN_COUNT];
         let mut first = vec![0u16; BLOCK_COUNT];
         let mut second = vec![0u16; BLOCK_COUNT];
         for output in [&mut first, &mut second] {
