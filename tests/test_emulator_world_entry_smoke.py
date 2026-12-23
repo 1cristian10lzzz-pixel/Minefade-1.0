@@ -59,3 +59,45 @@ def test_world_map_close_button_screen_point_uses_rml_panel_geometry(monkeypatch
     monkeypatch.setattr(smoke, "screenshot_dimensions", lambda: (1920, 1080))
 
     assert smoke.world_map_close_button_screen_point() == (992, 865)
+
+
+def test_previous_exit_diagnostic_is_preserved_and_closed_with_localized_action(
+        monkeypatch, tmp_path):
+    diagnostic = [
+        "Diagnóstico del cierre anterior",
+        "Motivo Android: 5 | Código de salida: 0",
+        "Traza nativa de ejemplo",
+        "COPIAR",
+        "CERRAR",
+    ]
+    snapshots = iter((diagnostic, ["JUGAR", "MUNDOS"]))
+    monkeypatch.setattr(smoke, "ROOT", tmp_path)
+    monkeypatch.setattr(smoke, "labels_now", lambda: next(snapshots))
+    taps = []
+    monkeypatch.setattr(
+        smoke, "tap_text",
+        lambda target, timeout=90: taps.append((target, timeout)),
+    )
+
+    assert smoke.dismiss_previous_exit_diagnostic(timeout=8) is True
+    assert taps == [("CERRAR", 8)]
+    saved = (tmp_path / "emulator-previous-exit-diagnostic.txt").read_text(
+        encoding="utf-8"
+    )
+    assert "Diagnóstico del cierre anterior" in saved
+    assert "Traza nativa de ejemplo" in saved
+
+
+def test_smoke_does_not_tap_when_there_is_no_previous_exit_dialog(monkeypatch):
+    monkeypatch.setattr(smoke, "labels_now", lambda: ["JUGAR", "MUNDOS"])
+    monkeypatch.setattr(
+        smoke, "tap_text",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("unexpected tap")),
+    )
+    assert smoke.dismiss_previous_exit_diagnostic() is False
+
+
+def test_smoke_uses_current_localized_diagnostic_not_stale_english_selector():
+    assert 'dismiss_previous_exit_diagnostic(timeout=8)' in SMOKE
+    assert 'tap_text("Got it", timeout=8)' not in SMOKE
+    assert "emulator-previous-exit-diagnostic.txt" in SMOKE
