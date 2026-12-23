@@ -412,7 +412,7 @@ pub fn validate_package(bytes: &[u8]) -> Result<(), String> {
 
     for index in 0..zip.len() {
         let mut entry = zip.by_index(index).map_err(|_| "Entrada ZIP ilegible.".to_string())?;
-        let name = entry.name().map_err(|_| "Nombre ZIP no UTF-8.".to_string())?.to_owned();
+        let name = entry.name().map_err(|_| "Nombre ZIP no UTF-8.".to_string())?.into_owned();
         let checked_name = if entry.is_dir() { name.trim_end_matches('/') } else { name.as_str() };
         if !safe_path(checked_name) || !names.insert(name.clone()) {
             return Err(format!("Ruta insegura o duplicada: {name}"));
@@ -649,7 +649,7 @@ pub unsafe extern "C" fn minefade_mod_validate_v1(
 mod tests {
     use super::*;
     use std::io::Write;
-    use zip::write::FileOptions;
+    use zip::write::SimpleFileOptions;
 
     fn package(resource_path: &str, resource: &[u8]) -> Vec<u8> {
         let hash = format!("{:x}", Sha256::digest(resource));
@@ -660,9 +660,9 @@ mod tests {
         let mut cursor = Cursor::new(Vec::new());
         {
             let mut writer = zip::ZipWriter::new(&mut cursor);
-            writer.start_file("manifest.json", FileOptions::default()).unwrap();
+            writer.start_file("manifest.json", SimpleFileOptions::default()).unwrap();
             writer.write_all(manifest.as_bytes()).unwrap();
-            writer.start_file(resource_path, FileOptions::default()).unwrap();
+            writer.start_file(resource_path, SimpleFileOptions::default()).unwrap();
             writer.write_all(resource).unwrap();
             writer.finish().unwrap();
         }
@@ -708,9 +708,9 @@ mod tests {
         let mut cursor = Cursor::new(Vec::new());
         {
             let mut writer = zip::ZipWriter::new(&mut cursor);
-            writer.start_file("manifest.json", FileOptions::default()).unwrap();
+            writer.start_file("manifest.json", SimpleFileOptions::default()).unwrap();
             writer.write_all(bad.as_bytes()).unwrap();
-            writer.start_file("data/gameplay.json", FileOptions::default()).unwrap();
+            writer.start_file("data/gameplay.json", SimpleFileOptions::default()).unwrap();
             writer.write_all(b"valid").unwrap();
             writer.finish().unwrap();
         }
@@ -827,7 +827,7 @@ pub fn install_package(bytes: &[u8], mods_root: &std::path::Path) -> Result<std:
             let mut entry = archive.by_index(index)
                 .map_err(|_| "Entrada ZIP ilegible durante la extracción.".to_string())?;
             if entry.is_dir() { continue; }
-            let name = entry.name().to_owned();
+            let name = entry.name().map_err(|_| "Nombre ZIP no UTF-8.".to_string())?.into_owned();
             if name != "manifest.json" && !manifest.files.contains_key(&name) {
                 return Err(format!("Archivo no declarado en el manifiesto: {name}"));
             }
@@ -939,7 +939,7 @@ pub unsafe extern "C" fn minefade_mod_install_v1(
 mod install_tests {
     use super::*;
     use std::io::Write;
-    use zip::write::FileOptions;
+    use zip::write::SimpleFileOptions;
 
     fn valid_package() -> Vec<u8> {
         let resource = br#"{\"schema\":1}"#;
@@ -951,9 +951,9 @@ mod install_tests {
         let mut cursor = Cursor::new(Vec::new());
         {
             let mut writer = zip::ZipWriter::new(&mut cursor);
-            writer.start_file("manifest.json", FileOptions::default()).unwrap();
+            writer.start_file("manifest.json", SimpleFileOptions::default()).unwrap();
             writer.write_all(manifest.as_bytes()).unwrap();
-            writer.start_file("data/items.json", FileOptions::default()).unwrap();
+            writer.start_file("data/items.json", SimpleFileOptions::default()).unwrap();
             writer.write_all(resource).unwrap();
             writer.finish().unwrap();
         }
