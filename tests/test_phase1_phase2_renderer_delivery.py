@@ -71,3 +71,11 @@ def test_expanded_map_and_compact_minimap_use_independent_loop_bounds():
     assert "for (int dx = -radius; dx <= radius; ++dx)" in expanded
     assert "for (int dz = -half; dz < half; ++dz)" in compact
     assert "for (int dx = -half; dx < half; ++dx)" in compact
+
+def test_rust_renderer_uses_vertical_sections_with_cross_section_halos():
+    assert "MESH_SECTION_HEIGHT: usize = 16" in RENDER
+    assert "MESH_SECTION_HALO_LEN" in RENDER
+    assert "minefade_render_build_opaque_mesh_section" in RENDER
+    assert "section_mesher_hides_faces_across_vertical_section_boundaries" in RENDER
+    assert "kMeshSectionCount" in WORLD
+    assert "minefade_render_build_opaque_mesh_section" in WORLD

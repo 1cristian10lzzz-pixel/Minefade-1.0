@@ -4,11 +4,11 @@ Repositorio principal y exclusivo de la línea **Minefade 1.x**. No importar có
 
 ## Estado actual
 
-- Versión Android candidata de esta rama: **1.1.6** (`versionCode 55`); la última release publicada que sirve de base es 1.1.5 (`versionCode 53`).
+- Versión Android candidata de esta continuación: **1.1.7** (`versionCode 56`); la última release publicada que sirve de base es 1.1.5 (`versionCode 53`).
 - `applicationId`: `com.minefade.nativeengine`.
 - Motor nativo: Java/Android + C++/OpenGL ES + Rust.
 - Sistema de mods objetivo: **una sola versión MFMod v1**. El código actual todavía acepta rutas heredadas v2/v3 (importadores Java, verificador Rust v3 y registro C++ v3); su retirada completa está pendiente de la Fase 8. No se deben ampliar: cuando cambie la API, el creador tendrá que actualizar su mod.
-- Rama de implementación actual: `work/minefade-1.1.6-phase1-complete-2026-12-22` (base commit `6229a4bfad84f5c6f666f29e7466fb25dacca572`).
+- Rama de implementación actual: `work/minefade-1.1.7-phases1-3-2026-12-23` (base commit `014a6c76847ca69d2638d242f119d3b0e2dcfb83`).
 
 ## Compilación y validación
 
@@ -16,7 +16,7 @@ El flujo oficial es [android-apk.yml](.github/workflows/android-apk.yml). Ejecut
 
 Una compilación no se considera validada solo porque el APK se haya generado. Para publicar una Release deben pasar también las pruebas de arranque, entrada al mundo, guardado y reentrada.
 
-**Última validación de la base anterior:** el workflow Android #1204 pasó Python, Rust, C++, compilación y verificación de firma; el test de entrada al mundo falló al buscar el selector inglés `Got it`, mientras la interfaz mostraba el diálogo localizado de diagnóstico. La rama 1.1.6 corrige también el aviso vacío que podía abrirse sin un cierre reportable. La compilación de distribución debe validarse en el workflow del commit final de esta rama; no se declara una APK distribuible mientras ese recorrido Android no concluya correctamente.
+**Última validación de la base anterior:** el workflow Android #1204 pasó Python, Rust, C++, compilación y verificación de firma; el test de entrada al mundo falló al buscar el selector inglés `Got it`, mientras la interfaz mostraba el diálogo localizado de diagnóstico. La línea 1.1.7 incorpora el cierre durable del catálogo de mundos, meshing Rust por secciones verticales y generación de terreno v7 con árboles/estructuras que cruzan límites de chunk. La compilación de distribución debe validarse en el workflow del commit final; no se declara una APK distribuible mientras las pruebas Android no concluyan correctamente.
 
 ## Reglas del repositorio
 

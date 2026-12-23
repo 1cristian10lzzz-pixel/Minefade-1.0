@@ -3,6 +3,9 @@ package com.minefade.nativeengine;
 import android.content.Context;
 import android.net.Uri;
 import android.system.Os;
+import android.system.OsConstants;
+import android.util.Log;
+import java.io.FileDescriptor;
 import org.json.JSONObject;
 import java.io.File;
 import java.io.FileInputStream;
@@ -361,9 +364,32 @@ public final class WorldManager {
                 output.getFD().sync();
             }
             Os.rename(temp.getAbsolutePath(), target.getAbsolutePath());
+            syncDirectory(info.directory);
             return target.isFile();
-        } catch (Exception ignored) {
+        } catch (Exception error) {
+            Log.e("MinefadeWorlds", "No se pudo guardar el catálogo del mundo: "
+                    + info.id, error);
+            File temp = new File(info.directory, "world.json.tmp");
+            if (temp.exists() && !temp.delete()) {
+                Log.w("MinefadeWorlds", "No se pudo limpiar el temporal: "
+                        + temp.getAbsolutePath());
+            }
             return false;
+        }
+    }
+
+    private static void syncDirectory(File directory) throws Exception {
+        if (directory == null || !directory.isDirectory()) {
+            throw new IllegalStateException("World directory is not available");
+        }
+        FileDescriptor descriptor = Os.open(
+                directory.getAbsolutePath(),
+                OsConstants.O_RDONLY | OsConstants.O_DIRECTORY,
+                0);
+        try {
+            Os.fsync(descriptor);
+        } finally {
+            Os.close(descriptor);
         }
     }
 

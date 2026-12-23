@@ -2,9 +2,9 @@
 
 ## Versión Android
 
-`versionCode = 55` · `versionName = 1.1.6`
+`versionCode = 56` · `versionName = 1.1.7`
 
-La base del salto 1.1.6 es el estado posterior a Minefade 1.1.5, workflow Android #1127, revisado en el commit `6229a4bfad84f5c6f666f29e7466fb25dacca572`. La rama de trabajo de esta actualización es `work/minefade-1.1.6-phase1-complete-2026-12-22`. El código Android aumenta de 54 a 55; nunca se reutiliza un código menor.
+La base del salto 1.1.7 es el estado posterior a Minefade 1.1.5, workflow Android #1127, revisado en el commit `6229a4bfad84f5c6f666f29e7466fb25dacca572`. La rama de trabajo de esta actualización es `work/minefade-1.1.7-phase1-complete-2026-12-22`. El código Android aumenta de 54 a 55; nunca se reutiliza un código menor.
 
 ## Compilación remota automática
 
@@ -28,9 +28,9 @@ El runner configura JDK 17, Android SDK Platform 36, Build Tools 36.0.0, NDK 28.
 
 ## Artefactos
 
-Después de verificar el paquete se guarda un candidato firmado para diagnóstico del pipeline. Solo se publica el artefacto de distribución `Minefade-1.1.6-SIGNED-RELEASE` cuando el smoke test Android de inicio, pausa/reanudación, mundo y estabilidad termina correctamente.
+Después de verificar el paquete se guarda un candidato firmado para diagnóstico del pipeline. Solo se publica el artefacto de distribución `Minefade-1.1.7-SIGNED-RELEASE` cuando el smoke test Android de inicio, pausa/reanudación, mundo y estabilidad termina correctamente.
 
-El ZIP de Release contiene el APK firmado, su suma SHA-256 y la evidencia de firma. Los símbolos nativos completos se conservan por separado en `Minefade-1.1.6-NATIVE-SYMBOLS`; son archivos de diagnóstico, no APK de depuración. Los registros del emulador se guardan en `Minefade-1.1.6-emulator-diagnostics`.
+El ZIP de Release contiene el APK firmado, su suma SHA-256 y la evidencia de firma. Los símbolos nativos completos se conservan por separado en `Minefade-1.1.7-NATIVE-SYMBOLS`; son archivos de diagnóstico, no APK de depuración. Los registros del emulador se guardan en `Minefade-1.1.7-emulator-diagnostics`.
 
 ## Cómo descargarlo desde Android
 
@@ -38,7 +38,7 @@ El ZIP de Release contiene el APK firmado, su suma SHA-256 y la evidencia de fir
 2. Entra en **Actions**.
 3. Abre la última ejecución de **Minefade 1.x Android validation and signed release**.
 4. Baja hasta **Artifacts**.
-5. Descarga `Minefade-1.1.6-SIGNED-RELEASE`, extrae el APK y ábrelo desde el gestor de descargas.
+5. Descarga `Minefade-1.1.7-SIGNED-RELEASE`, extrae el APK y ábrelo desde el gestor de descargas.
 
 Si falla el smoke test, no se publica el artefacto final. Revisa los registros y el ZIP de diagnósticos.
 
@@ -55,7 +55,7 @@ Si falla el smoke test, no se publica el artefacto final. Revisa los registros y
 
 ## Versionado, firma y transición desde builds antiguas
 
-El módulo conserva `applicationId = com.minefade.nativeengine` y `versionName = 1.1.6`. Esta actualización usa `versionCode = 55`. Todas las APK Release de Minefade deben conservar el mismo certificado de producción; no regeneres el keystore ni reduzcas el versionCode.
+El módulo conserva `applicationId = com.minefade.nativeengine` y `versionName = 1.1.7`. Esta actualización usa `versionCode = 56`. Todas las APK Release de Minefade deben conservar el mismo certificado de producción; no regeneres el keystore ni reduzcas el versionCode.
 
 Para la firma, GitHub Actions necesita estos cuatro secretos en **Settings > Secrets and variables > Actions**:
 

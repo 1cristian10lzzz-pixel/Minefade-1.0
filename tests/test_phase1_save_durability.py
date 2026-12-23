@@ -5,6 +5,7 @@ WORLD = (ROOT / "app/src/main/cpp/world/VoxelWorld.cpp").read_text(encoding="utf
 ENGINE = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
 ACTIVITY = (ROOT / "app/src/main/java/com/minefade/nativeengine/MainActivity.java").read_text(encoding="utf-8")
 SURFACE = (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeSurfaceView.java").read_text(encoding="utf-8")
+WORLD_MANAGER = (ROOT / "app/src/main/java/com/minefade/nativeengine/WorldManager.java").read_text(encoding="utf-8")
 
 
 def test_world_save_flushes_temp_file_before_atomic_replace():
@@ -47,3 +48,13 @@ def test_hud_sidecar_syncs_data_and_directory_before_reporting_success():
     assert "std::filesystem::rename(temporary, path, error)" in save
     assert "::open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC)" in save
     assert "::fsync(directoryFd)" in save
+
+def test_world_catalog_metadata_fsyncs_parent_directory_and_reports_failures():
+    write = WORLD_MANAGER[WORLD_MANAGER.index("private boolean write(WorldInfo info)"):
+                          WORLD_MANAGER.index("private static boolean deleteTree(File file)")]
+    assert "Os.rename(temp.getAbsolutePath(), target.getAbsolutePath())" in write
+    assert "syncDirectory(info.directory);" in write
+    assert "Os.fsync(descriptor);" in write
+    assert "OsConstants.O_DIRECTORY" in WORLD_MANAGER
+    assert "Log.e(\"MinefadeWorlds\"" in write
+    assert "world.json.tmp" in write

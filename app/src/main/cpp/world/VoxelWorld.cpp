@@ -516,10 +516,16 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         customSurfaceBlocks.data(), customFillerBlocks.data(),
         static_cast<std::uint32_t>(customSurfaceBlocks.size()),
         rustBlocks.data(), static_cast<std::uint32_t>(rustBlocks.size())) != 0u;
-    const bool rustVegetationReady = rustBuildReady && minefade_terrain_place_vegetation(
-        seed_, chunkX, chunkZ, terrainColumns.data(),
-        static_cast<std::uint32_t>(terrainColumns.size()), rustBlocks.data(),
-        static_cast<std::uint32_t>(rustBlocks.size())) != 0u;
+    const bool rustVegetationReady = rustBuildReady &&
+        (generationVersion_ >= 7u
+            ? minefade_terrain_place_vegetation_v7(
+                seed_, chunkX, chunkZ, terrainColumns.data(),
+                static_cast<std::uint32_t>(terrainColumns.size()), rustBlocks.data(),
+                static_cast<std::uint32_t>(rustBlocks.size()))
+            : minefade_terrain_place_vegetation(
+                seed_, chunkX, chunkZ, terrainColumns.data(),
+                static_cast<std::uint32_t>(terrainColumns.size()), rustBlocks.data(),
+                static_cast<std::uint32_t>(rustBlocks.size()))) != 0u;
     if (!rustTerrainReady || !rustBuildReady) {
         const int safeSurface = std::clamp(kSeaLevel + 2, 5, kWorldHeight - 2);
         for (int z = 0; z < kChunkSize; ++z) {
@@ -545,24 +551,31 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
     rustStructures.clear();
     rustStructureBlocks.clear();
     if (rustVegetationReady && generateStructures_) {
+        const int anchorRadius = generationVersion_ >= 7u ? 1 : 0;
         for (const ModStructureDefinition& structure :
              ModContentRegistry::Instance().Structures()) {
             if (structure.blocks.empty() || structure.chance <= 0.0f ||
-                rustStructures.size() >= 4096u) continue;
+                rustStructures.size() >= 4096u ||
+                structure.blocks.size() > 65536u - rustStructureBlocks.size()) continue;
             const std::size_t firstBlock = rustStructureBlocks.size();
             bool representable = true;
             for (const ModStructureBlock& block : structure.blocks) {
-                if (block.x < std::numeric_limits<std::int16_t>::min() ||
-                    block.x > std::numeric_limits<std::int16_t>::max() ||
+                if (block.x < -23 || block.x > 23 ||
+                    block.z < -23 || block.z > 23 ||
                     block.y < std::numeric_limits<std::int16_t>::min() ||
                     block.y > std::numeric_limits<std::int16_t>::max() ||
+                    block.x < std::numeric_limits<std::int16_t>::min() ||
+                    block.x > std::numeric_limits<std::int16_t>::max() ||
                     block.z < std::numeric_limits<std::int16_t>::min() ||
-                    block.z > std::numeric_limits<std::int16_t>::max() ||
-                    rustStructureBlocks.size() >= 65536u) {
+                    block.z > std::numeric_limits<std::int16_t>::max()) {
                     representable = false;
                     break;
                 }
                 const BlockId blockId = ResolveModBlockId(block.blockId);
+                if (blockId == BlockId::Air) {
+                    representable = false;
+                    break;
+                }
                 rustStructureBlocks.push_back({
                     static_cast<std::int16_t>(block.x),
                     static_cast<std::int16_t>(block.y),
@@ -574,21 +587,39 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
                 rustStructureBlocks.resize(firstBlock);
                 continue;
             }
-            std::uint32_t structureHash = seed_ ^
-                static_cast<std::uint32_t>(chunkX) * 0x9e3779b9u ^
-                static_cast<std::uint32_t>(chunkZ) * 0x85ebca6bu;
-            for (const unsigned char value : structure.id) {
-                structureHash ^= static_cast<std::uint32_t>(value);
-                structureHash *= 16777619u;
+            for (int anchorOffsetZ = -anchorRadius; anchorOffsetZ <= anchorRadius;
+                 ++anchorOffsetZ) {
+                for (int anchorOffsetX = -anchorRadius; anchorOffsetX <= anchorRadius;
+                     ++anchorOffsetX) {
+                    const std::int64_t anchorChunkX =
+                        static_cast<std::int64_t>(chunkX) + anchorOffsetX;
+                    const std::int64_t anchorChunkZ =
+                        static_cast<std::int64_t>(chunkZ) + anchorOffsetZ;
+                    if (anchorChunkX < std::numeric_limits<std::int32_t>::min() ||
+                        anchorChunkX > std::numeric_limits<std::int32_t>::max() ||
+                        anchorChunkZ < std::numeric_limits<std::int32_t>::min() ||
+                        anchorChunkZ > std::numeric_limits<std::int32_t>::max() ||
+                        rustStructures.size() >= 4096u) continue;
+
+                    std::uint32_t structureHash = seed_ ^
+                        static_cast<std::uint32_t>(anchorChunkX) * 0x9e3779b9u ^
+                        static_cast<std::uint32_t>(anchorChunkZ) * 0x85ebca6bu;
+                    for (const unsigned char value : structure.id) {
+                        structureHash ^= static_cast<std::uint32_t>(value);
+                        structureHash *= 16777619u;
+                    }
+                    MfTerrainStructureDefinition snapshot{};
+                    snapshot.structure_hash = structureHash;
+                    snapshot.chance = structure.chance;
+                    snapshot.first_block = static_cast<std::uint32_t>(firstBlock);
+                    snapshot.block_count = static_cast<std::uint32_t>(
+                        rustStructureBlocks.size() - firstBlock);
+                    snapshot.replace_existing = structure.replaceExisting ? 1u : 0u;
+                    snapshot.anchor_offset_x = static_cast<std::int8_t>(anchorOffsetX);
+                    snapshot.anchor_offset_z = static_cast<std::int8_t>(anchorOffsetZ);
+                    rustStructures.push_back(snapshot);
+                }
             }
-            MfTerrainStructureDefinition snapshot{};
-            snapshot.structure_hash = structureHash;
-            snapshot.chance = structure.chance;
-            snapshot.first_block = static_cast<std::uint32_t>(firstBlock);
-            snapshot.block_count = static_cast<std::uint32_t>(
-                rustStructureBlocks.size() - firstBlock);
-            snapshot.replace_existing = structure.replaceExisting ? 1u : 0u;
-            rustStructures.push_back(snapshot);
         }
     }
     const bool rustStructuresReady = rustVegetationReady &&
@@ -1790,25 +1821,28 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
         result.lod = SelectChunkLod(chunk.x, chunk.z,
             centerChunkX, centerChunkZ, lodEnabled);
 
-        // Rust now owns the production greedy mesher for full opaque cubes.
-        // C++ remains the fallback and still builds partial/cutout/transparent geometry.
+        // Rust owns opaque greedy meshing in six independently bounded vertical
+        // sections. Each section receives a one-block halo above and below.
         bool rustMesherSucceeded = false;
-        // Reuse the 18 x world-height x 18 neighbour halo on the heap.
-        // This buffer is about 61 KiB and should not live in the GL/worker stack.
+        constexpr std::size_t kMeshSectionHeight = 16u;
+        constexpr std::size_t kMeshSectionCount =
+            static_cast<std::size_t>(kWorldHeight) / kMeshSectionHeight;
+        constexpr std::size_t kMeshSectionHaloSize = 18u;
+        constexpr std::size_t kMeshSectionHaloLength =
+            kMeshSectionHaloSize * kMeshSectionHaloSize * kMeshSectionHaloSize;
+        static_assert(kWorldHeight % static_cast<int>(kMeshSectionHeight) == 0);
         thread_local std::vector<std::uint16_t> rustHaloScratch;
-        rustHaloScratch.resize(18u * kWorldHeight * 18u);
+        rustHaloScratch.resize(kMeshSectionHaloLength);
         auto& rustHalo = rustHaloScratch;
+
         std::set<std::uint16_t> usedBlockIds;
-        for (int haloY = 0; haloY < kWorldHeight; ++haloY) {
-            for (int haloZ = -1; haloZ <= kChunkSize; ++haloZ) {
-                for (int haloX = -1; haloX <= kChunkSize; ++haloX) {
-                    const BlockId block = getMeshBlock(baseX + haloX, haloY, baseZ + haloZ);
-                    const std::uint16_t rawId = static_cast<std::uint16_t>(block);
-                    const std::size_t haloIndex =
-                        (static_cast<std::size_t>(haloY) * 18u + static_cast<std::size_t>(haloZ + 1)) * 18u +
-                        static_cast<std::size_t>(haloX + 1);
-                    rustHalo[haloIndex] = rawId;
-                    if (rawId != static_cast<std::uint16_t>(BlockId::Air)) usedBlockIds.insert(rawId);
+        for (int y = 0; y < kWorldHeight; ++y) {
+            for (int z = -1; z <= kChunkSize; ++z) {
+                for (int x = -1; x <= kChunkSize; ++x) {
+                    const auto rawId = static_cast<std::uint16_t>(
+                        getMeshBlock(baseX + x, y, baseZ + z));
+                    if (rawId != static_cast<std::uint16_t>(BlockId::Air))
+                        usedBlockIds.insert(rawId);
                 }
             }
         }
@@ -1825,22 +1859,47 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                 definition->tileTop, definition->tileSide, definition->tileBottom
             });
         }
-        MfRenderMeshBuffer rustMesh{};
-        const std::uint8_t rustStatus = minefade_render_build_opaque_mesh(
-            rustHalo.data(), rustHalo.size(), rustDefinitions.data(), rustDefinitions.size(),
-            chunk.x, chunk.z, &rustMesh);
-        if (rustStatus != 0u && rustMesh.length <= rustMesh.capacity &&
-            (rustMesh.length == 0u || rustMesh.vertices != nullptr)) {
+
+        bool allSectionsBuilt = true;
+        for (std::size_t section = 0; section < kMeshSectionCount; ++section) {
+            for (int haloY = -1; haloY <= static_cast<int>(kMeshSectionHeight); ++haloY) {
+                const int worldY = static_cast<int>(section * kMeshSectionHeight) + haloY;
+                for (int haloZ = -1; haloZ <= kChunkSize; ++haloZ) {
+                    for (int haloX = -1; haloX <= kChunkSize; ++haloX) {
+                        const std::size_t haloIndex =
+                            (static_cast<std::size_t>(haloY + 1) * kMeshSectionHaloSize
+                                + static_cast<std::size_t>(haloZ + 1)) * kMeshSectionHaloSize
+                                + static_cast<std::size_t>(haloX + 1);
+                        rustHalo[haloIndex] = worldY < 0 || worldY >= kWorldHeight
+                            ? 0u
+                            : static_cast<std::uint16_t>(
+                                getMeshBlock(baseX + haloX, worldY, baseZ + haloZ));
+                    }
+                }
+            }
+
+            MfRenderMeshBuffer rustMesh{};
+            const std::uint8_t rustStatus = minefade_render_build_opaque_mesh_section(
+                rustHalo.data(), rustHalo.size(), rustDefinitions.data(), rustDefinitions.size(),
+                chunk.x, chunk.z, static_cast<std::uint32_t>(section), &rustMesh);
+            if (rustStatus == 0u || rustMesh.length > rustMesh.capacity ||
+                (rustMesh.length != 0u && rustMesh.vertices == nullptr)) {
+                allSectionsBuilt = false;
+                minefade_render_free_mesh(&rustMesh);
+                break;
+            }
             static_assert(sizeof(WorldVertex) == sizeof(MfRenderVertex),
                           "Rust/C++ mesh vertex ABI must stay identical");
-            result.opaque.resize(rustMesh.length);
             if (rustMesh.length != 0u) {
-                std::memcpy(result.opaque.data(), rustMesh.vertices,
+                const std::size_t first = result.opaque.size();
+                result.opaque.resize(first + rustMesh.length);
+                std::memcpy(result.opaque.data() + first, rustMesh.vertices,
                             rustMesh.length * sizeof(WorldVertex));
             }
-            rustMesherSucceeded = true;
+            minefade_render_free_mesh(&rustMesh);
         }
-        minefade_render_free_mesh(&rustMesh);
+        rustMesherSucceeded = allSectionsBuilt;
+        if (!rustMesherSucceeded) result.opaque.clear();
 
         struct FaceCell { std::uint16_t tile{0}; bool visible{false}; };
         const auto coordinates = [&](int face,int slice,int u,int v) {

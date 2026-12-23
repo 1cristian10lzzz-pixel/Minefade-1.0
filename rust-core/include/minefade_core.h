@@ -108,7 +108,9 @@ typedef struct MfTerrainStructureDefinition {
     uint32_t first_block;
     uint32_t block_count;
     uint8_t replace_existing;
-    uint8_t reserved[3];
+    int8_t anchor_offset_x;
+    int8_t anchor_offset_z;
+    uint8_t reserved;
 } MfTerrainStructureDefinition;
 
 typedef struct MfTerrainStructureBlock {
@@ -159,6 +161,11 @@ uint8_t minefade_terrain_place_vegetation(
     uint32_t seed, int32_t chunk_x, int32_t chunk_z,
     const MfTerrainColumn* columns, uint32_t column_capacity,
     uint16_t* output_blocks, uint32_t output_capacity);
+/* Generation v7: deterministic world-space tree anchors clipped across chunk borders. */
+uint8_t minefade_terrain_place_vegetation_v7(
+    uint32_t seed, int32_t chunk_x, int32_t chunk_z,
+    const MfTerrainColumn* columns, uint32_t column_capacity,
+    uint16_t* output_blocks, uint32_t output_capacity);
 
 uint8_t minefade_terrain_place_structures(
     uint32_t seed, int32_t chunk_x, int32_t chunk_z,
@@ -185,11 +192,17 @@ uint8_t minefade_navigation_find_step(int32_t goal_x, int32_t goal_z, uint32_t b
 uint8_t minefade_render_mesh_revisions_match(const uint64_t* captured_5, const uint64_t* current_5);
 /* Rust-owned conservative chunk frustum visibility. */
 uint8_t minefade_render_aabb_visible(const float* bounds_minmax, const float* frustum_planes_6x4, uint8_t frustum_valid, float margin);
-/* Rust-owned greedy meshing for full opaque cubes. Halo layout is 18x96x18. */
+/* Rust-owned greedy meshing for full opaque cubes. Full-chunk halo layout is 18x96x18. */
 uint8_t minefade_render_build_opaque_mesh(
     const uint16_t* halo, size_t halo_length,
     const MfRenderBlockInfo* definitions, size_t definition_count,
     int32_t chunk_x, int32_t chunk_z, MfRenderMeshBuffer* output);
+/* Section mesher: 18x18x18 halo, section_y in [0,5], world-space output. */
+uint8_t minefade_render_build_opaque_mesh_section(
+    const uint16_t* halo, size_t halo_length,
+    const MfRenderBlockInfo* definitions, size_t definition_count,
+    int32_t chunk_x, int32_t chunk_z, uint32_t section_y,
+    MfRenderMeshBuffer* output);
 void minefade_render_free_mesh(MfRenderMeshBuffer* output);
 
 /* Rust-owned LAN packet validation and interpolation. */

@@ -52,8 +52,8 @@ def test_signing_is_mandatory_and_release_certificate_is_verified():
     assert "The release Base64 secret does not decode" in WORKFLOW
     assert "apksigner" in WORKFLOW
     assert "application-debuggable" in WORKFLOW
-    assert "versionCode='55'" in WORKFLOW
-    assert "versionName='1.1.6'" in WORKFLOW
+    assert "versionCode='56'" in WORKFLOW
+    assert "versionName='1.1.7'" in WORKFLOW
     assert "for abi in arm64-v8a armeabi-v7a x86_64; do" in WORKFLOW
     assert "grep -q \"native-code:.*'$abi'\"" in WORKFLOW
 
@@ -76,14 +76,14 @@ def test_only_the_signed_release_artifact_is_uploaded_after_android_smoke():
     symbols_step = WORKFLOW.index("- name: Upload native debug symbols separately")
     diagnostics_step = WORKFLOW.index("- name: Upload emulator diagnostics")
     assert package_step < candidate_step < emulator_step < apk_step < symbols_step < diagnostics_step
-    assert "Minefade-1.1.6-RELEASE-APK.zip" in WORKFLOW
-    assert "Minefade-1.1.6-VALIDATION-APK.zip" not in WORKFLOW
+    assert "Minefade-1.1.7-RELEASE-APK.zip" in WORKFLOW
+    assert "Minefade-1.1.7-VALIDATION-APK.zip" not in WORKFLOW
     apk_upload = WORKFLOW.split("- name: Upload signed Release APK artifact only", 1)[1].split("- name:", 1)[0]
     assert "if: success()" in apk_upload
-    assert "dist/Minefade-1.1.6-release.apk" in apk_upload
-    assert "dist/Minefade-1.1.6-RELEASE-APK.zip" in apk_upload
+    assert "dist/Minefade-1.1.7-release.apk" in apk_upload
+    assert "dist/Minefade-1.1.7-RELEASE-APK.zip" in apk_upload
     assert "Upload validated installable APK" not in WORKFLOW
-    assert "Minefade-1.1.6-NATIVE-SYMBOLS" in WORKFLOW
+    assert "Minefade-1.1.7-NATIVE-SYMBOLS" in WORKFLOW
 
 
 def test_release_documentation_and_local_script_are_signed_only():

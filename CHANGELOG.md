@@ -1,3 +1,11 @@
+## Candidata Minefade 1.1.7 — fases 1, 2 y 3
+- Android versionCode 56 / versionName 1.1.7.
+- Fase 1: catálogo de mundos con sincronización del directorio tras el reemplazo atómico de metadatos y diagnóstico visible de errores de escritura.
+- Fase 2: meshing opaco Rust dividido en seis secciones verticales de 16 bloques; halo 18×18×18 por sección para ocultar correctamente caras en costuras verticales; fallback C++ conservado.
+- Fase 3: generador de terreno v7 con erosión/crestas/ríos; árboles de anclaje global que comparten copas entre chunks; estructuras de mods deterministas que se recortan a los chunks vecinos.
+- Se preservan los generadores v1–v6 y el formato de mundos existente; no se renumeran IDs.
+- La candidata requiere completar CI, firma, instalación y smoke test Android antes de distribuirse.
+
 ## Candidata Minefade 1.1.6 — Fase 1: experiencia base y estabilidad
 
 - Corrige el falso diálogo de “Diagnóstico del cierre anterior” cuando Android no devuelve un cierre reportable; un informe auténtico solo se vuelve a mostrar si su timestamp supera el último que el usuario ya cerró o copió.

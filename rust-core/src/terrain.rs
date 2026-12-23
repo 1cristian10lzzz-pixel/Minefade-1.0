@@ -38,7 +38,9 @@ pub struct MfTerrainStructureDefinition {
     pub first_block: u32,
     pub block_count: u32,
     pub replace_existing: u8,
-    pub reserved: [u8; 3],
+    pub anchor_offset_x: i8,
+    pub anchor_offset_z: i8,
+    pub reserved: u8,
 }
 
 #[repr(C)]
@@ -415,8 +417,52 @@ fn sample_column_v3(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
     column
 }
 
+
+/// V7 keeps the V3 climate/biome map but adds coordinate-stable erosion,
+/// ridge and river shaping. V1-V6 remain bit-for-bit unchanged for saved worlds.
+fn sample_column_v4(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
+    let mut column = sample_column_v3(seed, x, z, flat);
+    if flat { return column; }
+    let fx = x as f32;
+    let fz = z as f32;
+    let erosion = fractal_noise2d(
+        seed ^ 0xA24B_AED4, fx * 0.0061 + 137.0, fz * 0.0061 - 281.0,
+        4, 0.49, 2.05,
+    );
+    let broad = fractal_noise2d(
+        seed ^ 0x9FB2_1C65, fx * 0.0027 - 419.0, fz * 0.0027 + 173.0,
+        3, 0.55, 2.0,
+    );
+    let ridge = fractal_noise2d(
+        seed ^ 0xC13F_A9A9, fx * 0.017 + 71.0, fz * 0.017 - 193.0,
+        4, 0.51, 2.1,
+    );
+    let river = noise2d(
+        seed ^ 0xD1B5_4A35, fx * 0.0087 + 229.0, fz * 0.0087 - 337.0,
+    );
+    let adjustment = match column.biome {
+        MOUNTAINS | STONY_PEAKS | ICE_SPIKES | ALPINE_GROVE
+            | WINDSWEPT_SAVANNA | SAVANNA_PLATEAU => {
+                (1.0 - ridge.abs()).clamp(0.0, 1.0) * 5.5 + erosion * 2.1
+            }
+        RIVER => -0.9 - river.abs() * 1.1 + erosion * 0.55,
+        BEACH => -0.45 + erosion * 0.7,
+        OCEAN | WARM_OCEAN | LUKEWARM_OCEAN | COLD_OCEAN
+            | DEEP_OCEAN | DEEP_COLD_OCEAN | DEEP_FROZEN_OCEAN => {
+                erosion * 0.75 + broad * 0.55
+            }
+        SWAMP | MANGROVE_SWAMP | DESERT_LAKES => erosion * 0.65 + broad * 0.45,
+        DESERT | BADLANDS | SAVANNA => erosion * 1.35 + broad * 1.0,
+        _ => erosion * 2.1 + broad * 1.35,
+    };
+    column.height = ((column.height as f32 + adjustment).round() as i32)
+        .clamp(5, WORLD_HEIGHT as i32 - 7);
+    column
+}
+
 fn sample_column_for_version(seed: u32, x: i32, z: i32, flat: bool, generation_version: u32) -> MfTerrainColumn {
-    if generation_version >= 6 { sample_column_v3(seed, x, z, flat) }
+    if generation_version >= 7 { sample_column_v4(seed, x, z, flat) }
+    else if generation_version >= 6 { sample_column_v3(seed, x, z, flat) }
     else if generation_version >= 5 { sample_column_v2(seed, x, z, flat) }
     else { sample_column_v1(seed, x, z, flat) }
 }
@@ -696,8 +742,7 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
 /// voxel volume has been built. The chunk-local bounds prevent cross-chunk writes.
 /// # Safety
 /// `columns` must refer to at least `COLUMN_COUNT` readable `MfTerrainColumn` values and `output_blocks` to at least `BLOCK_COUNT` writable `u16` values. The ranges must be aligned, valid and non-overlapping.
-#[no_mangle]
-pub unsafe extern "C" fn minefade_terrain_place_vegetation(
+unsafe fn place_vegetation_impl(
     seed: u32,
     chunk_x: i32,
     chunk_z: i32,
@@ -705,6 +750,7 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation(
     column_capacity: u32,
     output_blocks: *mut u16,
     output_capacity: u32,
+    cross_chunk_trees: bool,
 ) -> u8 {
     if columns.is_null() || column_capacity < COLUMN_COUNT as u32
         || output_blocks.is_null() || output_capacity < BLOCK_COUNT as u32 {
@@ -713,7 +759,11 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation(
     let Some(base_x) = chunk_x.checked_mul(CHUNK_SIZE as i32) else { return 0 };
     let Some(base_z) = chunk_z.checked_mul(CHUNK_SIZE as i32) else { return 0 };
     if base_x.checked_add(CHUNK_SIZE as i32 - 1).is_none()
-        || base_z.checked_add(CHUNK_SIZE as i32 - 1).is_none() {
+        || base_z.checked_add(CHUNK_SIZE as i32 - 1).is_none()
+        || (cross_chunk_trees && (base_x.checked_sub(3).is_none()
+            || base_z.checked_sub(3).is_none()
+            || base_x.checked_add(18).is_none()
+            || base_z.checked_add(18).is_none())) {
         return 0;
     }
     let columns = unsafe { slice::from_raw_parts(columns, COLUMN_COUNT) };
@@ -739,7 +789,7 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation(
                     | REDWOOD_FOREST | AUTUMN_FOREST | ALPINE_GROVE
             );
 
-            if tree_cell && forest_biome {
+            if !cross_chunk_trees && tree_cell && forest_biome {
                 let redwood = biome == REDWOOD_FOREST;
                 let autumn = biome == AUTUMN_FOREST;
                 let alpine = biome == ALPINE_GROVE;
@@ -844,7 +894,178 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation(
             }
         }
     }
+    if cross_chunk_trees {
+        place_cross_chunk_trees(seed, chunk_x, chunk_z, blocks);
+    }
     1
+}
+
+fn place_tree_anchor_in_chunk(
+    blocks: &mut [u16],
+    chunk_base_x: i32,
+    chunk_base_z: i32,
+    anchor_x: i32,
+    anchor_z: i32,
+    height: i32,
+    biome: u8,
+    cell_hash: u32,
+) {
+    let redwood = biome == REDWOOD_FOREST;
+    let autumn = biome == AUTUMN_FOREST;
+    let alpine = biome == ALPINE_GROVE;
+    let cherry = biome == CHERRY_GROVE;
+    let mangrove = biome == MANGROVE_SWAMP;
+    let trunk_height = (if biome == JUNGLE { 7 } else if biome == OLD_GROWTH_PINE_TAIGA {
+        6
+    } else if redwood {
+        10
+    } else if alpine {
+        5
+    } else {
+        4
+    }) + ((cell_hash >> 9) % if redwood { 4 } else { 3 }) as i32;
+    if height < 0 || height + trunk_height + 2 >= WORLD_HEIGHT as i32 {
+        return;
+    }
+    let trunk: u16 = if cherry { 306 } else if mangrove { 314 }
+        else if redwood { REDWOOD_LOG } else if autumn { AUTUMN_LOG }
+        else if alpine { ALPINE_LOG } else { 17 };
+    let leaves: u16 = if cherry { 309 } else if mangrove { 317 }
+        else if redwood { REDWOOD_LEAVES } else if autumn { AUTUMN_LEAVES }
+        else if alpine { ALPINE_LEAVES }
+        else if biome == TAIGA || biome == DARK_FOREST
+            || biome == OLD_GROWTH_PINE_TAIGA || biome == SNOWY_TAIGA { 202 }
+        else { 24 };
+
+    for dy in 1..=trunk_height {
+        let local_x = anchor_x - chunk_base_x;
+        let local_z = anchor_z - chunk_base_z;
+        if (0..CHUNK_SIZE as i32).contains(&local_x)
+            && (0..CHUNK_SIZE as i32).contains(&local_z) {
+            let index = voxel_index(local_x as usize, (height + dy) as usize, local_z as usize);
+            if blocks[index] == 0 {
+                blocks[index] = trunk;
+            }
+        }
+    }
+
+    let crown_radius: i32 = if biome == JUNGLE { 3 } else if redwood { 1 } else { 2 };
+    for dy in (trunk_height - 2)..=(trunk_height + 2) {
+        let layer_radius = if redwood {
+            1 + ((trunk_height + 2 - dy).max(0) / 4)
+        } else if alpine {
+            if dy >= trunk_height { 1 } else { 2 }
+        } else {
+            crown_radius
+        };
+        for dz in -layer_radius..=layer_radius {
+            for dx in -layer_radius..=layer_radius {
+                let radius = dx.abs() + dz.abs()
+                    + if dy == trunk_height + 2 { 1 } else { 0 };
+                if radius > layer_radius * 2 {
+                    continue;
+                }
+                let local_x = anchor_x + dx - chunk_base_x;
+                let local_z = anchor_z + dz - chunk_base_z;
+                let world_y = height + dy;
+                if (0..CHUNK_SIZE as i32).contains(&local_x)
+                    && (0..CHUNK_SIZE as i32).contains(&local_z)
+                    && (0..WORLD_HEIGHT as i32).contains(&world_y) {
+                    let index = voxel_index(local_x as usize, world_y as usize, local_z as usize);
+                    if blocks[index] == 0 {
+                        blocks[index] = leaves;
+                    }
+                }
+            }
+        }
+    }
+
+    if mangrove && height > SEA_LEVEL - 1 {
+        for dx in -1i32..=1 {
+            for dz in -1i32..=1 {
+                if (dx == 0) != (dz == 0) {
+                    let local_x = anchor_x + dx - chunk_base_x;
+                    let local_z = anchor_z + dz - chunk_base_z;
+                    if (0..CHUNK_SIZE as i32).contains(&local_x)
+                        && (0..CHUNK_SIZE as i32).contains(&local_z) {
+                        blocks[voxel_index(
+                            local_x as usize, (height - 1) as usize, local_z as usize,
+                        )] = 320;
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn place_cross_chunk_trees(seed: u32, chunk_x: i32, chunk_z: i32, blocks: &mut [u16]) {
+    let base_x = chunk_x * CHUNK_SIZE as i32;
+    let base_z = chunk_z * CHUNK_SIZE as i32;
+    let min_x = base_x - 3;
+    let min_z = base_z - 3;
+    let max_x = base_x + CHUNK_SIZE as i32 + 2;
+    let max_z = base_z + CHUNK_SIZE as i32 + 2;
+    let first_x = min_x + (3 - min_x.rem_euclid(7)).rem_euclid(7);
+    let first_z = min_z + (3 - min_z.rem_euclid(7)).rem_euclid(7);
+
+    let forest_biome = |biome| matches!(
+        biome, FOREST | PLAINS | SWAMP | TAIGA | BIRCH_FOREST | DARK_FOREST
+            | JUNGLE | CHERRY_GROVE | MANGROVE_SWAMP | OLD_GROWTH_PINE_TAIGA
+            | SNOWY_TAIGA | SAVANNA_PLATEAU | WINDSWEPT_SAVANNA
+            | REDWOOD_FOREST | AUTUMN_FOREST | ALPINE_GROVE
+    );
+    let mut anchor_z = first_z;
+    while anchor_z <= max_z {
+        let cell_z = (anchor_z - 3).div_euclid(7);
+        let mut anchor_x = first_x;
+        while anchor_x <= max_x {
+            let cell_x = (anchor_x - 3).div_euclid(7);
+            let hash_x = (cell_x as u32).wrapping_mul(0x045d_9f3b);
+            let hash_z = (cell_z as u32).wrapping_mul(0x119d_e1f3);
+            let cell_hash = hash(seed ^ hash_x ^ hash_z);
+            if cell_hash.is_multiple_of(9) {
+                let column = sample_column_for_version(seed, anchor_x, anchor_z, false, 7);
+                if forest_biome(column.biome) {
+                    place_tree_anchor_in_chunk(
+                        blocks, base_x, base_z, anchor_x, anchor_z,
+                        column.height, column.biome, cell_hash,
+                    );
+                }
+            }
+            anchor_x += 7;
+        }
+        anchor_z += 7;
+    }
+}
+
+/// Legacy path for worlds generated with versions 1-6.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_terrain_place_vegetation(
+    seed: u32, chunk_x: i32, chunk_z: i32,
+    columns: *const MfTerrainColumn, column_capacity: u32,
+    output_blocks: *mut u16, output_capacity: u32,
+) -> u8 {
+    unsafe {
+        place_vegetation_impl(
+            seed, chunk_x, chunk_z, columns, column_capacity,
+            output_blocks, output_capacity, false,
+        )
+    }
+}
+
+/// Version 7 clips deterministic world-space tree crowns into all intersecting chunks.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_terrain_place_vegetation_v7(
+    seed: u32, chunk_x: i32, chunk_z: i32,
+    columns: *const MfTerrainColumn, column_capacity: u32,
+    output_blocks: *mut u16, output_capacity: u32,
+) -> u8 {
+    unsafe {
+        place_vegetation_impl(
+            seed, chunk_x, chunk_z, columns, column_capacity,
+            output_blocks, output_capacity, true,
+        )
+    }
 }
 
 
@@ -948,28 +1169,61 @@ pub unsafe extern "C" fn minefade_terrain_place_structures(
         }
     }
 
-    let anchor_y = center.height;
     for definition in structures {
-        if definition.block_count == 0 || !definition.chance.is_finite() || definition.chance <= 0.0 { continue; }
+        let offset_x = definition.anchor_offset_x as i32;
+        let offset_z = definition.anchor_offset_z as i32;
+        if !(-1..=1).contains(&offset_x) || !(-1..=1).contains(&offset_z) {
+            return 0;
+        }
+        if definition.block_count == 0 || !definition.chance.is_finite()
+            || definition.chance <= 0.0 {
+            continue;
+        }
         let roll = hash(definition.structure_hash) as f32 / u32::MAX as f32;
-        if roll >= definition.chance { continue; }
+        if roll >= definition.chance {
+            continue;
+        }
+        let Some(anchor_chunk_x) = chunk_x.checked_add(offset_x) else { return 0 };
+        let Some(anchor_chunk_z) = chunk_z.checked_add(offset_z) else { return 0 };
+        let Some(anchor_world_x) = anchor_chunk_x.checked_mul(CHUNK_SIZE as i32)
+            .and_then(|value| value.checked_add(CHUNK_SIZE as i32 / 2)) else { return 0 };
+        let Some(anchor_world_z) = anchor_chunk_z.checked_mul(CHUNK_SIZE as i32)
+            .and_then(|value| value.checked_add(CHUNK_SIZE as i32 / 2)) else { return 0 };
+        let anchor_y = if offset_x == 0 && offset_z == 0 {
+            center.height
+        } else {
+            sample_column_for_version(seed, anchor_world_x, anchor_world_z, false, 7).height
+        };
         let start = definition.first_block as usize;
         let end = start + definition.block_count as usize;
         let blocks = &structure_blocks[start..end];
-        let fits_chunk = blocks.iter().all(|block| {
-            block.x >= -7 && block.x <= 7
-                && block.z >= -7 && block.z <= 7
+        let valid = blocks.iter().all(|block| {
+            (-23..=23).contains(&(block.x as i32))
+                && (-23..=23).contains(&(block.z as i32))
                 && anchor_y + block.y as i32 >= 0
-                && anchor_y + (block.y as i32) < WORLD_HEIGHT as i32
+                && anchor_y + block.y as i32 < WORLD_HEIGHT as i32
                 && block.block_id != 0
         });
-        if !fits_chunk { continue; }
+        if !valid {
+            continue;
+        }
+        let local_anchor_x = CHUNK_SIZE as i32 / 2 + offset_x * CHUNK_SIZE as i32;
+        let local_anchor_z = CHUNK_SIZE as i32 / 2 + offset_z * CHUNK_SIZE as i32;
         for block in blocks {
-            let x = (CHUNK_SIZE as i32 / 2 + block.x as i32) as usize;
-            let z = (CHUNK_SIZE as i32 / 2 + block.z as i32) as usize;
-            let y = (anchor_y + block.y as i32) as usize;
-            let index = voxel_index(x, y, z);
-            if output[index] != 0 && definition.replace_existing == 0 { continue; }
+            let local_x = local_anchor_x + block.x as i32;
+            let local_z = local_anchor_z + block.z as i32;
+            if !(0..CHUNK_SIZE as i32).contains(&local_x)
+                || !(0..CHUNK_SIZE as i32).contains(&local_z) {
+                continue;
+            }
+            let y = anchor_y + block.y as i32;
+            if !(0..WORLD_HEIGHT as i32).contains(&y) {
+                continue;
+            }
+            let index = voxel_index(local_x as usize, y as usize, local_z as usize);
+            if output[index] != 0 && definition.replace_existing == 0 {
+                continue;
+            }
             output[index] = block.block_id;
         }
     }
@@ -1034,6 +1288,52 @@ mod tests {
         let flat = sample_column_for_version(42, -500, 900, true, 6);
         assert_eq!(flat.biome, PLAINS);
         assert_eq!(flat.height, 3);
+    }
+
+
+    #[test]
+    fn terrain_generation_v7_adds_deterministic_erosion_without_changing_v6() {
+        let mut differs_from_v6 = false;
+        for seed in [1u32, 42, 0x4d464445, 0x12345678] {
+            for (x, z) in [(-2048, -1024), (-17, 33), (0, 0), (128, 512),
+                           (901, -733), (4096, 2048), (8192, -4096)] {
+                let v6 = sample_column_for_version(seed, x, z, false, 6);
+                let v7 = sample_column_for_version(seed, x, z, false, 7);
+                assert_eq!(v6, sample_column_v3(seed, x, z, false));
+                assert_eq!(v7, sample_column_v4(seed, x, z, false));
+                assert_eq!(v7, sample_column_for_version(seed, x, z, false, 7));
+                assert!((5..=(WORLD_HEIGHT as i32 - 7)).contains(&v7.height));
+                assert!(v7.temperature.is_finite() && v7.humidity.is_finite());
+                differs_from_v6 |= v7.height != v6.height;
+            }
+        }
+        assert!(differs_from_v6, "v7 must select the new terrain shaping pass");
+        let flat = sample_column_for_version(42, -500, 900, true, 7);
+        assert_eq!(flat.height, 3);
+        assert_eq!(flat.biome, PLAINS);
+    }
+
+    #[test]
+    fn terrain_v7_chunk_edges_match_the_single_column_sampler() {
+        let seed = 0x4d464445;
+        for (chunk_x, chunk_z, local_x, local_z) in [
+            (-1, 2, 15, 0), (0, -1, 0, 15), (-2, -2, 15, 15),
+        ] {
+            let mut columns = [MfTerrainColumn::default(); COLUMN_COUNT];
+            let mut noise = vec![MfTerrainNoiseColumn::default(); COLUMN_COUNT];
+            assert_eq!(unsafe {
+                minefade_terrain_generate_chunk(
+                    seed, chunk_x, chunk_z, 7, 0,
+                    columns.as_mut_ptr(), COLUMN_COUNT as u32,
+                    noise.as_mut_ptr(), COLUMN_COUNT as u32,
+                )
+            }, 1);
+            let world_x = chunk_x * CHUNK_SIZE as i32 + local_x;
+            let world_z = chunk_z * CHUNK_SIZE as i32 + local_z;
+            let index = local_z as usize * CHUNK_SIZE + local_x as usize;
+            assert_eq!(columns[index], sample_column_for_version(seed, world_x, world_z, false, 7));
+            assert!(noise[index].cave_a.iter().all(|value| value.is_finite()));
+        }
     }
 
     #[test]
@@ -1295,7 +1595,9 @@ mod tests {
             first_block: 0,
             block_count: 1,
             replace_existing: 0,
-            reserved: [0; 3],
+            anchor_offset_x: 0,
+            anchor_offset_z: 0,
+            reserved: 0,
         }];
         let structure_blocks = [MfTerrainStructureBlock {
             x: 0, y: 2, z: 0, block_id: 500,
@@ -1336,6 +1638,61 @@ mod tests {
     }
 
 
+
+    #[test]
+    fn generation_v7_tree_canopy_is_clipped_into_both_neighbor_chunks() {
+        let mut west = vec![0u16; BLOCK_COUNT];
+        let mut east = vec![0u16; BLOCK_COUNT];
+        place_tree_anchor_in_chunk(&mut west, 0, 0, 17, 8, 40, JUNGLE, 0);
+        place_tree_anchor_in_chunk(&mut east, 16, 0, 17, 8, 40, JUNGLE, 0);
+        assert_ne!(west[voxel_index(15, 45, 8)], 0);
+        assert_ne!(east[voxel_index(0, 45, 8)], 0);
+        assert_eq!(east[voxel_index(1, 41, 8)], 17);
+    }
+
+    #[test]
+    fn structure_stage_clips_one_seeded_mod_structure_across_a_chunk_seam() {
+        let seed = 0x4d464445;
+        let anchor_y = sample_column_for_version(seed, 24, 8, false, 7).height;
+        let mut columns_west = [MfTerrainColumn::default(); COLUMN_COUNT];
+        let mut columns_east = [MfTerrainColumn::default(); COLUMN_COUNT];
+        for column in columns_west.iter_mut().chain(columns_east.iter_mut()) {
+            column.biome = PLAINS;
+            column.height = 40;
+        }
+        columns_east[(CHUNK_SIZE / 2) * CHUNK_SIZE + CHUNK_SIZE / 2].height = anchor_y;
+        let definitions_west = [MfTerrainStructureDefinition {
+            structure_hash: 0, chance: 1.0, first_block: 0, block_count: 2,
+            replace_existing: 1, anchor_offset_x: 1, anchor_offset_z: 0, reserved: 0,
+        }];
+        let definitions_east = [MfTerrainStructureDefinition {
+            structure_hash: 0, chance: 1.0, first_block: 0, block_count: 2,
+            replace_existing: 1, anchor_offset_x: 0, anchor_offset_z: 0, reserved: 0,
+        }];
+        let blocks = [
+            MfTerrainStructureBlock { x: -9, y: 2, z: 0, block_id: 500 },
+            MfTerrainStructureBlock { x: -8, y: 2, z: 0, block_id: 500 },
+        ];
+        let mut west = vec![0u16; BLOCK_COUNT];
+        let mut east = vec![0u16; BLOCK_COUNT];
+        assert_eq!(unsafe {
+            minefade_terrain_place_structures(
+                seed, 0, 0, columns_west.as_ptr(), COLUMN_COUNT as u32,
+                definitions_west.as_ptr(), 1, blocks.as_ptr(), 2,
+                west.as_mut_ptr(), BLOCK_COUNT as u32, 1,
+            )
+        }, 1);
+        assert_eq!(unsafe {
+            minefade_terrain_place_structures(
+                seed, 1, 0, columns_east.as_ptr(), COLUMN_COUNT as u32,
+                definitions_east.as_ptr(), 1, blocks.as_ptr(), 2,
+                east.as_mut_ptr(), BLOCK_COUNT as u32, 1,
+            )
+        }, 1);
+        assert_eq!(west[voxel_index(15, (anchor_y + 2) as usize, 8)], 500);
+        assert_eq!(east[voxel_index(0, (anchor_y + 2) as usize, 8)], 500);
+    }
+
     #[test]
     fn structure_stage_never_places_blocks_across_chunk_boundaries() {
         let mut columns = [MfTerrainColumn::default(); COLUMN_COUNT];
@@ -1350,7 +1707,9 @@ mod tests {
             first_block: 0,
             block_count: 1,
             replace_existing: 1,
-            reserved: [0; 3],
+            anchor_offset_x: 0,
+            anchor_offset_z: 0,
+            reserved: 0,
         }];
         let crossing_block = [MfTerrainStructureBlock {
             x: 8, y: 2, z: 0, block_id: 500,

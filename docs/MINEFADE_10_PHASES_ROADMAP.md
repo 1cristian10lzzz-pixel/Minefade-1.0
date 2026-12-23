@@ -2,10 +2,10 @@
 
 **Repositorio principal:** `1cristian10lzzz-pixel/Minefade-1.0`  
 **Última release pública:** Minefade 1.1.5, Android `versionCode 53`  
-**Snapshot fuente utilizado:** Minefade 1.1.5, Android `versionCode 54`  
-**Commit de partida de esta línea de trabajo:** `6229a4bfad84f5c6f666f29e7466fb25dacca572`  
-**Rama de implementación:** `work/minefade-1.1.6-phase1-complete-2026-12-22`  
-**Versión candidata de esta actualización:** Minefade 1.1.6, Android `versionCode 55`
+**Base de código:** candidata Minefade 1.1.6, Android `versionCode 55`  
+**Commit base de esta continuación:** `014a6c76847ca69d2638d242f119d3b0e2dcfb83`  
+**Rama de implementación:** `work/minefade-1.1.7-phases1-3-2026-12-23`  
+**Versión candidata:** Minefade 1.1.7, Android `versionCode 56`
 
 Este plan se aplica al contenido y sistemas existentes del proyecto. No autoriza reiniciar el código desde una 1.0.x, mezclar ramas antiguas 2.x ni reemplazar subsistemas por maquetas. Cada fase mejora lo que ya funciona, añade lo que falta y conserva los formatos y recursos previos.
 
@@ -39,7 +39,9 @@ Alcance:
 - Auditar el camino de voxels → snapshots → malla CPU → revisión de vecinos → upload GPU → publicación.
 - Secciones verticales para que editar un bloque no reconstruya altura innecesaria; límites entre chunks y caras visibles/internas correctos.
 - Scheduler persistente de generación y meshing con prioridad por cámara, cancelación de tareas obsoletas y presupuesto por frame.
-- Greedy meshing por material/cara, máscaras de oclusión para bloques parciales, transparencia de agua/vidrio/hojas y ordenación estable.
+- Greedy meshing por material/cara y seis secciones verticales de 16 bloques, con halo 18×18×18 que valida vecinos también entre secciones.
+- Guardas de revisión para rechazar meshes obsoletos; el C++ conserva fallback para bloques parciales y transparencia.
+- Continúa pendiente la reconstrucción incremental por sección y el perfilado en dispositivos ARM; no se declarará optimizado sin mediciones.
 - Reutilización de VBO/VAO, presupuestos de memoria GPU, LOD y descarga regional segura solo tras persistir modificaciones.
 - Medición p50/p95/p99 de frame time, CPU, GPU, memoria, calor y generación de chunks en Android ARM.
 
@@ -47,7 +49,8 @@ Alcance:
 
 - Mejorar la generación determinista, relieve, montañas, valles, ríos, lagos, acuíferos, cuevas 3D, vetas y distribución de minerales.
 - Transiciones de bioma por temperatura, humedad, altura y continentalidad; vegetación y árboles con identidad por ambiente.
-- Estructuras en límites de chunk, ruinas, aldeas y puntos de interés con colocación reproducible.
+- Generación v7: nueva deformación de relieve por erosión, crestas y cortes de río sin alterar los generadores v1–v6.
+- Árboles y estructuras MFMod con anclajes de coordenadas globales y recorte determinista en ambos lados de los límites de chunk; estructuras acotadas a 47×47 bloques.
 - Mejorar densidad y variedad sin regenerar mundos existentes; versionar algoritmos y conservar el generador antiguo para mundos guardados.
 
 ## Fase 4 — Catálogo de bloques, objetos, herramientas y fabricación
@@ -104,6 +107,8 @@ Alcance:
 
 ## Estado
 
-- Fase 1: en implementación en la rama indicada; el arreglo del diagnóstico y el smoke test se han añadido. Debe pasar la ejecución Android completa antes de marcar su gate CI como aprobado.
-- Fases 2–10: planificadas; no se consideran iniciadas por el mero hecho de que haya código previo en el repositorio.
-- La prueba física ARM y la actualización sobre la instalación real del usuario solo pueden certificarse con un dispositivo y una copia de seguridad reales.
+- Fase 1: corrección del diagnóstico vacío, cierre de informe localizado, guardado atómico nativo y fsync del directorio del catálogo de mundos; pruebas de pausa/guardado y emulador ampliadas. Gate Android y prueba física siguen pendientes.
+- Fase 2: renderer Rust por seis secciones verticales de 16 bloques, halo 18³ y test de oclusión en las costuras y de argumentos FFI inválidos. El fallback C++ sigue disponible para geometría parcial/transparente. Pendiente: caché de reconstrucción incremental por sección y benchmarks ARM.
+- Fase 3: generación v7 versionada; relieve con erosión/crestas/ríos; árboles con anclajes globales y copas compartidas entre chunks; estructuras de mods con anclajes vecinos y clipping determinista. Los mundos v1–v6 conservan sus samplers/vegetación previos.
+- Fases 4–10: no forman parte de esta actualización.
+- Ninguna fase se declara cerrada hasta que sus pruebas y el APK Release firmado superen CI. La prueba física ARM y la actualización sobre la instalación real del usuario solo pueden certificarse con un dispositivo y una copia de seguridad reales.

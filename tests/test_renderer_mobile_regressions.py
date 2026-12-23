@@ -217,7 +217,7 @@ def test_main_menu_style_refresh_preserves_navigation_handlers():
     assert '() -> showSection("settings")' in home
 
 def test_versioned_terrain_keeps_legacy_world_algorithms_stable():
-    assert "kCurrentGenerationVersion = 6u" in HEADER
+    assert "kCurrentGenerationVersion = 7u" in HEADER
     assert "sample_column_for_version" in RUST_TERRAIN
     assert "generationVersion_" in WORLD
     assert "generationVersion_ = loadedGenerationVersion" in WORLD

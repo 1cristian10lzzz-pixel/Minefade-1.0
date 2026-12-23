@@ -182,8 +182,8 @@ jobs:
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee dist/signature-verification.txt
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$APK" > dist/apk-badging.txt
           grep -q "package: name='com.minefade.nativeengine'" dist/apk-badging.txt
-          grep -q "versionCode='55'" dist/apk-badging.txt
-          grep -q "versionName='1.1.6'" dist/apk-badging.txt
+          grep -q "versionCode='56'" dist/apk-badging.txt
+          grep -q "versionName='1.1.7'" dist/apk-badging.txt
           if grep -q "application-debuggable" dist/apk-badging.txt; then
             echo "::error::Release APK is marked debuggable."
             exit 1
@@ -195,15 +195,15 @@ jobs:
             fi
           done
           echo "release" > dist/build-type.txt
-          cp "$APK" dist/Minefade-1.1.6-release.apk
-          sha256sum dist/Minefade-1.1.6-release.apk > dist/SHA256SUMS.txt
+          cp "$APK" dist/Minefade-1.1.7-release.apk
+          sha256sum dist/Minefade-1.1.7-release.apk > dist/SHA256SUMS.txt
 
       - name: Package signed Release APK and verification evidence
         shell: bash
         run: |
           set -euo pipefail
-          APK_NAME="Minefade-1.1.6-release.apk"
-          PACKAGE_NAME="Minefade-1.1.6-RELEASE-APK.zip"
+          APK_NAME="Minefade-1.1.7-release.apk"
+          PACKAGE_NAME="Minefade-1.1.7-RELEASE-APK.zip"
           printf '%s\n' "Signed Release APK using the persistent production certificate. It has passed the Android emulator smoke tests in this workflow before final publication." > dist/BUILD-STATUS.txt
           test -s "dist/$APK_NAME"
           (cd dist && zip -q "$PACKAGE_NAME" "$APK_NAME" SHA256SUMS.txt signature-verification.txt apk-badging.txt build-type.txt BUILD-STATUS.txt)
@@ -214,9 +214,9 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.1.6-APK-ZIP-CANDIDATE
+          name: Minefade-1.1.7-APK-ZIP-CANDIDATE
           path: |
-            dist/Minefade-1.1.6-RELEASE-APK.zip
+            dist/Minefade-1.1.7-RELEASE-APK.zip
             dist/PACKAGE-SHA256.txt
           if-no-files-found: error
           retention-days: 90
@@ -277,10 +277,10 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.1.6-SIGNED-RELEASE
+          name: Minefade-1.1.7-SIGNED-RELEASE
           path: |
-            dist/Minefade-1.1.6-release.apk
-            dist/Minefade-1.1.6-RELEASE-APK.zip
+            dist/Minefade-1.1.7-release.apk
+            dist/Minefade-1.1.7-RELEASE-APK.zip
             dist/PACKAGE-SHA256.txt
           if-no-files-found: error
           retention-days: 90
@@ -289,7 +289,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.1.6-NATIVE-SYMBOLS
+          name: Minefade-1.1.7-NATIVE-SYMBOLS
           path: app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip
           if-no-files-found: warn
           retention-days: 90
@@ -298,7 +298,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Minefade-1.1.6-emulator-diagnostics
+          name: Minefade-1.1.7-emulator-diagnostics
           path: dist/emulator-*
           if-no-files-found: warn
           retention-days: 14
@@ -314,27 +314,27 @@ jobs:
       - name: Download signed APK
         uses: actions/download-artifact@v7
         with:
-          name: Minefade-1.1.6-SIGNED-RELEASE
+          name: Minefade-1.1.7-SIGNED-RELEASE
           path: dist
 
       - name: Create draft release
         uses: softprops/action-gh-release@v3
         with:
-          name: Minefade 1.1.6
-          tag_name: v1.1.6
+          name: Minefade 1.1.7
+          tag_name: v1.1.7
           target_commitish: ${{ github.sha }}
           draft: true
           prerelease: true
           files: |
-            dist/Minefade-1.1.6-release.apk
-            dist/Minefade-1.1.6-RELEASE-APK.zip
+            dist/Minefade-1.1.7-release.apk
+            dist/Minefade-1.1.7-RELEASE-APK.zip
             dist/PACKAGE-SHA256.txt
           body: |
-            Minefade 1.1.6 — Fase 1: estabilidad de inicio, menús, controles, diagnóstico y guardado.
+            Minefade 1.1.7 — Fases 1–3: estabilidad, renderer por secciones y generación de mundo v7.
 
             Application ID: com.minefade.nativeengine
-            versionCode: 55
-            versionName: 1.1.6
+            versionCode: 56
+            versionName: 1.1.7
             ABI: arm64-v8a + armeabi-v7a + x86_64
             Nuevas mejoras: terreno V2 versionado, lectura diferida de MFVOX, presupuestos de memoria CPU/GPU, niebla adaptativa y brillos de agua/emisión de lava.
             El generador V2 (generation version 5) se aplica a mundos nuevos. Los guardados V1–V4 conservan su algoritmo original.
