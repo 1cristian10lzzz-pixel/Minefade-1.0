@@ -110,7 +110,7 @@ def dismiss_previous_exit_diagnostic(timeout: int = 8) -> bool:
 
     ROOT.mkdir(parents=True, exist_ok=True)
     report_path = ROOT / "emulator-previous-exit-diagnostic.txt"
-    report_path.write_text("\\n\\n".join(labels) + "\\n", encoding="utf-8")
+    report_path.write_text("\n\n".join(labels) + "\n", encoding="utf-8")
 
     close_labels = {"cerrar", "close", "got it", "ok"}
     close_target = next(
