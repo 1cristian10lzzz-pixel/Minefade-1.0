@@ -405,7 +405,13 @@ bool WorldMeshRenderer::IsVisible(const ChunkMeshRange& range,
         minZ + static_cast<float>(VoxelWorld::kChunkSize));
 }
 
-void WorldMeshRenderer::DrawOpaque(const CameraFrustum& frustum) const {
+void WorldMeshRenderer::DrawOpaque(
+        const CameraFrustum& frustum, const Vec3& cameraPosition) const {
+    // Front-to-back chunk submission improves early depth rejection on mobile
+    // GPUs. Reuse the scratch vector so the sort does not allocate each frame.
+    opaqueDrawScratch_.clear();
+    if (opaqueDrawScratch_.capacity() < chunks_.size())
+        opaqueDrawScratch_.reserve(chunks_.size());
     for (const auto& entry : chunks_) {
         const auto& key = entry.first;
         const GpuChunk& gpu = entry.second;
@@ -418,8 +424,23 @@ void WorldMeshRenderer::DrawOpaque(const CameraFrustum& frustum) const {
         if (!RustIntersectsAabb(frustum, minX, minY, minZ,
                 minX + static_cast<float>(VoxelWorld::kChunkSize), maxY,
                 minZ + static_cast<float>(VoxelWorld::kChunkSize))) continue;
-        glBindVertexArray(gpu.opaqueVao);
-        glDrawArrays(GL_TRIANGLES, 0, gpu.opaqueCount);
+        const float centerX = minX + static_cast<float>(VoxelWorld::kChunkSize) * 0.5f;
+        const float centerY = (minY + maxY) * 0.5f;
+        const float centerZ = minZ + static_cast<float>(VoxelWorld::kChunkSize) * 0.5f;
+        const float dx = centerX - cameraPosition.x;
+        const float dy = centerY - cameraPosition.y;
+        const float dz = centerZ - cameraPosition.z;
+        opaqueDrawScratch_.push_back({
+            dx * dx + dy * dy + dz * dz, gpu.opaqueVao, gpu.opaqueCount
+        });
+    }
+    std::sort(opaqueDrawScratch_.begin(), opaqueDrawScratch_.end(),
+        [](const OpaqueDrawItem& left, const OpaqueDrawItem& right) {
+            return left.distanceSquared < right.distanceSquared;
+        });
+    for (const OpaqueDrawItem& item : opaqueDrawScratch_) {
+        glBindVertexArray(item.vao);
+        glDrawArrays(GL_TRIANGLES, 0, item.vertexCount);
     }
     glBindVertexArray(0);
 }
