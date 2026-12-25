@@ -143,15 +143,15 @@ typedef struct MfRenderMeshBuffer {
 
 uint8_t minefade_terrain_sample_column(
     uint32_t seed, int32_t world_x, int32_t world_z,
-    uint32_t generation_version, uint8_t flat_world, MfTerrainColumn* output);
+    uint32_t legacy_metadata, uint8_t flat_world, MfTerrainColumn* output);
 uint8_t minefade_terrain_generate_chunk(
     uint32_t seed, int32_t chunk_x, int32_t chunk_z,
-    uint32_t generation_version, uint8_t flat_world,
+    uint32_t legacy_metadata, uint8_t flat_world,
     MfTerrainColumn* columns, uint32_t column_capacity,
     MfTerrainNoiseColumn* noise_columns, uint32_t noise_capacity);
 
 uint8_t minefade_terrain_build_chunk(
-    uint32_t seed, int32_t chunk_x, int32_t chunk_z, uint32_t generation_version,
+    uint32_t seed, int32_t chunk_x, int32_t chunk_z, uint32_t legacy_metadata,
     const MfTerrainColumn* columns, uint32_t column_capacity,
     const MfTerrainNoiseColumn* noise_columns, uint32_t noise_capacity,
     const uint16_t* custom_surface_blocks, const uint16_t* custom_filler_blocks,
@@ -161,19 +161,19 @@ uint8_t minefade_terrain_place_vegetation(
     uint32_t seed, int32_t chunk_x, int32_t chunk_z,
     const MfTerrainColumn* columns, uint32_t column_capacity,
     uint16_t* output_blocks, uint32_t output_capacity);
-/* Generation v7: deterministic world-space tree anchors clipped across chunk borders. */
+/* Compatibility alias; delegates to the single current vegetation implementation. */
 uint8_t minefade_terrain_place_vegetation_v7(
     uint32_t seed, int32_t chunk_x, int32_t chunk_z,
     const MfTerrainColumn* columns, uint32_t column_capacity,
     uint16_t* output_blocks, uint32_t output_capacity);
-/* Generation v9: tree anchors use the same versioned biome/height sampler as the chunk. */
+/* Compatibility alias; delegates to the single current vegetation implementation. */
 uint8_t minefade_terrain_place_vegetation_v9(
     uint32_t seed, int32_t chunk_x, int32_t chunk_z,
     const MfTerrainColumn* columns, uint32_t column_capacity,
     uint16_t* output_blocks, uint32_t output_capacity);
 
 uint8_t minefade_terrain_place_structures(
-    uint32_t seed, uint32_t generation_version, int32_t chunk_x, int32_t chunk_z,
+    uint32_t seed, uint32_t legacy_metadata, int32_t chunk_x, int32_t chunk_z,
     const MfTerrainColumn* columns, uint32_t column_capacity,
     const MfTerrainStructureDefinition* structures, uint32_t structure_count,
     const MfTerrainStructureBlock* structure_blocks, uint32_t structure_block_count,
