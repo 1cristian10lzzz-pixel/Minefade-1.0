@@ -14,7 +14,7 @@ def test_mods_can_replace_vanilla_block_textures_and_item_icons():
     assert 'kind != "block_texture" && kind != "item_icon"' in MODS
     assert "ReplaceAtlasTile(packageRoot, path, definition->tileTop" in MODS
     assert "ResourceOverrides()" in MODS_H
-    assert "resource_overrides" in MANAGER
+    assert '{"overrides", "data/overrides.json"}' in MANAGER
     assert "validate_resource_overrides" in RUST
 
 
