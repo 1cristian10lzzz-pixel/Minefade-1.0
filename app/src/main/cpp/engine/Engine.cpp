@@ -2517,7 +2517,7 @@ void Engine::Render() {
                     constexpr int size = radius * 2 + 1;
                     // The expanded map is a 13x13 sampled overview.
                     // Keep its radius local to this branch; the compact map
-                    // uses a separate half-open 32x32 window below.
+                    // uses a separate half-open 64x64 window below.
                     const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
                     std::string markup, data;
                     markup.reserve(static_cast<std::size_t>(size * size) * 44u);
