@@ -497,7 +497,8 @@ fn sample_column_v5(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
 }
 
 fn sample_column_for_version(seed: u32, x: i32, z: i32, flat: bool, generation_version: u32) -> MfTerrainColumn {
-    if generation_version >= 9 { sample_column_v5(seed, x, z, flat) }\n    else if generation_version >= 7 { sample_column_v4(seed, x, z, flat) }
+    if generation_version >= 9 { sample_column_v5(seed, x, z, flat) }
+    else if generation_version >= 7 { sample_column_v4(seed, x, z, flat) }
     else if generation_version >= 6 { sample_column_v3(seed, x, z, flat) }
     else if generation_version >= 5 { sample_column_v2(seed, x, z, flat) }
     else { sample_column_v1(seed, x, z, flat) }
@@ -1459,11 +1460,14 @@ mod tests {
                     assert_eq!(v9, sample_column_for_version(seed, x, z, false, 9));
                     assert!((5..=(WORLD_HEIGHT as i32 - 7)).contains(&v9.height));
                     assert!(v9.temperature.is_finite() && v9.humidity.is_finite());
-                    river_columns += if v9.biome == RIVER { 1 } else { 0 };\n                    new_river_columns += if v9.biome == RIVER && v8.biome != RIVER { 1 } else { 0 };\n                    shore_columns += if v9.biome == BEACH && v8.biome != BEACH { 1 } else { 0 };
+                    river_columns += if v9.biome == RIVER { 1 } else { 0 };
+                    new_river_columns += if v9.biome == RIVER && v8.biome != RIVER { 1 } else { 0 };
+                    shore_columns += if v9.biome == BEACH && v8.biome != BEACH { 1 } else { 0 };
                 }
             }
         }
-        assert!(river_columns > 0, "V9 must generate world-space river corridors");\n        assert!(new_river_columns > 0, "V9 must add river corridors beyond the V8 biome map");
+        assert!(river_columns > 0, "V9 must generate world-space river corridors");
+        assert!(new_river_columns > 0, "V9 must add river corridors beyond the V8 biome map");
         assert!(shore_columns > 0, "V9 must generate stepped transitions beside rivers");
         let flat = sample_column_for_version(42, -500, 900, true, 9);
         assert_eq!(flat.biome, PLAINS);
@@ -1820,7 +1824,7 @@ mod tests {
         let mut blocks = vec![0u16; BLOCK_COUNT];
         assert_eq!(unsafe {
             minefade_terrain_place_vegetation(
-                1, 9, 0, 0, columns.as_ptr(), 1, blocks.as_mut_ptr(), BLOCK_COUNT as u32,
+                1, 0, 0, columns.as_ptr(), 1, blocks.as_mut_ptr(), BLOCK_COUNT as u32,
             )
         }, 0);
         assert_eq!(unsafe {
