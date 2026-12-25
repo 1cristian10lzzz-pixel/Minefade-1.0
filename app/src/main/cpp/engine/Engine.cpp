@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cerrno>
+#include <vector>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
@@ -27,6 +29,57 @@ namespace minefade {
 namespace {
 constexpr const char* kTag = "MinefadeNative";
 constexpr float kPi = 3.14159265358979323846f;
+
+bool SyncDirectory(const std::string& target) {
+    std::filesystem::path parent = std::filesystem::path(target).parent_path();
+    if (parent.empty()) parent = ".";
+    const int descriptor = ::open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (descriptor < 0) return false;
+    const bool synced = ::fsync(descriptor) == 0;
+    const bool closed = ::close(descriptor) == 0;
+    return synced && closed;
+}
+
+bool SyncAndReplaceSidecar(const std::string& temporary, const std::string& target) {
+    const int descriptor = ::open(temporary.c_str(), O_RDONLY | O_CLOEXEC);
+    if (descriptor < 0) return false;
+    const bool synced = ::fsync(descriptor) == 0;
+    const bool closed = ::close(descriptor) == 0;
+    if (!synced || !closed) return false;
+    if (::rename(temporary.c_str(), target.c_str()) != 0) return false;
+    return SyncDirectory(target);
+}
+
+bool WriteAtomicSidecar(const std::string& target, const void* data, std::size_t size) {
+    if (data == nullptr && size != 0u) return false;
+    const std::string temporary = target + ".tmp";
+    const int descriptor = ::open(temporary.c_str(),
+        O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    if (descriptor < 0) return false;
+    const auto* bytes = static_cast<const unsigned char*>(data);
+    std::size_t written = 0u;
+    bool success = true;
+    while (written < size) {
+        const ssize_t count = ::write(descriptor, bytes + written, size - written);
+        if (count < 0 && errno == EINTR) continue;
+        if (count <= 0) { success = false; break; }
+        written += static_cast<std::size_t>(count);
+    }
+    if (success && ::fsync(descriptor) != 0) success = false;
+    if (::close(descriptor) != 0) success = false;
+    if (!success) { ::unlink(temporary.c_str()); return false; }
+    if (::rename(temporary.c_str(), target.c_str()) != 0) {
+        ::unlink(temporary.c_str());
+        return false;
+    }
+    return SyncDirectory(target);
+}
+
+template <typename T>
+void AppendSidecarValue(std::vector<unsigned char>& output, const T& value) {
+    const auto* bytes = reinterpret_cast<const unsigned char*>(&value);
+    output.insert(output.end(), bytes, bytes + sizeof(T));
+}
 
 float WorldFarPlane(int renderDistanceChunks) noexcept {
     const float radius = static_cast<float>(std::clamp(renderDistanceChunks, 2, 16)) * 16.0f;
@@ -5618,21 +5671,15 @@ bool Engine::SaveWorld() {
             ENGINE_LOGI("World saved to private app storage");
             if (spawnPointSet_) {
                 const std::string path = storagePath_ + ".spawn";
-                const std::string temp = path + ".tmp";
                 const std::uint32_t magic = 0x4D465350u, version = 1u;
-                std::ofstream output(temp, std::ios::binary | std::ios::trunc);
-                if (output) {
-                    output.write(reinterpret_cast<const char*>(&magic), sizeof(magic));
-                    output.write(reinterpret_cast<const char*>(&version), sizeof(version));
-                    output.write(reinterpret_cast<const char*>(&spawnPoint_), sizeof(spawnPoint_));
-                    output.flush(); output.close();
-                    std::error_code error;
-                    std::filesystem::rename(temp, path, error);
-                    if (error) {
-                        std::filesystem::remove(path, error); error.clear();
-                        std::filesystem::rename(temp, path, error);
-                    }
-                    if (error) std::filesystem::remove(temp);
+                std::vector<unsigned char> bytes;
+                bytes.reserve(sizeof(magic) + sizeof(version) + sizeof(spawnPoint_));
+                AppendSidecarValue(bytes, magic);
+                AppendSidecarValue(bytes, version);
+                AppendSidecarValue(bytes, spawnPoint_);
+                if (!WriteAtomicSidecar(path, bytes.data(), bytes.size())) {
+                    ENGINE_LOGE("Could not durably save world spawn point");
+                    return false;
                 }
             }
             {
@@ -5747,33 +5794,10 @@ bool Engine::SaveWorld() {
                             ENGINE_LOGE("Could not write world mod ID registry");
                             std::filesystem::remove(idsTemp);
                         } else {
-                            std::error_code idsError;
-                            std::filesystem::rename(idsTemp, idsPath, idsError);
-                            if (idsError) {
-                                const std::string idsBackup = idsPath + ".bak";
-                                std::error_code backupError;
-                                std::filesystem::remove(idsBackup, backupError);
-                                backupError.clear();
-                                const bool hadIds = std::filesystem::exists(idsPath, backupError) && !backupError;
-                                if (!backupError && hadIds)
-                                    std::filesystem::rename(idsPath, idsBackup, backupError);
-                                if (!backupError) {
-                                    idsError.clear();
-                                    std::filesystem::rename(idsTemp, idsPath, idsError);
-                                } else {
-                                    idsError = backupError;
-                                }
-                                if (idsError) {
-                                    if (hadIds) {
-                                        std::error_code restoreError;
-                                        std::filesystem::rename(idsBackup, idsPath, restoreError);
-                                    }
-                                    std::filesystem::remove(idsTemp);
-                                    ENGINE_LOGE("Could not atomically replace world mod ID registry");
-                                } else if (hadIds) {
-                                    std::error_code cleanupError;
-                                    std::filesystem::remove(idsBackup, cleanupError);
-                                }
+                            if (!SyncAndReplaceSidecar(idsTemp, idsPath)) {
+                                ENGINE_LOGE("Could not durably replace world mod ID registry");
+                                std::filesystem::remove(idsTemp);
+                                return false;
                             }
                         }
                     } else {
@@ -5781,8 +5805,10 @@ bool Engine::SaveWorld() {
                     }
                 }
             }
-            if (!protection_.Save())
-                ENGINE_LOGW("Protection claims could not be saved; existing claims file was preserved");
+            if (!protection_.Save()) {
+                ENGINE_LOGE("Could not durably save world protection claims");
+                return false;
+            }
             {
                 const std::string progressionPath = storagePath_ + ".progression";
                 const std::string progressionTemp = progressionPath + ".tmp";
@@ -5801,16 +5827,10 @@ bool Engine::SaveWorld() {
                     progressionFile.write(reinterpret_cast<const char*>(&entered), sizeof(entered));
                     progressionFile.flush();
                     progressionFile.close();
-                    std::error_code progressionError;
-                    std::filesystem::rename(progressionTemp, progressionPath, progressionError);
-                    if (progressionError) {
-                        std::filesystem::remove(progressionPath, progressionError);
-                        progressionError.clear();
-                        std::filesystem::rename(progressionTemp, progressionPath, progressionError);
-                    }
-                    if (progressionError) {
-                        ENGINE_LOGE("Could not atomically save progression: %s", progressionError.message().c_str());
+                    if (!progressionFile || !SyncAndReplaceSidecar(progressionTemp, progressionPath)) {
+                        ENGINE_LOGE("Could not durably save progression");
                         std::filesystem::remove(progressionTemp);
+                        return false;
                     }
                 } else {
                     ENGINE_LOGE("Could not create progression sidecar temporary file");
@@ -5825,14 +5845,11 @@ bool Engine::SaveWorld() {
                                    static_cast<std::streamsize>(sizeof(inventory_.equippedArmor)));
                     gearFile.flush();
                     gearFile.close();
-                    std::error_code gearError;
-                    std::filesystem::rename(gearTemp, gearPath, gearError);
-                    if (gearError) {
-                        std::filesystem::remove(gearPath, gearError);
-                        gearError.clear();
-                        std::filesystem::rename(gearTemp, gearPath, gearError);
+                    if (!gearFile || !SyncAndReplaceSidecar(gearTemp, gearPath)) {
+                        ENGINE_LOGE("Could not durably save equipped armor");
+                        std::filesystem::remove(gearTemp);
+                        return false;
                     }
-                    if (gearError) std::filesystem::remove(gearTemp);
                 }
             }
             {
@@ -5844,14 +5861,11 @@ bool Engine::SaveWorld() {
                     modeFile.write(reinterpret_cast<const char*>(&value), sizeof(value));
                     modeFile.flush();
                     modeFile.close();
-                    std::error_code error;
-                    std::filesystem::rename(modeTemp, modePath, error);
-                    if (error) {
-                        std::filesystem::remove(modePath, error);
-                        error.clear();
-                        std::filesystem::rename(modeTemp, modePath, error);
+                    if (!modeFile || !SyncAndReplaceSidecar(modeTemp, modePath)) {
+                        ENGINE_LOGE("Could not durably save world mode");
+                        std::filesystem::remove(modeTemp);
+                        return false;
                     }
-                    if (error) std::filesystem::remove(modeTemp);
                 }
             }
             {
@@ -5867,16 +5881,10 @@ bool Engine::SaveWorld() {
                     survivalFile.write(reinterpret_cast<const char*>(&playerHunger_), sizeof(playerHunger_));
                     survivalFile.flush();
                     survivalFile.close();
-                    std::error_code error;
-                    std::filesystem::rename(survivalTemp, survivalPath, error);
-                    if (error) {
-                        std::filesystem::remove(survivalPath, error);
-                        error.clear();
-                        std::filesystem::rename(survivalTemp, survivalPath, error);
-                    }
-                    if (error) {
-                        ENGINE_LOGE("Could not atomically save survival stats: %s", error.message().c_str());
+                    if (!survivalFile || !SyncAndReplaceSidecar(survivalTemp, survivalPath)) {
+                        ENGINE_LOGE("Could not durably save survival stats");
                         std::filesystem::remove(survivalTemp);
+                        return false;
                     }
                 } else {
                     ENGINE_LOGE("Could not create survival sidecar temporary file");
@@ -5895,16 +5903,10 @@ bool Engine::SaveWorld() {
                         static_cast<std::streamsize>(sizeof(inventory_.toolDurability)));
                     durabilityFile.flush();
                     durabilityFile.close();
-                    std::error_code error;
-                    std::filesystem::rename(durabilityTemp, durabilityPath, error);
-                    if (error) {
-                        std::filesystem::remove(durabilityPath, error);
-                        error.clear();
-                        std::filesystem::rename(durabilityTemp, durabilityPath, error);
-                    }
-                    if (error) {
-                        ENGINE_LOGE("Could not atomically save tool durability: %s", error.message().c_str());
+                    if (!durabilityFile || !SyncAndReplaceSidecar(durabilityTemp, durabilityPath)) {
+                        ENGINE_LOGE("Could not durably save tool durability");
                         std::filesystem::remove(durabilityTemp);
+                        return false;
                     }
                 } else {
                     ENGINE_LOGE("Could not create tool durability temporary file");
@@ -5919,14 +5921,11 @@ bool Engine::SaveWorld() {
                                     static_cast<std::streamsize>(sizeof(starterChestContents_)));
                     chestFile.flush();
                     chestFile.close();
-                    std::error_code error;
-                    std::filesystem::rename(tempPath, chestPath, error);
-                    if (error) {
-                        std::filesystem::remove(chestPath, error);
-                        error.clear();
-                        std::filesystem::rename(tempPath, chestPath, error);
+                    if (!chestFile || !SyncAndReplaceSidecar(tempPath, chestPath)) {
+                        ENGINE_LOGE("Could not durably save starter chest contents");
+                        std::filesystem::remove(tempPath);
+                        return false;
                     }
-                    if (error) std::filesystem::remove(tempPath);
                 }
             }
             if (!SaveContainers()) {
