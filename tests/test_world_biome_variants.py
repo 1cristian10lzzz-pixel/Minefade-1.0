@@ -129,7 +129,12 @@ def test_map_visibility_is_not_overridden_by_refresh_and_expanded_map_is_indepen
     assert "constexpr int step = 4;" in ENGINE
     assert "constexpr int size = 64;" in ENGINE
     assert "constexpr int half = size / 2;" in ENGINE
-    assert "constexpr int step = 1;" in ENGINE
+    compact_start = ENGINE.index("constexpr int size = 64;")
+    compact_end = ENGINE.index("        const bool walking", compact_start)
+    compact = ENGINE[compact_start:compact_end]
+    assert "sampleTile(centerX + column - half, centerZ + row - half)" in compact
+    assert "const int oldRow = row + deltaZ;" in compact
+    assert "const int oldColumn = column + deltaX;" in compact
     assert "for (int row = 0; row < size; ++row)" in ENGINE
     assert "for (int column = 0; column < size; ++column)" in ENGINE
 

@@ -13,7 +13,12 @@ HUD = (CPP / "ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
 def test_phase1_minimap_is_64_contiguous_blocks_and_uses_its_own_touch_target():
     assert "constexpr int size = 64;" in ENGINE
     assert "constexpr int half = size / 2;" in ENGINE
-    assert "constexpr int step = 1;" in ENGINE
+    compact_start = ENGINE.index("constexpr int size = 64;")
+    compact_end = ENGINE.index("        const bool walking", compact_start)
+    compact = ENGINE[compact_start:compact_end]
+    assert "sampleTile(centerX + column - half, centerZ + row - half)" in compact
+    assert "const int oldRow = row + deltaZ;" in compact
+    assert "const int oldColumn = column + deltaX;" in compact
     assert "for (int row = 0; row < size; ++row)" in ENGINE
     assert "for (int column = 0; column < size; ++column)" in ENGINE
     assert "minimapSnapshot_.assign(64u * 64u, '.');" in ENGINE
@@ -64,13 +69,17 @@ def test_phase2_rust_greedy_mesher_skips_empty_vertical_layers_safely():
 
 
 def test_expanded_map_and_compact_minimap_use_independent_loop_bounds():
-    expanded = ENGINE[ENGINE.index("constexpr int radius = 6;"):
-                      ENGINE.index("// 64 contiguous world blocks per side")]
-    compact = ENGINE[ENGINE.index("// 64 contiguous world blocks per side"):]
+    expanded_start = ENGINE.index("constexpr int radius = 6;")
+    compact_start = ENGINE.index("constexpr int size = 64;", expanded_start)
+    compact_end = ENGINE.index("        const bool walking", compact_start)
+    expanded = ENGINE[expanded_start:compact_start]
+    compact = ENGINE[compact_start:compact_end]
+    assert "constexpr int step = 4;" in expanded
     assert "for (int dz = -radius; dz <= radius; ++dz)" in expanded
     assert "for (int dx = -radius; dx <= radius; ++dx)" in expanded
     assert "for (int row = 0; row < size; ++row)" in compact
     assert "for (int column = 0; column < size; ++column)" in compact
+    assert "sampleTile(centerX + column - half, centerZ + row - half)" in compact
 
 def test_rust_renderer_uses_vertical_sections_with_cross_section_halos():
     assert "MESH_SECTION_HEIGHT: usize = 16" in RENDER
