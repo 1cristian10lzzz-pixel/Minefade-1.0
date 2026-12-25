@@ -73,7 +73,7 @@ Carpetas opcionales; cada archivo incluido debe estar indexado en files.
       }
     }
 
-El hash es un marcador y debe reemplazarse por SHA-256 real. files debe indexar exactamente todos los archivos, excepto manifest.json. Los registros JSON canónicos del runtime actual son arrays en data/blocks.json, items.json, recipes.json, entities.json, biomes.json, structures.json y events.json. data/gameplay.mfmod no es un paquete ni se puede importar por separado; solo se acepta como archivo interno indexado por el manifiesto de un paquete MFMod v1 verificado. El formato por carpetas con un JSON por definición queda reservado y no se debe anunciar como cargable hasta añadir su agregador.
+El hash es un marcador y debe reemplazarse por SHA-256 real. files debe indexar exactamente todos los archivos, excepto manifest.json. Los registros JSON canónicos del runtime actual son arrays en data/blocks.json, items.json, recipes.json, entities.json, biomes.json, structures.json y events.json. data/gameplay.mfmod no es un paquete ni se puede importar por separado; solo se acepta como archivo interno indexado por el manifiesto de un paquete MFMod v1 verificado. El validador Python de autoría y el núcleo Rust comprueban el mismo conjunto de claves, tipos, límites numéricos, ID y nombre; un paquete con ajustes inválidos no se construye ni se instala. El estado de activación vive fuera del hash del paquete en `.enabled` y, si falta, el mod queda desactivado. El formato por carpetas con un JSON por definición queda reservado y no se debe anunciar como cargable hasta añadir su agregador.
 
 
 ## API declarativa de eventos MFMod v1
