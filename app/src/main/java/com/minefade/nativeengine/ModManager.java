@@ -127,6 +127,70 @@ public final class ModManager {
                 (enabled ? "true\n" : "false\n").getBytes(StandardCharsets.UTF_8));
     }
 
+    private static byte[] readBoundedFile(File file, int maximum) throws IOException {
+        if (file.length() < 0 || file.length() > maximum) throw new IOException("Archivo demasiado grande.");
+        try (InputStream input = new FileInputStream(file);
+             ByteArrayOutputStream output = new ByteArrayOutputStream((int)file.length())) {
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (output.size() + count > maximum) throw new IOException("Archivo demasiado grande.");
+                output.write(buffer, 0, count);
+            }
+            return output.toByteArray();
+        }
+    }
+
+    private static void deleteTree(File file) {
+        if (file == null || !file.exists()) return;
+        File[] children = file.listFiles();
+        if (children != null) for (File child : children) deleteTree(child);
+        file.delete();
+    }
+
+    private String currentEngineVersion() {
+        try {
+            String version = context.getPackageManager()
+                    .getPackageInfo(context.getPackageName(), 0).versionName;
+            return version == null || version.trim().isEmpty() ? "0.0.0" : version;
+        } catch (android.content.pm.PackageManager.NameNotFoundException error) {
+            return "0.0.0";
+        }
+    }
+
+    private static boolean isSemanticVersion(String value) {
+        return value != null && value.matches("[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}");
+    }
+
+    private static int compareVersions(String left, String right) {
+        try {
+            String[] a = left.split("\\.");
+            String[] b = right.split("\\.");
+            for (int i = 0; i < 3; i++) {
+                int difference = Integer.compare(Integer.parseInt(a[i]), Integer.parseInt(b[i]));
+                if (difference != 0) return difference;
+            }
+        } catch (Exception ignored) { return Integer.MAX_VALUE; }
+        return 0;
+    }
+
+    private static String sha256(byte[] data) throws Exception {
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(data);
+        StringBuilder hex = new StringBuilder(digest.length * 2);
+        for (byte value : digest) hex.append(String.format(Locale.ROOT, "%02x", value & 0xff));
+        return hex.toString();
+    }
+
+    private static void updateDigestFile(MessageDigest digest, File file, int maximum) throws Exception {
+        if (file == null || !file.isFile() || file.length() < 0L || file.length() > maximum)
+            throw new IOException("Recurso de mod ausente o fuera de tamaño.");
+        try (InputStream input = new FileInputStream(file)) {
+            byte[] buffer = new byte[4096];
+            int read;
+            while ((read = input.read(buffer)) != -1) digest.update(buffer, 0, read);
+        }
+    }
+
     private static byte[] readModPackageFileBounded(File file, int maximum) throws Exception {
         if (file == null || !file.isFile() || file.length() <= 0L || file.length() > maximum)
             throw new IOException("Archivo de mod inválido.");
@@ -201,12 +265,12 @@ public final class ModManager {
                 File root = packageManifest.getParentFile();
                 String rootPath = root.getCanonicalPath() + File.separator;
                 for (String relative : names) {
-                    if (!isSafeMod3Entry(relative)) throw new IOException("Ruta de recurso de mod inválida.");
+                    if (!isSafeV1Entry(relative)) throw new IOException("Ruta de recurso de mod inválida.");
                     File asset = new File(root, relative.replace("/", File.separator));
                     if (!asset.getCanonicalPath().startsWith(rootPath) || !asset.isFile())
                         throw new IOException("Falta un recurso instalado del mod.");
                     JSONObject record = index.getJSONObject(relative);
-                    int maximum = maxMod3EntryBytes(relative);
+                    int maximum = maxV1EntryBytes(relative);
                     if (maximum <= 0 || asset.length() != record.getLong("size") ||
                             !sha256File(asset, maximum).equals(record.getString("sha256")))
                         throw new IOException("Un recurso instalado no coincide con su hash.");
@@ -508,6 +572,38 @@ public final class ModManager {
             }
             return null;
         }
+    }
+
+    private static boolean isSafeV1Entry(String name) {
+        if (name == null || name.isEmpty() || name.startsWith("/") ||
+                name.indexOf('\\') >= 0 || name.indexOf(':') >= 0) return false;
+        String[] parts = name.split("/", -1);
+        for (String part : parts)
+            if (part.isEmpty() || part.equals(".") || part.equals("..")) return false;
+        Set<String> dataFiles = new HashSet<>();
+        Collections.addAll(dataFiles, "data/gameplay.mfmod", "data/blocks.json", "data/items.json",
+                "data/recipes.json", "data/entities.json", "data/biomes.json",
+                "data/structures.json", "data/events.json", "data/ui.json", "data/sounds.json");
+        if (dataFiles.contains(name)) return true;
+        if (!name.startsWith("assets/") || parts.length < 3) return false;
+        String lower = name.toLowerCase(Locale.ROOT);
+        return lower.endsWith(".rgba") || lower.endsWith(".png") || lower.endsWith(".webp") ||
+                lower.endsWith(".mfmodel") || lower.endsWith(".json") || lower.endsWith(".wav") ||
+                lower.endsWith(".ogg") || lower.endsWith(".rml") || lower.endsWith(".rcss") ||
+                lower.endsWith(".ttf") || lower.endsWith(".otf");
+    }
+
+    private static int maxV1EntryBytes(String name) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        if ("data/gameplay.mfmod".equals(name)) return 32 * 1024;
+        if (lower.endsWith(".mfmodel") || lower.endsWith(".ttf") || lower.endsWith(".otf"))
+            return 8 * 1024 * 1024;
+        if (lower.endsWith(".wav") || lower.endsWith(".ogg")) return 4 * 1024 * 1024;
+        if (lower.endsWith(".rgba") || lower.endsWith(".png") || lower.endsWith(".webp"))
+            return 2 * 1024 * 1024;
+        if (lower.endsWith(".json") || lower.endsWith(".rml") || lower.endsWith(".rcss") ||
+                lower.endsWith(".mfmod")) return 1024 * 1024;
+        return 0;
     }
 
     private static String readV1PackageId(byte[] packageBytes) throws Exception {
