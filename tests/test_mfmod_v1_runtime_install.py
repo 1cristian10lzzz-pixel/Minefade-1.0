@@ -69,3 +69,16 @@ def test_world_mod_fingerprint_is_stable_and_lan_fails_closed():
     assert "validFingerprint(fingerprint)" in lan
     assert "!contentFingerprint.equals(fingerprint)" in lan
     assert "No se pudo verificar la integridad de los mods activos." in manager
+
+def test_native_runtime_has_one_mfmod_validator_and_no_legacy_verifier():
+    rust = (ROOT / "rust-core/src/mod_package.rs").read_text(encoding="utf-8")
+    core = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
+    header = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
+    registry = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
+    assert "verify_installed_package" in rust
+    assert "minefade_mod_verify_installed_v1" in core
+    assert "minefade_mod_verify_installed_v1" in header
+    for legacy in ("verify_installed_v3_package", "minefade_mod_verify_installed_v3",
+                   "IsV3Manifest", "MFMod v3"):
+        assert legacy not in rust + core + header + registry
+
