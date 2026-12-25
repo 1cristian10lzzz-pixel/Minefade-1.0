@@ -2050,6 +2050,8 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
             button->SetProperty("margin-right", "0dp");
         }
     }
+    // Reapply the selected minimap anchor after every surface resize/orientation change.
+    SetMinimapPosition(minimapPosition_);
 }
 
 void RmlUiRuntime::UpdateAndRender() {
