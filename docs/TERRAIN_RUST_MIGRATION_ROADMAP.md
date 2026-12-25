@@ -40,21 +40,26 @@ La selección de materiales, reglas de colocación, árboles, vegetación, ruina
 - Reducir memoria mediante regiones persistentes y descarga segura.
 - Validar guardado, LAN, mods, reanudación y rendimiento en ARM64/Mali.
 
-### Fase 3 — primer bloque integrado (en esta rama)
+### Fase 3 — sistemas de juego y rendimiento (en curso)
 
-- El paso de fluidos se calcula en Rust por lotes de snapshots inmutables, con una sola llamada FFI por tick en lugar de una llamada por celda.
-- C++ conserva la lectura del mundo y confirma los cambios después de completar el lote, evitando que el orden de iteración propague líquidos varias celdas en un mismo tick.
-- Se conserva el FFI de celda individual como fallback; los IDs MFVOX y los guardados no cambian.
-- Prueba Rust añadida para equivalencia lote/celda individual, reacciones agua-lava y rechazo de argumentos inválidos.
-- Pendiente de esta fase: validar el lote en CI y ampliar la integración a snapshots/revisiones, cancelación de trabajos obsoletos y presupuesto de scheduler.
+- Combate, mitigación de armadura y movimiento en agua/lava se delegan al núcleo Rust y tienen pruebas deterministas.
+- El scheduler de chunks prioriza por distancia/dirección, agrupa solicitudes por ventana y descarta resultados de épocas antiguas.
+- El meshing por secciones invalida revisiones locales para que las ediciones no publiquen geometría obsoleta.
+- Pendiente: completar el presupuesto adaptativo por tiempo de frame, validar cancelación/reanudación en sesiones largas y perfilar ARM/Mali.
 
-## Fase 4 — calidad visual, iluminación y presentación (iniciada)
+## Fase 4 — simulación de fluidos y consistencia del mundo (iniciada)
 
-- Consolidar una única ruta de renderizado por secciones y evitar que los cambios de mundo publiquen meshes obsoletos.
-- Revisar iluminación ambiental, exposición día/noche, niebla y materiales de agua sin duplicar pipelines de shaders.
-- Mejorar filtrado y mipmaps del atlas de texturas, manteniendo el tamaño de memoria apropiado para Android.
-- Revisar las interfaces de juego y pausa para que compartan un sistema visual y controles coherentes.
-- Añadir pruebas de regresión visual/funcional y medir GPU/CPU en dispositivos reales antes de aumentar calidad por defecto.
+- El kernel determinista de agua/lava vive en Rust y tiene reglas de caída, expansión de fuentes y reacciones agua-lava.
+- El motor recopila un snapshot compacto de hasta 256 celdas, ejecuta una sola llamada FFI por lote y confirma las ediciones después del cálculo.
+- Se conserva el FFI de celda individual como respaldo; el ABI nativo sube a 7 para identificar el nuevo contrato por lotes.
+- Se añaden pruebas de equivalencia entre kernel unitario y batch, reacciones, límites y argumentos inválidos.
+- Pendiente: perfilar el coste de búsqueda de candidatos, probar masas de agua/lava largas y validar estabilidad en ARM/Mali.
+
+## Fase 5 — acabado visual y presentación (siguiente)
+- Mejorar iluminación, materiales de agua, niebla y respuesta día/noche sin crear pipelines duplicados.
+- Revisar filtrado/atlas y calidad de texturas respetando el estilo voxel y el presupuesto de memoria móvil.
+- Unificar y pulir las interfaces de pausa, inventario, HUD y configuración.
+- Validar las mejoras gráficas en varios niveles de calidad y dispositivos Android reales.
 
 ## Validación obligatoria
 
