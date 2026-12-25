@@ -23,9 +23,11 @@ def test_world_save_flushes_temp_file_before_atomic_replace():
 def test_activity_does_not_silently_discard_native_pause_save_failure():
     pause = ACTIVITY[ACTIVITY.index("protected void onPause()"):ACTIVITY.index("protected void onResume()")]
     resume = ACTIVITY[ACTIVITY.index("protected void onResume()"):ACTIVITY.index("protected void onDestroy()")]
-    assert "engineReady && !surfaceView.pauseNativeEngine()" in pause
+    assert "lifecyclePausePending = true;" in pause
+    assert "pauseNativeEngineAsync" in pause
     assert "saveFailurePending = true;" in pause
     assert "World save was not confirmed during Activity.onPause" in pause
+    assert "surfaceView.pauseNativeEngine()" not in pause
     assert "if (saveFailurePending)" in resume
     assert "No se pudo confirmar el último guardado" in resume
 
@@ -233,3 +235,25 @@ def test_local_world_has_throttled_periodic_durable_autosave():
     assert "Periodic world autosave completed" in render
     assert "No se pudo completar el guardado automático" in render
     assert "lastWorldAutosave_ = std::chrono::steady_clock::now();" in save
+
+
+def test_android_lifecycle_and_return_home_do_not_block_main_thread_for_world_save():
+    home = ACTIVITY[
+        ACTIVITY.index("private void showHome()"):
+        ACTIVITY.index("private void finishShowHome()")
+    ]
+    pause = ACTIVITY[
+        ACTIVITY.index("protected void onPause()"):
+        ACTIVITY.index("protected void onResume()")
+    ]
+    surface = SURFACE[
+        SURFACE.index("public void pauseNativeEngineAsync"):
+        SURFACE.index("public boolean pauseNativeEngine()")
+    ]
+    assert "pauseNativeEngineAsync" in home
+    assert "pauseNativeEngine()" not in home
+    assert "homeTransitionPending" in home
+    assert "pauseNativeEngineAsync" in pause
+    assert "CountDownLatch" not in pause
+    assert "queueEvent(() -> {" in surface
+    assert "post(() -> callback.onComplete(result))" in surface
