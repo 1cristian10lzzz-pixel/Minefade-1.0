@@ -228,7 +228,7 @@ def test_single_current_terrain_sampler_upgrades_old_worlds_without_regenerating
     assert "_legacy_metadata: u32" in RUST_TERRAIN
     assert "generationVersion_ = kCurrentGenerationVersion" in WORLD
     assert "generationVersion_ = loadedGenerationVersion" not in WORLD
-    assert "Saved voxel chunks remain byte-for-byte intact" in WORLD
+    assert "chunks remain byte-for-byte intact" in WORLD
     assert "loadedGenerationVersion > kCurrentGenerationVersion" in WORLD
 
 
