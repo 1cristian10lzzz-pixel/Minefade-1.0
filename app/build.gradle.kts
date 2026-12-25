@@ -26,6 +26,7 @@ android {
                 cppFlags += listOf("-std=c++20", "-Wall", "-Wextra", "-Wpedantic")
                 arguments += listOf(
                     "-DANDROID_STL=c++_shared",
+                    "-DMINEFADE_ENGINE_VERSION=${minefadeVersionName}",
                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
                 )
             }
