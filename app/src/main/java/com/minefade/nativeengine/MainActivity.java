@@ -1341,7 +1341,9 @@ public final class MainActivity extends Activity {
 
     private void showFallbackPauseDialog() {
         if (surfaceView == null || !engineReady) return;
-        surfaceView.dispatchFallbackAction(3, true);
+        // Ensure pause rather than toggling: a failed Save & Exit leaves the
+        // world paused, and reopening this dialog must keep it paused.
+        surfaceView.dispatchFallbackAction(12, true);
         final boolean[] handled = {false};
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Minefade · Pausa")
