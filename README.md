@@ -27,7 +27,7 @@ Combate, mitigación de armadura, movimiento en agua/lava y scheduler de chunks 
 
 ## Fase 4 iniciada — simulación de fluidos
 
-El agua y la lava se calculan en Rust mediante un lote de snapshots inmutables; C++ confirma las ediciones tras completar el lote. Se conserva un respaldo por celda y el ABI nativo queda en la versión 7. La validación CI y el perfil en dispositivos reales siguen pendientes.
+El agua y la lava se calculan en Rust mediante un lote de snapshots inmutables; C++ confirma las ediciones tras completar el lote. Se conserva un respaldo por celda y el ABI nativo queda en la versión 8. El único verificador MFMod v1 recibe la versión SemVer del motor desde Gradle y rechaza paquetes fuera de su rango antes de que el registro nativo los active. La validación CI y el perfil en dispositivos reales siguen pendientes.
 
 ## Fase 5 prevista — acabado visual
 
