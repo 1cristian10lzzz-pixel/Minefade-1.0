@@ -165,8 +165,10 @@ def test_fallback_hud_receives_a_real_7x7_minimap_and_visibility_flag():
     assert '"v3".equals(values[0])' in ACTIVITY
     assert "fallbackMinimapContainer.setVisibility(minimapVisible ? View.VISIBLE : View.GONE)" in ACTIVITY
     assert "mapData.length() != 49" in ACTIVITY
-    assert "minimapPosition_ = std::clamp(position, 0, 3)" in runtime
-    assert "SetMinimapPosition(minimapPosition_);" in runtime
+    assert 'positionX(4u, kMinimapWidthDp)' in runtime
+    assert 'positionY(4u, kMinimapHeightDp)' in runtime
+    assert 'button id="map-position"' not in runtime
+    assert 'AttachAction("map-position", "map-position")' not in runtime
 
 
 def test_minimap_preferences_are_validated_and_atomically_persisted():
