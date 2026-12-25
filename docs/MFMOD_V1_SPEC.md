@@ -1,6 +1,6 @@
 # MFMod v1 — formato único de mods de Minefade
 
-**Estado en esta rama:** instalación transaccional Rust, migración Android, registro nativo de contenido y validación Rust conectados. La API de eventos v1 añade acciones declarativas acotadas; las capacidades sin runtime siguen sin activarse.
+**Estado actual:** MFMod v1 es el único formato de mods admitido por importador, verificador, instalador y runtime. La importación de paquetes v2/v3 y archivos planos se ha retirado; los autores deben reconstruir sus mods con esta especificación. La API de eventos v1 añade acciones declarativas acotadas; las capacidades sin runtime siguen sin activarse.
 
 ## Decisión
 
@@ -9,16 +9,15 @@
 - format: "MFMod" y format_version: 1.
 - Un único validador Rust.
 - Solo contenido declarativo y recursos en v1. No DEX, JAR, SO, APK, WASM ni scripts ejecutables.
-- Los formatos históricos solo se aceptan en importador de migración. Nunca se cargan directamente en el runtime nuevo.
+- Los formatos históricos y los archivos planos se rechazan. No hay conversión automática ni runtime paralelo.
 
-La extensión .mfmod queda reservada al paquete canónico ZIP. El importador heredado debe identificar los archivos antiguos por contenido/extensión y convertirlos antes de instalarlos. No borrar los originales durante la conversión.
+La extensión .mfmod queda reservada al paquete canónico ZIP. Un archivo que no cumpla exactamente el manifiesto MFMod v1 se rechaza con un error de validación; el creador debe corregir y volver a empaquetar su mod.
 
 ## Estructura
 
     Example.mfmod
     ├── manifest.json
     ├── data/
-    │   ├── gameplay.mfmod (legacy migration payload only; not canonical v1 content)
     │   ├── blocks.json
     │   ├── items.json
     │   ├── recipes.json
@@ -47,7 +46,7 @@ Carpetas opcionales; cada archivo incluido debe estar indexado en files.
       "id": "cristales",
       "name": "Cristales",
       "version": "1.0.0",
-      "engine": { "min": "1.0.0", "max": "1.9.99" },
+      "engine": { "min": "1.1.9", "max": "1.9.99" },
       "api": { "min": 1, "max": 1 },
       "scope": "world",
       "author": "Creador",
@@ -66,14 +65,14 @@ Carpetas opcionales; cada archivo incluido debe estar indexado en files.
       "capabilities": ["blocks", "items", "recipes", "textures", "events"],
       "permissions": [],
       "files": {
-        "data/gameplay.json": {
+        "data/blocks.json": {
           "size": 15,
           "sha256": "HASH_SHA256_REAL_DEL_CONTENIDO"
         }
       }
     }
 
-El hash es un marcador y debe reemplazarse por SHA-256 real. files debe indexar exactamente todos los archivos, excepto manifest.json. Los registros JSON canónicos del runtime actual son arrays en data/blocks.json, items.json, recipes.json, entities.json, biomes.json, structures.json y events.json. El formato por carpetas con un JSON por definición queda reservado y no se debe anunciar como cargable hasta añadir su agregador.
+El hash es un marcador y debe reemplazarse por SHA-256 real. files debe indexar exactamente todos los archivos, excepto manifest.json. Los registros JSON canónicos del runtime actual son arrays en data/blocks.json, items.json, recipes.json, entities.json, biomes.json, structures.json y events.json. No se admite data/gameplay.mfmod ni un manifiesto de otro formato. El formato por carpetas con un JSON por definición queda reservado y no se debe anunciar como cargable hasta añadir su agregador.
 
 
 ## API declarativa de eventos MFMod v1
