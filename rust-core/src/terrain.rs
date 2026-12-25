@@ -1152,7 +1152,7 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation_v9(
 #[no_mangle]
 pub unsafe extern "C" fn minefade_terrain_place_structures(
     seed: u32,
-    generation_version: u32,
+    _legacy_metadata: u32,
     chunk_x: i32,
     chunk_z: i32,
     columns: *const MfTerrainColumn,
