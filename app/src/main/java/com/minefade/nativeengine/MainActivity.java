@@ -223,6 +223,7 @@ public final class MainActivity extends Activity {
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
                 View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN |
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        if (root != null) root.requestApplyInsets();
     }
 
     /** Keep touch controls and the minimap inside physical display cutout insets. */
