@@ -1329,6 +1329,16 @@ pub unsafe extern "C" fn minefade_terrain_place_structures(
         }
         let local_anchor_x = CHUNK_SIZE as i32 / 2 + offset_x * CHUNK_SIZE as i32;
         let local_anchor_z = CHUNK_SIZE as i32 / 2 + offset_z * CHUNK_SIZE as i32;
+        // Compute a local X/Z bounding box once. Most structures do not touch
+        // most neighboring chunks; skip their block-placement loop entirely.
+        let min_x = blocks.iter().map(|block| block.x as i32).min().unwrap_or(0);
+        let max_x = blocks.iter().map(|block| block.x as i32).max().unwrap_or(0);
+        let min_z = blocks.iter().map(|block| block.z as i32).min().unwrap_or(0);
+        let max_z = blocks.iter().map(|block| block.z as i32).max().unwrap_or(0);
+        if local_anchor_x + max_x < 0 || local_anchor_x + min_x >= CHUNK_SIZE as i32
+            || local_anchor_z + max_z < 0 || local_anchor_z + min_z >= CHUNK_SIZE as i32 {
+            continue;
+        }
         for block in blocks {
             let local_x = local_anchor_x + block.x as i32;
             let local_z = local_anchor_z + block.z as i32;
