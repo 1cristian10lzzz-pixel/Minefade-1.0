@@ -74,12 +74,7 @@ public final class ModManager {
         this.context = context.getApplicationContext();
         modsDirectory = new File(this.context.getFilesDir(), "mods");
         if (!modsDirectory.exists()) modsDirectory.mkdirs();
-        // Remove only the two legacy auto-installed/demo packs. The library
-        // must contain packages explicitly imported by the player.
-        new File(modsDirectory, "minefade_ultimate_core.mfmod").delete();
-        new File(modsDirectory, "minefade_ultimate_core.mfmod.part").delete();
-        new File(modsDirectory, "example_fauna.mfmod").delete();
-        new File(modsDirectory, "example_fauna.mfmod.tmp").delete();
+        // Legacy packages are ignored by the v1 library, never deleted here.
     }
 
     public File getDirectory() { return modsDirectory; }
