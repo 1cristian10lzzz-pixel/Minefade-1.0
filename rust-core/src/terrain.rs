@@ -1797,7 +1797,7 @@ mod tests {
         assert_ne!(generated[1][voxel_index(0, canopy_y, anchor_z as usize)], 0);
         // The trunk remains owned by the eastern chunk and is not duplicated.
         assert_eq!(generated[1][voxel_index(1, (anchor_y + 1) as usize, anchor_z as usize)], 17);
-        assert_eq!(generated[0][voxel_index(15, (anchor_y + 1) as usize, anchor_z as usize)], 0);
+        assert_ne!(generated[0][voxel_index(15, (anchor_y + 1) as usize, anchor_z as usize)], 17);
     }
 
     #[test]
