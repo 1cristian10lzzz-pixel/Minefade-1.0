@@ -1,8 +1,8 @@
 //! Deterministic, batched terrain sampling for Minefade.
 //!
-//! The v1 formulas intentionally mirror the previous VoxelWorld.cpp generator.
-//! Keeping these values stable prevents seams when an old save generates new
-//! chunks after an update. New terrain styles must use a versioned generator.
+//! One current sampler builds all chunks that do not already exist in a save.
+//! Legacy chunk payloads remain stored voxel data and are never regenerated on load.
+//! MFVOX generation metadata is accepted for compatibility, not algorithm selection.
 use core::slice;
 
 pub const CHUNK_SIZE: usize = 16;
