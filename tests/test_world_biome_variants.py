@@ -228,10 +228,10 @@ def test_current_worldgen_and_android_release_metadata_stay_in_sync():
     gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
     workflow = (ROOT / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
     roadmap = (ROOT / "docs/TERRAIN_RUST_MIGRATION_ROADMAP.md").read_text(encoding="utf-8")
-    assert 'val minefadeVersionName = "1.1.8"' in gradle
-    assert "versionCode = 57" in gradle
-    assert "versionCode='57'" in workflow
-    assert "versionName='1.1.8'" in workflow
+    assert 'val minefadeVersionName = "1.1.9"' in gradle
+    assert "versionCode = 58" in gradle
+    assert "versionCode='58'" in workflow
+    assert "versionName='1.1.9'" in workflow
     assert "MFVOX004" in roadmap and "generationVersion" in roadmap
     assert "9" in roadmap
     assert "minefade_terrain_build_chunk(" in WORLD_CPP
