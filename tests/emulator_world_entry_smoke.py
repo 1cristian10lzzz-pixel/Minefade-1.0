@@ -417,14 +417,33 @@ def wait_for_log_count(marker: str, previous_count: int, stage: str, timeout: in
 
 
 def world_map_close_button_screen_point():
-    left, top, _width, _height, density = app_window_metrics()
-    framebuffer_width, framebuffer_height = screenshot_dimensions()
-    # RmlUi lays out the map panel at 4%/6%, with 12dp padding. The close
-    # button follows the title, 195dp map grid, coordinates, heading marker
-    # and its own height.
-    x = left + round(framebuffer_width * 0.50 + 12.0 * density)
-    y = top + round(framebuffer_height * 0.06 + 305.0 * density)
-    return x, y
+    # Read the actual RmlUi hit rectangle after the GL-thread layout pass.
+    left, top, view_width, view_height, _density = app_window_metrics()
+    deadline = time.monotonic() + 10
+    match = None
+    last_log = ""
+    pattern = re.compile(
+        r"HUD world map close bounds: x=([0-9]+(?:\.[0-9]+)?) "
+        r"y=([0-9]+(?:\.[0-9]+)?) width=([0-9]+(?:\.[0-9]+)?) "
+        r"height=([0-9]+(?:\.[0-9]+)?)"
+    )
+    while time.monotonic() < deadline:
+        last_log = adb("logcat", "-d", "-t", "12000", check=False)
+        matches = list(pattern.finditer(last_log))
+        if matches:
+            match = matches[-1]
+            break
+        time.sleep(0.25)
+    if match is None:
+        raise RuntimeError("RmlUi did not report map-close bounds. " + last_log[-1200:])
+    x, y, width, height = (float(value) for value in match.groups())
+    if width <= 0.0 or height <= 0.0:
+        raise RuntimeError("Native map close button has empty touch bounds.")
+    screen_x = left + round(x + width * 0.5)
+    screen_y = top + round(y + height * 0.5)
+    if not (left <= screen_x < left + view_width and top <= screen_y < top + view_height):
+        raise RuntimeError(f"Measured map-close center is outside the app window: {(screen_x, screen_y)}")
+    return screen_x, screen_y
 
 
 def verify_minimap_open_and_close():

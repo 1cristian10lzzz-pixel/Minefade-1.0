@@ -54,12 +54,14 @@ def test_pause_resume_button_screen_point_uses_native_measured_bounds(monkeypatc
     assert smoke.pause_resume_button_screen_point() == (942, 451)
 
 
-def test_world_map_close_button_screen_point_uses_rml_panel_geometry(monkeypatch):
-    monkeypatch.setattr(smoke, "app_window_metrics", lambda: (0, 0, 1794, 1080, 2.625))
-    monkeypatch.setattr(smoke, "screenshot_dimensions", lambda: (1920, 1080))
-
-    assert smoke.world_map_close_button_screen_point() == (992, 865)
-
+def test_world_map_close_button_screen_point_uses_native_measured_bounds(monkeypatch):
+    monkeypatch.setattr(smoke, "app_window_metrics", lambda: (10, 20, 1794, 1080, 2.0))
+    log = (
+        "I MinefadeRmlUi: HUD world map close bounds: "
+        "x=700.0 y=750.0 width=150.0 height=60.0"
+    )
+    monkeypatch.setattr(smoke, "adb", lambda *args, **kwargs: log)
+    assert smoke.world_map_close_button_screen_point() == (785, 800)
 
 def test_previous_exit_diagnostic_is_preserved_and_closed_with_localized_action(
         monkeypatch, tmp_path):

@@ -1559,6 +1559,7 @@ void RmlUiRuntime::Shutdown() {
     lastRenderedWorldMapCoordinates_.clear();
     lastRenderedMapFacing_.clear();
     mapExpanded_ = false;
+    mapCloseBoundsLogged_ = false;
     minimapVisible_ = true;
     overlayPanelsVisible_.clear();
     renderer_.Shutdown();
@@ -2060,6 +2061,19 @@ void RmlUiRuntime::UpdateAndRender() {
     ScopedRmlUiGlState stateGuard;
     FinalizeModDocumentClose();
     context_->Update();
+    if (mapExpanded_ && !mapCloseBoundsLogged_) {
+        if (Rml::Element* close = document_->GetElementById("world-map-close")) {
+            const Rml::Vector2f offset = close->GetAbsoluteOffset();
+            const float width = close->GetClientWidth();
+            const float height = close->GetClientHeight();
+            if (width > 0.0f && height > 0.0f) {
+                __android_log_print(ANDROID_LOG_INFO, kTag,
+                    "HUD world map close bounds: x=%.1f y=%.1f width=%.1f height=%.1f",
+                    offset.x, offset.y, width, height);
+                mapCloseBoundsLogged_ = true;
+            }
+        }
+    }
     context_->Render();
 }
 
@@ -2239,9 +2253,11 @@ void RmlUiRuntime::SetWorldMapCoordinates(const std::string& coordinates) {
 }
 
 void RmlUiRuntime::SetMapExpanded(bool expanded) {
+    const bool wasExpanded = mapExpanded_;
     mapExpanded_ = expanded;
     if (document_ == nullptr) return;
     mapExpanded_ = expanded && minimapVisible_ && overlayPanelsVisible_.empty();
+    if (!mapExpanded_ || !wasExpanded) mapCloseBoundsLogged_ = false;
     UpdateMinimapDisplay();
 }
 

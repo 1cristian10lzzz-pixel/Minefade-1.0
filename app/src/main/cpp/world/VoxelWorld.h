@@ -84,6 +84,9 @@ struct MinimapSurfaceSample {
     int height{0};
     BlockId surfaceBlock{BlockId::Air};
     bool water{false};
+    // False only when the requested chunk is not resident. An all-air column
+    // in a loaded chunk is still a valid sample, not an unknown tile.
+    bool valid{false};
 };
 
 class VoxelWorld {

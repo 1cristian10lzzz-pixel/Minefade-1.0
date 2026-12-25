@@ -16,10 +16,12 @@ def test_phase3_bounded_ast_is_rust_owned_and_mobile_budgeted():
     assert "never_cuts_diagonal_corners" in RUST
     assert "minefade_navigation_find_step" in LIB
     assert "minefade_navigation_find_step" in ABI
-    assert "minefade_navigation_find_step(goalX, goalZ, blockedMask" in PLAYER
+    assert "minefade_navigation_find_step(" in PLAYER
+    assert "goalX, goalZ, blockedMask, &pathX, &pathZ" in PLAYER
     assert "rust-core/src/navigation.rs" in CMAKE
 
 
 def test_entity_ai_keeps_safe_fallback_when_local_path_is_unavailable():
-    assert "Safe fallback if the local window has no route" in PLAYER
+    assert "static constexpr float directions[8][2]" in PLAYER
+    assert "const bool blocked = world.IsSolid(blockX, feetCell, blockZ);" in PLAYER
     assert "canStepUp" in PLAYER

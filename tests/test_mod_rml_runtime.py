@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regression checks for sandboxed, dynamically loaded MFMod RML interfaces."""
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
@@ -71,8 +72,10 @@ def test_pause_menu_lists_real_documents_and_engine_checks_indices():
     assert 'id="mod-ui-list"' in RUNTIME
     assert "mod-ui-empty" in RUNTIME
     assert "width: 36dp; height: 42dp" in RUNTIME
-    assert "versionCode = 60" in APP_GRADLE
-    assert 'val minefadeVersionName = "1.1.11"' in APP_GRADLE
+    version_match = re.search(r'val minefadeVersionName = "([^"]+)"', APP_GRADLE)
+    code_match = re.search(r"versionCode = (\d+)", APP_GRADLE)
+    assert version_match and code_match
+    assert int(code_match.group(1)) >= 61
     assert "versionName = minefadeVersionName" in APP_GRADLE
     assert '"mod-ui-open:" + std::to_string(index)' in RUNTIME
     assert "ModContentRegistry::Instance().UiDocuments()" in ENGINE

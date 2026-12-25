@@ -40,7 +40,7 @@ public:
     std::size_t PendingUploadBytes() const noexcept { return pendingUploadBytes_; }
     std::size_t ResidentGpuBytes() const noexcept { return residentGpuBytes_; }
 
-    void DrawOpaque(const CameraFrustum& frustum) const;
+    void DrawOpaque(const CameraFrustum& frustum, const Vec3& cameraPosition) const;
     void DrawTransparent(const CameraFrustum& frustum, const Vec3& cameraPosition,
                          const std::vector<ChunkMeshView>& chunkViews);
 
@@ -66,7 +66,13 @@ private:
                             GLsizei& drawCount);
     static bool IsVisible(const ChunkMeshRange& range, const CameraFrustum& frustum) noexcept;
 
+    struct OpaqueDrawItem {
+        float distanceSquared{0.0f};
+        GLuint vao{0};
+        GLsizei vertexCount{0};
+    };
     std::map<std::pair<int, int>, GpuChunk> chunks_;
+    mutable std::vector<OpaqueDrawItem> opaqueDrawScratch_;
     GLuint sortedTransparentVao_{0};
     GLuint sortedTransparentVbo_{0};
     std::size_t sortedTransparentCapacityBytes_{0u};

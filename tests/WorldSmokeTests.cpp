@@ -360,6 +360,28 @@ int main() {
     combatEntities.Update(combatWorld, combatPlayer, 0.05f);
     assert(combatEntities.Entities().front().position.x > beforeKnockbackX);
 
+    // Local A* snapshots are cached across frames, then refreshed on a timer.
+    EntitySystem navigationBudgetEntities;
+    assert(navigationBudgetEntities.SpawnModEntity(
+        {8.0f, combatGround, 8.0f}, 66, 8.0f, 1.0f, true, combatWorld));
+    navigationBudgetEntities.MutableEntities().front().position = {14.0f, combatGround, 8.0f};
+    navigationBudgetEntities.MutableEntities().front().behavior = 3;
+    navigationBudgetEntities.MutableEntities().front().behaviorTimer = 2.0f;
+    Player navigationTarget;
+    navigationTarget.position = {8.0f, combatGround, 8.0f};
+    navigationBudgetEntities.Update(combatWorld, navigationTarget, 0.016f);
+    const std::uint32_t firstNavigationRefresh =
+        navigationBudgetEntities.Entities().front().navigationRefreshCount;
+    assert(firstNavigationRefresh == 1u);
+    for (int frame = 0; frame < 4; ++frame)
+        navigationBudgetEntities.Update(combatWorld, navigationTarget, 0.016f);
+    assert(navigationBudgetEntities.Entities().front().navigationRefreshCount ==
+           firstNavigationRefresh);
+    for (int frame = 0; frame < 12; ++frame)
+        navigationBudgetEntities.Update(combatWorld, navigationTarget, 0.016f);
+    assert(navigationBudgetEntities.Entities().front().navigationRefreshCount >
+           firstNavigationRefresh);
+
     // Passive animals can be carried by crouch-tapping and follow the player;
     // a second crouch-tap drops them safely back onto the terrain.
     EntitySystem carryEntities;
@@ -448,6 +470,7 @@ int main() {
     // the map signature or change the historical world-save representation.
     MinimapSurfaceSample mapSample{};
     assert(world.GetMinimapSurfaceSample(8, 8, mapSample));
+    assert(mapSample.valid);
     assert(mapSample.height == world.GetSurfaceHeight(8, 8));
     // Clear any tree/foliage above this column so the test has a known top.
     for (int y = mapSample.height + 1; y < VoxelWorld::kWorldHeight; ++y)
@@ -464,6 +487,7 @@ int main() {
     const int cachedSurfaceHeight = mapSample.height;
     assert(world.SetBlock(8, cachedSurfaceHeight + 2, 8, BlockId::Stone));
     assert(world.GetMinimapSurfaceSample(8, 8, mapSample));
+    assert(mapSample.valid);
     assert(mapSample.height == cachedSurfaceHeight + 2);
     assert(mapSample.surfaceBlock == BlockId::Stone);
     // Restore the test column so later ray-placement checks see their original

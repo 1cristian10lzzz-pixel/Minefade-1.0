@@ -1607,6 +1607,7 @@ bool VoxelWorld::GetMinimapSurfaceSample(int x, int z,
         for (int localZ = 0; localZ < kChunkSize; ++localZ) {
             for (int localX = 0; localX < kChunkSize; ++localX) {
                 MinimapSurfaceSample sample{};
+                sample.valid = true;
                 for (int y = kWorldHeight - 1; y >= 0; --y) {
                     const BlockId block = chunk->blocks[Index(localX, y, localZ)];
                     if (!HasBlockFlag(block, BlockCollidable)) continue;
