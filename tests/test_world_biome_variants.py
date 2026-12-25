@@ -1,5 +1,6 @@
 from pathlib import Path
 import importlib.util
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 TERRAIN = (ROOT / "rust-core/src/terrain.rs").read_text(encoding="utf-8")
@@ -235,10 +236,13 @@ def test_current_worldgen_and_android_release_metadata_stay_in_sync():
     gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
     workflow = (ROOT / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
     roadmap = (ROOT / "docs/TERRAIN_RUST_MIGRATION_ROADMAP.md").read_text(encoding="utf-8")
-    assert 'val minefadeVersionName = "1.1.11"' in gradle
-    assert "versionCode = 60" in gradle
-    assert "versionCode='60'" in workflow
-    assert "versionName='1.1.11'" in workflow
+    version_match = re.search(r'val minefadeVersionName = "([^"]+)"', gradle)
+    code_match = re.search(r"versionCode = (\d+)", gradle)
+    assert version_match and code_match
+    version, code = version_match.group(1), code_match.group(1)
+    assert int(code) >= 61
+    assert f"versionCode='{code}'" in workflow
+    assert f"versionName='{version}'" in workflow
     assert "MFVOX004" in roadmap and "generationVersion" in roadmap
     assert "9" in roadmap
     assert "minefade_terrain_build_chunk(" in WORLD_CPP

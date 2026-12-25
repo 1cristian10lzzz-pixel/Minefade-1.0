@@ -15,7 +15,7 @@ Repositorio principal y exclusivo de la línea **Minefade 1.x**. No importar có
 
 El flujo oficial es [android-apk.yml](.github/workflows/android-apk.yml). Ejecuta generación determinista de recursos, pruebas Python, Rust y C++, compilación Android, verificación de paquete/firma y prueba de entrada y reentrada a un mundo en emulador.
 
-Una compilación no se considera validada solo porque el APK se haya generado. Para publicar una Release deben pasar también las pruebas de arranque, entrada al mundo, guardado y reentrada.
+Una compilación no se considera validada solo porque el APK se haya generado. Para publicar una Release deben pasar también las pruebas de arranque, entrada al mundo, minimapa, pausa/reanudación, guardado y reentrada.
 
 **Última validación de la base anterior:** el workflow Android #1204 pasó Python, Rust, C++, compilación y verificación de firma; el test de entrada al mundo falló al buscar el selector inglés `Got it`, mientras la interfaz mostraba el diálogo localizado de diagnóstico. La línea 1.1.12 incorpora el cierre durable del catálogo de mundos, meshing Rust por secciones verticales con pruebas de caras, máscaras de trabajo sin asignaciones temporales, generación actual con ríos y costas continuos, cuevas más conectadas y anclas de árboles/estructuras estables entre chunks; los bloques guardados de mundos antiguos se conservan y todas las zonas nuevas usan un único generador actual. La compilación de distribución debe validarse en el workflow del commit final; no se declara una APK distribuible mientras las pruebas Android no concluyan correctamente.
 
@@ -47,3 +47,6 @@ Las cinco fases siguen en desarrollo; no se declara completada ninguna por tener
 3. Completar catálogo y contenido de terreno, biomas, entidades, animaciones, combate, agua y clima.
 4. Completar el runtime único MFMod v1 y el multiplayer LAN autoritativo.
 5. Publicar APK/ZIP solo después de pasar todas las pruebas de firma, emulador y dispositivo.
+
+
+La primera ejecución CI de 1.1.12 detectó pruebas Python que aún exigían coordenadas fijas y metadatos 1.1.11/60; se han actualizado para validar los límites táctiles reales de RmlUi, los contratos actuales del minimapa/navegación y la versión leída desde Gradle. La compatibilidad del ejemplo MFMod v1 se amplió a la línea 1.1.x. La siguiente ejecución debe confirmar estas correcciones antes de generar una APK.

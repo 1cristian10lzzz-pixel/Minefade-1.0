@@ -1539,4 +1539,31 @@ mod fluid_batch_ffi_tests {
         assert_eq!(unsafe { minefade_fluid_step_batch(inputs.as_ptr(), inputs.len(), outputs.as_mut_ptr(), 1) }, 0);
         assert_eq!(unsafe { minefade_fluid_step_batch(core::ptr::null(), 1, outputs.as_mut_ptr(), outputs.len()) }, 0);
     }
+
+    #[test]
+    fn fluid_batch_matches_scalar_kernel_and_rejects_short_output_buffers() {
+        let inputs = [
+            MfFluidCellInput {
+                center: fluid::AIR, above: fluid::WATER_SOURCE, below: fluid::AIR,
+                below_solid: 0, reserved: 0, north: fluid::AIR, east: fluid::AIR,
+                south: fluid::AIR, west: fluid::AIR,
+            },
+            MfFluidCellInput {
+                center: fluid::LAVA_SOURCE, above: fluid::AIR, below: fluid::AIR,
+                below_solid: 0, reserved: 0, north: fluid::FLOWING_WATER, east: fluid::AIR,
+                south: fluid::AIR, west: fluid::AIR,
+            },
+        ];
+        let mut output = [u16::MAX; 2];
+        assert_eq!(unsafe {
+            minefade_fluid_step_batch(inputs.as_ptr(), inputs.len(), output.as_mut_ptr(), output.len())
+        }, 2);
+        assert_eq!(output, [fluid::FLOWING_WATER, fluid::OBSIDIAN]);
+
+        let mut untouched = [0xBEEFu16; 2];
+        assert_eq!(unsafe {
+            minefade_fluid_step_batch(inputs.as_ptr(), inputs.len(), untouched.as_mut_ptr(), 1)
+        }, 0);
+        assert_eq!(untouched, [0xBEEFu16; 2]);
+    }
 }

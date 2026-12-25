@@ -1,4 +1,4 @@
-# Auditoría integral y plan de cinco fases — Minefade 1.1.11
+# Auditoría integral y plan de cinco fases — Minefade 1.1.12
 
 **Repositorio principal:** `1cristian10lzzz-pixel/Minefade-1.0`  
 **Base inspeccionada:** rama `work/minefade-1.1.8-phase1-2-complete`, commit `fecb2421380a109c84a7712a5251cff402a65e57` antes de esta iteración.  
@@ -154,3 +154,11 @@ No se declara ninguna fase completa por este documento.
 - Fase 3: la navegación A* local se recalcula por intervalo y cuando cambia de forma significativa la dirección objetivo; la colisión inmediata se comprueba cada frame. Se añade una regresión nativa de cadencia.
 - Conservación: no se renumeran bloques, no se cambian formatos MFVOX ni sidecars, no se regeneran chunks guardados y no se modifica MFMod v1.
 - Estado: candidata 1.1.12 / versionCode 61. No publicar como estable hasta que pasen Python, Rust/C++, firma, instalación, apertura, minimapa, pausa/reanudación, guardado y reentrada Android.
+
+
+## Registro de corrección CI 1.1.12 (25-12-2026)
+
+- El primer CI de la candidata detectó pruebas Python desincronizadas: el test del mapa esperaba coordenadas fijas, otros buscaban la implementación antigua del minimapa y navegación, y dos pruebas fijaban metadatos 1.1.11/60. Se actualizaron para comprobar el contrato actual y leer la versión desde Gradle.
+- El ejemplo oficial MFMod v1 ahora declara compatibilidad hasta 1.1.x (1.1.99), en lugar de bloquearse en 1.1.11.
+- El workflow Android sincroniza APK, ZIP, tag y verificación con 1.1.12 / versionCode 61.
+- Fase 4: el kernel Rust ya tiene propagación vertical por snapshot, expansión lateral solo desde fuentes, reacción agua/lava en seis caras y ABI batch acotada. Se añade prueba ABI de lote para verificar resultados y rechazo de buffers cortos. No se habilitan niveles de fluido inexistentes en MFVOX ni se afirma que haya corrientes/clima completos.

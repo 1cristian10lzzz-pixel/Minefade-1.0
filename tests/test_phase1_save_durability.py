@@ -301,7 +301,9 @@ def test_minimap_is_exactly_64_by_64_centered_and_drawn_as_one_rgba_texture():
     assert "const bool canShift = cacheCompatible" in render
     assert "const int oldRow = row + deltaZ;" in render
     assert "const int oldColumn = column + deltaX;" in render
-    assert "data[destination] = sampleTile(minimapCenterX_, minimapCenterZ_);" in render
+    assert "samples[destination] = minimapSurfaceSnapshot_[" in render
+    assert "classifySurface(samples[index])" in render
+    assert "minimapSurfaceSnapshot_ = std::move(samples)" in render
     assert "minimapWorldRevision_ == revision" in render
     assert "gridData.size() != 64u * 64u" in runtime
     assert "renderer_.SetMinimapPixels(pixels.data(), pixels.size(), 64, 64);" in runtime
