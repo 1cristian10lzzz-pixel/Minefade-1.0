@@ -114,7 +114,7 @@ def test_gameplay_settings_are_validated_by_the_same_v1_package_contract():
     assert "fn validate_gameplay_settings(" in rust
     assert 'relative == "data/gameplay.mfmod"' in rust
     assert 'name == "data/gameplay.mfmod"' in rust
-    assert "validate_gameplay_settings(payload, manifest[\"id\"], manifest[\"name\"])" in tool
+    assert "validate_gameplay_settings(gameplay_payload, manifest[\"id\"], manifest[\"name\"])" in tool
     assert "def validate_gameplay_settings(" in tool
     assert "tools.validate_mfmod" not in (ROOT / "tests/test_mfmod_pack.py").read_text(encoding="utf-8")
 
