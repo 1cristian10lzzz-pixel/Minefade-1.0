@@ -614,7 +614,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
     // Every newly generated chunk in every save uses the same current Rust
     // vegetation pass. Existing chunks are loaded from their stored voxel data.
     const bool rustVegetationReady = rustBuildReady &&
-        minefade_terrain_place_vegetation_v9(
+        minefade_terrain_place_vegetation(
             seed_, chunkX, chunkZ, terrainColumns.data(),
             static_cast<std::uint32_t>(terrainColumns.size()), rustBlocks.data(),
             static_cast<std::uint32_t>(rustBlocks.size())) != 0u;
