@@ -35,7 +35,7 @@ def test_native_pause_waits_for_gl_thread_and_returns_save_result():
                      SURFACE.index("public boolean captureWorldPreview(")]
     assert "queueEvent(" in method
     assert "NativeBridge.nativePause()" in method
-    assert "completed.await(5, TimeUnit.SECONDS)" in method
+    assert "completed.await(20, TimeUnit.SECONDS)" in method
     assert "if (!saveSucceeded[0])" in method
 
 
