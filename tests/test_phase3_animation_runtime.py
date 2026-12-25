@@ -12,7 +12,7 @@ MODEL_DATA = (ROOT / "app/src/main/cpp/entity/ModelData.h").read_text(encoding="
 def test_player_pose_v2_is_rust_owned_and_keeps_the_legacy_abi():
     assert "minefade_player_compute_pose_v2" in RUST
     assert "MfPlayerPoseV2" in ABI and "MfPlayerActionState" in ABI
-    assert "MINEFADE_CORE_ABI_VERSION 7u" in ABI
+    assert "MINEFADE_CORE_ABI_VERSION 8u" in ABI
     assert "sizeof(MfPlayerPose) == 40u" in PLAYER
     assert "sizeof(MfPlayerPoseV2) == 72u" in PLAYER
     assert "minefade_player_compute_pose_v2(" in PLAYER
