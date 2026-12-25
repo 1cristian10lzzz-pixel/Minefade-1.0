@@ -1751,6 +1751,56 @@ mod tests {
     }
 
     #[test]
+    fn generation_v8_vegetation_ffi_keeps_tree_canopies_continuous_across_chunk_seams() {
+        let anchor_x = 17i32;
+        let anchor_z = 10i32;
+        let cell_x = (anchor_x - 3).div_euclid(7);
+        let cell_z = (anchor_z - 3).div_euclid(7);
+        let candidate = (1u32..100_000).find_map(|seed| {
+            let cell_hash = hash(
+                seed ^ (cell_x as u32).wrapping_mul(0x045d_9f3b)
+                    ^ (cell_z as u32).wrapping_mul(0x119d_e1f3),
+            );
+            let anchor = sample_column_for_version(seed, anchor_x, anchor_z, false, 7);
+            let trunk_height = 7 + ((cell_hash >> 9) % 3) as i32;
+            (cell_hash.is_multiple_of(9) && anchor.biome == JUNGLE
+                && anchor.height + trunk_height + 2 < WORLD_HEIGHT as i32)
+                .then_some((seed, anchor.height, trunk_height))
+        }).expect("a deterministic jungle tree anchor should exist in the seed range");
+        let (seed, anchor_y, trunk_height) = candidate;
+
+        let mut generated = Vec::new();
+        for chunk_x in [0i32, 1i32] {
+            let mut columns = [MfTerrainColumn::default(); COLUMN_COUNT];
+            let mut blocks = vec![0u16; BLOCK_COUNT];
+            for z in 0..CHUNK_SIZE {
+                for x in 0..CHUNK_SIZE {
+                    let world_x = chunk_x * CHUNK_SIZE as i32 + x as i32;
+                    let world_z = z as i32;
+                    let sample = sample_column_for_version(seed, world_x, world_z, false, 7);
+                    columns[z * CHUNK_SIZE + x] = sample;
+                    blocks[voxel_index(x, sample.height as usize, z)] = 2;
+                }
+            }
+            assert_eq!(unsafe {
+                minefade_terrain_place_vegetation_v7(
+                    seed, chunk_x, 0, columns.as_ptr(), COLUMN_COUNT as u32,
+                    blocks.as_mut_ptr(), BLOCK_COUNT as u32,
+                )
+            }, 1);
+            generated.push(blocks);
+        }
+
+        let canopy_y = (anchor_y + trunk_height) as usize;
+        // The same world-space tree is clipped into both chunk-local buffers.
+        assert_ne!(generated[0][voxel_index(15, canopy_y, anchor_z as usize)], 0);
+        assert_ne!(generated[1][voxel_index(0, canopy_y, anchor_z as usize)], 0);
+        // The trunk remains owned by the eastern chunk and is not duplicated.
+        assert_eq!(generated[1][voxel_index(1, (anchor_y + 1) as usize, anchor_z as usize)], 17);
+        assert_eq!(generated[0][voxel_index(15, (anchor_y + 1) as usize, anchor_z as usize)], 0);
+    }
+
+    #[test]
     fn structure_stage_clips_one_seeded_mod_structure_across_a_chunk_seam() {
         let seed = 0x4d464445;
         let anchor_y = sample_column_for_version(seed, 24, 8, false, 7).height;
