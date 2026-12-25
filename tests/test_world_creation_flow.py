@@ -105,7 +105,7 @@ def test_world_switch_is_blocked_until_native_save_finishes_successfully():
     assert "public static native boolean nativePause();" in bridge
     assert "public boolean pauseNativeEngine()" in surface
     assert "saveSucceeded[0] = NativeBridge.nativePause();" in surface
-    assert "if (!completed.await(5, TimeUnit.SECONDS))" in surface
+    assert "if (!completed.await(20, TimeUnit.SECONDS))" in surface
     assert "return false;" in surface[surface.index("public boolean pauseNativeEngine()"):
                                        surface.index("/** Resume on the same GL thread")]
     assert "return minefade::GetEngine().Pause() ? JNI_TRUE : JNI_FALSE;" in native
