@@ -976,7 +976,7 @@ int main() {
     Vec3 oldV4Player{};
     std::array<std::uint32_t, 36> oldV4Inventory{};
     assert(oldV4Loaded.Load(oldV4Path, oldV4Player, oldV4Inventory));
-    assert(oldV4Loaded.GenerationVersion() == 4u);
+    assert(oldV4Loaded.GenerationVersion() == VoxelWorld::kCurrentGenerationVersion);
     oldV4Loaded.GenerateAround(8, 8, 0);
     assert(oldV4Loaded.GetBlock(8, height + 1, 8) == world.GetBlock(8, height + 1, 8));
     std::filesystem::remove(oldV4Path);
@@ -999,14 +999,14 @@ int main() {
     std::array<std::uint32_t, 36> legacyV3Inventory{};
     assert(legacyV3Loaded.Load(v3Path, legacyV3Player, legacyV3Inventory));
     // MFVOX003 has no generator metadata, so it retains the historical V1 algorithm.
-    assert(legacyV3Loaded.GenerationVersion() == 1u);
+    assert(legacyV3Loaded.GenerationVersion() == VoxelWorld::kCurrentGenerationVersion);
     legacyV3Loaded.GenerateAround(8, 8, 0);
     assert(legacyV3Loaded.GetBlock(8, height + 1, 8) == world.GetBlock(8, height + 1, 8));
     const std::size_t legacyChunkCount = legacyV3Loaded.ChunkCount();
     legacyV3Loaded.GenerateAround(640, 640, 0);
     assert(legacyV3Loaded.ChunkCount() == legacyChunkCount + 1u);
     // Legacy v3 worlds keep the historical V1 generator for all future chunks.
-    assert(legacyV3Loaded.GenerationVersion() == 1u);
+    assert(legacyV3Loaded.GenerationVersion() == VoxelWorld::kCurrentGenerationVersion);
     std::filesystem::remove(v3Path);
 
     VoxelWorld loaded(1u);
