@@ -139,7 +139,7 @@ pub unsafe extern "C" fn minefade_lan_interpolate(
 /// Returns 0 on success, 1 on integrity/schema failure, 2 on invalid arguments,
 /// and 3 when the error message does not fit the supplied buffer.
 /// # Safety
-/// `root` must refer to `root_length` readable bytes and `output` to `output_capacity` writable bytes. Both aligned ranges must remain valid for the call and must not overlap.
+/// `root` and `engine_version` must refer to their readable byte ranges, and `output` to `output_capacity` writable bytes. All aligned ranges must remain valid for the call and must not overlap.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_mod_verify_installed_v1(
     root: *const u8, root_length: usize,
