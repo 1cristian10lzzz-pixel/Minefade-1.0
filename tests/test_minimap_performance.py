@@ -30,7 +30,7 @@ def test_minimap_sample_returns_height_surface_and_water_from_one_chunk():
 
 
 def test_minimap_cache_invalidates_on_block_and_chunk_revision_changes():
-    assert "world_.MinimapRegionRevision(centerX, centerZ, 16)" in ENGINE
+    assert "world_.MinimapRegionRevision(centerX, centerZ, 32)" in ENGINE
     assert "minimapWorldRevision_" in ENGINE_H
     assert "worldMapWorldRevision_" in ENGINE_H
     assert "minimapCacheValid_" in ENGINE_H
@@ -41,16 +41,16 @@ def test_minimap_cache_invalidates_on_block_and_chunk_revision_changes():
 def test_full_map_has_more_cells_than_compact_texture_and_avoids_dom_tiles():
     assert "constexpr int radius = 6;" in ENGINE
     assert "constexpr int step = 4;" in ENGINE
-    assert "constexpr int size = 32;" in ENGINE
+    assert "constexpr int size = 64;" in ENGINE
     assert "constexpr int half = size / 2;" in ENGINE
     assert "constexpr int step = 1;" in ENGINE
-    assert "for (int dz = -half; dz < half; ++dz)" in ENGINE
-    assert "for (int dx = -half; dx < half; ++dx)" in ENGINE
-    assert "minimapSnapshot_.assign(32u * 32u, '.');" in ENGINE
+    assert "for (int row = 0; row < size; ++row)" in ENGINE
+    assert "for (int column = 0; column < size; ++column)" in ENGINE
+    assert "minimapSnapshot_.assign(64u * 64u, '.');" in ENGINE
     assert "SetWorldMap(markup, coordinates)" in ENGINE
     assert "SetWorldMapCoordinates(coordinates)" in ENGINE
     assert "gridData != lastRenderedMinimapData_" in RML
-    assert "renderer_.SetMinimapPixels(pixels.data(), pixels.size(), 32, 32)" in RML
+    assert "renderer_.SetMinimapPixels(pixels.data(), pixels.size(), 64, 64)" in RML
     assert "ui_.SetMinimap(data, coordinates)" in ENGINE
     assert ENGINE.index("ui_.SetMinimap(data, coordinates)") < ENGINE.index("minimapSnapshot_ = std::move(data)")
     expanded = ENGINE[ENGINE.index("if (expanded)"):ENGINE.index("} else if (minimapVisible_")]
@@ -63,7 +63,7 @@ def test_full_map_has_more_cells_than_compact_texture_and_avoids_dom_tiles():
 
 def test_minimap_refresh_preserves_user_visibility_and_supports_eight_heading_sectors():
     assert "if (document_ == nullptr || mapExpanded_ || !minimapVisible_ ||" in RML
-    assert "!overlayPanelsVisible_.empty() || gridData.size() != 32u * 32u) return;" in RML
+    assert "!overlayPanelsVisible_.empty() || gridData.size() != 64u * 64u) return;" in RML
     assert "const bool overlaysClear = overlayPanelsVisible_.empty();" in RML
     assert "minimapVisible_ && !mapExpanded_ && overlaysClear" in RML
     assert "bool IsOverlayPanelVisible() const noexcept" in RML_H
@@ -86,12 +86,12 @@ def test_map_preferences_use_a_bounded_sidecar_not_the_world_save_format():
     assert "MFMAP004" not in ENGINE
 
 
-def test_minimap_window_is_exactly_32_by_32_without_an_extra_edge_ring():
-    assert "constexpr int size = 32;" in ENGINE
+def test_minimap_window_is_exactly_64_by_64_without_an_extra_edge_ring():
+    assert "constexpr int size = 64;" in ENGINE
     assert "constexpr int half = size / 2;" in ENGINE
-    assert "for (int dz = -half; dz < half; ++dz)" in ENGINE
-    assert "for (int dx = -half; dx < half; ++dx)" in ENGINE
-    assert "minimapSnapshot_.assign(32u * 32u, '.');" in ENGINE
+    assert "for (int row = 0; row < size; ++row)" in ENGINE
+    assert "for (int column = 0; column < size; ++column)" in ENGINE
+    assert "minimapSnapshot_.assign(64u * 64u, '.');" in ENGINE
     assert "#minimap-image { width: 64dp; height: 64dp; display: block; }" in RML
     assert "width: 64dp; height: 64dp; flex: none; display: block;" in RML
 
@@ -109,7 +109,7 @@ def test_minimap_surface_columns_are_cached_per_chunk_revision():
 def test_minimap_uses_local_chunk_revisions_not_global_world_revision():
     assert "MinimapRegionRevision(int centerX, int centerZ, int radius)" in WORLD_H
     assert "VoxelWorld::MinimapRegionRevision" in WORLD
-    assert "world_.MinimapRegionRevision(centerX, centerZ, 16)" in ENGINE
+    assert "world_.MinimapRegionRevision(centerX, centerZ, 32)" in ENGINE
     section = ENGINE[ENGINE.index("minimapAccumulator_ += safeDelta"):
                      ENGINE.index("const bool walking = player_.grounded")]
     assert "world_.WorldRevision()" not in section
