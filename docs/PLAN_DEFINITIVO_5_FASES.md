@@ -1,6 +1,7 @@
 # Minefade — nuevo plan maestro de cinco fases
 
-**Base:** Minefade 1.1.5, versionCode 54, rama de integración `work/1.1.5-phase1-2-renderer`.  
+**Base actual de trabajo:** Minefade 1.1.9, versionCode 58, rama `work/minefade-1.1.8-phase1-2-complete`.  
+**Auditoría integral actual:** `docs/AUDITORIA_Y_PLAN_5_FASES_MINEFADE_1_1_9.md`.  
 **Repositorio principal:** `1cristian10lzzz-pixel/Minefade-1.0`.  
 **Auditoría asociada:** `docs/AUDITORIA_INTEGRAL_MINEFADE_1_1_5.md`.
 
@@ -263,7 +264,7 @@ Esta sección registra cambios reales de código; no convierte automáticamente 
 - Se conserva la compatibilidad MFVOX y sus formatos antiguos. La prueba de actualización y reapertura del mundo sigue siendo un gate obligatorio.
 
 ### Fase 2 — cambios mantenidos y pendientes
-- Se conserva el mesher Rust, la protección contra publicación de mallas obsoletas mediante revisiones del chunk y sus cuatro vecinos, y la generación de terreno versionada.
+- Se conserva el mesher Rust y la protección contra publicación de mallas obsoletas mediante revisiones del chunk y sus cuatro vecinos. El terreno nuevo usa un único muestreador actual; la metadata antigua solo se lee para compatibilidad y los chunks guardados nunca se regeneran.
 - Se mantienen Redwood Forest, Autumn Forest y Alpine Grove, vegetación, recetas y bloques añadidos sin renumerar IDs anteriores.
 - Pendiente: certificación visual de caras/transparencias en GPU física, límites de chunks, exploración prolongada, RAM y mundos grandes.
 
