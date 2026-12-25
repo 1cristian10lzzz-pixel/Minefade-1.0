@@ -39,15 +39,17 @@ def test_native_pause_waits_for_gl_thread_and_returns_save_result():
     assert "if (!saveSucceeded[0])" in method
 
 
-def test_hud_sidecar_syncs_data_and_directory_before_reporting_success():
-    save = ENGINE[ENGINE.index("bool Engine::SaveMinimapPreferences()"):
+def test_hud_sidecar_uses_the_same_hardened_atomic_writer_as_world_sidecars():
+    save = ENGINE[ENGINE.index("bool Engine::SaveMinimapPreferences() const"):
                   ENGINE.index("void Engine::SetWorldOptions")]
+    writer = ENGINE[ENGINE.index("bool WriteAtomicSidecar"):
+                    ENGINE.index("template <typename T>")]
     assert "#include <fcntl.h>" in ENGINE and "#include <unistd.h>" in ENGINE
-    assert "::open(temporary.c_str(), O_RDONLY | O_CLOEXEC)" in save
-    assert "::fsync(tempFd)" in save
-    assert "std::filesystem::rename(temporary, path, error)" in save
-    assert "::open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC)" in save
-    assert "::fsync(directoryFd)" in save
+    assert "WriteAtomicSidecar(path, contents.data(), contents.size())" in save
+    assert "O_NOFOLLOW" in writer
+    assert "::fsync(descriptor)" in writer
+    assert "::rename(temporary.c_str(), target.c_str())" in writer
+    assert "return SyncDirectory(target);" in writer
 
 def test_world_catalog_metadata_fsyncs_parent_directory_and_reports_failures():
     write = WORLD_MANAGER[WORLD_MANAGER.index("private boolean write(WorldInfo info)"):
