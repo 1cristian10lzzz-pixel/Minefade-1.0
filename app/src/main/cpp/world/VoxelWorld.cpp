@@ -1456,36 +1456,62 @@ std::size_t VoxelWorld::StepFluids(int centerWorldX, int centerWorldY, int cente
     maxChanges = std::min<std::size_t>(maxChanges, 256u);
 
     struct FluidEdit { int x; int y; int z; BlockId block; };
+    struct FluidCandidate { int x; int y; int z; };
+    std::vector<MfFluidCellInput> inputs;
+    std::vector<FluidCandidate> candidates;
+    std::vector<std::uint16_t> outputs;
     std::vector<FluidEdit> edits;
+    inputs.reserve(maxChanges);
+    candidates.reserve(maxChanges);
+    outputs.resize(maxChanges);
     edits.reserve(maxChanges);
 
-    // Limit vertical work to the player's nearby fluid volume. Read every
-    // candidate from one snapshot, then commit after the scan so iteration
-    // order cannot make a fluid travel multiple cells in one tick.
+    // Gather every candidate before simulation. Rust receives a compact immutable
+    // snapshot and computes the whole tick in one FFI call; no edit is visible to
+    // another cell until the batch has completed.
     const int minY = std::clamp(centerWorldY - 8, 1, kWorldHeight - 2);
     const int maxY = std::clamp(centerWorldY + 8, minY, kWorldHeight - 2);
-    for (int y = minY; y <= maxY && edits.size() < maxChanges; ++y) {
+    for (int y = minY; y <= maxY && inputs.size() < maxChanges; ++y) {
         for (int z = centerWorldZ - radiusInBlocks;
-             z <= centerWorldZ + radiusInBlocks && edits.size() < maxChanges; ++z) {
+             z <= centerWorldZ + radiusInBlocks && inputs.size() < maxChanges; ++z) {
             for (int x = centerWorldX - radiusInBlocks;
-                 x <= centerWorldX + radiusInBlocks && edits.size() < maxChanges; ++x) {
+                 x <= centerWorldX + radiusInBlocks && inputs.size() < maxChanges; ++x) {
                 const BlockId center = GetBlock(x, y, z);
                 if (center != BlockId::Air && center != BlockId::FlowingLava &&
                     center != BlockId::Lava) continue;
-
-                const auto id = [](BlockId block) {
-                    return static_cast<std::uint16_t>(block);
-                };
-                std::uint16_t next = id(center);
-                const std::uint8_t valid = minefade_fluid_next_cell(
+                const auto id = [](BlockId block) { return static_cast<std::uint16_t>(block); };
+                inputs.push_back({
                     id(center), id(GetBlock(x, y + 1, z)),
-                    IsSolid(x, y - 1, z) ? 1u : 0u,
+                    static_cast<std::uint8_t>(IsSolid(x, y - 1, z) ? 1u : 0u), 0u,
                     id(GetBlock(x, y, z - 1)), id(GetBlock(x + 1, y, z)),
-                    id(GetBlock(x, y, z + 1)), id(GetBlock(x - 1, y, z)),
-                    &next);
-                if (valid != 0u && next != id(center) && IsValidBlock(static_cast<BlockId>(next))) {
-                    edits.push_back({x, y, z, static_cast<BlockId>(next)});
-                }
+                    id(GetBlock(x, y, z + 1)), id(GetBlock(x - 1, y, z))
+                });
+                candidates.push_back({x, y, z});
+            }
+        }
+    }
+    if (inputs.empty()) return 0u;
+
+    const std::size_t processed = minefade_fluid_step_batch(
+        inputs.data(), inputs.size(), outputs.data(), outputs.size());
+    if (processed == inputs.size()) {
+        for (std::size_t i = 0; i < processed; ++i) {
+            if (outputs[i] != inputs[i].center && IsValidBlock(static_cast<BlockId>(outputs[i]))) {
+                edits.push_back({candidates[i].x, candidates[i].y, candidates[i].z,
+                                 static_cast<BlockId>(outputs[i])});
+            }
+        }
+    } else {
+        // Retain the proven single-cell FFI path if the batch ABI is unavailable.
+        for (std::size_t i = 0; i < inputs.size(); ++i) {
+            const MfFluidCellInput& input = inputs[i];
+            std::uint16_t next = input.center;
+            const std::uint8_t valid = minefade_fluid_next_cell(
+                input.center, input.above, input.below_solid,
+                input.north, input.east, input.south, input.west, &next);
+            if (valid != 0u && next != input.center && IsValidBlock(static_cast<BlockId>(next))) {
+                edits.push_back({candidates[i].x, candidates[i].y, candidates[i].z,
+                                 static_cast<BlockId>(next)});
             }
         }
     }
