@@ -16,11 +16,17 @@ El flujo oficial es [android-apk.yml](.github/workflows/android-apk.yml). Ejecut
 
 Una compilación no se considera validada solo porque el APK se haya generado. Para publicar una Release deben pasar también las pruebas de arranque, entrada al mundo, guardado y reentrada.
 
-**Última validación de la base anterior:** el workflow Android #1204 pasó Python, Rust, C++, compilación y verificación de firma; el test de entrada al mundo falló al buscar el selector inglés `Got it`, mientras la interfaz mostraba el diálogo localizado de diagnóstico. La línea 1.1.8 incorpora el cierre durable del catálogo de mundos, meshing Rust por secciones verticales con pruebas de caras, máscaras de trabajo sin asignaciones temporales, generación de terreno v9 con ríos y costas continuos, cuevas más conectadas y anclas versionadas de árboles/estructuras; los generadores v1–v8 siguen disponibles para mundos existentes. La compilación de distribución debe validarse en el workflow del commit final; no se declara una APK distribuible mientras las pruebas Android no concluyan correctamente.
+**Última validación de la base anterior:** el workflow Android #1204 pasó Python, Rust, C++, compilación y verificación de firma; el test de entrada al mundo falló al buscar el selector inglés `Got it`, mientras la interfaz mostraba el diálogo localizado de diagnóstico. La línea 1.1.8 incorpora el cierre durable del catálogo de mundos, meshing Rust por secciones verticales con pruebas de caras, máscaras de trabajo sin asignaciones temporales, generación de terreno v9 con ríos y costas continuos, cuevas más conectadas y anclas versionadas de árboles/estructuras; los bloques guardados de mundos antiguos se conservan y todas las zonas nuevas usan un único generador actual. La compilación de distribución debe validarse en el workflow del commit final; no se declara una APK distribuible mientras las pruebas Android no concluyan correctamente.
+
+**Compatibilidad de mundos:** MFVOX001–004 siguen siendo legibles. Los chunks guardados no se regeneran; al abrir una partida antigua, el metadato se normaliza y todo chunk nuevo se crea con el generador actual. No hay selección de generadores antiguos por partida.
 
 ## Fase 3 en curso
 
 Primer bloque integrado: simulación de fluidos por lotes en Rust, con snapshots inmutables y confirmación diferida de cambios en C++. Se mantiene el fallback por celda y no se modifica el formato MFVOX. El commit y el APK de esta fase deben pasar CI antes de considerarse validados.
+
+## Fase 4 iniciada
+
+Calidad visual y presentación: una sola ruta de renderizado, control de publicación de meshes obsoletos, revisión de iluminación/agua, filtrado del atlas y coherencia de las interfaces. Los cambios visuales deben conservar presupuesto móvil y superar regresiones antes de activarse.
 
 ## Reglas del repositorio
 
