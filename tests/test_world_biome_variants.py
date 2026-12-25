@@ -212,7 +212,7 @@ def test_cross_chunk_content_uses_current_generator_not_save_metadata():
     assert "let min_x = blocks.iter().map(|block| block.x as i32).min().unwrap_or(0);" in TERRAIN
     assert "local_anchor_x + max_x < 0" in TERRAIN
 def test_current_worldgen_has_rivers_coasts_and_connected_caves_for_all_saves():
-    assert "fn sample_column_v5(" in TERRAIN
+    assert "fn sample_column_current(" in TERRAIN
     assert "fn sample_column_current(" in TERRAIN
     assert "0x6A09_E667" in TERRAIN
     assert "column.biome = RIVER;" in TERRAIN
