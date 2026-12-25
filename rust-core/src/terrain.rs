@@ -845,6 +845,7 @@ unsafe fn place_vegetation_impl(
     output_blocks: *mut u16,
     output_capacity: u32,
     cross_chunk_trees: bool,
+    generation_version: u32,
 ) -> u8 {
     if columns.is_null() || column_capacity < COLUMN_COUNT as u32
         || output_blocks.is_null() || output_capacity < BLOCK_COUNT as u32 {
@@ -989,7 +990,7 @@ unsafe fn place_vegetation_impl(
         }
     }
     if cross_chunk_trees {
-        place_cross_chunk_trees(seed, chunk_x, chunk_z, blocks);
+        place_cross_chunk_trees(seed, chunk_x, chunk_z, blocks, generation_version);
     }
     1
 }
@@ -1093,7 +1094,9 @@ fn place_tree_anchor_in_chunk(
     }
 }
 
-fn place_cross_chunk_trees(seed: u32, chunk_x: i32, chunk_z: i32, blocks: &mut [u16]) {
+fn place_cross_chunk_trees(
+    seed: u32, chunk_x: i32, chunk_z: i32, blocks: &mut [u16], generation_version: u32,
+) {
     let base_x = chunk_x * CHUNK_SIZE as i32;
     let base_z = chunk_z * CHUNK_SIZE as i32;
     let min_x = base_x - 3;
@@ -1119,7 +1122,7 @@ fn place_cross_chunk_trees(seed: u32, chunk_x: i32, chunk_z: i32, blocks: &mut [
             let hash_z = (cell_z as u32).wrapping_mul(0x119d_e1f3);
             let cell_hash = hash(seed ^ hash_x ^ hash_z);
             if cell_hash.is_multiple_of(9) {
-                let column = sample_column_for_version(seed, anchor_x, anchor_z, false, 7);
+                let column = sample_column_for_version(seed, anchor_x, anchor_z, false, generation_version);
                 if forest_biome(column.biome) {
                     place_tree_anchor_in_chunk(
                         blocks, base_x, base_z, anchor_x, anchor_z,
@@ -1145,7 +1148,7 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation(
     unsafe {
         place_vegetation_impl(
             seed, chunk_x, chunk_z, columns, column_capacity,
-            output_blocks, output_capacity, false,
+            output_blocks, output_capacity, false, 1,
         )
     }
 }
@@ -1162,7 +1165,24 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation_v7(
     unsafe {
         place_vegetation_impl(
             seed, chunk_x, chunk_z, columns, column_capacity,
-            output_blocks, output_capacity, true,
+            output_blocks, output_capacity, true, 7,
+        )
+    }
+}
+
+/// Version 9 clips deterministic trees using the same versioned biome and height sampler as terrain.
+/// # Safety
+/// The column and output pointers must reference their declared readable and writable lengths.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_terrain_place_vegetation_v9(
+    seed: u32, chunk_x: i32, chunk_z: i32,
+    columns: *const MfTerrainColumn, column_capacity: u32,
+    output_blocks: *mut u16, output_capacity: u32,
+) -> u8 {
+    unsafe {
+        place_vegetation_impl(
+            seed, chunk_x, chunk_z, columns, column_capacity,
+            output_blocks, output_capacity, true, 9,
         )
     }
 }
@@ -1175,6 +1195,7 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation_v7(
 #[no_mangle]
 pub unsafe extern "C" fn minefade_terrain_place_structures(
     seed: u32,
+    generation_version: u32,
     chunk_x: i32,
     chunk_z: i32,
     columns: *const MfTerrainColumn,
@@ -1291,7 +1312,7 @@ pub unsafe extern "C" fn minefade_terrain_place_structures(
         let anchor_y = if offset_x == 0 && offset_z == 0 {
             center.height
         } else {
-            sample_column_for_version(seed, anchor_world_x, anchor_world_z, false, 7).height
+            sample_column_for_version(seed, anchor_world_x, anchor_world_z, false, generation_version).height
         };
         let start = definition.first_block as usize;
         let end = start + definition.block_count as usize;
@@ -1789,7 +1810,7 @@ mod tests {
         let mut blocks = vec![0u16; BLOCK_COUNT];
         assert_eq!(unsafe {
             minefade_terrain_place_vegetation(
-                1, 0, 0, columns.as_ptr(), 1, blocks.as_mut_ptr(), BLOCK_COUNT as u32,
+                1, 9, 0, 0, columns.as_ptr(), 1, blocks.as_mut_ptr(), BLOCK_COUNT as u32,
             )
         }, 0);
         assert_eq!(unsafe {
@@ -1831,7 +1852,7 @@ mod tests {
         }];
         assert_eq!(unsafe {
             minefade_terrain_place_structures(
-                1, -20, -18, columns.as_ptr(), COLUMN_COUNT as u32,
+                1, 9, -20, -18, columns.as_ptr(), COLUMN_COUNT as u32,
                 definitions.as_ptr(), definitions.len() as u32,
                 structure_blocks.as_ptr(), structure_blocks.len() as u32,
                 blocks.as_mut_ptr(), BLOCK_COUNT as u32, 1,
@@ -1880,7 +1901,7 @@ mod tests {
     }
 
     #[test]
-    fn generation_v8_vegetation_ffi_keeps_tree_canopies_continuous_across_chunk_seams() {
+    fn generation_v9_vegetation_ffi_keeps_tree_canopies_continuous_across_chunk_seams() {
         let anchor_x = 17i32;
         let anchor_z = 10i32;
         let cell_x = (anchor_x - 3).div_euclid(7);
@@ -1890,7 +1911,7 @@ mod tests {
                 seed ^ (cell_x as u32).wrapping_mul(0x045d_9f3b)
                     ^ (cell_z as u32).wrapping_mul(0x119d_e1f3),
             );
-            let anchor = sample_column_for_version(seed, anchor_x, anchor_z, false, 7);
+            let anchor = sample_column_for_version(seed, anchor_x, anchor_z, false, 9);
             let redwood = anchor.biome == REDWOOD_FOREST;
             let trunk_height = (if anchor.biome == JUNGLE { 7 }
                 else if anchor.biome == OLD_GROWTH_PINE_TAIGA { 6 }
@@ -1917,13 +1938,13 @@ mod tests {
                 for x in 0..CHUNK_SIZE {
                     let world_x = chunk_x * CHUNK_SIZE as i32 + x as i32;
                     let world_z = z as i32;
-                    let sample = sample_column_for_version(seed, world_x, world_z, false, 7);
+                    let sample = sample_column_for_version(seed, world_x, world_z, false, 9);
                     columns[z * CHUNK_SIZE + x] = sample;
                     blocks[voxel_index(x, sample.height as usize, z)] = 2;
                 }
             }
             assert_eq!(unsafe {
-                minefade_terrain_place_vegetation_v7(
+                minefade_terrain_place_vegetation_v9(
                     seed, chunk_x, 0, columns.as_ptr(), COLUMN_COUNT as u32,
                     blocks.as_mut_ptr(), BLOCK_COUNT as u32,
                 )
@@ -1943,7 +1964,7 @@ mod tests {
     #[test]
     fn structure_stage_clips_one_seeded_mod_structure_across_a_chunk_seam() {
         let seed = 0x4d464445;
-        let anchor_y = sample_column_for_version(seed, 24, 8, false, 7).height;
+        let anchor_y = sample_column_for_version(seed, 24, 8, false, 9).height;
         let mut columns_west = [MfTerrainColumn::default(); COLUMN_COUNT];
         let mut columns_east = [MfTerrainColumn::default(); COLUMN_COUNT];
         for column in columns_west.iter_mut().chain(columns_east.iter_mut()) {
@@ -1967,14 +1988,14 @@ mod tests {
         let mut east = vec![0u16; BLOCK_COUNT];
         assert_eq!(unsafe {
             minefade_terrain_place_structures(
-                seed, 0, 0, columns_west.as_ptr(), COLUMN_COUNT as u32,
+                seed, 9, 0, 0, columns_west.as_ptr(), COLUMN_COUNT as u32,
                 definitions_west.as_ptr(), 1, blocks.as_ptr(), 2,
                 west.as_mut_ptr(), BLOCK_COUNT as u32, 1,
             )
         }, 1);
         assert_eq!(unsafe {
             minefade_terrain_place_structures(
-                seed, 1, 0, columns_east.as_ptr(), COLUMN_COUNT as u32,
+                seed, 9, 1, 0, columns_east.as_ptr(), COLUMN_COUNT as u32,
                 definitions_east.as_ptr(), 1, blocks.as_ptr(), 2,
                 east.as_mut_ptr(), BLOCK_COUNT as u32, 1,
             )
