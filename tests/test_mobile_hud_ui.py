@@ -127,3 +127,11 @@ def test_android_batches_all_multitouch_move_and_cancel_pointers_in_one_gl_task(
     assert "pointerIds[i] = event.getPointerId(i);" in touch
     assert "pointerXs[i] = event.getX(i);" in touch
     assert "pointerYs[i] = event.getY(i);" in touch
+
+
+def test_game_buttons_have_visible_focus_disabled_active_and_pressed_states():
+    assert "button:hover { background:" in RML
+    assert "button:active { background:" in RML
+    assert "button:focus { border-color:" in RML
+    assert "button:disabled { color:" in RML
+    assert "button.active {" in RML
