@@ -69,7 +69,7 @@ def test_fps_visibility_toggle_and_wordmark_are_present():
 
 def test_single_current_world_generator_upgrades_old_saves_without_rewriting_chunks():
     assert "fn sample_column_current(" in TERRAIN
-    assert "sample_column_v5(seed, x, z, flat)" in TERRAIN
+    assert "sample_column_current(seed, x, z, flat)" in TERRAIN
     assert "fn sample_column_for_version" in TERRAIN  # test-only metadata compatibility helper
     assert "kCurrentGenerationVersion = 9u" in WORLD_H
     assert "generationVersion_ = kCurrentGenerationVersion" in WORLD_CPP
@@ -224,7 +224,7 @@ def test_surface_cave_entrances_are_part_of_the_single_current_generator():
     assert "let surface_entrance = height > SEA_LEVEL + 4" in terrain
     assert "height > SEA_LEVEL + 4" in terrain
     assert "current_generator_aquifers_do_not_depend_on_save_metadata" in terrain
-def test_phase2_worldgen_version_and_android_release_metadata_stay_in_sync():
+def test_current_worldgen_and_android_release_metadata_stay_in_sync():
     gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
     workflow = (ROOT / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
     roadmap = (ROOT / "docs/TERRAIN_RUST_MIGRATION_ROADMAP.md").read_text(encoding="utf-8")
@@ -237,4 +237,4 @@ def test_phase2_worldgen_version_and_android_release_metadata_stay_in_sync():
     assert "minefade_terrain_build_chunk(" in WORLD_CPP
     assert "minefade_terrain_place_vegetation_v7(" not in WORLD_CPP
     assert "minefade_terrain_place_structures(" in WORLD_CPP
-    assert "generation_v9_vegetation_ffi_keeps_tree_canopies_continuous_across_chunk_seams" in TERRAIN
+    assert "current_vegetation_ffi_keeps_tree_canopies_continuous_across_chunk_seams" in TERRAIN
