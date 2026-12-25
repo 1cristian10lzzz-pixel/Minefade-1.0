@@ -228,9 +228,11 @@ public final class MainActivity extends Activity {
         mainHandler.removeCallbacks(fallbackHudRefresh);
         clearFallbackPointerStates();
         if (surfaceView != null) {
+            android.util.Log.i("Minefade", "Returning home: requesting native world save");
             saveCurrentWorldPreview();
             try {
                 if (!surfaceView.pauseNativeEngine()) {
+                    android.util.Log.e("Minefade", "Home return aborted because native world save was not confirmed");
                     surfaceView.resumeNativeEngine();
                     if (engineReady) mainHandler.post(exitPoll);
                     Toast.makeText(this,
@@ -247,6 +249,7 @@ public final class MainActivity extends Activity {
                 return;
             }
         }
+        android.util.Log.i("Minefade", "Native world save confirmed; returning to home menu");
         engineReady = false;
         loadingOverlay = null;
         loadingProgress = null;
@@ -1726,6 +1729,8 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        android.util.Log.i("Minefade", "Android back requested; gameSurface="
+                + (surfaceView != null) + ", engineReady=" + engineReady);
         if (hudLayoutEditor != null) {
             closeHudLayoutEditor();
             if (surfaceView != null && engineReady)
