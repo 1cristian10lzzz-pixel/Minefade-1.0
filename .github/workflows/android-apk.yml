@@ -194,7 +194,7 @@ jobs:
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee dist/signature-verification.txt
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$APK" > dist/apk-badging.txt
           grep -q "package: name='com.minefade.nativeengine'" dist/apk-badging.txt
-          grep -q "versionCode='58'" dist/apk-badging.txt
+          grep -q "versionCode='59'" dist/apk-badging.txt
           grep -q "versionName='1.1.10'" dist/apk-badging.txt
           if grep -q "application-debuggable" dist/apk-badging.txt; then
             echo "::error::Release APK is marked debuggable."
@@ -356,7 +356,7 @@ jobs:
             dist/Minefade-1.1.10-RELEASE-APK.zip
             dist/PACKAGE-SHA256.txt
           body: |
-            Minefade 1.1.10 — Fases 1–4: renderer Rust por secciones, generador único para mundos antiguos y nuevos, cuevas/biomas mejorados y simulación de fluidos por lotes en Rust.
+            Minefade 1.1.10 — guardado y retorno seguro, renderer Rust por secciones, generador único, fluidos Rust y un solo sistema MFMod v1 con compatibilidad SemVer validada.
 
             Application ID: com.minefade.nativeengine
             versionCode: 59
