@@ -360,6 +360,28 @@ int main() {
     combatEntities.Update(combatWorld, combatPlayer, 0.05f);
     assert(combatEntities.Entities().front().position.x > beforeKnockbackX);
 
+    // Local A* snapshots are cached across frames, then refreshed on a timer.
+    EntitySystem navigationBudgetEntities;
+    assert(navigationBudgetEntities.SpawnModEntity(
+        {8.0f, combatGround, 8.0f}, 66, 8.0f, 1.0f, true, combatWorld));
+    navigationBudgetEntities.MutableEntities().front().position = {14.0f, combatGround, 8.0f};
+    navigationBudgetEntities.MutableEntities().front().behavior = 3;
+    navigationBudgetEntities.MutableEntities().front().behaviorTimer = 2.0f;
+    Player navigationTarget;
+    navigationTarget.position = {8.0f, combatGround, 8.0f};
+    navigationBudgetEntities.Update(combatWorld, navigationTarget, 0.016f);
+    const std::uint32_t firstNavigationRefresh =
+        navigationBudgetEntities.Entities().front().navigationRefreshCount;
+    assert(firstNavigationRefresh == 1u);
+    for (int frame = 0; frame < 4; ++frame)
+        navigationBudgetEntities.Update(combatWorld, navigationTarget, 0.016f);
+    assert(navigationBudgetEntities.Entities().front().navigationRefreshCount ==
+           firstNavigationRefresh);
+    for (int frame = 0; frame < 12; ++frame)
+        navigationBudgetEntities.Update(combatWorld, navigationTarget, 0.016f);
+    assert(navigationBudgetEntities.Entities().front().navigationRefreshCount >
+           firstNavigationRefresh);
+
     // Passive animals can be carried by crouch-tapping and follow the player;
     // a second crouch-tap drops them safely back onto the terrain.
     EntitySystem carryEntities;
