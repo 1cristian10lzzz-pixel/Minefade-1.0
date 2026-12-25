@@ -168,12 +168,16 @@ int main() {
     std::filesystem::remove_all(modJsonRoot);
     std::filesystem::create_directories(modJsonPackage / "data");
     {
-        std::ofstream manifest(modJsonPackage / "manifest.json", std::ios::binary);
         const std::string gameplayContents =
             "id=runtime_test\nname=Runtime Test\nversion=1.0\nenabled=true\n";
-        manifest << R"({"format":3,"id":"runtime_test","name":"Runtime Test","version":"1.0.0","engine_min":"1.1.5","engine_max":"1.1.99","entry":"data/gameplay.mfmod","description":"Runtime integrity fixture","capabilities":[],"dependencies":{},"files":{"data/gameplay.mfmod":{"size":59,"sha256":"55c1fb276f2c4a21f90454dc44f939fd850bba44f5df706ee0f7b56aa744259f"}}})";
+        std::ofstream manifest(modJsonPackage / "manifest.json", std::ios::binary);
+        manifest << R"({"format":"MFMod","format_version":1,"id":"runtime_test","name":"Runtime Test","version":"1.0.0","engine":{"min":"1.1.9","max":"1.9.99"},"api":{"min":1,"max":1},"scope":"world","author":"Minefade tests","description":"Runtime integrity fixture","modules":[{"type":"data","path":"data/"}],"dependencies":[],"conflicts":[],"load_after":[],"capabilities":["blocks"],"permissions":[],"files":{"data/gameplay.mfmod":{"size":59,"sha256":"55c1fb276f2c4a21f90454dc44f939fd850bba44f5df706ee0f7b56aa744259f"},"data/blocks.json":{"size":2,"sha256":"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"}}})";
         std::ofstream gameplay(modJsonPackage / "data" / "gameplay.mfmod", std::ios::binary);
         gameplay << gameplayContents;
+        std::ofstream blocks(modJsonPackage / "data" / "blocks.json", std::ios::binary);
+        blocks << "[]";
+        std::ofstream enabled(modJsonPackage / ".enabled", std::ios::binary);
+        enabled << "true\n";
     }
     std::vector<std::uint8_t> baseModAtlas(kBlockAtlasByteCount, 0u);
     std::vector<std::uint8_t> expandedModAtlas;
