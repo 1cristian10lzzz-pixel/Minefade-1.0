@@ -6,6 +6,9 @@ import android.content.res.AssetManager;
 import android.graphics.Bitmap;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.system.OsConstants;
 import android.util.Log;
 import android.util.SparseArray;
 import android.view.MotionEvent;
@@ -13,6 +16,7 @@ import android.view.MotionEvent;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileDescriptor;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -166,12 +170,31 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                     output.flush();
                     output.getFD().sync();
                 }
-                if (destination.exists() && !destination.delete()) {
+                // POSIX rename replaces the destination atomically on the same
+                // filesystem. Never delete the last valid preview before replacement:
+                // if rename fails, the previous preview must remain available.
+                try {
+                    Os.rename(temporary.getAbsolutePath(), destination.getAbsolutePath());
+                    saved[0] = true;
+                } catch (ErrnoException renameError) {
+                    Log.w(TAG, "Could not atomically replace world preview", renameError);
                     temporary.delete();
                     return;
                 }
-                saved[0] = temporary.renameTo(destination);
-                if (!saved[0]) temporary.delete();
+                // The JPEG itself was fsynced above. Sync the containing directory
+                // as a best-effort durability step; a directory-sync failure must
+                // not misreport an already completed atomic replacement as failed.
+                try {
+                    FileDescriptor directoryFd = Os.open(parent.getAbsolutePath(),
+                            OsConstants.O_RDONLY | OsConstants.O_DIRECTORY, 0);
+                    try {
+                        Os.fsync(directoryFd);
+                    } finally {
+                        Os.close(directoryFd);
+                    }
+                } catch (ErrnoException syncError) {
+                    Log.w(TAG, "Could not sync world preview directory", syncError);
+                }
             } catch (LinkageError | IOException | RuntimeException error) {
                 Log.w(TAG, "Could not save world preview", error);
             } finally {
