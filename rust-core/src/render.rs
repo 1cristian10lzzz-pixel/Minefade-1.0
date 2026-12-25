@@ -249,7 +249,9 @@ fn build_opaque_chunk_mesh(halo: &[u16], definitions: &[MfRenderBlockInfo],
             2 | 3 => (height_range, MESH_CHUNK_SIZE, MESH_CHUNK_SIZE),
             _ => (MESH_CHUNK_SIZE, height_range, MESH_CHUNK_SIZE),
         };
-        let mut mask = vec![MeshFaceCell::default(); mask_u * mask_v];
+        // Fixed-size scratch avoids a heap allocation for every face pass. The largest
+        // column mask is 96x16 cells; the stack footprint is bounded at 1.5 KiB.
+        let mut mask = [MeshFaceCell::default(); MESH_WORLD_HEIGHT * MESH_CHUNK_SIZE];
         for slice in 0..slice_count {
             mask.fill(MeshFaceCell::default());
             for u in 0..mask_u {
@@ -375,7 +377,9 @@ fn build_opaque_section_mesh(
         let slice_count = 16usize;
         let mask_u = 16usize;
         let mask_v = 16usize;
-        let mut mask = vec![MeshFaceCell::default(); mask_u * mask_v];
+        // A section always scans a 16x16 plane. Keep its mask on the worker stack
+        // instead of allocating a temporary Vec for every section build.
+        let mut mask = [MeshFaceCell::default(); MESH_SECTION_HEIGHT * MESH_SECTION_HEIGHT];
         for slice in 0..slice_count {
             mask.fill(MeshFaceCell::default());
             for u in 0..mask_u {
@@ -588,6 +592,47 @@ mod tests {
         halo[index] = id;
     }
 
+    fn section_face_oracle(
+        halo: &[u16], opaque_ids: &[u16], chunk_x: i32, chunk_z: i32, section_y: usize,
+    ) -> std::collections::HashSet<(u8, i32, i32, i32)> {
+        let mut faces = std::collections::HashSet::new();
+        let is_opaque = |id: u16| opaque_ids.contains(&id);
+        let read = |x: i32, y: i32, z: i32| -> u16 {
+            if !(-1..=16).contains(&x) || !(-1..=16).contains(&y)
+                || !(-1..=16).contains(&z) {
+                return 0;
+            }
+            let index = (((y + 1) as usize * MESH_SECTION_HALO_SIZE
+                + (z + 1) as usize) * MESH_SECTION_HALO_SIZE) + (x + 1) as usize;
+            halo[index]
+        };
+        let dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+        for y in 0..16 {
+            for z in 0..16 {
+                for x in 0..16 {
+                    let id = read(x, y, z);
+                    if !is_opaque(id) { continue; }
+                    let wx = chunk_x * 16 + x;
+                    let wy = section_y as i32 * 16 + y;
+                    let wz = chunk_z * 16 + z;
+                    for (face, d) in dirs.iter().enumerate() {
+                        if is_opaque(read(x+d[0], y+d[1], z+d[2])) { continue; }
+                        let key = match face {
+                            0 => (face as u8, wx+1, wy, wz),
+                            1 => (face as u8, wx, wy, wz),
+                            2 => (face as u8, wy+1, wx, wz),
+                            3 => (face as u8, wy, wx, wz),
+                            4 => (face as u8, wz+1, wx, wy),
+                            _ => (face as u8, wz, wx, wy),
+                        };
+                        faces.insert(key);
+                    }
+                }
+            }
+        }
+        faces
+    }
+
     #[test]
     fn section_mesher_hides_faces_across_vertical_section_boundaries() {
         let defs = [MfRenderBlockInfo {
@@ -606,6 +651,42 @@ mod tests {
         let upper_mesh = build_opaque_section_mesh(&upper, &defs, 0, 0, 1);
         assert_eq!(upper_mesh.len(), 30, "lower neighbor must hide the bottom face");
         assert!(upper_mesh.iter().all(|vertex| vertex.y >= 16.0 && vertex.y <= 17.0));
+    }
+
+    #[test]
+    fn section_mesher_matches_face_oracle_for_mixed_blocks_and_all_six_halos() {
+        let defs = [
+            MfRenderBlockInfo { id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9 },
+            MfRenderBlockInfo { id: 2, flags: 1, tile_top: 17, tile_side: 18, tile_bottom: 19 },
+        ];
+        let mut halo = empty_section_halo();
+        let mut state = 0x51EC_7101u32;
+        for y in 0..16 {
+            for z in 0..16 {
+                for x in 0..16 {
+                    state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+                    if (state >> 28) < 6 {
+                        set_section_halo(&mut halo, x, y, z, if state & 1 == 0 { 1 } else { 2 });
+                    }
+                }
+            }
+        }
+        // Exercise every horizontal seam and both vertical section boundaries.
+        for k in 0..16 {
+            for y in [0, 1, 7, 15] {
+                set_section_halo(&mut halo, -1, y, k, 1);
+                set_section_halo(&mut halo, 16, y, k, 2);
+                set_section_halo(&mut halo, k, y, -1, 2);
+                set_section_halo(&mut halo, k, y, 16, 1);
+            }
+            for x in [0, 1, 7, 15] {
+                set_section_halo(&mut halo, x, -1, k, 2);
+                set_section_halo(&mut halo, x, 16, k, 1);
+            }
+        }
+        let mesh = build_opaque_section_mesh(&halo, &defs, -2, 3, 3);
+        let expected = section_face_oracle(&halo, &[1, 2], -2, 3, 3);
+        assert_eq!(emitted_unit_faces(&mesh), expected);
     }
 
     #[test]
