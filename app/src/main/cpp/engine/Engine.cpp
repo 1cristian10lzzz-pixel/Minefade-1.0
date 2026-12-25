@@ -3480,18 +3480,24 @@ void Engine::HandleUiAction(const std::string& action) {
     } else if (action == "toggle-minimap") {
         minimapVisible_ = !minimapVisible_;
         ui_.SetMinimapVisible(minimapVisible_);
-        SaveMinimapPreferences();
-        ui_.SetChatMessage(minimapVisible_ ? "Minimapa visible." : "Minimapa oculto.");
+        if (!SaveMinimapPreferences())
+            ui_.SetChatMessage("El minimapa cambió, pero no se pudo guardar la preferencia.");
+        else
+            ui_.SetChatMessage(minimapVisible_ ? "Minimapa visible." : "Minimapa oculto.");
     } else if (action == "map-shape") {
         minimapShape_ = minimapShape_ == 0 ? 1 : 0;
         ui_.SetMinimapShape(minimapShape_);
-        SaveMinimapPreferences();
-        ui_.SetChatMessage(minimapShape_ == 1 ? "Minimapa circular." : "Minimapa cuadrado.");
+        if (!SaveMinimapPreferences())
+            ui_.SetChatMessage("La forma cambió, pero no se pudo guardar la preferencia.");
+        else
+            ui_.SetChatMessage(minimapShape_ == 1 ? "Minimapa circular." : "Minimapa cuadrado.");
     } else if (action == "map-position") {
         minimapPosition_ = (minimapPosition_ + 1) % 4;
         ui_.SetMinimapPosition(minimapPosition_);
-        SaveMinimapPreferences();
-        ui_.SetChatMessage("Posición del minimapa actualizada.");
+        if (!SaveMinimapPreferences())
+            ui_.SetChatMessage("La posición cambió, pero no se pudo guardar la preferencia.");
+        else
+            ui_.SetChatMessage("Posición del minimapa actualizada.");
     } else if (action == "toggle-stats") {
         showHudStats_ = !showHudStats_;
         pendingShowHudStats_ = showHudStats_;
