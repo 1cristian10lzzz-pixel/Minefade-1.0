@@ -298,6 +298,11 @@ def test_minimap_is_exactly_64_by_64_centered_and_drawn_as_one_rgba_texture():
     assert "if (dx == 0 && dz == 0)" in render
     assert "data.push_back('@');" in render
     assert "world_.MinimapRegionRevision(centerX, centerZ, 32)" in render
+    assert "const bool canShift = cacheCompatible" in render
+    assert "const int oldRow = row + deltaZ;" in render
+    assert "const int oldColumn = column + deltaX;" in render
+    assert "data[destination] = sampleTile(minimapCenterX_, minimapCenterZ_);" in render
+    assert "minimapWorldRevision_ == revision" in render
     assert "gridData.size() != 64u * 64u" in runtime
     assert "renderer_.SetMinimapPixels(pixels.data(), pixels.size(), 64, 64);" in runtime
     assert "width > 128 || height > 128" in renderer
