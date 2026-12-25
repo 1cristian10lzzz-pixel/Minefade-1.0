@@ -18,7 +18,7 @@ Se inspeccionó el árbol completo de la rama (274 archivos), los módulos Andro
 - Contenido: catálogo con 414 entradas de bloques; IDs históricos deben permanecer estables. Hay recetas, herramientas, armaduras, inventario, hotbar y recursos de audio.
 - Entidades: cargador/validador de modelos, esqueleto y controlador de animación; cobertura de rigs y ciclos completos todavía limitada.
 - Interfaz: HUD RmlUi, fallback Android, pausa, inventario, fabricación, chat, minimapa, mapa ampliado y editor de controles.
-- Mods: existe MFMod v1 como contrato canónico, pero aún aparecen rutas heredadas v2/v3 en importación/validación/registro/pruebas. No se debe confundir «un registro compartido» con «un solo formato».
+- Mods: el runtime se ha consolidado en MFMod v1. Se retiraron importadores, verificadores, registro, herramientas y pruebas v2/v3; los archivos planos no se importan ni migran. Los ejemplos antiguos se conservaron en `examples/legacy/` y los nuevos ejemplos instalables están en `examples/mfmod_v1/`.
 - LAN: descubrimiento, TCP y puentes están presentes; no equivalen a replicación autoritativa completa.
 
 ## 2. Hallazgos y trabajo pendiente
@@ -115,7 +115,7 @@ Las fases incluyen todos los pendientes de los planes anteriores. Los sistemas q
 1. Rediseñar y conectar menú principal, selector de mundos, pausa, inventario, fabricación, ajustes, chat, módulos y logros con una identidad visual profesional coherente.
 2. Completar ajustes persistentes globales/por mundo: distancia, FPS/frame pacing, niebla, nubes, sol/luna, minimapa, coordenadas, días, perspectiva, balanceo, zurdos y controles.
 3. Completar búsquedas/filtros y estados vacíos/carga/error/confirmación; no mostrar controles sin acción.
-4. Consolidar **un solo formato MFMod, una API y un runtime**. Retirar las rutas v2/v3 heredadas de importación, verificación, registro y pruebas; no convertir automáticamente mods antiguos ni mantener runtimes paralelos. Los autores deberán actualizar su mod al contrato vigente y recibir errores accionables.
+4. **Consolidación de código MFMod v1 implementada:** importador/listado Java, verificador Rust, registro C++ y herramientas admiten una sola versión; no se convierten mods antiguos. Falta validar en CI, probar dependencias/rollback y comprobar dos dispositivos. Los autores deberán actualizar su mod al contrato vigente y recibir errores accionables.
 5. Completar registros namespaced de bloques, objetos, recetas, entidades, biomas, estructuras, sonidos, partículas y UI; dependencias, conflictos, capacidades, permisos, hooks tipados, lockfile por mundo y rollback transaccional.
 6. Completar LAN con host autoritativo, replicación de chunks/jugador/inventario/entidades/combate/clima/cambios, reconciliación, reconexión, timeout, límites de paquetes y mods coincidentes.
 7. Migrar a Rust la lógica portable pendiente con ABI y pruebas; Java conserva integración Android y C++/GLES conserva el contexto de render hasta que exista sustituto validado.
@@ -138,10 +138,10 @@ Las fases incluyen todos los pendientes de los planes anteriores. Los sistemas q
 
 ## 5. Estado de esta entrega
 
-- Fase 1: mejora inicial de batching multitouch implementada; pendiente CI y el resto de pruebas de aceptación.
+- Fase 1: batching multitouch, liberación de controles al pausar, previews atómicos y sidecars durables implementados; pendientes CI, matriz de fallos de disco y prueba en Android real.
 - Fase 2: base Rust de renderer/terreno y generador único ya existen; blending de bordes y validación física pendientes.
-- Fase 3: sistemas básicos existen; IA/pathfinding, loot completo, durabilidad y ciclos de entidades pendientes.
+- Fase 3: movimiento, combate, navegación Rust y durabilidad de herramientas tienen base; IA avanzada, loot completo y pruebas de ciclos de entidades pendientes.
 - Fase 4: kernel Rust batch de agua/lava existe; simulación completa y clima pendientes.
-- Fase 5: UI, MFMod único y LAN tienen bases; consolidación final y pruebas en dispositivos pendientes.
+- Fase 5: el código MFMod v1 único y su verificación SemVer en Rust están implementados; interfaces finales, LAN de dos dispositivos y retirada gradual de Java siguen pendientes.
 
 No se declara ninguna fase completa por este documento.
