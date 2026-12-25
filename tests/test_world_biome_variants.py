@@ -33,14 +33,15 @@ def test_ocean_temperature_and_depth_variants_fill_with_water():
     assert "WARM_OCEAN" in TERRAIN and "COLD_OCEAN" in TERRAIN
     assert "DEEP_FROZEN_OCEAN" in TERRAIN
     assert "DEEP_COLD_OCEAN" in TERRAIN
-    assert "height = 22.5 + continental * 4.5 + erosion * 1.8 + depth_bias" in TERRAIN
+    assert "height = 22.0 + continental * 4.2 + erosion * 1.5 + depth_bias" in TERRAIN
+    assert "DEEP_OCEAN | DEEP_COLD_OCEAN | DEEP_FROZEN_OCEAN" in TERRAIN
 
 
 def test_cave_generation_has_broad_and_sinuous_tunnel_paths():
-    assert "let cave_gate = 0.645 + fy * 0.00050" in TERRAIN
-    assert "broad_cavern" in TERRAIN and "cavern > 0.67 && cave_b > -0.01" in TERRAIN
-    assert "winding_tunnel" in TERRAIN and "cave_b > 0.08" in TERRAIN
-    assert "spaghetti_tunnel" in TERRAIN and "cave_b > 0.28 && cavern < 0.87" in TERRAIN
+    assert "let cave_gate = 0.625 + fy * 0.00025" in TERRAIN
+    assert "broad_cavern" in TERRAIN and "cavern > 0.66 && cave_b > -0.18" in TERRAIN
+    assert "winding_tunnel" in TERRAIN and "cave_b > -0.12" in TERRAIN
+    assert "spaghetti_tunnel" in TERRAIN and "cave_b > 0.12 && cavern < 0.96" in TERRAIN
     assert "if broad_cavern || winding_tunnel || spaghetti_tunnel" in TERRAIN
 
 
@@ -90,7 +91,7 @@ def test_unified_v1_keeps_seeded_biome_landmarks_without_generator_dispatch():
     assert "validSite(5, 11, 5, 11)" in WORLD_CPP
     assert "fn minefade_terrain_place_structures(" in TERRAIN
     assert "structure_stage_places_seeded_ruins_and_mod_snapshot_blocks" in TERRAIN
-    landmark_start = WORLD_CPP.index("Unified terrain V1 adds deterministic biome landmarks")
+    landmark_start = WORLD_CPP.index("const auto landmarkHash")
     landmark_end = WORLD_CPP.index("recordGenerationTime();", landmark_start)
     landmarks = WORLD_CPP[landmark_start:landmark_end]
     assert "generationVersion_" not in landmarks
