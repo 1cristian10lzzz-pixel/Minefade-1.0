@@ -139,6 +139,11 @@ public final class MainActivity extends Activity {
                     showHome();
                     return;
                 }
+                if (NativeBridge.nativeConsumeSaveFailure()) {
+                    Toast.makeText(MainActivity.this,
+                            "No se pudo guardar la partida. El mundo sigue abierto y en pausa; libera espacio e inténtalo otra vez.",
+                            Toast.LENGTH_LONG).show();
+                }
                 if (NativeBridge.nativeConsumeHudLayoutEditRequest()) {
                     showHudLayoutEditor();
                 }
