@@ -167,3 +167,15 @@ def test_minimap_reclassifies_cached_relief_after_player_vertical_movement():
     assert "centerHeight != minimapCenterHeight_" in section
     assert "if (!cacheCompatible || moved || heightChanged)" in section
     assert "classifySurface(samples[index])" in section
+
+
+def test_minimap_reclassifies_cached_relief_after_player_vertical_movement():
+    assert "sample.valid" in WORLD_H
+    assert "sample.valid = true;" in WORLD
+    assert "minimapSurfaceSnapshot_" in ENGINE_H
+    section = ENGINE[ENGINE.index("minimapAccumulator_ += safeDelta"):
+                     ENGINE.index("const bool walking = player_.grounded")]
+    assert "const bool heightChanged = cacheCompatible" in section
+    assert "centerHeight != minimapCenterHeight_" in section
+    assert "if (!cacheCompatible || moved || heightChanged)" in section
+    assert "classifySurface(samples[index])" in section
