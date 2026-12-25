@@ -6000,9 +6000,26 @@ bool Engine::Pause() {
     fallbackMovementButtons_.fill(false);
     UpdateTouchMovement();
     crouching_ = false;
+    sprintEnabled_ = false;
     player_.SetCrouching(false);
     ui_.SetCrouchEnabled(false);
     lastForwardTapAt_ = -1.0;
+
+    // Cancel transient actions too: a pointer can disappear during Activity
+    // focus loss before RmlUi delivers its matching pointer-up callback.
+    miningPointerId_ = -1;
+    miningElapsed_ = 0.0f;
+    miningRequired_ = 0.0f;
+    SetTargetBlock({}, 0.0f);
+    eatHeld_ = false;
+    eatHoldConsumed_ = false;
+    eatHoldElapsed_ = 0.0f;
+    ignoreEatClick_ = false;
+    pendingMeleeAttack_ = false;
+    pendingMeleeAttackResolved_ = false;
+    pendingMeleeShowMiss_ = false;
+    pendingMeleeElapsed_ = 0.0f;
+    pendingMeleeItemId_ = 0xffffu;
 
     // Save and world transitions must not race a worker reading generation
     // settings from this VoxelWorld instance.
