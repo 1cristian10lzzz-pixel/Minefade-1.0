@@ -77,3 +77,32 @@ def test_native_pause_releases_all_pointer_and_held_movement_state_before_saving
     assert "player_.SetCrouching(false);" in pause
     assert "ui_.SetCrouchEnabled(false);" in pause
     assert pause.index("touches_.clear();") < pause.index("SaveWorld()")
+
+
+def test_all_world_sidecars_use_fsynced_atomic_replacement_and_propagate_failure():
+    assert "bool SyncAndReplaceSidecar(" in ENGINE
+    assert "O_RDWR | O_CLOEXEC" in ENGINE
+    assert "::fsync(descriptor)" in ENGINE
+    assert "::rename(temporary.c_str(), target.c_str())" in ENGINE
+    assert "bool WriteAtomicSidecar(" in ENGINE
+    assert "return SyncDirectory(target);" in ENGINE
+    save = ENGINE[ENGINE.index("bool Engine::SaveWorld()"):ENGINE.index("bool Engine::Pause()")]
+    for temporary, target in (
+        ("progressionTemp", "progressionPath"),
+        ("gearTemp", "gearPath"),
+        ("modeTemp", "modePath"),
+        ("survivalTemp", "survivalPath"),
+        ("durabilityTemp", "durabilityPath"),
+        ("tempPath", "chestPath"),
+        ("idsTemp", "idsPath"),
+    ):
+        assert f"SyncAndReplaceSidecar({temporary}, {target})" in save
+    assert "WriteAtomicSidecar(path, bytes.data(), bytes.size())" in save
+    assert "if (!protection_.Save())" in save
+    assert "World mod ID registry is invalid; preserving previous mapping file\");\n                    return false;" in save
+    assert "std::filesystem::remove(progressionPath" not in save
+    assert "std::filesystem::remove(gearPath" not in save
+    assert "std::filesystem::remove(modePath" not in save
+    assert "std::filesystem::remove(survivalPath" not in save
+    assert "std::filesystem::remove(durabilityPath" not in save
+    assert "std::filesystem::remove(chestPath" not in save
