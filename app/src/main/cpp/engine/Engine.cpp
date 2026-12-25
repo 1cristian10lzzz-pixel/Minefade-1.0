@@ -6249,13 +6249,22 @@ void Engine::LoadEnabledMods() {
             const std::filesystem::path enabledMarker = packageRoot / ".enabled";
             std::error_code markerError;
             if (std::filesystem::is_regular_file(packageRoot / "manifest.json", markerError) &&
-                !markerError && std::filesystem::is_regular_file(enabledMarker, markerError) &&
                 !markerError) {
-                std::ifstream marker(enabledMarker);
-                std::string state;
-                std::getline(marker, state);
-                if (state != "true" && state != "false") continue;
-                values["enabled"] = state;
+                // A missing activation marker always means disabled; the
+                // package payload can never self-enable a mod.
+                values["enabled"] = "false";
+                if (std::filesystem::exists(enabledMarker, markerError) && !markerError) {
+                    if (!std::filesystem::is_regular_file(enabledMarker, markerError) ||
+                        markerError) continue;
+                    std::ifstream marker(enabledMarker);
+                    std::string state;
+                    std::getline(marker, state);
+                    if (!marker && !marker.eof()) continue;
+                    if (state != "true" && state != "false") continue;
+                    values["enabled"] = state;
+                } else if (markerError) {
+                    continue;
+                }
             }
         }
 
