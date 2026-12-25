@@ -335,3 +335,13 @@ def test_native_and_android_default_hud_layouts_match_and_keep_vitals_clear_of_h
         vitals_top = 0.78 * (height - 58)
         quickbar_top = 0.90 * (height - 44)
         assert vitals_top + 58 <= quickbar_top
+
+
+def test_android_hud_respects_display_cutouts_and_system_safe_insets():
+    assert "LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES" in ACTIVITY
+    assert "root.setOnApplyWindowInsetsListener" in ACTIVITY
+    assert "insets.getDisplayCutout()" in ACTIVITY
+    for inset in ("getSafeInsetLeft()", "getSafeInsetTop()", "getSafeInsetRight()", "getSafeInsetBottom()"):
+        assert inset in ACTIVITY
+    assert "view.setPadding(left, top, right, bottom);" in ACTIVITY
+    assert "root.requestApplyInsets();" in ACTIVITY
