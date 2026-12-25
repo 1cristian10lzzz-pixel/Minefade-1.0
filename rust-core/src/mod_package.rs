@@ -598,6 +598,22 @@ mod tests {
         assert!(validate_package(&package("data/gameplay.json", br#"{"jump":1.2}"#)).is_ok());
     }
     #[test]
+    fn accepts_gameplay_settings_only_inside_the_canonical_v1_package() {
+        let payload = b"id=test_mod\nname=Test Mod\nversion=1.0\nenabled=false\nplayer.speed=1.1\n";
+        assert!(validate_package(&package("data/gameplay.mfmod", payload)).is_ok());
+    }
+
+    #[test]
+    fn rejects_invalid_gameplay_settings_during_package_validation() {
+        let out_of_range = b"id=test_mod\nname=Test Mod\nversion=1.0\nenabled=false\nplayer.speed=9.0\n";
+        assert!(validate_package(&package("data/gameplay.mfmod", out_of_range))
+            .unwrap_err().contains("fuera de rango"));
+        let duplicate = b"id=test_mod\nname=Test Mod\nversion=1.0\nenabled=false\nplayer.speed=1.0\nplayer.speed=1.2\n";
+        assert!(validate_package(&package("data/gameplay.mfmod", duplicate))
+            .unwrap_err().contains("duplicada"));
+    }
+
+    #[test]
     fn rejects_wrong_resource_hash() {
         let mut bytes = package("data/gameplay.json", b"valid");
         let mut archive = ZipArchive::new(Cursor::new(bytes.clone())).unwrap();
