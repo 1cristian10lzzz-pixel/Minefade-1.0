@@ -1,10 +1,6 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(minefade_native_engine LANGUAGES C CXX)
 
-if(NOT DEFINED MINEFADE_ENGINE_VERSION OR MINEFADE_ENGINE_VERSION STREQUAL "")
-    message(FATAL_ERROR "Gradle must supply MINEFADE_ENGINE_VERSION to the native build")
-endif()
-
 # Rust owns deterministic gameplay simulation and animation evaluation.
 # OpenGL ES and RmlUi stay in this C++ library as the platform rendering adapters.
 find_program(CARGO_EXECUTABLE cargo REQUIRED)
