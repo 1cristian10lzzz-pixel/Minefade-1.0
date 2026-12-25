@@ -6135,9 +6135,11 @@ void Engine::LoadEnabledMods() {
             entry.path().parent_path().filename() == "data") {
             const std::filesystem::path packageRoot = entry.path().parent_path().parent_path();
             const std::string rootPath = packageRoot.string();
+            constexpr std::string_view engineVersion{MINEFADE_ENGINE_VERSION};
             std::array<std::uint8_t, 512u> integrityError{};
             const std::uint32_t integrityStatus = minefade_mod_verify_installed_v1(
                 reinterpret_cast<const std::uint8_t*>(rootPath.data()), rootPath.size(),
+                reinterpret_cast<const std::uint8_t*>(engineVersion.data()), engineVersion.size(),
                 integrityError.data(), integrityError.size());
             if (integrityStatus == 0u) {
                 packs.push_back(entry.path());
