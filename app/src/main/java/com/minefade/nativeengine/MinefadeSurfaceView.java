@@ -244,18 +244,13 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
         if (!nativeReady) return true;
         final int action = event.getActionMasked();
         final int actionIndex = event.getActionIndex();
-        if (action == MotionEvent.ACTION_MOVE) {
-            for (int i = 0; i < event.getPointerCount(); ++i) {
-                final int pointerId = event.getPointerId(i);
-                final float x = event.getX(i);
-                final float y = event.getY(i);
-                queueEvent(() -> NativeBridge.nativeTouch(2, pointerId, x, y));
-            }
-            return true;
-        }
 
-        if (action == MotionEvent.ACTION_CANCEL) {
+        // Queue one GL task per MotionEvent, not one task per pointer. A busy
+        // multitouch frame must not flood GLSurfaceView's event queue or let
+        // simulation work lag several input frames behind the user's fingers.
+        if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_CANCEL) {
             final int pointerCount = event.getPointerCount();
+            final int nativeAction = action == MotionEvent.ACTION_MOVE ? 2 : 3;
             final int[] pointerIds = new int[pointerCount];
             final float[] pointerXs = new float[pointerCount];
             final float[] pointerYs = new float[pointerCount];
@@ -267,12 +262,14 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
             queueEvent(() -> {
                 if (!nativeReady) return;
                 for (int i = 0; i < pointerIds.length; ++i) {
-                    NativeBridge.nativeTouch(3, pointerIds[i], pointerXs[i], pointerYs[i]);
+                    NativeBridge.nativeTouch(nativeAction, pointerIds[i],
+                            pointerXs[i], pointerYs[i]);
                 }
             });
             return true;
         }
 
+        if (actionIndex < 0 || actionIndex >= event.getPointerCount()) return true;
         final int pointerId = event.getPointerId(actionIndex);
         final float x = event.getX(actionIndex);
         final float y = event.getY(actionIndex);
@@ -285,9 +282,6 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_POINTER_UP:
                 nativeAction = 1;
-                break;
-            case MotionEvent.ACTION_CANCEL:
-                nativeAction = 3;
                 break;
             default:
                 return true;
