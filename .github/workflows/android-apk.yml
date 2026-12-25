@@ -85,7 +85,7 @@ jobs:
       - name: Upload generated Minefade V2 visual assets
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.1.8-visual-assets
+          name: Minefade-1.1.9-visual-assets
           path: |
             app/src/main/assets/textures/block_atlas.rgba
             app/src/main/assets/data/minefade_block_catalog.json
@@ -194,8 +194,8 @@ jobs:
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee dist/signature-verification.txt
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$APK" > dist/apk-badging.txt
           grep -q "package: name='com.minefade.nativeengine'" dist/apk-badging.txt
-          grep -q "versionCode='57'" dist/apk-badging.txt
-          grep -q "versionName='1.1.8'" dist/apk-badging.txt
+          grep -q "versionCode='58'" dist/apk-badging.txt
+          grep -q "versionName='1.1.9'" dist/apk-badging.txt
           if grep -q "application-debuggable" dist/apk-badging.txt; then
             echo "::error::Release APK is marked debuggable."
             exit 1
@@ -207,15 +207,15 @@ jobs:
             fi
           done
           echo "release" > dist/build-type.txt
-          cp "$APK" dist/Minefade-1.1.8-release.apk
-          sha256sum dist/Minefade-1.1.8-release.apk > dist/SHA256SUMS.txt
+          cp "$APK" dist/Minefade-1.1.9-release.apk
+          sha256sum dist/Minefade-1.1.9-release.apk > dist/SHA256SUMS.txt
 
       - name: Package signed Release APK and verification evidence
         shell: bash
         run: |
           set -euo pipefail
-          APK_NAME="Minefade-1.1.8-release.apk"
-          PACKAGE_NAME="Minefade-1.1.8-RELEASE-APK.zip"
+          APK_NAME="Minefade-1.1.9-release.apk"
+          PACKAGE_NAME="Minefade-1.1.9-RELEASE-APK.zip"
           printf '%s\n' "Signed Release APK built; signature, version and ABI checks passed. Android emulator validation is pending." > dist/BUILD-STATUS.txt
           test -s "dist/$APK_NAME"
           (cd dist && sha256sum "$APK_NAME" > SHA256SUMS.txt)
@@ -228,9 +228,9 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.1.8-APK-ZIP-CANDIDATE
+          name: Minefade-1.1.9-APK-ZIP-CANDIDATE
           path: |
-            dist/Minefade-1.1.8-RELEASE-APK.zip
+            dist/Minefade-1.1.9-RELEASE-APK.zip
             dist/PACKAGE-SHA256.txt
           if-no-files-found: error
           retention-days: 90
@@ -291,8 +291,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK_NAME="Minefade-1.1.8-release.apk"
-          PACKAGE_NAME="Minefade-1.1.8-RELEASE-APK.zip"
+          APK_NAME="Minefade-1.1.9-release.apk"
+          PACKAGE_NAME="Minefade-1.1.9-RELEASE-APK.zip"
           printf '%s\n' "Signed Release APK passed signature, version, ABI and Android emulator startup, world-entry, pause/resume and stability smoke tests." > dist/BUILD-STATUS.txt
           (cd dist && zip -q -FS "$PACKAGE_NAME" "$APK_NAME" SHA256SUMS.txt signature-verification.txt apk-badging.txt build-type.txt BUILD-STATUS.txt)
           unzip -t "dist/$PACKAGE_NAME"
@@ -303,10 +303,10 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.1.8-SIGNED-RELEASE
+          name: Minefade-1.1.9-SIGNED-RELEASE
           path: |
-            dist/Minefade-1.1.8-release.apk
-            dist/Minefade-1.1.8-RELEASE-APK.zip
+            dist/Minefade-1.1.9-release.apk
+            dist/Minefade-1.1.9-RELEASE-APK.zip
             dist/PACKAGE-SHA256.txt
           if-no-files-found: error
           retention-days: 90
@@ -315,7 +315,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.1.8-NATIVE-SYMBOLS
+          name: Minefade-1.1.9-NATIVE-SYMBOLS
           path: app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip
           if-no-files-found: warn
           retention-days: 90
@@ -324,7 +324,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Minefade-1.1.8-emulator-diagnostics
+          name: Minefade-1.1.9-emulator-diagnostics
           path: dist/emulator-*
           if-no-files-found: warn
           retention-days: 14
@@ -340,27 +340,27 @@ jobs:
       - name: Download signed APK
         uses: actions/download-artifact@v7
         with:
-          name: Minefade-1.1.8-SIGNED-RELEASE
+          name: Minefade-1.1.9-SIGNED-RELEASE
           path: dist
 
       - name: Create draft release
         uses: softprops/action-gh-release@v3
         with:
-          name: Minefade 1.1.8
-          tag_name: v1.1.8
+          name: Minefade 1.1.9
+          tag_name: v1.1.9
           target_commitish: ${{ github.sha }}
           draft: true
           prerelease: true
           files: |
-            dist/Minefade-1.1.8-release.apk
-            dist/Minefade-1.1.8-RELEASE-APK.zip
+            dist/Minefade-1.1.9-release.apk
+            dist/Minefade-1.1.9-RELEASE-APK.zip
             dist/PACKAGE-SHA256.txt
           body: |
-            Minefade 1.1.8 — Fases 1–2: renderer Rust por secciones, generación de mundo v9, ríos, costas, cuevas y compatibilidad de mundos anteriores.
+            Minefade 1.1.9 — Fases 1–4: renderer Rust por secciones, generador único para mundos antiguos y nuevos, cuevas/biomas mejorados y simulación de fluidos por lotes en Rust.
 
             Application ID: com.minefade.nativeengine
-            versionCode: 57
-            versionName: 1.1.8
+            versionCode: 58
+            versionName: 1.1.9
             ABI: arm64-v8a + armeabi-v7a + x86_64
             Nuevas mejoras: meshing opaco Rust en seis secciones de 16 bloques con halo vertical y máscaras reutilizables; terreno v9 con ríos continuos, costas escalonadas, cuevas conectadas y acuíferos; árboles y estructuras MFMod con anclas versionadas y límites deterministas entre chunks; ABI nativa 6.
             Los mundos v1–v8 conservan sus algoritmos de generación y metadatos; solo los mundos nuevos usan generation version 9.
