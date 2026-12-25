@@ -153,3 +153,30 @@ def test_native_save_button_reports_storage_failure_without_false_workshop_diagn
     assert "if (SaveWorld())" in save
     assert "No se pudo confirmar el guardado" in save
     assert "revisa los ingredientes del taller" not in save
+
+
+def test_fallback_hud_receives_a_real_7x7_minimap_and_visibility_flag():
+    runtime = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
+    assert 'output << "v3|"' in ENGINE
+    assert "minimapSnapshot_.size() == 32u * 32u" in ENGINE
+    assert "sourceRow = 4 + row * 4" in ENGINE
+    assert "sourceColumn = 4 + column * 4" in ENGINE
+    assert "(minimapVisible_ ? 1 : 0)" in ENGINE
+    assert '"v3".equals(values[0])' in ACTIVITY
+    assert "fallbackMinimapContainer.setVisibility(minimapVisible ? View.VISIBLE : View.GONE)" in ACTIVITY
+    assert "mapData.length() != 49" in ACTIVITY
+    assert "minimapPosition_ = std::clamp(position, 0, 3)" in runtime
+    assert "SetMinimapPosition(minimapPosition_);" in runtime
+
+
+def test_minimap_preferences_are_validated_and_atomically_persisted():
+    load = ENGINE[ENGINE.index("void Engine::LoadMinimapPreferences()"):
+                  ENGINE.index("bool Engine::SaveMinimapPreferences() const")]
+    save = ENGINE[ENGINE.index("bool Engine::SaveMinimapPreferences() const"):
+                  ENGINE.index("void Engine::SetWorldOptions")]
+    assert 'magic != "MFMAP1"' in load
+    assert "position < 0 || position > 3" in load
+    assert "std::filesystem::is_symlink(status)" in load
+    assert "::fsync(tempFd)" in save
+    assert "std::filesystem::rename(temporary, path, error)" in save
+    assert "::fsync(directoryFd)" in save
