@@ -1804,18 +1804,37 @@ public final class MainActivity extends Activity {
         mainHandler.removeCallbacks(fallbackQuickbarRefresh);
         mainHandler.removeCallbacks(fallbackHudRefresh);
         clearFallbackPointerStates();
-        if (surfaceView != null) {
-            saveCurrentWorldPreview();
-            if (engineReady && !surfaceView.pauseNativeEngine()) {
-                // Android may suspend the process immediately after onPause.
-                // Remember the failed save and report it when the activity returns.
-                saveFailurePending = true;
-                android.util.Log.e("Minefade", "World save was not confirmed during Activity.onPause");
-            } else if (!engineReady) {
-                surfaceView.pauseNativeEngine();
+        if (surfaceView != null && !homeTransitionPending && !lifecyclePausePending) {
+            if (engineReady) {
+                lifecyclePausePending = true;
+                final MinefadeSurfaceView pausingSurface = surfaceView;
+                pausingSurface.pauseNativeEngineAsync(saved -> {
+                    lifecyclePausePending = false;
+                    if (!saved) {
+                        android.util.Log.e("Minefade",
+                                "World save was not confirmed during Activity.onPause");
+                        saveFailurePending = true;
+                    }
+                    if (pausingSurface != surfaceView) {
+                        pausingSurface.onPause();
+                    } else if (activityResumed) {
+                        if (!saved) {
+                            saveFailurePending = false;
+                            Toast.makeText(this,
+                                    "No se pudo confirmar el último guardado. Comprueba el mundo antes de continuar.",
+                                    Toast.LENGTH_LONG).show();
+                        }
+                        pausingSurface.resumeNativeEngine();
+                    } else {
+                        pausingSurface.onPause();
+                    }
+                });
+            } else {
+                surfaceView.onPause();
             }
-            surfaceView.onPause();
         }
+        // Do not block Android's lifecycle thread while the GL owner thread
+        // flushes world files. A 120-second checkpoint limits crash-loss risk.
         super.onPause();
     }
 
@@ -1830,7 +1849,7 @@ public final class MainActivity extends Activity {
                     "No se pudo confirmar el último guardado. Comprueba el mundo antes de continuar.",
                     Toast.LENGTH_LONG).show();
         }
-        if (surfaceView != null) {
+        if (surfaceView != null && !homeTransitionPending && !lifecyclePausePending) {
             surfaceView.onResume();
             surfaceView.resumeNativeEngine();
             if (engineReady) {
