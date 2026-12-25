@@ -5773,6 +5773,7 @@ bool Engine::SaveWorld() {
 
                 if (!idsValid || usedModIds.size() > 4096u) {
                     ENGINE_LOGE("World mod ID registry is invalid; preserving previous mapping file");
+                    return false;
                 } else {
                     std::ofstream idsFile(idsTemp, std::ios::binary | std::ios::trunc);
                     const char idsMagic[8] = {'M','F','M','O','D','I','D','1'};
@@ -5793,6 +5794,7 @@ bool Engine::SaveWorld() {
                         if (!idsFile) {
                             ENGINE_LOGE("Could not write world mod ID registry");
                             std::filesystem::remove(idsTemp);
+                            return false;
                         } else {
                             if (!SyncAndReplaceSidecar(idsTemp, idsPath)) {
                                 ENGINE_LOGE("Could not durably replace world mod ID registry");
@@ -5802,6 +5804,7 @@ bool Engine::SaveWorld() {
                         }
                     } else {
                         ENGINE_LOGE("Could not create world mod ID registry");
+                        return false;
                     }
                 }
             }
@@ -5834,6 +5837,7 @@ bool Engine::SaveWorld() {
                     }
                 } else {
                     ENGINE_LOGE("Could not create progression sidecar temporary file");
+                    return false;
                 }
             }
             {
@@ -5850,6 +5854,9 @@ bool Engine::SaveWorld() {
                         std::filesystem::remove(gearTemp);
                         return false;
                     }
+                } else {
+                    ENGINE_LOGE("Could not create equipped armor sidecar temporary file");
+                    return false;
                 }
             }
             {
@@ -5866,6 +5873,9 @@ bool Engine::SaveWorld() {
                         std::filesystem::remove(modeTemp);
                         return false;
                     }
+                } else {
+                    ENGINE_LOGE("Could not create world mode sidecar temporary file");
+                    return false;
                 }
             }
             {
@@ -5888,6 +5898,7 @@ bool Engine::SaveWorld() {
                     }
                 } else {
                     ENGINE_LOGE("Could not create survival sidecar temporary file");
+                    return false;
                 }
             }
             {
@@ -5910,6 +5921,7 @@ bool Engine::SaveWorld() {
                     }
                 } else {
                     ENGINE_LOGE("Could not create tool durability temporary file");
+                    return false;
                 }
             }
             if (starterChestEnabled_) {
@@ -5926,6 +5938,9 @@ bool Engine::SaveWorld() {
                         std::filesystem::remove(tempPath);
                         return false;
                     }
+                } else {
+                    ENGINE_LOGE("Could not create starter chest sidecar temporary file");
+                    return false;
                 }
             }
             if (!SaveContainers()) {
