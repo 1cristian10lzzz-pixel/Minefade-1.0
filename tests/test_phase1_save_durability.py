@@ -67,3 +67,13 @@ def test_world_preview_replacement_is_atomic_and_never_deletes_the_last_good_fil
     assert "Os.open(parent.getAbsolutePath()" in SURFACE
     assert "Os.fsync(directoryFd)" in SURFACE
     assert "output.getFD().sync()" in SURFACE
+
+
+def test_native_pause_releases_all_pointer_and_held_movement_state_before_saving():
+    pause = ENGINE[ENGINE.index("bool Engine::Pause()"):ENGINE.index("void Engine::Resume()")]
+    assert "ui_.Touch(3, entry.first, entry.second.lastX, entry.second.lastY)" in pause
+    assert "touches_.clear();" in pause
+    assert "fallbackMovementButtons_.fill(false);" in pause
+    assert "player_.SetCrouching(false);" in pause
+    assert "ui_.SetCrouchEnabled(false);" in pause
+    assert pause.index("touches_.clear();") < pause.index("SaveWorld()")
