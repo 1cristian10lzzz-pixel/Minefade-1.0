@@ -258,7 +258,7 @@ void minefade_dropped_item_update(
     void* user_data);
 /* Immutable fluid snapshot for one bounded simulation tick. */
 typedef struct MfFluidCellInput {
-    uint16_t center, above;
+    uint16_t center, above, below;
     uint8_t below_solid, reserved;
     uint16_t north, east, south, west;
 } MfFluidCellInput;
@@ -268,7 +268,7 @@ size_t minefade_fluid_step_batch(
     uint16_t* outputs, size_t output_capacity);
 /* Deterministic single-cell fluid step. IDs retain the existing MFVOX catalog. */
 uint8_t minefade_fluid_next_cell(
-    uint16_t center, uint16_t above, uint8_t below_solid,
+    uint16_t center, uint16_t above, uint16_t below, uint8_t below_solid,
     uint16_t north, uint16_t east, uint16_t south, uint16_t west,
     uint16_t* output);
 
