@@ -177,9 +177,13 @@ def test_minimap_preferences_are_validated_and_atomically_persisted():
     assert 'magic != "MFMAP1"' in load
     assert "position < 0 || position > 3" in load
     assert "std::filesystem::is_symlink(status)" in load
-    assert "::fsync(tempFd)" in save
-    assert "std::filesystem::rename(temporary, path, error)" in save
-    assert "::fsync(directoryFd)" in save
+    assert "WriteAtomicSidecar(path, contents.data(), contents.size())" in save
+    assert "O_NOFOLLOW" in ENGINE[ENGINE.index("bool WriteAtomicSidecar"):ENGINE.index("template <typename T>")]
+    assert "::fsync(descriptor)" in ENGINE[ENGINE.index("bool WriteAtomicSidecar"):ENGINE.index("template <typename T>")]
+    actions = ENGINE[ENGINE.index('} else if (action == "toggle-minimap")'):
+                     ENGINE.index('} else if (action == "toggle-stats")')]
+    assert "if (!SaveMinimapPreferences())" in actions
+    assert "no se pudo guardar la preferencia" in actions
 
 
 def test_fallback_pause_reopens_without_unpausing_after_save_failure():
