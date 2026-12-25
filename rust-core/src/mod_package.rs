@@ -64,7 +64,7 @@ struct FileRecord { size: u64, sha256: String }
 
 /// Revalidates an installed MFMod v1 directory before the native runtime
 /// consumes it. The only unindexed runtime metadata permitted is .enabled.
-pub fn verify_installed_package(root: &std::path::Path) -> Result<(), String> {
+pub fn verify_installed_package(root: &std::path::Path, engine_version: &str) -> Result<(), String> {
     let root_metadata = std::fs::symlink_metadata(root)
         .map_err(|_| "No se pudo inspeccionar la carpeta del mod instalado.".to_string())?;
     if !root_metadata.is_dir() || root_metadata.file_type().is_symlink() {
@@ -93,6 +93,18 @@ pub fn verify_installed_package(root: &std::path::Path) -> Result<(), String> {
     let manifest: Manifest = serde_json::from_slice(&manifest_bytes)
         .map_err(|_| "Manifiesto instalado inválido.".to_string())?;
     validate_manifest(&manifest)?;
+    let current = Version::parse(engine_version)
+        .map_err(|_| "Versión actual del motor inválida.".to_string())?;
+    let minimum = Version::parse(&manifest.engine.min)
+        .map_err(|_| "engine.min inválido.".to_string())?;
+    let maximum = Version::parse(&manifest.engine.max)
+        .map_err(|_| "engine.max inválido.".to_string())?;
+    if current < minimum || current > maximum {
+        return Err(format!(
+            "MFMod {} requiere Minefade {}–{}; motor actual {}.",
+            manifest.id, manifest.engine.min, manifest.engine.max, engine_version
+        ));
+    }
 
     let declared: BTreeSet<String> = manifest.files.keys().cloned().collect();
     let mut actual = BTreeSet::new();
