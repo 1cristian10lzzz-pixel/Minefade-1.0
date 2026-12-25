@@ -48,14 +48,16 @@ def test_every_static_hud_button_is_registered_once_or_by_slot_loop():
 
 def test_surface_action_cancel_releases_all_motion_event_pointers():
     start = SURFACE.index("public boolean onTouchEvent(MotionEvent event)")
-    end = SURFACE.index("/** Run a typed command", start)
+    end = SURFACE.index("public void setHudControlLayout", start)
     method = SURFACE[start:end]
-    cancel = method.index("if (action == MotionEvent.ACTION_CANCEL)")
-    cancel_body = method[cancel:method.index("final int pointerId =", cancel)]
-    assert "event.getPointerCount()" in cancel_body
-    assert "event.getPointerId(i)" in cancel_body
-    assert "for (int i = 0; i < pointerCount; ++i)" in cancel_body
-    assert "NativeBridge.nativeTouch(3, pointerIds[i], pointerXs[i], pointerYs[i]);" in cancel_body
+    assert "action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_CANCEL" in method
+    assert "final int nativeAction = action == MotionEvent.ACTION_MOVE ? 2 : 3;" in method
+    assert "event.getPointerCount()" in method
+    assert "pointerIds[i] = event.getPointerId(i);" in method
+    assert "pointerXs[i] = event.getX(i);" in method
+    assert "pointerYs[i] = event.getY(i);" in method
+    assert "NativeBridge.nativeTouch(nativeAction, pointerIds[i]," in method
+    assert method.count("queueEvent(") == 2
 
 
 def test_fallback_controls_route_multiple_pointers_through_one_parent_dispatcher():
