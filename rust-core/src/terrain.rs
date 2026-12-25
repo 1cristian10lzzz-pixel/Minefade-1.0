@@ -1762,11 +1762,22 @@ mod tests {
                     ^ (cell_z as u32).wrapping_mul(0x119d_e1f3),
             );
             let anchor = sample_column_for_version(seed, anchor_x, anchor_z, false, 7);
-            let trunk_height = 7 + ((cell_hash >> 9) % 3) as i32;
-            (cell_hash.is_multiple_of(9) && anchor.biome == JUNGLE
+            let redwood = anchor.biome == REDWOOD_FOREST;
+            let trunk_height = (if anchor.biome == JUNGLE { 7 }
+                else if anchor.biome == OLD_GROWTH_PINE_TAIGA { 6 }
+                else if redwood { 10 }
+                else if anchor.biome == ALPINE_GROVE { 5 }
+                else { 4 }) + ((cell_hash >> 9) % if redwood { 4 } else { 3 }) as i32;
+            let forest = matches!(
+                anchor.biome, FOREST | PLAINS | SWAMP | TAIGA | BIRCH_FOREST | DARK_FOREST
+                    | JUNGLE | CHERRY_GROVE | MANGROVE_SWAMP | OLD_GROWTH_PINE_TAIGA
+                    | SNOWY_TAIGA | SAVANNA_PLATEAU | WINDSWEPT_SAVANNA
+                    | AUTUMN_FOREST | ALPINE_GROVE
+            );
+            (cell_hash.is_multiple_of(9) && forest
                 && anchor.height + trunk_height + 2 < WORLD_HEIGHT as i32)
                 .then_some((seed, anchor.height, trunk_height))
-        }).expect("a deterministic jungle tree anchor should exist in the seed range");
+        }).expect("a deterministic forest tree anchor should exist in the seed range");
         let (seed, anchor_y, trunk_height) = candidate;
 
         let mut generated = Vec::new();
@@ -1791,7 +1802,7 @@ mod tests {
             generated.push(blocks);
         }
 
-        let canopy_y = (anchor_y + trunk_height) as usize;
+        let canopy_y = (anchor_y + trunk_height - 1) as usize;
         // The same world-space tree is clipped into both chunk-local buffers.
         assert_ne!(generated[0][voxel_index(15, canopy_y, anchor_z as usize)], 0);
         assert_ne!(generated[1][voxel_index(0, canopy_y, anchor_z as usize)], 0);
