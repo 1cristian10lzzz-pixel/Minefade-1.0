@@ -151,17 +151,26 @@ def test_loaded_tool_durability_is_clamped_to_its_material_maximum():
     assert "std::uint16_t SlotItemDurability(std::size_t slot) const;" in PLAYER_H
 
 
-def test_mod_toggle_writes_valid_java_line_endings():
+def test_mod_toggle_writes_only_the_v1_enabled_marker():
     method_start = MODS.index("public synchronized boolean setEnabled(")
     method_end = MODS.index("private static byte[] readModPackageFileBounded", method_start)
     method = MODS[method_start:method_end]
-    assert "new StringBuilder(\"# Minefade data mod v1\")" in method
-    assert "data.append((char) 10);" in method
-    assert "value.indexOf((char) 10) < 0" in method
-    assert "value.indexOf((char) 13) < 0" in method
-    assert "append((char) 10)" in method
-    assert "indexOf('\\\\n')" not in method
-    assert "indexOf('\\\\r')" not in method
+    assert "info.file.isDirectory()" in method
+    assert 'new File(info.file, ".enabled")' in method
+    assert "writeAtomically" in method
+    assert "new StringBuilder" not in method
+    assert "info.file.isFile()" not in method
+
+
+def test_gameplay_settings_are_a_hashed_internal_v1_module():
+    assert "readGameplaySettings" in MODS
+    assert 'new File(root, "data/gameplay.mfmod")' in MODS
+    assert 'fileIndex.optJSONObject("data/gameplay.mfmod")' in MODS
+    assert "sha256(gameplayBytes)" in MODS
+    assert 'new File(info.file, "data")' in MODS
+    assert 'fileIndex.put("data/gameplay.mfmod", gameplayRecord)' in MODS
+    assert "writeAtomically(manifestFile, updatedManifest)" in MODS
+
 
 
 if __name__ == "__main__":
