@@ -223,7 +223,7 @@ uint32_t minefade_mod_install_v1(
     const uint8_t* data, size_t length,
     const uint8_t* mods_root, size_t mods_root_length,
     uint8_t* error_buffer, size_t error_capacity);
-/* Revalidates every installed MFMod v1 file against manifest size/SHA-256. */
+/* Revalidates MFMod v1 integrity and enforces the supplied engine SemVer range. */
 uint32_t minefade_mod_verify_installed_v1(
     const uint8_t* root, size_t root_length,
     const uint8_t* engine_version, size_t engine_version_length,
