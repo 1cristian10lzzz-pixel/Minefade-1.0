@@ -259,6 +259,47 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
         });
     }
 
+    /** Queue all fallback pointer updates from one MotionEvent as one GL task. */
+    public void dispatchFallbackTouches(int action, int[] pointerIds,
+                                        float[] pointerXs, float[] pointerYs) {
+        if (!nativeReady || pointerIds == null || pointerXs == null || pointerYs == null) return;
+        final int count = Math.min(pointerIds.length, Math.min(pointerXs.length, pointerYs.length));
+        if (count == 0) return;
+        final int[] ids = java.util.Arrays.copyOf(pointerIds, count);
+        final float[] xs = java.util.Arrays.copyOf(pointerXs, count);
+        final float[] ys = java.util.Arrays.copyOf(pointerYs, count);
+        queueEvent(() -> {
+            if (!nativeReady) return;
+            for (int i = 0; i < ids.length; ++i)
+                NativeBridge.nativeTouch(action, ids[i], xs[i], ys[i]);
+        });
+    }
+
+    /**
+     * Release held fallback buttons and cancel camera pointers in one GL task.
+     * A held action >= 0 is released; -2 identifies a camera pointer; -1 is a
+     * UI click that has no native hold to release.
+     */
+    public void dispatchFallbackCancel(int[] pointerIds, int[] heldActions,
+                                       float[] pointerXs, float[] pointerYs) {
+        if (!nativeReady || pointerIds == null || heldActions == null ||
+                pointerXs == null || pointerYs == null) return;
+        final int count = Math.min(pointerIds.length,
+                Math.min(heldActions.length, Math.min(pointerXs.length, pointerYs.length)));
+        if (count == 0) return;
+        final int[] ids = java.util.Arrays.copyOf(pointerIds, count);
+        final int[] actions = java.util.Arrays.copyOf(heldActions, count);
+        final float[] xs = java.util.Arrays.copyOf(pointerXs, count);
+        final float[] ys = java.util.Arrays.copyOf(pointerYs, count);
+        queueEvent(() -> {
+            if (!nativeReady) return;
+            for (int i = 0; i < ids.length; ++i) {
+                if (actions[i] >= 0) NativeBridge.nativeFallbackAction(actions[i], false);
+                else if (actions[i] == -2) NativeBridge.nativeTouch(3, ids[i], xs[i], ys[i]);
+            }
+        });
+    }
+
     /** Dispatch emergency UI actions while RmlUi is unavailable. */
     public void dispatchFallbackAction(int action, boolean pressed) {
         if (!nativeReady) return;
