@@ -41,12 +41,11 @@ def test_survival_vitals_use_health_red_hunger_amber_and_xp_green():
     assert "fallbackXpBar = fallbackProgressBar(0xff43a047);" in JAVA
 
 
-def test_minimap_moves_above_the_previous_position_and_keeps_world_map_action():
-    assert 'const float rightInsetDp = width_ > height_ ? 58.0f : 10.0f;' in RML
-    assert 'minimap->SetProperty("right", std::to_string(rightInsetDp) + "dp")' in RML
-    assert 'minimap->SetProperty("top", "54dp")' in RML
-    assert 'minimap->SetProperty("left", "auto")' in RML
-    assert 'minimap->SetProperty("bottom", "auto")' in RML
+def test_minimap_uses_the_shared_hud_editor_layout_and_keeps_world_map_action():
+    assert "positionX(4u, kMinimapWidthDp)" in RML
+    assert "positionY(4u, kMinimapHeightDp)" in RML
+    assert 'button id="map-position"' not in RML
+    assert 'AttachAction("map-position", "map-position")' not in RML
     assert 'AttachAction("minimap", "map-toggle")' in RML
     assert 'AttachAction("map-open", "map-toggle")' not in RML
     assert 'AttachAction("world-map-close", "map-close")' in RML
