@@ -525,19 +525,39 @@ mod tests {
             hash
         );
         std::fs::write(root.join("manifest.json"), manifest).unwrap();
-        assert!(verify_installed_package(&root).is_ok());
+        assert!(verify_installed_package(&root, "1.1.9").is_ok());
         std::fs::write(root.join("data/items.json"), b"{}").unwrap();
-        assert!(verify_installed_package(&root).unwrap_err().contains("SHA-256"));
+        assert!(verify_installed_package(&root, "1.1.9").unwrap_err().contains("SHA-256"));
         std::fs::write(root.join("data/items.json"), payload).unwrap();
         std::fs::write(root.join("undeclared.txt"), b"extra").unwrap();
-        assert!(verify_installed_package(&root).unwrap_err().contains("no declarado"));
+        assert!(verify_installed_package(&root, "1.1.9").unwrap_err().contains("no declarado"));
         std::fs::remove_file(root.join("undeclared.txt")).unwrap();
         std::fs::remove_file(root.join("data/items.json")).unwrap();
-        assert!(verify_installed_package(&root).unwrap_err().contains("no coinciden"));
+        assert!(verify_installed_package(&root, "1.1.9").unwrap_err().contains("no coinciden"));
         let _ = std::fs::remove_dir_all(&root);
     }
 
     #[cfg(unix)]
+    #[test]
+    fn installed_package_verifier_enforces_current_engine_range() {
+        let root = std::env::temp_dir().join(format!(
+            "minefade-mod-engine-range-{}-{}", std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        std::fs::create_dir_all(&root).unwrap();
+        let mut manifest = valid_manifest();
+        manifest["engine"]["min"] = serde_json::json!("1.2.0");
+        manifest["engine"]["max"] = serde_json::json!("1.9.99");
+        let file = b"[]";
+        manifest["files"]["data/blocks.json"]["size"] = serde_json::json!(file.len());
+        manifest["files"]["data/blocks.json"]["sha256"] = serde_json::json!(format!("{:x}", Sha256::digest(file)));
+        std::fs::write(root.join("manifest.json"), serde_json::to_vec(&manifest).unwrap()).unwrap();
+        std::fs::write(root.join("data/blocks.json"), file).unwrap();
+        assert!(verify_installed_package(&root, "1.1.9").unwrap_err().contains("requiere Minefade"));
+        assert!(verify_installed_package(&root, "1.2.0").is_ok());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn installed_package_verifier_rejects_symlinked_enabled_marker() {
         use std::os::unix::fs::symlink;
@@ -557,7 +577,7 @@ mod tests {
         );
         std::fs::write(root.join("manifest.json"), manifest).unwrap();
         symlink("data/items.json", root.join(".enabled")).unwrap();
-        assert!(verify_installed_package(&root).unwrap_err().contains("marcador .enabled"));
+        assert!(verify_installed_package(&root, "1.1.9").unwrap_err().contains("marcador .enabled"));
         let _ = std::fs::remove_dir_all(&root);
     }
 }
