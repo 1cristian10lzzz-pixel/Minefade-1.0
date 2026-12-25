@@ -82,3 +82,19 @@ def test_native_runtime_has_one_mfmod_validator_and_no_legacy_verifier():
                    "IsV3Manifest", "MFMod v3"):
         assert legacy not in rust + core + header + registry
 
+
+def test_gameplay_settings_are_loaded_only_from_integrity_verified_v1_packages():
+    engine = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
+    manager = (ROOT / "app/src/main/java/com/minefade/nativeengine/ModManager.java").read_text(encoding="utf-8")
+    start = engine.index("void Engine::LoadEnabledMods()")
+    end = engine.index("void Engine::", start + 10)
+    load = engine[start:end]
+    assert "depth == 2u" in load
+    assert "minefade_mod_verify_installed_v1" in load
+    assert "depth == 0u" not in load
+    assert "Legacy flat MFMod v1 file" not in load
+    assert "Ignoring non-canonical or invalid MFMod settings module" in load
+    assert "Legacy packages are ignored by the v1 library, never deleted here." in manager
+    assert "minefade_ultimate_core.mfmod").delete()" not in manager
+    assert "example_fauna.mfmod").delete()" not in manager
+
