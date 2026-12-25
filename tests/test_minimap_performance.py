@@ -32,6 +32,8 @@ def test_minimap_sample_returns_height_surface_and_water_from_one_chunk():
 def test_minimap_cache_invalidates_on_block_and_chunk_revision_changes():
     assert "world_.MinimapRegionRevision(centerX, centerZ, 32)" in ENGINE
     assert "minimapWorldRevision_" in ENGINE_H
+    assert "minimapCenterHeight_" in ENGINE_H
+    assert "minimapSurfaceSnapshot_" in ENGINE_H
     assert "worldMapWorldRevision_" in ENGINE_H
     assert "minimapCacheValid_" in ENGINE_H
     assert "worldMapCacheValid_" in ENGINE_H
@@ -153,3 +155,15 @@ def test_minimap_background_uses_opaque_dark_colors_not_light_fallback():
     assert "background: #10171d; border: 1dp #c5a477;" in RML
     assert 'grid->SetProperty("background-color", "#342b22")' in RML
     assert "#e5d4b8f2" not in RML
+
+
+def test_minimap_reclassifies_cached_relief_after_player_vertical_movement():
+    assert "sample.valid" in WORLD_H
+    assert "sample.valid = true;" in WORLD
+    assert "minimapSurfaceSnapshot_" in ENGINE_H
+    section = ENGINE[ENGINE.index("minimapAccumulator_ += safeDelta"):
+                     ENGINE.index("const bool walking = player_.grounded")]
+    assert "const bool heightChanged = cacheCompatible" in section
+    assert "centerHeight != minimapCenterHeight_" in section
+    assert "if (!cacheCompatible || moved || heightChanged)" in section
+    assert "classifySurface(samples[index])" in section
