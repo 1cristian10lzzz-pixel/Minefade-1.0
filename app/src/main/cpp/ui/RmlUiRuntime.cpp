@@ -2167,7 +2167,7 @@ void RmlUiRuntime::SetChestContents(const std::string& markup) {
 
 void RmlUiRuntime::SetMinimap(const std::string& gridData, const std::string& coordinates) {
     if (document_ == nullptr || mapExpanded_ || !minimapVisible_ ||
-        !overlayPanelsVisible_.empty() || gridData.size() != 32u * 32u) return;
+        !overlayPanelsVisible_.empty() || gridData.size() != 64u * 64u) return;
     UpdateMinimapDisplay();
     if (gridData != lastRenderedMinimapData_) {
         std::vector<std::uint8_t> pixels(gridData.size() * 4u, 255u);
@@ -2189,7 +2189,7 @@ void RmlUiRuntime::SetMinimap(const std::string& gridData, const std::string& co
             pixels[i * 4u + 1u] = color[1];
             pixels[i * 4u + 2u] = color[2];
         }
-        renderer_.SetMinimapPixels(pixels.data(), pixels.size(), 32, 32);
+        renderer_.SetMinimapPixels(pixels.data(), pixels.size(), 64, 64);
         lastRenderedMinimapData_ = gridData;
     }
     if (Rml::Element* label = document_->GetElementById("minimap-coords"))
