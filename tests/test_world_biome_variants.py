@@ -216,6 +216,20 @@ def test_mod_structure_parser_accepts_only_the_documented_cross_chunk_radius():
     assert "z < -23.0 || z > 23.0" in registry
     assert "estructura fuera de rango" in registry
 
+def test_v9_cross_chunk_content_uses_the_worlds_saved_generator_version():
+    abi = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
+    core = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
+    assert "#define MINEFADE_CORE_ABI_VERSION 6u" in abi
+    assert "minefade_core_abi_version() -> u32" in core
+    assert "    6\n}" in core
+    assert "minefade_terrain_place_vegetation_v9" in abi
+    assert "minefade_terrain_place_vegetation_v9" in WORLD_CPP
+    assert "generation_version: u32" in TERRAIN
+    assert "false, generation_version).height" in TERRAIN
+    assert "let min_x = blocks.iter().map(|block| block.x as i32).min().unwrap_or(0);" in TERRAIN
+    assert "local_anchor_x + max_x < 0" in TERRAIN
+
+
 def test_generation_v9_adds_world_space_river_corridors_and_connected_cave_paths():
     assert "fn sample_column_v5(" in TERRAIN
     assert "generation_version >= 9" in TERRAIN
