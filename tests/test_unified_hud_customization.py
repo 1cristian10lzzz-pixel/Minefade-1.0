@@ -75,22 +75,6 @@ if __name__ == "__main__":
     print(f"Unified HUD checks passed ({len(checks)} checks).")
 
 
-def test_installed_mfmod_v3_is_reverified_by_rust_before_native_activation():
-    rust = (ROOT / "rust-core/src/mod_package.rs").read_text(encoding="utf-8")
-    rust_abi = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
-    header = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
-    registry = (CPP / "mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
-    assert "verify_installed_v3_package" in rust
-    assert "installed_v3_verifier_accepts_exact_tree_then_rejects_modified_or_extra_files" in rust
-    assert "minefade_mod_verify_installed_v3" in rust_abi
-    assert "minefade_mod_verify_installed_v3" in header
-    start = registry.index("} else if (IsV3Manifest(manifest))")
-    end = registry.index("packages.push_back(root);", start) + len("packages.push_back(root);")
-    branch = registry[start:end]
-    assert "minefade_mod_verify_installed_v3" in branch
-    assert branch.index("minefade_mod_verify_installed_v3") < branch.index("packages.push_back(root)")
-
-
 def test_quickbar_editor_uses_same_reserved_rail_and_inverse_coordinates():
     editor = (JAVA / "HudControlLayoutEditor.java").read_text(encoding="utf-8")
     runtime = (CPP / "ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
@@ -102,15 +86,13 @@ def test_quickbar_editor_uses_same_reserved_rail_and_inverse_coordinates():
     assert "applyFallbackQuickbarGroup" in activity
 
 
-def test_mfmod_v3_integrity_runs_before_enabled_marker_and_checks_engine_range():
+
+def test_mod_runtime_uses_one_mfmod_v1_verifier():
     rust = (ROOT / "rust-core/src/mod_package.rs").read_text(encoding="utf-8")
+    abi = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
+    header = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
     registry = (CPP / "mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
-    start = registry.index("} else if (IsV3Manifest(manifest))")
-    end = registry.index("packages.push_back(root);", start) + len("packages.push_back(root);")
-    branch = registry[start:end]
-    assert branch.index("minefade_mod_verify_installed_v3") < branch.index("ReadPackageEnabled")
-    assert 'Version::parse(engine_version)' in rust
-    assert "engine_version: &str" in rust
-    assert "current_engine < min_version || current_engine > max_version" in rust
-    assert "installed_v3_verifier_rejects_engine_ranges_that_exclude_115" in rust
-    assert "installed_v3_verifier_rejects_symlinked_enabled_marker" in rust
+    assert "verify_installed_package" in rust
+    assert "minefade_mod_verify_installed_v1" in abi + header
+    assert "minefade_mod_verify_installed_v3" not in abi + header + registry
+    assert "IsV3Manifest" not in registry
