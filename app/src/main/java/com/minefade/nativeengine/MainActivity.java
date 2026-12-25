@@ -1019,10 +1019,11 @@ public final class MainActivity extends Activity {
 
     private void updateFallbackHudSnapshot(String snapshot) {
         if (snapshot == null || snapshot.isEmpty() || fallbackOverlay == null) return;
-        String[] values = snapshot.split("\\|", 12);
+        String[] values = snapshot.split("\\|", 13);
         boolean versionOne = values.length >= 8 && "v1".equals(values[0]);
         boolean versionTwo = values.length >= 12 && "v2".equals(values[0]);
-        if (!versionOne && !versionTwo) return;
+        boolean versionThree = values.length >= 13 && "v3".equals(values[0]);
+        if (!versionOne && !versionTwo && !versionThree) return;
         try {
             int health = Math.max(0, Math.min(100, Integer.parseInt(values[1])));
             int hunger = Math.max(0, Math.min(100, Integer.parseInt(values[2])));
@@ -1036,12 +1037,19 @@ public final class MainActivity extends Activity {
             if (fallbackXpBar != null) fallbackXpBar.setProgress(xp);
             if (fallbackLevelLabel != null) fallbackLevelLabel.setText("NV " + level);
             if (fallbackArmorLabel != null) fallbackArmorLabel.setText("A" + armor);
-            if (versionTwo) {
+            if (versionTwo || versionThree) {
                 int fps = Math.max(0, Math.min(1000, Integer.parseInt(values[8])));
                 int mapX = Integer.parseInt(values[9]);
                 int mapZ = Integer.parseInt(values[10]);
                 if (fallbackStatsLabel != null) fallbackStatsLabel.setText("FPS " + fps);
-                updateFallbackMinimap(values[11], mapX, mapZ);
+                if (versionThree) {
+                    boolean minimapVisible = "1".equals(values[11]);
+                    if (fallbackMinimapContainer != null)
+                        fallbackMinimapContainer.setVisibility(minimapVisible ? View.VISIBLE : View.GONE);
+                    updateFallbackMinimap(values[12], mapX, mapZ);
+                } else {
+                    updateFallbackMinimap(values[11], mapX, mapZ);
+                }
             }
             if (fallbackTargetLabel != null) {
                 if (target.isEmpty()) {
