@@ -22,11 +22,15 @@ Una compilación no se considera validada solo porque el APK se haya generado. P
 
 ## Fase 3 en curso
 
-Primer bloque integrado: simulación de fluidos por lotes en Rust, con snapshots inmutables y confirmación diferida de cambios en C++. Se mantiene el fallback por celda y no se modifica el formato MFVOX. El commit y el APK de esta fase deben pasar CI antes de considerarse validados.
+Combate, mitigación de armadura, movimiento en agua/lava y scheduler de chunks con prioridades y descarte de trabajos de ventanas antiguas. La validación de sesiones largas y rendimiento ARM/Mali sigue pendiente.
 
-## Fase 4 iniciada
+## Fase 4 iniciada — simulación de fluidos
 
-Calidad visual y presentación: una sola ruta de renderizado, control de publicación de meshes obsoletos, revisión de iluminación/agua, filtrado del atlas y coherencia de las interfaces. Los cambios visuales deben conservar presupuesto móvil y superar regresiones antes de activarse.
+El agua y la lava se calculan en Rust mediante un lote de snapshots inmutables; C++ confirma las ediciones tras completar el lote. Se conserva un respaldo por celda y el ABI nativo queda en la versión 7. La validación CI y el perfil en dispositivos reales siguen pendientes.
+
+## Fase 5 prevista — acabado visual
+
+Iluminación, materiales de agua, niebla, texturas y coherencia de las interfaces; sin duplicar renderizadores ni exceder el presupuesto móvil.
 
 ## Reglas del repositorio
 
