@@ -52,7 +52,7 @@ def test_signing_is_mandatory_and_release_certificate_is_verified():
     assert "The release Base64 secret does not decode" in WORKFLOW
     assert "apksigner" in WORKFLOW
     assert "application-debuggable" in WORKFLOW
-    assert "versionCode='58'" in WORKFLOW
+    assert "versionCode='59'" in WORKFLOW
     assert "versionName='1.1.10'" in WORKFLOW
     assert "for abi in arm64-v8a armeabi-v7a x86_64; do" in WORKFLOW
     assert "grep -q \"native-code:.*'$abi'\"" in WORKFLOW
