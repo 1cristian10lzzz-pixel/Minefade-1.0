@@ -484,7 +484,7 @@ std::size_t VoxelWorld::Index(int x,int y,int z) {
 
 VoxelWorld::Biome VoxelWorld::GetBiome(int x, int z) const {
     MfTerrainColumn sample{};
-    if (minefade_terrain_sample_column(seed_, x, z, generationVersion_, flatWorld_ ? 1u : 0u, &sample) == 0u ||
+    if (minefade_terrain_sample_column(seed_, x, z, kCurrentGenerationVersion, flatWorld_ ? 1u : 0u, &sample) == 0u ||
         sample.biome > static_cast<std::uint8_t>(Biome::AlpineGrove)) {
         return Biome::Plains;
     }
@@ -493,7 +493,7 @@ VoxelWorld::Biome VoxelWorld::GetBiome(int x, int z) const {
 
 int VoxelWorld::TerrainHeight(int x, int z) const {
     MfTerrainColumn sample{};
-    if (minefade_terrain_sample_column(seed_, x, z, generationVersion_,
+    if (minefade_terrain_sample_column(seed_, x, z, kCurrentGenerationVersion,
             flatWorld_ ? 1u : 0u, &sample) == 0u) {
         return flatWorld_ ? 3 : kSeaLevel + 2;
     }
@@ -572,7 +572,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
     }
     auto& terrainNoise = *terrainNoiseScratch;
     const bool rustTerrainReady = minefade_terrain_generate_chunk(
-        seed_, chunkX, chunkZ, generationVersion_, 0u,
+        seed_, chunkX, chunkZ, kCurrentGenerationVersion, 0u,
         terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
         terrainNoise.data(), static_cast<std::uint32_t>(terrainNoise.size())) != 0u;
 
@@ -605,27 +605,19 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
     }
     auto& rustBlocks = *rustBlocksScratch;
     const bool rustBuildReady = rustTerrainReady && minefade_terrain_build_chunk(
-        seed_, chunkX, chunkZ, generationVersion_,
+        seed_, chunkX, chunkZ, kCurrentGenerationVersion,
         terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
         terrainNoise.data(), static_cast<std::uint32_t>(terrainNoise.size()),
         customSurfaceBlocks.data(), customFillerBlocks.data(),
         static_cast<std::uint32_t>(customSurfaceBlocks.size()),
         rustBlocks.data(), static_cast<std::uint32_t>(rustBlocks.size())) != 0u;
+    // Every newly generated chunk in every save uses the same current Rust
+    // vegetation pass. Existing chunks are loaded from their stored voxel data.
     const bool rustVegetationReady = rustBuildReady &&
-        (generationVersion_ >= 9u
-            ? minefade_terrain_place_vegetation_v9(
-                seed_, chunkX, chunkZ, terrainColumns.data(),
-                static_cast<std::uint32_t>(terrainColumns.size()), rustBlocks.data(),
-                static_cast<std::uint32_t>(rustBlocks.size()))
-            : generationVersion_ >= 7u
-                ? minefade_terrain_place_vegetation_v7(
-                    seed_, chunkX, chunkZ, terrainColumns.data(),
-                    static_cast<std::uint32_t>(terrainColumns.size()), rustBlocks.data(),
-                    static_cast<std::uint32_t>(rustBlocks.size()))
-                : minefade_terrain_place_vegetation(
-                    seed_, chunkX, chunkZ, terrainColumns.data(),
-                    static_cast<std::uint32_t>(terrainColumns.size()), rustBlocks.data(),
-                    static_cast<std::uint32_t>(rustBlocks.size()))) != 0u;
+        minefade_terrain_place_vegetation_v9(
+            seed_, chunkX, chunkZ, terrainColumns.data(),
+            static_cast<std::uint32_t>(terrainColumns.size()), rustBlocks.data(),
+            static_cast<std::uint32_t>(rustBlocks.size())) != 0u;
     if (!rustTerrainReady || !rustBuildReady) {
         const int safeSurface = std::clamp(kSeaLevel + 2, 5, kWorldHeight - 2);
         for (int z = 0; z < kChunkSize; ++z) {
@@ -651,7 +643,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
     rustStructures.clear();
     rustStructureBlocks.clear();
     if (rustVegetationReady && generateStructures_) {
-        const int anchorRadius = generationVersion_ >= 7u ? 1 : 0;
+        const int anchorRadius = 1;
         for (const ModStructureDefinition& structure :
              ModContentRegistry::Instance().Structures()) {
             if (structure.blocks.empty() || structure.chance <= 0.0f ||
@@ -724,7 +716,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
     }
     const bool rustStructuresReady = rustVegetationReady &&
         minefade_terrain_place_structures(
-            seed_, generationVersion_, chunkX, chunkZ, terrainColumns.data(),
+            seed_, kCurrentGenerationVersion, chunkX, chunkZ, terrainColumns.data(),
             static_cast<std::uint32_t>(terrainColumns.size()),
             rustStructures.data(), static_cast<std::uint32_t>(rustStructures.size()),
             rustStructureBlocks.data(), static_cast<std::uint32_t>(rustStructureBlocks.size()),
@@ -2820,9 +2812,10 @@ bool VoxelWorld::Load(const std::string& filePath, Vec3& playerPosition,
     }
 
     seed_ = loadedSeed;
-    // Keep the generator recorded by old worlds. Their saved voxels remain intact,
-    // and any not-yet-generated chunks use the same terrain algorithm to avoid seams.
-    generationVersion_ = loadedGenerationVersion;
+    // MFVOX metadata is accepted for backward compatibility only. Saved voxel
+    // chunks remain byte-for-byte intact; all not-yet-generated chunks are created
+    // with the one current generator, just like Minecraft's world upgrades.
+    generationVersion_ = kCurrentGenerationVersion;
     storagePath_ = filePath;
     chunks_ = std::move(loadedChunks);
     storedChunkOffsets_ = std::move(loadedOffsets);
