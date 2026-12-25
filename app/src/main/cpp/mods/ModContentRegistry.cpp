@@ -162,30 +162,6 @@ std::uint16_t ResolveTile(BlockId id) {
     return definition != nullptr ? definition->tileTop : 0u;
 }
 
-bool ReadEnabled(const std::filesystem::path& gameplayPath) {
-    std::ifstream input(gameplayPath);
-    if (!input) return false;
-    std::string line;
-    while (std::getline(input, line)) {
-        const std::size_t first = line.find_first_not_of(" \t\r");
-        if (first == std::string::npos || line[first] == '#') continue;
-        const std::size_t split = line.find('=', first);
-        if (split == std::string::npos) continue;
-        std::string key = line.substr(first, split - first);
-        std::string value = line.substr(split + 1u);
-        const auto trim = [](std::string& text) {
-            const std::size_t a = text.find_first_not_of(" \t\r");
-            if (a == std::string::npos) { text.clear(); return; }
-            const std::size_t b = text.find_last_not_of(" \t\r");
-            text = text.substr(a, b - a + 1u);
-        };
-        trim(key); trim(value);
-        if (key == "enabled") return value == "true";
-    }
-    return false;
-}
-
-
 bool IsV1Manifest(const JsonValue& manifest) {
     double version = 0.0;
     const JsonValue* value = manifest.Find("format_version");
@@ -234,33 +210,6 @@ std::uint32_t HashText(std::string_view text) {
     }
     return hash;
 }
-bool VersionAtLeast(std::string_view actual, std::string_view minimum) {
-    const auto parse = [](std::string_view value, std::array<unsigned long long, 3>& parts) {
-        parts = {{0u, 0u, 0u}};
-        std::size_t start = 0u;
-        for (std::size_t index = 0u; index < 3u; ++index) {
-            const std::size_t end = value.find('.', start);
-            const std::size_t stop = end == std::string_view::npos ? value.size() : end;
-            if (stop == start) return false;
-            unsigned long long number = 0u;
-            for (std::size_t i = start; i < stop; ++i) {
-                const char c = value[i];
-                if (c < '0' || c > '9') return false;
-                if (number > 1000000u) return false;
-                number = number * 10u + static_cast<unsigned long long>(c - '0');
-            }
-            parts[index] = number;
-            if (index < 2u && end == std::string_view::npos) return false;
-            start = stop + 1u;
-        }
-        return start >= value.size() || value.find('-', start) == std::string_view::npos;
-    };
-    std::array<unsigned long long, 3> a{}, b{};
-    if (!parse(actual, a) || !parse(minimum, b)) return actual == minimum;
-    return a >= b;
-}
-
-
 } // namespace
 
 ModContentRegistry& ModContentRegistry::Instance() {
@@ -1125,8 +1074,7 @@ bool ModContentRegistry::LoadPackage(const std::filesystem::path& packageRoot,
             entity.spawnCount = spawnCount;
             entity.modelPath = GetString(value, "model");
             entity.texturePath = GetString(value, "texture");
-            // Older v3 packages may omit a custom entity texture and rely on
-            // baked face colours. Register a texture only when the pack declares one.
+            // Custom entity textures are optional; baked face colours remain the fallback.
             if (!entity.texturePath.empty() &&
                 !RegisterTexture(packageRoot, entity.texturePath, atlas, atlasWidth,
                                  atlasHeight, nextTile, entity.textureTile, error))
