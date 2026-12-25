@@ -2134,9 +2134,12 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                 default: sliceCount=kChunkSize; maskU=kWorldHeight; maskV=kChunkSize; break;
             }
             const std::size_t maskSize=static_cast<std::size_t>(maskU*maskV);
-            std::vector<FaceCell> mask(maskSize);
+            // The fallback mask is bounded to at most 96x16 cells. Reuse a
+            // fixed stack buffer instead of allocating a temporary vector for
+            // each face pass when Rust meshing is unavailable.
+            std::array<FaceCell, static_cast<std::size_t>(kWorldHeight * kChunkSize)> mask{};
             for (int slice=0;slice<sliceCount;++slice) {
-                std::fill(mask.begin(),mask.end(),FaceCell{});
+                std::fill_n(mask.begin(),maskSize,FaceCell{});
                 for (int u=0;u<maskU;++u) {
                     for (int v=0;v<maskV;++v) {
                         const auto c=coordinates(face,slice,u,v);
