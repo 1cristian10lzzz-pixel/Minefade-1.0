@@ -91,7 +91,7 @@ public:
     static constexpr int kChunkSize = 16;
     static constexpr int kWorldHeight = 96;
     static constexpr int kSeaLevel = 34;
-    // Existing generation versions are preserved; newly created worlds use version 7.
+    // MFVOX compatibility marker. It never selects a separate terrain algorithm.
     static constexpr std::uint32_t kCurrentGenerationVersion = 9u;
     static constexpr std::size_t kChunkVolume =
         static_cast<std::size_t>(kChunkSize * kWorldHeight * kChunkSize);
@@ -104,8 +104,7 @@ public:
     VoxelWorld& operator=(const VoxelWorld&) = delete;
 
     void GenerateAround(int worldX, int worldZ, int radiusInChunks = 1);
-    // Restore per-world terrain settings after loading an existing save so
-    // subsequently generated chunks keep the world's original terrain rules.
+    // Restore per-world terrain options after loading an existing save.
     void SetGenerationOptions(bool flatWorld, bool generateStructures) noexcept {
         flatWorld_ = flatWorld;
         generateStructures_ = generateStructures;
