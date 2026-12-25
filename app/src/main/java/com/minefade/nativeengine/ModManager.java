@@ -80,7 +80,6 @@ public final class ModManager {
         new File(modsDirectory, "minefade_ultimate_core.mfmod.part").delete();
         new File(modsDirectory, "example_fauna.mfmod").delete();
         new File(modsDirectory, "example_fauna.mfmod.tmp").delete();
-        migrateInstalledLegacyPackages();
     }
 
     public File getDirectory() { return modsDirectory; }
@@ -90,19 +89,11 @@ public final class ModManager {
         File[] files = modsDirectory.listFiles();
         if (files == null) return result;
         for (File file : files) {
-            if (file.isFile() && file.getName().toLowerCase(Locale.ROOT).endsWith(".mfmod")) {
-                ModInfo info = read(file);
-                if (info != null) result.add(info);
-            } else if (file.isDirectory()) {
-                File manifest = new File(file, "manifest.json");
-                if (!manifest.isFile()) continue;
-                ModInfo info = readV1(file);
-                if (info == null) {
-                    File gameplay = new File(new File(file, "data"), "gameplay.mfmod");
-                    if (gameplay.isFile()) info = read(gameplay);
-                }
-                if (info != null && file.getName().equals(info.id)) result.add(info);
-            }
+            // The only runtime format is a canonical MFMod v1 directory package.
+            // Legacy flat files and v2/v3 manifests are not loaded or migrated.
+            if (!file.isDirectory() || !new File(file, "manifest.json").isFile()) continue;
+            ModInfo info = readV1(file);
+            if (info != null && file.getName().equals(info.id)) result.add(info);
         }
         result.sort(Comparator.comparing(m -> m.name.toLowerCase(Locale.ROOT)));
         return result;
@@ -112,50 +103,10 @@ public final class ModManager {
         if (uri == null) return null;
         String raw = new File(uri.getLastPathSegment() == null ? "paquete.mfmod"
                 : uri.getLastPathSegment()).getName();
-        if (raw.toLowerCase(Locale.ROOT).endsWith(".mfmod3")) return importMod3(uri);
-        if (raw.toLowerCase(Locale.ROOT).endsWith(".mfmod2")) return importMod2(uri);
-        if (raw.toLowerCase(Locale.ROOT).endsWith(".mfmod")) {
-            ModInfo canonical = importModV1(uri);
-            if (canonical != null) return canonical;
-        }
-        String safe = raw.replaceAll("[^a-zA-Z0-9._-]", "_");
-        String lowerName = safe.toLowerCase(Locale.ROOT);
-        if (!lowerName.endsWith(".mfmod")) safe += ".mfmod";
-        else if (!safe.endsWith(".mfmod"))
-            safe = safe.substring(0, safe.length() - ".mfmod".length()) + ".mfmod";
-
-        String prefix = System.currentTimeMillis() + "-";
-        File destination = new File(modsDirectory, prefix + safe);
-        int suffix = 1;
-        while (destination.exists()) destination = new File(modsDirectory,
-                prefix + suffix++ + "-" + safe);
-        File temporary = new File(modsDirectory, destination.getName() + ".part");
-
-        try (InputStream input = context.getContentResolver().openInputStream(uri);
-             FileOutputStream output = new FileOutputStream(temporary, false)) {
-            if (input == null) { temporary.delete(); return null; }
-            byte[] buffer = new byte[4096];
-            int total = 0, count;
-            while ((count = input.read(buffer)) != -1) {
-                total += count;
-                if (total > 32768) throw new IllegalArgumentException("El paquete supera 32 KB.");
-                output.write(buffer, 0, count);
-            }
-            output.flush();
-            output.getFD().sync();
-        } catch (Exception error) {
-            temporary.delete();
-            return null;
-        }
-
-        ModInfo validated = read(temporary);
-        if (validated == null) {
-            temporary.delete();
-            return null;
-        }
-        ModInfo migrated = convertLegacyFlatFile(temporary, validated);
-        temporary.delete();
-        return migrated;
+        // One extension, one manifest contract, one validator. Old MFMod2/3
+        // packages and flat key=value files must be rebuilt by their authors.
+        if (!raw.toLowerCase(Locale.ROOT).endsWith(".mfmod")) return null;
+        return importModV1(uri);
     }
 
     public synchronized boolean setEnabled(ModInfo info, boolean enabled) {
