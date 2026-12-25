@@ -162,7 +162,8 @@ def test_surface_caves_keep_a_deep_roof_and_do_not_create_huge_exposed_voids():
     assert "let cave_gate = 0.625 + fy * 0.00025" in RUST_TERRAIN
     assert "y > 7 && y < height - 7 && cavern > 0.66 && cave_b > -0.18" in RUST_TERRAIN
     assert "y > 4 && y < height - 4 && cave_a > cave_gate && cave_b > -0.12" in RUST_TERRAIN
-    assert "y > 6 && y < height - 5 && cave_a > 0.52 && cave_b > 0.12 && cavern < 0.96" in RUST_TERRAIN
+    assert "let spaghetti_tunnel = y > 6 && y < height - 5" in RUST_TERRAIN
+    assert "&& cave_a > 0.52 && cave_b > 0.12 && cavern < 0.96;" in RUST_TERRAIN
     assert "noise.ore[y as usize]" in RUST_TERRAIN
 
 
@@ -227,7 +228,7 @@ def test_single_current_terrain_sampler_upgrades_old_worlds_without_regenerating
     assert "_legacy_metadata: u32" in RUST_TERRAIN
     assert "generationVersion_ = kCurrentGenerationVersion" in WORLD
     assert "generationVersion_ = loadedGenerationVersion" not in WORLD
-    assert "saved voxel chunks remain byte-for-byte intact" in WORLD
+    assert "Saved voxel chunks remain byte-for-byte intact" in WORLD
     assert "loadedGenerationVersion > kCurrentGenerationVersion" in WORLD
 
 
