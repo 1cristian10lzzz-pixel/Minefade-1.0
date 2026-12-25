@@ -271,9 +271,11 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
                                         manifestBytes.size()), manifest, parseError)) continue;
         if (IsV1Manifest(manifest)) {
             const std::string rootPath = root.string();
+            constexpr std::string_view engineVersion{MINEFADE_ENGINE_VERSION};
             std::array<std::uint8_t, 512u> integrityError{};
             const std::uint32_t integrityStatus = minefade_mod_verify_installed_v1(
                 reinterpret_cast<const std::uint8_t*>(rootPath.data()), rootPath.size(),
+                reinterpret_cast<const std::uint8_t*>(engineVersion.data()), engineVersion.size(),
                 integrityError.data(), integrityError.size());
             if (integrityStatus != 0u) {
                 error = "MFMod v1 instalado rechazado por integridad: " +
