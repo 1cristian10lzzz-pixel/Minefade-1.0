@@ -6131,15 +6131,19 @@ void Engine::LoadEnabledMods() {
             entry.path().extension() != ".mfmod") continue;
 
         const std::size_t depth = static_cast<std::size_t>(it.depth());
-        if (depth == 0u) {
-            packs.push_back(entry.path()); // Legacy flat MFMod v1 file.
-        } else if (depth == 2u && entry.path().filename() == "gameplay.mfmod" &&
-                   entry.path().parent_path().filename() == "data") {
+        if (depth == 2u && entry.path().filename() == "gameplay.mfmod" &&
+            entry.path().parent_path().filename() == "data") {
             const std::filesystem::path packageRoot = entry.path().parent_path().parent_path();
-            std::error_code manifestError;
-            if (std::filesystem::is_regular_file(packageRoot / "manifest.json", manifestError) &&
-                !manifestError) {
-                packs.push_back(entry.path()); // Validated MFMod v2 settings payload.
+            const std::string rootPath = packageRoot.string();
+            std::array<std::uint8_t, 512u> integrityError{};
+            const std::uint32_t integrityStatus = minefade_mod_verify_installed_v1(
+                reinterpret_cast<const std::uint8_t*>(rootPath.data()), rootPath.size(),
+                integrityError.data(), integrityError.size());
+            if (integrityStatus == 0u) {
+                packs.push_back(entry.path());
+            } else {
+                ENGINE_LOGW("Ignoring non-canonical or invalid MFMod settings module: %s",
+                    reinterpret_cast<const char*>(integrityError.data()));
             }
         }
     }
