@@ -1,0 +1,36 @@
+{
+  "format": "MFMod",
+  "format_version": 1,
+  "id": "minefade_aventura_plus_fase_1_2_3",
+  "name": "Minefade Aventura Plus - Fases 1, 2 y 3",
+  "version": "1.0.0",
+  "engine": {
+    "min": "1.1.9",
+    "max": "1.9.99"
+  },
+  "api": {
+    "min": 1,
+    "max": 1
+  },
+  "scope": "world",
+  "author": "Minefade",
+  "description": "Ajustes de aventura, criaturas, objetos y minería para el cargador MFMod v1.",
+  "license": "MIT",
+  "modules": [
+    {
+      "type": "data",
+      "path": "data/"
+    }
+  ],
+  "dependencies": [],
+  "conflicts": [],
+  "load_after": [],
+  "capabilities": [],
+  "permissions": [],
+  "files": {
+    "data/gameplay.mfmod": {
+      "size": 724,
+      "sha256": "2749a9a56198cd8a27d363fc572ece41d75f92ba15d568d3f0a169b1aeda40d4"
+    }
+  }
+}
