@@ -311,3 +311,8 @@ def test_fallback_minimap_preserves_visibility_and_square_or_round_shape():
     assert "updateFallbackMinimapShape(Integer.parseInt(values[12]))" in ACTIVITY
     assert "GradientDrawable.OVAL" in ACTIVITY
     assert "GradientDrawable.RECTANGLE" in ACTIVITY
+    assert "fallbackMinimapShape == shape" in ACTIVITY
+    assert "if (!mapData.equals(fallbackMinimapData))" in ACTIVITY
+    for tile in ("case 's':", "case '*':", "case '#':", "case ':':", "case '?':", "case '~':"):
+        assert tile in ACTIVITY
+    assert 'statusButton("Ⅱ", false)' in ACTIVITY
