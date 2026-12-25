@@ -29,14 +29,16 @@ fn source_lava(id: u16) -> bool { id == LAVA_SOURCE }
 pub fn next_cell(
     center: u16,
     above: u16,
+    below: u16,
     below_solid: bool,
     north: u16,
     east: u16,
     south: u16,
     west: u16,
 ) -> u16 {
-    let neighbors = [north, east, south, west];
+    let neighbors = [above, below, north, east, south, west];
 
+    // Lava reacts to water on any face, including the top and bottom of a cell.
     if lava(center) && neighbors.iter().any(|id| water(*id)) {
         return if center == LAVA_SOURCE { OBSIDIAN } else { COBBLESTONE };
     }
@@ -49,8 +51,8 @@ pub fn next_cell(
     if lava(above) { return FLOWING_LAVA; }
     if !below_solid { return AIR; }
 
-    let has_water = neighbors.iter().any(|id| source_water(*id));
-    let has_lava = neighbors.iter().any(|id| source_lava(*id));
+    let has_water = [north, east, south, west].iter().any(|id| source_water(*id));
+    let has_lava = [north, east, south, west].iter().any(|id| source_lava(*id));
     match (has_water, has_lava) {
         (true, false) => FLOWING_WATER,
         (false, true) => FLOWING_LAVA,
@@ -65,31 +67,33 @@ mod tests {
 
     #[test]
     fn water_and_lava_fall_into_air_below_them() {
-        assert_eq!(next_cell(AIR, WATER_SOURCE, false, AIR, AIR, AIR, AIR), FLOWING_WATER);
-        assert_eq!(next_cell(AIR, FLOWING_LAVA, false, AIR, AIR, AIR, AIR), FLOWING_LAVA);
+        assert_eq!(next_cell(AIR, WATER_SOURCE, AIR, false, AIR, AIR, AIR, AIR), FLOWING_WATER);
+        assert_eq!(next_cell(AIR, FLOWING_LAVA, AIR, false, AIR, AIR, AIR, AIR), FLOWING_LAVA);
     }
 
     #[test]
     fn only_source_fluids_spread_sideways_over_a_floor() {
-        assert_eq!(next_cell(AIR, AIR, true, WATER_SOURCE, AIR, AIR, AIR), FLOWING_WATER);
-        assert_eq!(next_cell(AIR, AIR, true, LAVA_SOURCE, AIR, AIR, AIR), FLOWING_LAVA);
-        assert_eq!(next_cell(AIR, AIR, true, FLOWING_WATER, AIR, AIR, AIR), AIR);
-        assert_eq!(next_cell(AIR, AIR, false, WATER_SOURCE, AIR, AIR, AIR), AIR);
+        assert_eq!(next_cell(AIR, AIR, 1, true, WATER_SOURCE, AIR, AIR, AIR), FLOWING_WATER);
+        assert_eq!(next_cell(AIR, AIR, 1, true, LAVA_SOURCE, AIR, AIR, AIR), FLOWING_LAVA);
+        assert_eq!(next_cell(AIR, AIR, 1, true, FLOWING_WATER, AIR, AIR, AIR), AIR);
+        assert_eq!(next_cell(AIR, AIR, AIR, false, WATER_SOURCE, AIR, AIR, AIR), AIR);
     }
 
     #[test]
-    fn source_lava_reacts_to_water_as_obsidian_and_flowing_lava_as_cobblestone() {
-        assert_eq!(next_cell(LAVA_SOURCE, AIR, false, WATER_SOURCE, AIR, AIR, AIR), OBSIDIAN);
-        assert_eq!(next_cell(FLOWING_LAVA, AIR, false, AIR, FLOWING_WATER, AIR, AIR), COBBLESTONE);
+    fn lava_reacts_to_water_on_all_six_faces() {
+        assert_eq!(next_cell(LAVA_SOURCE, WATER_SOURCE, AIR, false, AIR, AIR, AIR, AIR), OBSIDIAN);
+        assert_eq!(next_cell(LAVA_SOURCE, AIR, WATER_SOURCE, false, AIR, AIR, AIR, AIR), OBSIDIAN);
+        assert_eq!(next_cell(LAVA_SOURCE, AIR, AIR, false, WATER_SOURCE, AIR, AIR, AIR), OBSIDIAN);
+        assert_eq!(next_cell(FLOWING_LAVA, AIR, AIR, false, AIR, FLOWING_WATER, AIR, AIR), COBBLESTONE);
     }
 
     #[test]
     fn mixed_sources_do_not_spread_into_the_same_air_cell() {
-        assert_eq!(next_cell(AIR, AIR, true, WATER_SOURCE, LAVA_SOURCE, AIR, AIR), AIR);
+        assert_eq!(next_cell(AIR, AIR, 1, true, WATER_SOURCE, LAVA_SOURCE, AIR, AIR), AIR);
     }
 
     #[test]
     fn existing_non_fluid_blocks_are_never_replaced() {
-        assert_eq!(next_cell(1, WATER_SOURCE, false, AIR, AIR, AIR, AIR), 1);
+        assert_eq!(next_cell(1, WATER_SOURCE, AIR, false, AIR, AIR, AIR, AIR), 1);
     }
 }
