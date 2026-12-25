@@ -204,7 +204,7 @@ def test_mod_structure_parser_accepts_only_the_documented_cross_chunk_radius():
 def test_cross_chunk_content_uses_current_generator_not_save_metadata():
     abi = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
     core = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
-    assert "#define MINEFADE_CORE_ABI_VERSION 6u" in abi
+    assert "#define MINEFADE_CORE_ABI_VERSION 7u" in abi
     assert "minefade_core_abi_version() -> u32" in core
     assert "    6\n}" in core
     assert "sample_column_current(seed, anchor_x, anchor_z, false)" in TERRAIN
