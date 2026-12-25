@@ -61,7 +61,9 @@ def test_phase4_fluid_kernel_is_deterministic_bounded_and_integrated():
     assert "mixed-fluid boundary" in FLUID
     assert "water_and_lava_fall_into_air_below_them" in FLUID
     assert "only_source_fluids_spread_sideways_over_a_floor" in FLUID
-    assert "source_lava_reacts_to_water_as_obsidian_and_flowing_lava_as_cobblestone" in FLUID
+    assert "neighbors.iter().any(|id| water(*id))" in FLUID
+    assert "return if center == LAVA_SOURCE { OBSIDIAN } else { COBBLESTONE };" in FLUID
+    assert "fn lava_reacts_to_water_on_all_six_faces()" in FLUID
     assert "minefade_fluid_next_cell" in RUST and "minefade_fluid_next_cell" in ABI
     assert "minefade_fluid_step_batch" in RUST and "minefade_fluid_step_batch" in ABI
     assert "batch_matches_single_cell_kernel_and_rejects_invalid_ranges" in RUST
