@@ -65,6 +65,13 @@ def test_world_and_mesh_memory_metrics_are_saturating_and_runtime_only():
 
 
 
+def test_rust_mesher_definition_scan_is_limited_to_dirty_sections():
+    assert "std::array<std::uint64_t, 1024> usedBlockIdBits{};" in WORLD
+    assert "std::countr_zero(remaining)" in WORLD
+    assert "if ((result.dirtySections & sectionBit) == 0u) continue;" in WORLD
+    assert "std::set<std::uint16_t> usedBlockIds;" not in WORLD
+
+
 def test_compatibility_mesher_uses_a_bounded_stack_face_mask():
     assert "std::array<FaceCell, static_cast<std::size_t>(kWorldHeight * kChunkSize)> mask{};" in WORLD
     assert "std::fill_n(mask.begin(),maskSize,FaceCell{});" in WORLD
