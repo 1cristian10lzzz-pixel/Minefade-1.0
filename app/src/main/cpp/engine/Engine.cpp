@@ -1458,6 +1458,8 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
                 world_.ChunkCount(),
                 worldRenderer_.OpaqueVertexCount() + worldRenderer_.TransparentVertexCount(),
                 world_.Seed());
+    // The autosave cadence starts after the initial durable world checkpoint.
+    lastWorldAutosave_ = std::chrono::steady_clock::now();
     // Commit the first generated world immediately. This makes the first launch
     // distinguishable from an empty menu and ensures the next launch can continue it.
     if (!SaveWorld()) {
@@ -2182,6 +2184,25 @@ void Engine::Render() {
         const bool wasGrounded = player_.grounded;
         const float incomingVerticalVelocity = player_.verticalVelocity;
         player_.Update(world_, safeDelta);
+
+        // A bounded periodic checkpoint limits progress loss if Android kills
+        // the process without delivering another lifecycle callback. It runs
+        // only for the local world/host and is throttled after failed attempts.
+        if ((!multiplayerMode_ || multiplayerSlot_ == 0) && !storagePath_.empty()) {
+            const auto autosaveNow = std::chrono::steady_clock::now();
+            if (autosaveNow - lastWorldAutosave_ >= std::chrono::seconds(120)) {
+                lastWorldAutosave_ = autosaveNow;
+                const auto autosaveStart = autosaveNow;
+                if (!SaveWorld()) {
+                    ui_.SetChatMessage("No se pudo completar el guardado automático. Comprueba el almacenamiento.");
+                    ENGINE_LOGE("Periodic world autosave failed after %lld seconds",
+                        static_cast<long long>(std::chrono::duration_cast<std::chrono::seconds>(
+                            std::chrono::steady_clock::now() - autosaveStart).count()));
+                } else {
+                    ENGINE_LOGI("Periodic world autosave completed");
+                }
+            }
+        }
         UpdatePendingMeleeAttack(safeDelta);
         for (SurfaceParticle& particle : surfaceParticles_) {
             particle.age += safeDelta;
@@ -5985,6 +6006,7 @@ bool Engine::SaveWorld() {
         ENGINE_LOGE("World save raised an unknown exception");
         return false;
     }
+    lastWorldAutosave_ = std::chrono::steady_clock::now();
     return true;
 }
 
