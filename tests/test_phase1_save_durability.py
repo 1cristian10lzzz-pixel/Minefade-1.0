@@ -321,3 +321,17 @@ def test_fallback_minimap_preserves_visibility_and_square_or_round_shape():
     for tile in ("case 's':", "case '*':", "case '#':", "case ':':", "case '?':", "case '~':"):
         assert tile in ACTIVITY
     assert 'statusButton("Ⅱ", false)' in ACTIVITY
+
+
+def test_native_and_android_default_hud_layouts_match_and_keep_vitals_clear_of_hotbar():
+    header = (ROOT / "app/src/main/cpp/engine/Engine.h").read_text(encoding="utf-8")
+    layout = (ROOT / "app/src/main/java/com/minefade/nativeengine/HudControlLayout.java").read_text(encoding="utf-8")
+    assert "0.98f, 0.02f, 0.98f, 0.20f, 0.02f, 0.78f" in header
+    assert "0.98f, 0.02f,                        // fps + top action row at the right edge" in layout
+    assert "0.98f, 0.20f,                        // live minimap below the top action row" in layout
+    assert "0.02f, 0.78f                         // health, hunger, xp" in layout
+    # The default vitals rail ends before the quickbar begins at common phone sizes.
+    for height in (640, 720, 844, 932):
+        vitals_top = 0.78 * (height - 58)
+        quickbar_top = 0.90 * (height - 44)
+        assert vitals_top + 58 <= quickbar_top
