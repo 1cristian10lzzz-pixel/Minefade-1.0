@@ -63,8 +63,11 @@ def test_phase4_fluid_kernel_is_deterministic_bounded_and_integrated():
     assert "only_source_fluids_spread_sideways_over_a_floor" in FLUID
     assert "source_lava_reacts_to_water_as_obsidian_and_flowing_lava_as_cobblestone" in FLUID
     assert "minefade_fluid_next_cell" in RUST and "minefade_fluid_next_cell" in ABI
+    assert "minefade_fluid_step_batch" in RUST and "minefade_fluid_step_batch" in ABI
+    assert "batch_matches_single_cell_kernel_and_rejects_invalid_ranges" in RUST
     assert "StepFluids" in WORLD_H and "StepFluids" in WORLD_CPP
     assert "one snapshot" in WORLD_CPP and "commit after the scan" in WORLD_CPP
+    assert "minefade_fluid_step_batch(" in WORLD_CPP
     assert "fluidSimulationAccumulator_" in ENGINE_H
     assert "world_.StepFluids(bodyX, bodyY, bodyZ, 6, 24u)" in ENGINE_CPP
     assert "centerWorldY - 8" in WORLD_CPP
