@@ -125,6 +125,8 @@ public final class MainActivity extends Activity {
     private boolean engineReady;
     private boolean activityResumed;
     private boolean saveFailurePending;
+    private boolean lifecyclePausePending;
+    private boolean homeTransitionPending;
     private boolean requestedMultiplayer;
     private int requestedPlayerSlot;
     private final Runnable exitPoll = new Runnable() {
@@ -221,6 +223,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showHome() {
+        if (homeTransitionPending) return;
         mainHandler.removeCallbacks(progressionRefresh);
         mainHandler.removeCallbacks(engineTimeout);
         mainHandler.removeCallbacks(exitPoll);
@@ -228,27 +231,53 @@ public final class MainActivity extends Activity {
         mainHandler.removeCallbacks(fallbackHudRefresh);
         clearFallbackPointerStates();
         if (surfaceView != null) {
-            android.util.Log.i("Minefade", "Returning home: requesting native world save");
+            homeTransitionPending = true;
+            android.util.Log.i("Minefade", "Returning home: requesting asynchronous native world save");
             saveCurrentWorldPreview();
-            try {
-                if (!surfaceView.pauseNativeEngine()) {
-                    android.util.Log.e("Minefade", "Home return aborted because native world save was not confirmed");
-                    surfaceView.resumeNativeEngine();
-                    if (engineReady) mainHandler.post(exitPoll);
-                    Toast.makeText(this,
-                            "No se pudo confirmar el guardado. La partida sigue abierta; libera espacio e inténtalo otra vez.",
-                            Toast.LENGTH_LONG).show();
+            final MinefadeSurfaceView leavingSurface = surfaceView;
+            leavingSurface.pauseNativeEngineAsync(saved -> {
+                homeTransitionPending = false;
+                if (leavingSurface != surfaceView) {
+                    leavingSurface.onPause();
                     return;
                 }
-                surfaceView.onPause();
-            } catch (RuntimeException error) {
-                android.util.Log.w("Minefade", "Could not pause surface while returning home", error);
-                surfaceView.resumeNativeEngine();
-                if (engineReady) mainHandler.post(exitPoll);
-                Toast.makeText(this, "No se pudo guardar la partida. No se cerró el mundo.", Toast.LENGTH_LONG).show();
-                return;
-            }
+                if (!saved) {
+                    android.util.Log.e("Minefade", "Home return aborted because native world save was not confirmed");
+                    saveFailurePending = true;
+                    if (activityResumed) {
+                        saveFailurePending = false;
+                        leavingSurface.resumeNativeEngine();
+                        if (engineReady) mainHandler.post(exitPoll);
+                        Toast.makeText(this,
+                                "No se pudo confirmar el guardado. La partida sigue abierta; libera espacio e inténtalo otra vez.",
+                                Toast.LENGTH_LONG).show();
+                    } else {
+                        leavingSurface.onPause();
+                    }
+                    return;
+                }
+                try {
+                    leavingSurface.onPause();
+                } catch (RuntimeException error) {
+                    android.util.Log.w("Minefade", "Could not pause surface while returning home", error);
+                    saveFailurePending = true;
+                    if (activityResumed) {
+                        saveFailurePending = false;
+                        leavingSurface.resumeNativeEngine();
+                        if (engineReady) mainHandler.post(exitPoll);
+                        Toast.makeText(this, "No se pudo guardar la partida. No se cerró el mundo.",
+                                Toast.LENGTH_LONG).show();
+                    }
+                    return;
+                }
+                finishShowHome();
+            });
+            return;
         }
+        finishShowHome();
+    }
+
+    private void finishShowHome() {
         android.util.Log.i("Minefade", "Native world save confirmed; returning to home menu");
         engineReady = false;
         loadingOverlay = null;
