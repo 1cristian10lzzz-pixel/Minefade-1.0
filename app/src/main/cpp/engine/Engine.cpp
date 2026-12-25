@@ -2804,7 +2804,7 @@ void Engine::Render() {
         // Uploads are incremental per-chunk; frustum culling and transparent
         // ordering live in the dedicated terrain renderer component.
         if (worldRenderer_.OpaqueVertexCount() > 0)
-            worldRenderer_.DrawOpaque(frustum);
+            worldRenderer_.DrawOpaque(frustum, eye);
 
         if (entityVertexCount_ > 0) {
             glUniform1i(useAtlasLocation_, 0);
