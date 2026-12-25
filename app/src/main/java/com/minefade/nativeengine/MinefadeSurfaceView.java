@@ -81,6 +81,7 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
     /** Pause and save on the GL thread; Engine/world state is not thread-safe. */
     public boolean pauseNativeEngine() {
         if (!nativeReady) return true;
+        final long pauseStartedAtMs = System.currentTimeMillis();
         final CountDownLatch completed = new CountDownLatch(1);
         final boolean[] saveSucceeded = {false};
         queueEvent(() -> {
@@ -93,10 +94,14 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
             }
         });
         try {
-            if (!completed.await(5, TimeUnit.SECONDS)) {
-                Log.w(TAG, "Timed out waiting for native save on GL thread");
+            if (!completed.await(20, TimeUnit.SECONDS)) {
+                Log.w(TAG, "Timed out waiting for native save on GL thread after "
+                        + (System.currentTimeMillis() - pauseStartedAtMs) + " ms");
                 return false;
             }
+            Log.i(TAG, "Native pause/save completed in "
+                    + (System.currentTimeMillis() - pauseStartedAtMs)
+                    + " ms; success=" + saveSucceeded[0]);
             if (!saveSucceeded[0]) {
                 Log.e(TAG, "Native engine reported that the world could not be saved");
                 return false;
