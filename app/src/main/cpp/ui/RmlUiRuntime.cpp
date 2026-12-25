@@ -2094,27 +2094,6 @@ void RmlUiRuntime::SetMinimapVisible(bool visible) {
     UpdateMinimapDisplay();
 }
 
-void RmlUiRuntime::SetMinimapPosition(int position) {
-    // Four explicit anchors are supported. Insets leave room for the topbar,
-    // vitals, D-pad and action buttons on narrow portrait/landscape surfaces.
-    minimapPosition_ = std::clamp(position, 0, 3);
-    if (document_ == nullptr) return;
-    Rml::Element* minimap = document_->GetElementById("minimap");
-    if (minimap == nullptr) return;
-
-    const bool landscape = width_ > height_;
-    const float rightInsetDp = landscape ? 58.0f : 10.0f;
-    const float leftInsetDp = minimapPosition_ == 0 ? 88.0f : 146.0f;
-    const bool bottom = minimapPosition_ >= 2;
-    const bool left = minimapPosition_ == 0 || minimapPosition_ == 2;
-    minimap->SetProperty("left", left
-        ? std::to_string(leftInsetDp) + "dp" : "auto");
-    minimap->SetProperty("right", left
-        ? "auto" : std::to_string(rightInsetDp) + "dp");
-    minimap->SetProperty("top", bottom ? "auto" : "54dp");
-    minimap->SetProperty("bottom", bottom
-        ? (landscape ? "64dp" : "72dp") : "auto");
-}
 
 void RmlUiRuntime::SetStatus(const std::string& status) {
     if (document_ == nullptr) return;
