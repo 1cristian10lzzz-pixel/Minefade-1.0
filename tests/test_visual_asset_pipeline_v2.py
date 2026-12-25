@@ -46,10 +46,10 @@ def test_pause_resume_touch_has_direct_rectangle_fallback():
     assert "const bool sameControl = releasedControl != nullptr" in UI
 
 
-def test_world_generation_v8_is_the_new_world_default_and_preserves_legacy_versions():
+def test_world_generation_v9_is_the_new_world_default_and_preserves_legacy_versions():
     header = (ROOT / "app/src/main/cpp/world/VoxelWorld.h").read_text(encoding="utf-8")
     terrain = (ROOT / "rust-core/src/terrain.rs").read_text(encoding="utf-8")
-    assert "kCurrentGenerationVersion = 8u" in header
+    assert "kCurrentGenerationVersion = 9u" in header
     assert "if generation_version < 8" in terrain
     assert "fn terrain_v8_adds_deterministic_aquifers_without_changing_v7" in terrain
-    assert "V1-V7 terrain is immutable for existing saves" in terrain
+    assert "V1-V8 terrain is immutable for existing saves" in terrain
