@@ -1288,7 +1288,7 @@ mod tests {
     }
 
     #[test]
-    fn current_generator_builds_broader_connected_cave_paths() {
+    fn current_generator_caves_are_identical_for_legacy_metadata_values() {
         let mut columns = [MfTerrainColumn::default(); COLUMN_COUNT];
         let mut noise = vec![MfTerrainNoiseColumn::default(); COLUMN_COUNT];
         for column in &mut columns {
@@ -1303,20 +1303,24 @@ mod tests {
         }
         let surface = [0u16; COLUMN_COUNT];
         let filler = [0u16; COLUMN_COUNT];
-        let mut legacy = vec![0u16; BLOCK_COUNT];
-        let mut modern = vec![0u16; BLOCK_COUNT];
-        for (version, output) in [(8u32, &mut legacy), (9u32, &mut modern)] {
+        let mut outputs = [
+            vec![0u16; BLOCK_COUNT],
+            vec![0u16; BLOCK_COUNT],
+            vec![0u16; BLOCK_COUNT],
+        ];
+        for (metadata, output) in [1u32, 8, 9].into_iter().zip(outputs.iter_mut()) {
             assert_eq!(unsafe {
                 minefade_terrain_build_chunk(
-                    77, 0, 0, version, columns.as_ptr(), COLUMN_COUNT as u32,
+                    77, 0, 0, metadata, columns.as_ptr(), COLUMN_COUNT as u32,
                     noise.as_ptr(), COLUMN_COUNT as u32,
                     surface.as_ptr(), filler.as_ptr(), COLUMN_COUNT as u32,
                     output.as_mut_ptr(), BLOCK_COUNT as u32,
                 )
             }, 1);
         }
-        assert_eq!(legacy[voxel_index(8, 40, 8)], 1);
-        assert_eq!(modern[voxel_index(8, 40, 8)], 0);
+        assert_eq!(outputs[0], outputs[1]);
+        assert_eq!(outputs[1], outputs[2]);
+        assert_eq!(outputs[2][voxel_index(8, 40, 8)], 0);
     }
 
     #[test]
