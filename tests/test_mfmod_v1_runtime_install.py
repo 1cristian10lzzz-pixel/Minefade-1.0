@@ -24,7 +24,7 @@ def test_android_import_and_discovery_use_only_canonical_mfmod_v1():
     for legacy in ("importMod2", "importMod3", ".mfmod2", ".mfmod3",
                    "convertLegacyFlatFile", "convertLegacyPackageToV1"):
         assert legacy not in manager
-    assert '"format", "MFMod"' in manager
+    assert '"MFMod".equals(manifest.optString("format", ""))' in manager
 
 
 def test_native_runtime_loads_v1_data_and_uses_shared_enabled_marker():
