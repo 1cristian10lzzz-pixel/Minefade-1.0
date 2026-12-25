@@ -1458,9 +1458,9 @@ std::size_t VoxelWorld::StepFluids(int centerWorldX, int centerWorldY, int cente
     outputs.resize(maxChanges);
     edits.reserve(maxChanges);
 
-    // Gather every candidate before simulation. Rust receives a compact immutable
-    // snapshot and computes the whole tick in one FFI call; no edit is visible to
-    // another cell until the batch has completed.
+    // Gather every candidate before simulation. Rust receives one snapshot and
+    // computes the whole tick in one FFI call; commit after the scan so no edit is
+    // visible to another cell until the batch has completed.
     const int minY = std::clamp(centerWorldY - 8, 1, kWorldHeight - 2);
     const int maxY = std::clamp(centerWorldY + 8, minY, kWorldHeight - 2);
     for (int y = minY; y <= maxY && inputs.size() < maxChanges; ++y) {
