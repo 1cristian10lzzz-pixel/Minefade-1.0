@@ -186,7 +186,7 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                 // not misreport an already completed atomic replacement as failed.
                 try {
                     FileDescriptor directoryFd = Os.open(parent.getAbsolutePath(),
-                            OsConstants.O_RDONLY | OsConstants.O_DIRECTORY, 0);
+                            OsConstants.O_RDONLY, 0);
                     try {
                         Os.fsync(directoryFd);
                     } finally {
