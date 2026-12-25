@@ -2,7 +2,7 @@
 
 **Repositorio principal:** `1cristian10lzzz-pixel/Minefade-1.0`  
 **Base inspeccionada:** rama `work/minefade-1.1.8-phase1-2-complete`, commit `fecb2421380a109c84a7712a5251cff402a65e57` antes de esta iteración.  
-**Versión candidata de partida:** 1.1.10, versionCode 58.  
+**Versión candidata de partida:** 1.1.10, versionCode 59.  
 **Propósito:** revisar lo que ya existe, completar lo pendiente de los planes anteriores y evitar volver a crear sistemas paralelos.
 
 ## 1. Alcance y método de auditoría
@@ -67,7 +67,7 @@ Las fases incluyen todos los pendientes de los planes anteriores. Los sistemas q
 8. Persistencia: sidecars con temporal/checksum/versionado/fsync/reemplazo atómico; fallos de disco, cierres forzados, A→B→A, migraciones MFVOX001–004, exportación y actualización sobre instalación previa.
 9. Pruebas: suite Python/Rust/C++, emulador de arranque/entrada/pausa/guardar/reabrir y validación manual táctil/GPU.
 
-**Implementación de esta iteración:** `MinefadeSurfaceView.onTouchEvent` agrupa todos los punteros de ACTION_MOVE y ACTION_CANCEL en una única tarea de la cola GL por MotionEvent. `Engine::Pause` cancela las capturas RmlUi, libera todos los IDs de puntero, limpia movimiento/agachado y solo después guarda. Las vistas previas reemplazan el JPEG mediante `Os.rename` atómico. Además, `Engine::SaveWorld` usa un único helper de escritura durable para sidecars: escritura completa, `fsync` del temporal, reemplazo POSIX sin borrar el archivo anterior, `fsync` del directorio y rechazo de temporales simbólicos; si falla un sidecar requerido, pausa informa error y la partida permanece abierta. Los registros de armadura, modo, supervivencia, durabilidad, progreso, cofre, spawn, IDs de mods y protección ya no se tratan como guardado exitoso cuando fallan. Se añadieron regresiones. La compilación y las pruebas de esta iteración siguen pendientes; no se declara completa la fase.
+**Implementación de esta iteración:** `MinefadeSurfaceView.onTouchEvent` agrupa todos los punteros de ACTION_MOVE y ACTION_CANCEL en una única tarea de la cola GL por MotionEvent. El HUD fallback también agrupa movimientos y cancelaciones multitáctiles en una sola tarea GL; el mapa fallback ahora recibe un mapa 7×7 real y respeta la visibilidad, y las cuatro posiciones del minimapa se conservan tras rotaciones. El botón fallback Guardar y salir solo abandona el mundo tras un guardado correcto y permite reabrir la pausa sin reanudar accidentalmente. `Engine::Pause` cancela las capturas RmlUi, libera todos los IDs de puntero, limpia movimiento/agachado y solo después guarda. Las vistas previas reemplazan el JPEG mediante `Os.rename` atómico. Además, `Engine::SaveWorld` usa un único helper de escritura durable para sidecars: escritura completa, `fsync` del temporal, reemplazo POSIX sin borrar el archivo anterior, `fsync` del directorio y rechazo de temporales simbólicos; si falla un sidecar requerido, pausa informa error y la partida permanece abierta. Los registros de armadura, modo, supervivencia, durabilidad, progreso, cofre, spawn, IDs de mods y protección ya no se tratan como guardado exitoso cuando fallan. Se añadieron regresiones. La compilación y las pruebas de esta iteración siguen pendientes; no se declara completa la fase.
 
 **Gate F1:** todos los controles tienen acción real; ningún dedo queda atascado; pausa/reanudación y guardar/reabrir pasan; un fallo de guardado no descarta el mundo; instalación encima de la anterior conserva datos.
 
@@ -138,7 +138,7 @@ Las fases incluyen todos los pendientes de los planes anteriores. Los sistemas q
 
 ## 5. Estado de esta entrega
 
-- Fase 1: batching multitouch, liberación de controles al pausar, previews atómicos y sidecars durables implementados; pendientes CI, matriz de fallos de disco y prueba en Android real.
+- Fase 1: batching multitouch nativo y fallback, liberación de controles al pausar, minimapa fallback 7×7/visibilidad/posiciones, salida condicionada al guardado, previews atómicos y sidecars durables implementados; pendientes CI, matriz de fallos de disco y prueba en Android real.
 - Fase 2: base Rust de renderer/terreno y generador único ya existen; blending de bordes y validación física pendientes.
 - Fase 3: movimiento, combate, navegación Rust y durabilidad de herramientas tienen base; IA avanzada, loot completo y pruebas de ciclos de entidades pendientes.
 - Fase 4: kernel Rust batch de agua/lava existe; simulación completa y clima pendientes.
