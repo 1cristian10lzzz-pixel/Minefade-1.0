@@ -41,6 +41,9 @@ def fail(message: str) -> None:
             "Abort message:", "backtrace:", "tombstone", "lowmemorykiller",
             "OutOfMemoryError", "ANR in ", "Process: com.minefade.nativeengine",
             "WORLD_ENTRY_READY", "World ready:", "Initial mesh upload complete:",
+            "Android back requested", "Returning home: requesting native world save",
+            "Native pause/save completed", "Timed out waiting for native save",
+            "Home return aborted", "Native world save confirmed",
         )
         evidence = [
             line for line in output.splitlines()
