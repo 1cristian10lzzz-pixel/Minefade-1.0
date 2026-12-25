@@ -67,7 +67,7 @@ Las fases incluyen todos los pendientes de los planes anteriores. Los sistemas q
 8. Persistencia: sidecars con temporal/checksum/versionado/fsync/reemplazo atómico; fallos de disco, cierres forzados, A→B→A, migraciones MFVOX001–004, exportación y actualización sobre instalación previa.
 9. Pruebas: suite Python/Rust/C++, emulador de arranque/entrada/pausa/guardar/reabrir y validación manual táctil/GPU.
 
-**Implementación de esta iteración:** `MinefadeSurfaceView.onTouchEvent` agrupa todos los punteros de ACTION_MOVE y ACTION_CANCEL en una única tarea de la cola GL por MotionEvent. Evita encolar una tarea independiente por dedo y conserva los IDs/coordenadas de cada puntero. Se añadió una regresión estática específica. Esta mejora no declara completa la fase.
+**Implementación de esta iteración:** `MinefadeSurfaceView.onTouchEvent` agrupa todos los punteros de ACTION_MOVE y ACTION_CANCEL en una única tarea de la cola GL por MotionEvent. Evita encolar una tarea independiente por dedo y conserva los IDs/coordenadas de cada puntero. Además, la captura de vista previa del mundo ahora reemplaza el JPEG con `Os.rename` atómico, sincroniza el archivo y hace `fsync` del directorio como mejor esfuerzo; si el rename falla, conserva la vista previa anterior. Se añadieron regresiones para ambos cambios. Esta mejora no declara completa la fase.
 
 **Gate F1:** todos los controles tienen acción real; ningún dedo queda atascado; pausa/reanudación y guardar/reabrir pasan; un fallo de guardado no descarta el mundo; instalación encima de la anterior conserva datos.
 
