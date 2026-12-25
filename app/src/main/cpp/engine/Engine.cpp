@@ -290,8 +290,8 @@ bool Engine::IsUiReady() const { return ui_.IsReady(); }
 
 void Engine::FallbackAction(int action, bool pressed) {
     if (!ready_) return;
-    // 0 jump, 1 crouch, 2 perspective cycle, 3 pause, 4 resume, 5 save/exit.
-    // 6..9 are held D-pad directions: forward, backward, left, right.
+    // 0 jump, 1 crouch, 2 perspective cycle, 3 pause toggle, 4 resume,
+    // 5 save/exit, 6..9 held D-pad directions, 12 ensure paused for fallback menu.
     if (action == 1) {
         // Match the main RmlUi HUD: crouch is a toggle, not a hold-only control.
         if (!pressed) return;
@@ -362,6 +362,14 @@ void Engine::FallbackAction(int action, bool pressed) {
             }
             break;
         case 10: HandleUiAction("attack"); break;
+        case 12:
+            // Reopening the fallback dialog after a failed save must not toggle
+            // the paused game back into motion.
+            if (!paused_) Pause();
+            pauseVisible_ = true;
+            inventoryVisible_ = false;
+            ui_.SetPanelVisible("pause-panel", true);
+            break;
         case 11: HandleUiAction("map-toggle"); break;
         default: break;
     }
