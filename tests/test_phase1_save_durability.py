@@ -293,10 +293,10 @@ def test_minimap_is_exactly_64_by_64_centered_and_drawn_as_one_rgba_texture():
     renderer = (ROOT / "app/src/main/cpp/ui/RmlUiOpenGLES.cpp").read_text(encoding="utf-8")
     assert "constexpr int size = 64;" in render
     assert "constexpr int half = size / 2;" in render
-    assert "for (int dz = -half; dz < half; ++dz)" in render
-    assert "for (int dx = -half; dx < half; ++dx)" in render
-    assert "if (dx == 0 && dz == 0)" in render
-    assert "data.push_back('@');" in render
+    assert "for (int row = 0; row < size; ++row)" in render
+    assert "for (int column = 0; column < size; ++column)" in render
+    assert "data[static_cast<std::size_t>(half * size + half)] = '@';" in render
+    assert "centerX + column - half, centerZ + row - half" in render
     assert "world_.MinimapRegionRevision(centerX, centerZ, 32)" in render
     assert "const bool canShift = cacheCompatible" in render
     assert "const int oldRow = row + deltaZ;" in render
