@@ -178,10 +178,17 @@ public final class MainActivity extends Activity {
         getWindow().setStatusBarColor(0xff211a16);
         getWindow().setNavigationBarColor(0xff191411);
         applyImmersiveMode();
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams windowAttributes = getWindow().getAttributes();
+            windowAttributes.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(windowAttributes);
+        }
 
         root = new FrameLayout(this);
         root.setBackgroundColor(0xff211a16);
         setContentView(root);
+        applySafeDisplayInsets();
         soundEffects = new SoundEffects(this);
         worldManager = new WorldManager(this);
         lanMultiplayer = new LanMultiplayerService(this);
@@ -216,6 +223,29 @@ public final class MainActivity extends Activity {
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
                 View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN |
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+
+    /** Keep touch controls and the minimap inside physical display cutout insets. */
+    private void applySafeDisplayInsets() {
+        if (root == null) return;
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            int left = insets.getSystemWindowInsetLeft();
+            int top = insets.getSystemWindowInsetTop();
+            int right = insets.getSystemWindowInsetRight();
+            int bottom = insets.getSystemWindowInsetBottom();
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                android.view.DisplayCutout cutout = insets.getDisplayCutout();
+                if (cutout != null) {
+                    left = Math.max(left, cutout.getSafeInsetLeft());
+                    top = Math.max(top, cutout.getSafeInsetTop());
+                    right = Math.max(right, cutout.getSafeInsetRight());
+                    bottom = Math.max(bottom, cutout.getSafeInsetBottom());
+                }
+            }
+            view.setPadding(left, top, right, bottom);
+            return insets;
+        });
+        root.requestApplyInsets();
     }
 
     private void saveCurrentWorldPreview() {
