@@ -79,6 +79,34 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
     }
 
     /** Pause and save on the GL thread; Engine/world state is not thread-safe. */
+    public interface PauseCallback {
+        void onComplete(boolean saved);
+    }
+
+    /** Save on the GL owner thread without blocking Android's main/UI thread. */
+    public void pauseNativeEngineAsync(PauseCallback callback) {
+        if (callback == null) return;
+        if (!nativeReady) {
+            post(() -> callback.onComplete(true));
+            return;
+        }
+        try {
+            queueEvent(() -> {
+                boolean saved = false;
+                try {
+                    saved = NativeBridge.nativePause();
+                } catch (LinkageError | RuntimeException error) {
+                    Log.e(TAG, "Could not pause native engine asynchronously", error);
+                }
+                final boolean result = saved;
+                post(() -> callback.onComplete(result));
+            });
+        } catch (RuntimeException error) {
+            Log.e(TAG, "Could not enqueue asynchronous native pause", error);
+            post(() -> callback.onComplete(false));
+        }
+    }
+
     public boolean pauseNativeEngine() {
         if (!nativeReady) return true;
         final long pauseStartedAtMs = System.currentTimeMillis();
