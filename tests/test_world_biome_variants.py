@@ -222,3 +222,19 @@ def test_generation_v7_adds_surface_cave_entrances_without_touching_legacy_world
     assert "surface_entrance" in terrain
     assert "height > SEA_LEVEL + 4" in terrain
     assert "terrain_v7_chunk_build_is_deterministic_with_cave_and_ore_fields" in terrain
+
+
+def test_phase2_worldgen_version_and_android_release_metadata_stay_in_sync():
+    gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
+    workflow = (ROOT / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
+    roadmap = (ROOT / "docs/TERRAIN_RUST_MIGRATION_ROADMAP.md").read_text(encoding="utf-8")
+    assert 'val minefadeVersionName = "1.1.8"' in gradle
+    assert "versionCode = 57" in gradle
+    assert "versionCode='57'" in workflow
+    assert "versionName='1.1.8'" in workflow
+    assert "MFVOX004" in roadmap and "generationVersion" in roadmap
+    assert "8" in roadmap
+    assert "minefade_terrain_build_chunk(" in WORLD_CPP
+    assert "minefade_terrain_place_vegetation_v7(" in WORLD_CPP
+    assert "minefade_terrain_place_structures(" in WORLD_CPP
+    assert "generation_v8_vegetation_ffi_keeps_tree_canopies_continuous_across_chunk_seams" in TERRAIN
