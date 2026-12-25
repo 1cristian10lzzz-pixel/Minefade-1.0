@@ -448,7 +448,7 @@ fn quality_scale(quality: u8) -> f32 {
 
 #[no_mangle]
 pub extern "C" fn minefade_core_abi_version() -> u32 {
-    6
+    7
 }
 
 /// Check that an encoded inventory can accept an item without mutating it.
