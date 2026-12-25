@@ -496,17 +496,15 @@ fn sample_column_v5(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
     column
 }
 
-fn sample_column_for_version(seed: u32, x: i32, z: i32, flat: bool, generation_version: u32) -> MfTerrainColumn {
-    if generation_version >= 9 { sample_column_v5(seed, x, z, flat) }
-    else if generation_version >= 7 { sample_column_v4(seed, x, z, flat) }
-    else if generation_version >= 6 { sample_column_v3(seed, x, z, flat) }
-    else if generation_version >= 5 { sample_column_v2(seed, x, z, flat) }
-    else { sample_column_v1(seed, x, z, flat) }
+fn sample_column_current(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
+    // One active world generator for every save. Saved chunks are immutable data;
+    // only chunks not yet generated use this current sampler.
+    sample_column_v5(seed, x, z, flat)
 }
 
 #[cfg(test)]
 fn sample_column(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
-    sample_column_v1(seed, x, z, flat)
+    sample_column_v5(seed, x, z, flat)
 }
 
 /// # Safety
@@ -517,7 +515,7 @@ pub unsafe extern "C" fn minefade_terrain_sample_column(
     flat_world: u8, output: *mut MfTerrainColumn,
 ) -> u8 {
     let Some(output) = (unsafe { output.as_mut() }) else { return 0 };
-    *output = sample_column_for_version(seed, x, z, flat_world != 0, generation_version);
+    *output = sample_column_current(seed, x, z, flat_world != 0);
     1
 }
 
@@ -550,7 +548,7 @@ pub unsafe extern "C" fn minefade_terrain_generate_chunk(
             for x in 0..CHUNK_SIZE {
                 let Some(world_x) = base_x.checked_add(x as i32) else { return 0 };
                 let Some(world_z) = base_z.checked_add(z as i32) else { return 0 };
-                output[z * CHUNK_SIZE + x] = sample_column_for_version(seed, world_x, world_z, true, generation_version);
+                output[z * CHUNK_SIZE + x] = sample_column_current(seed, world_x, world_z, true);
             }
         }
         return 1;
@@ -562,10 +560,10 @@ pub unsafe extern "C" fn minefade_terrain_generate_chunk(
             let index = z * CHUNK_SIZE + x;
             let Some(world_x) = base_x.checked_add(x as i32) else { return 0 };
             let Some(world_z) = base_z.checked_add(z as i32) else { return 0 };
-            let column = sample_column_for_version(seed, world_x, world_z, false, generation_version);
+            let column = sample_column_current(seed, world_x, world_z, false);
             output[index] = column;
             let noise = &mut noise_output[index];
-            if generation_version >= 5 {
+            {
                 let warp = noise2d(seed ^ 0xA511_E9B3,
                     world_x as f32 * 0.018 + 173.0, world_z as f32 * 0.018 - 311.0) * 2.6;
                 noise.cave_climate = noise2d(seed ^ 0x63D8_3595,
@@ -584,16 +582,6 @@ pub unsafe extern "C" fn minefade_terrain_generate_chunk(
                     noise.ore[y] = fractal_noise2d(seed ^ 0x27D4_EB2F,
                         world_x as f32 * 0.24 + fy * 0.13,
                         world_z as f32 * 0.24 - fy * 0.17, 2, 0.45, 2.0);
-                }
-            } else {
-                noise.cave_climate = noise2d(seed, world_x as f32 * 0.013 + 49.0, world_z as f32 * 0.013 - 83.0);
-                // Preserve the exact version-1 field for every existing world.
-                for y in 0..=column.height as usize {
-                    let fy = y as f32;
-                    noise.cave_a[y] = noise2d(seed, world_x as f32 * 0.086 + fy * 0.029, world_z as f32 * 0.086 - fy * 0.033);
-                    noise.cave_b[y] = noise2d(seed, world_x as f32 * 0.047 - fy * 0.018 + 45.0, world_z as f32 * 0.047 + fy * 0.023 - 12.0);
-                    noise.cavern[y] = noise2d(seed, world_x as f32 * 0.031 + fy * 0.014 + 81.0, world_z as f32 * 0.031 - fy * 0.016 - 46.0);
-                    noise.ore[y] = noise2d(seed, world_x as f32 * 0.29 + fy * 0.13, world_z as f32 * 0.29 - fy * 0.17);
                 }
             }
         }
@@ -615,19 +603,13 @@ fn voxel_index(x: usize, y: usize, z: usize) -> usize {
 
 #[inline]
 fn cave_aquifer_fluid(
-    generation_version: u32,
+    _generation_version: u32,
     y: i32,
     cave_climate: f32,
     cave_a: f32,
     cave_b: f32,
     cavern: f32,
 ) -> u16 {
-    // V1-V7 terrain is immutable for existing saves. V8 adds deterministic
-    // underground water tables and deep lava pockets only to newly generated
-    // chunks, using the same world-space noise fields as the cave network.
-    if generation_version < 8 {
-        return 0;
-    }
     if y <= 8 && cave_climate < -0.55 && cave_b > 0.12 && cavern > 0.55 {
         return 11; // lava
     }
@@ -718,50 +700,17 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
                     let cave_a = noise.cave_a[y as usize];
                     let cave_b = noise.cave_b[y as usize];
                     let cavern = noise.cavern[y as usize];
-                    // V1 stays bit-for-bit stable for existing worlds. V2 uses
-                    // domain-warped fields for larger connected rooms and less uniform tunnels.
-                    let (broad_cavern, winding_tunnel, spaghetti_tunnel, surface_entrance) =
-                        if generation_version >= 9 {
-                            let cave_gate = 0.625 + fy * 0.00025;
-                            (
-                                y > 7 && y < height - 7 && cavern > 0.66 && cave_b > -0.18,
-                                y > 4 && y < height - 4 && cave_a > cave_gate && cave_b > -0.12,
-                                y > 6 && y < height - 5 && cave_a > 0.52 && cave_b > 0.12 && cavern < 0.96,
-                                height > SEA_LEVEL + 4 && !matches!(biome, OCEAN | WARM_OCEAN | LUKEWARM_OCEAN
-                                    | COLD_OCEAN | DEEP_OCEAN | DEEP_COLD_OCEAN
-                                    | DEEP_FROZEN_OCEAN | RIVER | SWAMP | MANGROVE_SWAMP | BEACH)
-                                    && y > height - 16 && y < height - 3
-                                    && cave_a > 0.77 && cave_b > 0.38 && cavern > 0.45,
-                            )
-                        } else if generation_version >= 7 {
-                            let cave_gate = 0.645 + fy * 0.00030;
-                            (
-                                y > 8 && y < height - 8 && cavern > 0.69 && cave_b > -0.12,
-                                y > 5 && y < height - 5 && cave_a > cave_gate && cave_b > -0.01,
-                                y > 7 && y < height - 6 && cave_a > 0.55 && cave_b > 0.19 && cavern < 0.94,
-                                height > SEA_LEVEL + 4 && !matches!(biome, OCEAN | WARM_OCEAN | LUKEWARM_OCEAN
-                                    | COLD_OCEAN | DEEP_OCEAN | DEEP_COLD_OCEAN
-                                    | DEEP_FROZEN_OCEAN | RIVER | SWAMP | MANGROVE_SWAMP | BEACH)
-                                    && y > height - 14 && y < height - 3
-                                    && cave_a > 0.79 && cave_b > 0.42 && cavern > 0.50,
-                            )
-                        } else if generation_version >= 5 {
-                            let cave_gate = 0.665 + fy * 0.00035;
-                            (
-                                y > 8 && y < height - 8 && cavern > 0.70 && cave_b > -0.08,
-                                y > 5 && y < height - 5 && cave_a > cave_gate && cave_b > 0.02,
-                                y > 7 && y < height - 6 && cave_a > 0.57 && cave_b > 0.22 && cavern < 0.91,
-                                false,
-                            )
-                        } else {
-                        let cave_gate = 0.645 + fy * 0.00050;
-                        (
-                            y > 9 && y < height - 9 && cavern > 0.67 && cave_b > -0.01,
-                            y > 6 && y < height - 6 && cave_a > cave_gate && cave_b > 0.08,
-                            y > 8 && y < height - 7 && cave_a > 0.54 && cave_b > 0.28 && cavern < 0.87,
-                            false,
-                        )
-                    };
+                    let cave_gate = 0.625 + fy * 0.00025;
+                    let broad_cavern = y > 7 && y < height - 7 && cavern > 0.66 && cave_b > -0.18;
+                    let winding_tunnel = y > 4 && y < height - 4 && cave_a > cave_gate && cave_b > -0.12;
+                    let spaghetti_tunnel = y > 6 && y < height - 5
+                        && cave_a > 0.52 && cave_b > 0.12 && cavern < 0.96;
+                    let surface_entrance = height > SEA_LEVEL + 4
+                        && !matches!(biome, OCEAN | WARM_OCEAN | LUKEWARM_OCEAN
+                            | COLD_OCEAN | DEEP_OCEAN | DEEP_COLD_OCEAN
+                            | DEEP_FROZEN_OCEAN | RIVER | SWAMP | MANGROVE_SWAMP | BEACH)
+                        && y > height - 16 && y < height - 3
+                        && cave_a > 0.77 && cave_b > 0.38 && cavern > 0.45;
                     if broad_cavern || winding_tunnel || spaghetti_tunnel || surface_entrance {
                         block = 0;
                         let cave_climate = noise.cave_climate;
@@ -783,7 +732,7 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
                         }
                         if block == 0 {
                             block = cave_aquifer_fluid(
-                                generation_version, y, cave_climate, cave_a, cave_b, cavern,
+                                0, y, cave_climate, cave_a, cave_b, cavern,
                             );
                         }
                     } else {
@@ -846,7 +795,7 @@ unsafe fn place_vegetation_impl(
     output_blocks: *mut u16,
     output_capacity: u32,
     cross_chunk_trees: bool,
-    generation_version: u32,
+    _generation_version: u32,
 ) -> u8 {
     if columns.is_null() || column_capacity < COLUMN_COUNT as u32
         || output_blocks.is_null() || output_capacity < BLOCK_COUNT as u32 {
@@ -991,7 +940,7 @@ unsafe fn place_vegetation_impl(
         }
     }
     if cross_chunk_trees {
-        place_cross_chunk_trees(seed, chunk_x, chunk_z, blocks, generation_version);
+        place_cross_chunk_trees(seed, chunk_x, chunk_z, blocks);
     }
     1
 }
@@ -1096,7 +1045,7 @@ fn place_tree_anchor_in_chunk(
 }
 
 fn place_cross_chunk_trees(
-    seed: u32, chunk_x: i32, chunk_z: i32, blocks: &mut [u16], generation_version: u32,
+    seed: u32, chunk_x: i32, chunk_z: i32, blocks: &mut [u16],
 ) {
     let base_x = chunk_x * CHUNK_SIZE as i32;
     let base_z = chunk_z * CHUNK_SIZE as i32;
@@ -1123,7 +1072,7 @@ fn place_cross_chunk_trees(
             let hash_z = (cell_z as u32).wrapping_mul(0x119d_e1f3);
             let cell_hash = hash(seed ^ hash_x ^ hash_z);
             if cell_hash.is_multiple_of(9) {
-                let column = sample_column_for_version(seed, anchor_x, anchor_z, false, generation_version);
+                let column = sample_column_current(seed, anchor_x, anchor_z, false);
                 if forest_biome(column.biome) {
                     place_tree_anchor_in_chunk(
                         blocks, base_x, base_z, anchor_x, anchor_z,
@@ -1313,7 +1262,7 @@ pub unsafe extern "C" fn minefade_terrain_place_structures(
         let anchor_y = if offset_x == 0 && offset_z == 0 {
             center.height
         } else {
-            sample_column_for_version(seed, anchor_world_x, anchor_world_z, false, generation_version).height
+            sample_column_current(seed, anchor_world_x, anchor_world_z, false).height
         };
         let start = definition.first_block as usize;
         let end = start + definition.block_count as usize;
@@ -1405,9 +1354,9 @@ mod tests {
     fn terrain_generation_v3_is_deterministic_and_keeps_v1_v2_dispatch_unchanged() {
         for seed in [1u32, 42, 0x4d464445, 0x12345678] {
             for (x, z) in [(-2048, -1024), (-17, 33), (0, 0), (128, 512), (901, -733), (4096, 2048)] {
-                let v1 = sample_column_for_version(seed, x, z, false, 4);
-                let v2 = sample_column_for_version(seed, x, z, false, 5);
-                let v6 = sample_column_for_version(seed, x, z, false, 6);
+                let v1 = sample_column_current(seed, x, z, false);
+                let v2 = sample_column_current(seed, x, z, false);
+                let v6 = sample_column_current(seed, x, z, false);
                 assert_eq!(v1, sample_column_v1(seed, x, z, false));
                 assert_eq!(v2, sample_column_v2(seed, x, z, false));
                 assert_eq!(v6, sample_column_v3(seed, x, z, false));
@@ -1416,7 +1365,7 @@ mod tests {
                 assert!(v6.temperature.is_finite() && v6.humidity.is_finite());
             }
         }
-        let flat = sample_column_for_version(42, -500, 900, true, 6);
+        let flat = sample_column_current(42, -500, 900, true);
         assert_eq!(flat.biome, PLAINS);
         assert_eq!(flat.height, 3);
     }
@@ -1428,18 +1377,18 @@ mod tests {
         for seed in [1u32, 42, 0x4d464445, 0x12345678] {
             for (x, z) in [(-2048, -1024), (-17, 33), (0, 0), (128, 512),
                            (901, -733), (4096, 2048), (8192, -4096)] {
-                let v6 = sample_column_for_version(seed, x, z, false, 6);
-                let v7 = sample_column_for_version(seed, x, z, false, 7);
+                let v6 = sample_column_current(seed, x, z, false);
+                let v7 = sample_column_current(seed, x, z, false);
                 assert_eq!(v6, sample_column_v3(seed, x, z, false));
                 assert_eq!(v7, sample_column_v4(seed, x, z, false));
-                assert_eq!(v7, sample_column_for_version(seed, x, z, false, 7));
+                assert_eq!(v7, sample_column_current(seed, x, z, false));
                 assert!((5..=(WORLD_HEIGHT as i32 - 7)).contains(&v7.height));
                 assert!(v7.temperature.is_finite() && v7.humidity.is_finite());
                 differs_from_v6 |= v7.height != v6.height;
             }
         }
         assert!(differs_from_v6, "v7 must select the new terrain shaping pass");
-        let flat = sample_column_for_version(42, -500, 900, true, 7);
+        let flat = sample_column_current(42, -500, 900, true);
         assert_eq!(flat.height, 3);
         assert_eq!(flat.biome, PLAINS);
     }
@@ -1453,11 +1402,11 @@ mod tests {
         for seed in [42u32, 0x4d464445] {
             for z in (0..256).step_by(4) {
                 for x in (0..256).step_by(4) {
-                    let v8 = sample_column_for_version(seed, x, z, false, 8);
-                    let v9 = sample_column_for_version(seed, x, z, false, 9);
+                    let v8 = sample_column_current(seed, x, z, false);
+                    let v9 = sample_column_current(seed, x, z, false);
                     assert_eq!(v8, sample_column_v4(seed, x, z, false));
                     assert_eq!(v9, sample_column_v5(seed, x, z, false));
-                    assert_eq!(v9, sample_column_for_version(seed, x, z, false, 9));
+                    assert_eq!(v9, sample_column_current(seed, x, z, false));
                     assert!((5..=(WORLD_HEIGHT as i32 - 7)).contains(&v9.height));
                     assert!(v9.temperature.is_finite() && v9.humidity.is_finite());
                     river_columns += if v9.biome == RIVER { 1 } else { 0 };
@@ -1469,7 +1418,7 @@ mod tests {
         assert!(river_columns > 0, "V9 must generate world-space river corridors");
         assert!(new_river_columns > 0, "V9 must add river corridors beyond the V8 biome map");
         assert!(shore_columns > 0, "V9 must generate stepped transitions beside rivers");
-        let flat = sample_column_for_version(42, -500, 900, true, 9);
+        let flat = sample_column_current(42, -500, 900, true);
         assert_eq!(flat.biome, PLAINS);
         assert_eq!(flat.height, 3);
     }
@@ -1524,7 +1473,7 @@ mod tests {
             let world_x = chunk_x * CHUNK_SIZE as i32 + local_x;
             let world_z = chunk_z * CHUNK_SIZE as i32 + local_z;
             let index = local_z as usize * CHUNK_SIZE + local_x as usize;
-            assert_eq!(columns[index], sample_column_for_version(seed, world_x, world_z, false, 9));
+            assert_eq!(columns[index], sample_column_current(seed, world_x, world_z, false));
             assert!(noise[index].cave_a.iter().all(|value| value.is_finite()));
         }
     }
@@ -1593,7 +1542,7 @@ mod tests {
             let world_x = chunk_x * CHUNK_SIZE as i32 + local_x;
             let world_z = chunk_z * CHUNK_SIZE as i32 + local_z;
             let index = local_z as usize * CHUNK_SIZE + local_x as usize;
-            assert_eq!(columns[index], sample_column_for_version(seed, world_x, world_z, false, 7));
+            assert_eq!(columns[index], sample_column_current(seed, world_x, world_z, false));
             assert!(noise[index].cave_a.iter().all(|value| value.is_finite()));
         }
     }
@@ -1603,16 +1552,16 @@ mod tests {
         let mut differs_from_v1 = false;
         for seed in [1u32, 42, 0x4d464445, 0x12345678] {
             for (x, z) in [(-512, -256), (-17, 33), (0, 0), (128, 512), (901, -733)] {
-                let legacy = sample_column_for_version(seed, x, z, false, 4);
-                let modern = sample_column_for_version(seed, x, z, false, 5);
-                assert_eq!(modern, sample_column_for_version(seed, x, z, false, 5));
+                let legacy = sample_column_current(seed, x, z, false);
+                let modern = sample_column_current(seed, x, z, false);
+                assert_eq!(modern, sample_column_current(seed, x, z, false));
                 assert!((5..=(WORLD_HEIGHT as i32 - 7)).contains(&modern.height));
                 assert!(modern.temperature.is_finite() && modern.humidity.is_finite());
                 differs_from_v1 |= modern != legacy;
             }
         }
         assert!(differs_from_v1, "generation version 5 must select the new terrain sampler");
-        let flat_v2 = sample_column_for_version(42, -500, 900, true, 5);
+        let flat_v2 = sample_column_current(42, -500, 900, true);
         assert_eq!(flat_v2.height, 3);
         assert_eq!(flat_v2.biome, PLAINS);
     }
@@ -1925,7 +1874,7 @@ mod tests {
                 seed ^ (cell_x as u32).wrapping_mul(0x045d_9f3b)
                     ^ (cell_z as u32).wrapping_mul(0x119d_e1f3),
             );
-            let anchor = sample_column_for_version(seed, anchor_x, anchor_z, false, 9);
+            let anchor = sample_column_current(seed, anchor_x, anchor_z, false);
             let redwood = anchor.biome == REDWOOD_FOREST;
             let trunk_height = (if anchor.biome == JUNGLE { 7 }
                 else if anchor.biome == OLD_GROWTH_PINE_TAIGA { 6 }
@@ -1952,7 +1901,7 @@ mod tests {
                 for x in 0..CHUNK_SIZE {
                     let world_x = chunk_x * CHUNK_SIZE as i32 + x as i32;
                     let world_z = z as i32;
-                    let sample = sample_column_for_version(seed, world_x, world_z, false, 9);
+                    let sample = sample_column_current(seed, world_x, world_z, false);
                     columns[z * CHUNK_SIZE + x] = sample;
                     blocks[voxel_index(x, sample.height as usize, z)] = 2;
                 }
@@ -1967,7 +1916,7 @@ mod tests {
         }
 
         let canopy_y = (anchor_y + trunk_height - 1) as usize;
-        let anchor_biome = sample_column_for_version(seed, anchor_x, anchor_z, false, 9).biome;
+        let anchor_biome = sample_column_current(seed, anchor_x, anchor_z, false).biome;
         let trunk_id = if anchor_biome == CHERRY_GROVE { 306 }
             else if anchor_biome == MANGROVE_SWAMP { 314 }
             else if anchor_biome == REDWOOD_FOREST { REDWOOD_LOG }
@@ -1985,7 +1934,7 @@ mod tests {
     #[test]
     fn structure_stage_clips_one_seeded_mod_structure_across_a_chunk_seam() {
         let seed = 0x4d464445;
-        let anchor_y = sample_column_for_version(seed, 24, 8, false, 9).height;
+        let anchor_y = sample_column_current(seed, 24, 8, false).height;
         let mut columns_west = [MfTerrainColumn::default(); COLUMN_COUNT];
         let mut columns_east = [MfTerrainColumn::default(); COLUMN_COUNT];
         for column in columns_west.iter_mut().chain(columns_east.iter_mut()) {
