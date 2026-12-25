@@ -361,7 +361,7 @@ def test_rust_terrain_migration_preserves_seed_flat_world_and_old_save_contracts
     assert "if (!rustTerrainReady || !rustBuildReady)" in world
     assert "loadedGenerationVersion > kCurrentGenerationVersion" in world
     assert "generationVersion_{kCurrentGenerationVersion}" in header
-    assert "generationVersion_ = loadedGenerationVersion" in world
+    assert "generationVersion_ = kCurrentGenerationVersion" in world
     assert "MFVOX003" in world and "MFVOX004" in world
     assert "legacyV3Loaded.Load(v3Path" in smoke
     assert "oldV4Loaded.Load(oldV4Path" in smoke
