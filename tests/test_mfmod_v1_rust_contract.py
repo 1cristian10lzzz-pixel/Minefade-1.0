@@ -16,7 +16,7 @@ def test_mfmod_v1_is_owned_by_rust_and_exposed_through_jni():
     assert 'm.format != "MFMod" || m.format_version != 1' in package
     assert "minefade_mod_validate_v1" in package and "minefade_mod_resolve_v1" in registry
     assert "minefade_mod_has_dependency_v1" in registry
-    assert "MINEFADE_CORE_ABI_VERSION 7u" in header
+    assert "MINEFADE_CORE_ABI_VERSION 8u" in header
     assert "minefade_mod_validate_v1" in header and "minefade_mod_resolve_v1" in header
     assert "nativeValidateModPackage" in bridge and "nativeResolveModLoadOrder" in bridge
     assert "nativeModDependsOn" in bridge
