@@ -111,7 +111,7 @@ def test_minimap_reads_cached_columns_and_invalidates_only_local_chunks():
     assert "GetMinimapSurfaceSample" in WORLD_H
     assert "const Chunk* chunk = FindChunk(FloorDiv(x, kChunkSize), FloorDiv(z, kChunkSize));" in WORLD_CPP
     assert "MinimapRegionRevision" in WORLD_H
-    assert "world_.MinimapRegionRevision(centerX, centerZ, 16)" in ENGINE
+    assert "world_.MinimapRegionRevision(centerX, centerZ, 32)" in ENGINE
     assert "minimapSurfaceCacheRevision" in WORLD_H
     assert "chunk->minimapSurfaceCacheRevision != chunk->revision" in WORLD_CPP
     assert "minimapWorldRevision_" in ENGINE_H
@@ -127,11 +127,11 @@ def test_map_visibility_is_not_overridden_by_refresh_and_expanded_map_is_indepen
     assert "IsMapExpanded() const" in RML_H
     assert "constexpr int radius = 6;" in ENGINE
     assert "constexpr int step = 4;" in ENGINE
-    assert "constexpr int size = 32;" in ENGINE
+    assert "constexpr int size = 64;" in ENGINE
     assert "constexpr int half = size / 2;" in ENGINE
     assert "constexpr int step = 1;" in ENGINE
-    assert "for (int dz = -half; dz < half; ++dz)" in ENGINE
-    assert "for (int dx = -half; dx < half; ++dx)" in ENGINE
+    assert "for (int row = 0; row < size; ++row)" in ENGINE
+    assert "for (int column = 0; column < size; ++column)" in ENGINE
 
 
 def test_minimap_has_heading_biome_colours_and_persistent_per_world_options():
