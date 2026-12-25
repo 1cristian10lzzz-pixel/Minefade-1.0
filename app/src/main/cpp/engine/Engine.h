@@ -408,6 +408,7 @@ private:
     std::chrono::steady_clock::time_point lastFrame_{};
     std::chrono::steady_clock::time_point lastStats_{};
     std::chrono::steady_clock::time_point lastPerfLog_{};
+    std::chrono::steady_clock::time_point lastWorldAutosave_{};
     std::array<float, 120> frameTimeSamplesMs_{};
     std::size_t frameTimeSampleCursor_{0u};
     std::size_t frameTimeSampleCount_{0u};
