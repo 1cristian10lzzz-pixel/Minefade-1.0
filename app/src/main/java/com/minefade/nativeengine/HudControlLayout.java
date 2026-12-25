@@ -64,16 +64,18 @@ public final class HudControlLayout {
         return sanitize(parsed);
     }
 
-    public static void save(Context context, float[] values) {
-        if (context == null) return;
+    public static boolean save(Context context, float[] values) {
+        if (context == null) return false;
         float[] safe = sanitize(values);
         StringBuilder encoded = new StringBuilder(128);
         for (int i = 0; i < safe.length; ++i) {
             if (i != 0) encoded.append(',');
             encoded.append(Float.toString(safe[i]));
         }
-        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                .edit().putString(LAYOUT_KEY, encoded.toString()).apply();
+        // The layout is only 12 normalized floats; commit synchronously so a
+        // process death immediately after Save cannot silently lose the layout.
+        return context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                .edit().putString(LAYOUT_KEY, encoded.toString()).commit();
     }
 
     public static float[] sanitize(float[] values) {
