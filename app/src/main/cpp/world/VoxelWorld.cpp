@@ -1472,11 +1472,49 @@ std::size_t VoxelWorld::StepFluids(int centerWorldX, int centerWorldY, int cente
                 if (center != BlockId::Air && center != BlockId::FlowingLava &&
                     center != BlockId::Lava) continue;
                 const auto id = [](BlockId block) { return static_cast<std::uint16_t>(block); };
+                const auto isWater = [](BlockId block) {
+                    return block == BlockId::Water || block == BlockId::FlowingWater;
+                };
+                const auto isLava = [](BlockId block) {
+                    return block == BlockId::Lava || block == BlockId::FlowingLava;
+                };
+                const BlockId above = GetBlock(x, y + 1, z);
+                const BlockId below = GetBlock(x, y - 1, z);
+                const bool belowSolid = HasBlockFlag(below, BlockCollidable);
+                BlockId north = BlockId::Air;
+                BlockId east = BlockId::Air;
+                BlockId south = BlockId::Air;
+                BlockId west = BlockId::Air;
+                if (center == BlockId::Air) {
+                    // Empty cells are only candidates when fluid can fall from above
+                    // or a source can spread across a supporting floor.
+                    if (!isWater(above) && !isLava(above) && !belowSolid) continue;
+                    if (belowSolid) {
+                        north = GetBlock(x, y, z - 1);
+                        east = GetBlock(x + 1, y, z);
+                        south = GetBlock(x, y, z + 1);
+                        west = GetBlock(x - 1, y, z);
+                        const bool hasSideSource =
+                            north == BlockId::Water || east == BlockId::Water ||
+                            south == BlockId::Water || west == BlockId::Water ||
+                            north == BlockId::Lava || east == BlockId::Lava ||
+                            south == BlockId::Lava || west == BlockId::Lava;
+                        if (!isWater(above) && !isLava(above) && !hasSideSource) continue;
+                    }
+                } else {
+                    // Existing lava is only scheduled when water touches one of
+                    // its six faces; inert lava cells consume no batch budget.
+                    north = GetBlock(x, y, z - 1);
+                    east = GetBlock(x + 1, y, z);
+                    south = GetBlock(x, y, z + 1);
+                    west = GetBlock(x - 1, y, z);
+                    if (!isWater(above) && !isWater(below) && !isWater(north) &&
+                        !isWater(east) && !isWater(south) && !isWater(west)) continue;
+                }
                 inputs.push_back({
-                    id(center), id(GetBlock(x, y + 1, z)),
-                    static_cast<std::uint8_t>(IsSolid(x, y - 1, z) ? 1u : 0u), 0u,
-                    id(GetBlock(x, y, z - 1)), id(GetBlock(x + 1, y, z)),
-                    id(GetBlock(x, y, z + 1)), id(GetBlock(x - 1, y, z))
+                    id(center), id(above), id(below),
+                    static_cast<std::uint8_t>(belowSolid ? 1u : 0u), 0u,
+                    id(north), id(east), id(south), id(west)
                 });
                 candidates.push_back({x, y, z});
             }
@@ -1499,7 +1537,7 @@ std::size_t VoxelWorld::StepFluids(int centerWorldX, int centerWorldY, int cente
             const MfFluidCellInput& input = inputs[i];
             std::uint16_t next = input.center;
             const std::uint8_t valid = minefade_fluid_next_cell(
-                input.center, input.above, input.below_solid,
+                input.center, input.above, input.below, input.below_solid,
                 input.north, input.east, input.south, input.west, &next);
             if (valid != 0u && next != input.center && IsValidBlock(static_cast<BlockId>(next))) {
                 edits.push_back({candidates[i].x, candidates[i].y, candidates[i].z,
