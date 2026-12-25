@@ -969,7 +969,7 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     entityMeshAccumulator_ = 0.0f;
     itemMeshAccumulator_ = 0.0f;
     minimapAccumulator_ = 0.0f;
-    minimapSnapshot_.assign(32u * 32u, '.');
+    minimapSnapshot_.assign(64u * 64u, '.');
     minimapCenterX_ = minimapCenterZ_ = 0;
     playerHealth_ = 20.0f;
     playerHunger_ = 20.0f;
@@ -2506,7 +2506,7 @@ void Engine::Render() {
             const bool expanded = ui_.IsMapExpanded();
             const bool compactVisible = minimapVisible_ && !ui_.IsOverlayPanelVisible();
             const std::uint64_t revision = (expanded || compactVisible)
-                ? world_.MinimapRegionRevision(centerX, centerZ, 16) : 0u;
+                ? world_.MinimapRegionRevision(centerX, centerZ, 32) : 0u;
             ui_.SetMapFacing(kFacingGlyphs[facingSector]);
             if (expanded) {
                 const bool needsBuild = !worldMapCacheValid_ || worldMapCenterX_ != centerX ||
@@ -2570,9 +2570,9 @@ void Engine::Render() {
                 const bool needsBuild = !minimapCacheValid_ || minimapCenterX_ != centerX ||
                     minimapCenterZ_ != centerZ || minimapWorldRevision_ != revision;
                 if (needsBuild) {
-                    // 32 contiguous world blocks per side, centred on the player.
-                    // This caps the live HUD at 1,024 sampled tiles instead of 4,096.
-                    constexpr int size = 32;
+                    // 64 contiguous world blocks per side, centred on the player.
+                    // The single RGBA minimap texture keeps the 4,096 samples off the DOM.
+                    constexpr int size = 64;
                     constexpr int half = size / 2;
                     constexpr int step = 1;
                     const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
@@ -4175,17 +4175,17 @@ std::string Engine::HudSnapshot() const {
         [](std::uint16_t item) { return item != 0u; }));
     std::ostringstream output;
     const int currentFps = std::clamp(static_cast<int>(std::lround(fps_)), 0, 1000);
-    // The primary RmlUi minimap is 32x32. The Android emergency HUD is
+    // The primary RmlUi minimap is 64x64. The Android emergency HUD is
     // intentionally compact (7x7), so downsample the same cached map around
     // the player instead of returning an all-dot placeholder.
     std::string mapData(49u, '.');
-    if (minimapSnapshot_.size() == 32u * 32u) {
+    if (minimapSnapshot_.size() == 64u * 64u) {
         for (int row = 0; row < 7; ++row) {
             for (int column = 0; column < 7; ++column) {
-                const int sourceRow = 4 + row * 4;
-                const int sourceColumn = 4 + column * 4;
+                const int sourceRow = 8 + row * 8;
+                const int sourceColumn = 8 + column * 8;
                 mapData[static_cast<std::size_t>(row * 7 + column)] =
-                    minimapSnapshot_[static_cast<std::size_t>(sourceRow * 32 + sourceColumn)];
+                    minimapSnapshot_[static_cast<std::size_t>(sourceRow * 64 + sourceColumn)];
             }
         }
     } else if (minimapSnapshot_.size() == 49u) {
