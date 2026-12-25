@@ -23,9 +23,11 @@ fn source_water(id: u16) -> bool { id == WATER_SOURCE }
 fn source_lava(id: u16) -> bool { id == LAVA_SOURCE }
 
 /// Computes one cell from an immutable six-neighbour snapshot.
+/// The explicit arguments mirror the compact C ABI cell layout.
 /// Horizontal spread is source-only and requires a supporting floor; vertical
 /// flow can continue through flowing cells. This intentionally avoids inventing
 /// fluid levels in old MFVOX saves, whose fluid blocks have no level metadata.
+#[allow(clippy::too_many_arguments)]
 pub fn next_cell(
     center: u16,
     above: u16,
