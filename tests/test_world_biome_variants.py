@@ -246,7 +246,7 @@ def test_phase2_worldgen_version_and_android_release_metadata_stay_in_sync():
     assert "versionCode='57'" in workflow
     assert "versionName='1.1.8'" in workflow
     assert "MFVOX004" in roadmap and "generationVersion" in roadmap
-    assert "8" in roadmap
+    assert "9" in roadmap
     assert "minefade_terrain_build_chunk(" in WORLD_CPP
     assert "minefade_terrain_place_vegetation_v7(" in WORLD_CPP
     assert "minefade_terrain_place_structures(" in WORLD_CPP
