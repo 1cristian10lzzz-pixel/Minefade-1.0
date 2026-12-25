@@ -4144,13 +4144,27 @@ std::string Engine::HudSnapshot() const {
         [](std::uint16_t item) { return item != 0u; }));
     std::ostringstream output;
     const int currentFps = std::clamp(static_cast<int>(std::lround(fps_)), 0, 1000);
-    const std::string mapData = minimapSnapshot_.size() == 49u
-        ? minimapSnapshot_ : std::string(49u, '.');
-    output << "v2|" << healthPercent << '|' << hungerPercent << '|'
+    // The primary RmlUi minimap is 32x32. The Android emergency HUD is
+    // intentionally compact (7x7), so downsample the same cached map around
+    // the player instead of returning an all-dot placeholder.
+    std::string mapData(49u, '.');
+    if (minimapSnapshot_.size() == 32u * 32u) {
+        for (int row = 0; row < 7; ++row) {
+            for (int column = 0; column < 7; ++column) {
+                const int sourceRow = 4 + row * 4;
+                const int sourceColumn = 4 + column * 4;
+                mapData[static_cast<std::size_t>(row * 7 + column)] =
+                    minimapSnapshot_[static_cast<std::size_t>(sourceRow * 32 + sourceColumn)];
+            }
+        }
+    } else if (minimapSnapshot_.size() == 49u) {
+        mapData = minimapSnapshot_;
+    }
+    output << "v3|" << healthPercent << '|' << hungerPercent << '|'
            << armorPieces << '|' << level << '|' << xpPercent << '|'
            << targetPercent << '|' << targetBlockName_ << '|'
            << currentFps << '|' << minimapCenterX_ << '|' << minimapCenterZ_ << '|'
-           << mapData;
+           << (minimapVisible_ ? 1 : 0) << '|' << mapData;
     return output.str();
 }
 
