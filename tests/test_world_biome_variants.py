@@ -232,7 +232,7 @@ def test_current_worldgen_and_android_release_metadata_stay_in_sync():
     assert 'val minefadeVersionName = "1.1.10"' in gradle
     assert "versionCode = 59" in gradle
     assert "versionCode='59'" in workflow
-    assert "versionName='1.1.9'" in workflow
+    assert "versionName='1.1.10'" in workflow
     assert "MFVOX004" in roadmap and "generationVersion" in roadmap
     assert "9" in roadmap
     assert "minefade_terrain_build_chunk(" in WORLD_CPP
