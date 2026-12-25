@@ -67,29 +67,21 @@ def test_fps_visibility_toggle_and_wordmark_are_present():
     assert 'text("EXPLORA' not in HOME
 
 
-def test_versioned_world_generators_preserve_v1_to_v7_and_enable_v8_for_new_worlds():
-    assert "fn sample_column_v1(" in TERRAIN
-    assert "fn sample_column_v2(" in TERRAIN
-    assert "fn sample_column_for_version" in TERRAIN
-    assert "if generation_version >= 5" in TERRAIN
-    assert "sample_column_v1(seed, x, z, flat)" in TERRAIN
+def test_single_current_world_generator_upgrades_old_saves_without_rewriting_chunks():
+    assert "fn sample_column_current(" in TERRAIN
+    assert "sample_column_v5(seed, x, z, flat)" in TERRAIN
+    assert "fn sample_column_for_version" in TERRAIN  # test-only metadata compatibility helper
     assert "kCurrentGenerationVersion = 9u" in WORLD_H
-    assert "if generation_version >= 6 { sample_column_v3" in TERRAIN
-    assert "sample_column_v2(seed, x, z, flat)" in TERRAIN
-    assert "REDWOOD_GRASS" in TERRAIN and "AUTUMN_GRASS" in TERRAIN and "ALPINE_GRASS" in TERRAIN
+    assert "generationVersion_ = kCurrentGenerationVersion" in WORLD_CPP
     assert "loadedGenerationVersion > kCurrentGenerationVersion" in WORLD_CPP
-    assert "generationVersion_ = loadedGenerationVersion" in WORLD_CPP
-    assert "unified_generation_v1_is_deterministic_bounded_and_version_independent" in TERRAIN
-    assert "terrain_generation_v2_is_seed_stable_bounded_and_distinct_from_legacy" in TERRAIN
-    assert "zip([1u32, 2, 3, 4])" in TERRAIN
+    assert "minefade_terrain_place_vegetation(" in WORLD_CPP
+    assert "minefade_terrain_place_vegetation_v7(" not in WORLD_CPP
+    assert "minefade_terrain_place_vegetation_v9(" not in WORLD_CPP
     smoke = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
-    assert "legacyV3Loaded.Load(v3Path" in smoke
-    assert "oldV4Loaded.Load(oldV4Path" in smoke
-    assert "static_assert(VoxelWorld::kCurrentGenerationVersion == 9u)" in smoke
+    assert "legacyV3Loaded.GenerationVersion() == VoxelWorld::kCurrentGenerationVersion" in smoke
+    assert "oldV4Loaded.GenerationVersion() == VoxelWorld::kCurrentGenerationVersion" in smoke
     assert "static_cast<std::uint16_t>(BlockId::RedwoodLog) == 439u" in smoke
     assert "static_cast<std::uint16_t>(BlockId::AlpineGrass) == 486u" in smoke
-
-
 def test_unified_v1_keeps_seeded_biome_landmarks_without_generator_dispatch():
     assert "if (generateStructures_ && !flatWorld_)" in WORLD_CPP
     assert "landmarkHash(0x544f5745u)" in WORLD_CPP
@@ -104,18 +96,16 @@ def test_unified_v1_keeps_seeded_biome_landmarks_without_generator_dispatch():
     assert "generationVersion_" not in landmarks
 
 
-def test_cpp_smoke_tests_exercise_unified_rust_terrain_and_legacy_saves():
+def test_cpp_smoke_tests_exercise_one_rust_generator_and_legacy_save_loading():
     smoke = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
     assert "minefade_terrain_generate_chunk(" in WORLD_CPP
-    assert "seed_, chunkX, chunkZ, generationVersion_, 0u," in WORLD_CPP
+    assert "seed_, chunkX, chunkZ, kCurrentGenerationVersion, 0u," in WORLD_CPP
     assert "minefade_terrain_build_chunk(" in WORLD_CPP
     assert "minefade_terrain_place_vegetation(" in WORLD_CPP
     assert "minefade_terrain_place_structures(" in WORLD_CPP
-    assert "unified_generation_v1_is_deterministic_bounded_and_version_independent" in TERRAIN
+    assert "generationVersion_ = kCurrentGenerationVersion" in WORLD_CPP
     assert "oldV4Loaded.Load(oldV4Path" in smoke
     assert "legacyV3Loaded.Load(v3Path" in smoke
-    assert "legacyV3Loaded.GenerateAround(640, 640, 0)" in smoke
-
 def test_minimap_reads_cached_columns_and_invalidates_only_local_chunks():
     assert "GetMinimapSurfaceSample" in WORLD_H
     assert "const Chunk* chunk = FindChunk(FloorDiv(x, kChunkSize), FloorDiv(z, kChunkSize));" in WORLD_CPP
@@ -197,61 +187,43 @@ def test_grass_atlas_faces_have_grassy_blades_and_a_distinct_soil_layer():
     bottom_colors = [rgb(bottom, x, y) for y in range(GENERATOR.TILE) for x in range(GENERATOR.TILE)]
     assert sum(r for r, g, b in bottom_colors) / len(bottom_colors) > sum(g for r, g, b in bottom_colors) / len(bottom_colors)
 
-def test_generation_v7_is_preserved_and_v8_adds_aquifers_without_resetting_old_worlds():
+def test_worldgen_vegetation_and_structures_use_one_current_path():
     assert "kCurrentGenerationVersion = 9u" in WORLD_H
-    assert "minefade_terrain_place_vegetation_v9" in WORLD_CPP
-    assert "minefade_terrain_place_vegetation_v7" in WORLD_CPP
     assert "place_cross_chunk_trees" in TERRAIN
-    assert "sample_column_for_version(seed, anchor_x, anchor_z, false, generation_version)" in TERRAIN
+    assert "sample_column_current(seed, anchor_x, anchor_z, false)" in TERRAIN
     assert "anchor_offset_x" in TERRAIN
     assert "anchor_offset_z" in TERRAIN
     assert "structure_stage_clips_one_seeded_mod_structure_across_a_chunk_seam" in TERRAIN
-    assert "generation_v7_tree_canopy_is_clipped_into_both_neighbor_chunks" in TERRAIN
-    assert "terrain_generation_v7_adds_deterministic_erosion_without_changing_v6" in TERRAIN
-    assert "terrain_v8_adds_deterministic_aquifers_without_changing_v7" in TERRAIN
-    assert "fn cave_aquifer_fluid(" in TERRAIN
-
+    assert "cave_aquifer_fluid(" in TERRAIN
 def test_mod_structure_parser_accepts_only_the_documented_cross_chunk_radius():
     registry = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
     assert "x < -23.0 || x > 23.0" in registry
     assert "z < -23.0 || z > 23.0" in registry
     assert "estructura fuera de rango" in registry
 
-def test_v9_cross_chunk_content_uses_the_worlds_saved_generator_version():
+def test_cross_chunk_content_uses_current_generator_not_save_metadata():
     abi = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
     core = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
     assert "#define MINEFADE_CORE_ABI_VERSION 6u" in abi
     assert "minefade_core_abi_version() -> u32" in core
     assert "    6\n}" in core
-    assert "minefade_terrain_place_vegetation_v9" in abi
-    assert "minefade_terrain_place_vegetation_v9" in WORLD_CPP
-    assert "generation_version: u32" in TERRAIN
-    assert "false, generation_version).height" in TERRAIN
+    assert "sample_column_current(seed, anchor_x, anchor_z, false)" in TERRAIN
+    assert "sample_column_current(seed, anchor_world_x, anchor_world_z, false).height" in TERRAIN
     assert "let min_x = blocks.iter().map(|block| block.x as i32).min().unwrap_or(0);" in TERRAIN
     assert "local_anchor_x + max_x < 0" in TERRAIN
-
-
-def test_generation_v9_adds_world_space_river_corridors_and_connected_cave_paths():
+def test_current_worldgen_has_rivers_coasts_and_connected_caves_for_all_saves():
     assert "fn sample_column_v5(" in TERRAIN
-    assert "generation_version >= 9" in TERRAIN
+    assert "fn sample_column_current(" in TERRAIN
     assert "0x6A09_E667" in TERRAIN
     assert "column.biome = RIVER;" in TERRAIN
     assert "column.biome = BEACH;" in TERRAIN
-    assert "terrain_generation_v9_adds_continuous_river_and_shore_bands_without_changing_v8" in TERRAIN
-    assert "terrain_v9_builds_broader_connected_cave_paths_without_changing_v8" in TERRAIN
-    assert "terrain_v9_chunk_edges_match_the_versioned_world_space_sampler" in TERRAIN
+    assert "current_generator_rivers_and_shores_are_metadata_independent" in TERRAIN
     assert "kCurrentGenerationVersion = 9u" in WORLD_H
-    assert "legacyV3Loaded.GenerationVersion() == 1u" in (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
-
-
-def test_generation_v7_adds_surface_cave_entrances_without_touching_legacy_worlds():
+def test_surface_cave_entrances_are_part_of_the_single_current_generator():
     terrain = (ROOT / "rust-core/src/terrain.rs").read_text(encoding="utf-8")
-    assert "generation_version >= 7" in terrain
-    assert "surface_entrance" in terrain
+    assert "let surface_entrance = height > SEA_LEVEL + 4" in terrain
     assert "height > SEA_LEVEL + 4" in terrain
-    assert "terrain_v7_chunk_build_is_deterministic_with_cave_and_ore_fields" in terrain
-
-
+    assert "current_generator_aquifers_do_not_depend_on_save_metadata" in terrain
 def test_phase2_worldgen_version_and_android_release_metadata_stay_in_sync():
     gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
     workflow = (ROOT / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
@@ -263,6 +235,6 @@ def test_phase2_worldgen_version_and_android_release_metadata_stay_in_sync():
     assert "MFVOX004" in roadmap and "generationVersion" in roadmap
     assert "9" in roadmap
     assert "minefade_terrain_build_chunk(" in WORLD_CPP
-    assert "minefade_terrain_place_vegetation_v7(" in WORLD_CPP
+    assert "minefade_terrain_place_vegetation_v7(" not in WORLD_CPP
     assert "minefade_terrain_place_structures(" in WORLD_CPP
     assert "generation_v9_vegetation_ffi_keeps_tree_canopies_continuous_across_chunk_seams" in TERRAIN
