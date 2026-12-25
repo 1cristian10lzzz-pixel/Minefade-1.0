@@ -1,4 +1,4 @@
-# Minefade — migración del mundo a Rust en tres fases
+# Minefade — migración del mundo y mejora del motor
 
 ## Regla de migración
 
@@ -27,7 +27,7 @@ La selección de materiales, reglas de colocación, árboles, vegetación, ruina
 
 **Metadatos de generación integrados:** el guardado `MFVOX004` persiste `generationVersion`; los formatos `MFVOX001`–`MFVOX003` siguen cargando con versión 1 por defecto. La versión actual para mundos nuevos es 9; las versiones 1–8 se conservan como rutas deterministas de compatibilidad. Los mundos existentes conservan la versión de generación que guardaron; MFVOX001–003 se cargan con la versión histórica predeterminada y MFVOX004 conserva el metadato explícito. Cualquier cambio futuro de distribución del terreno debe incrementar la versión sin modificar las fórmulas anteriores.
 
-**Cierre de Fase 2 en esta rama:** se añaden pruebas FFI de vegetación real entre chunks y estructuras de mods que cruzan costuras. La versión 9 incorpora canales fluviales continuos en coordenadas de mundo, bandas de costa escalonadas y cuevas más conectadas. Los generadores v1–v8 permanecen intactos y cada mundo conserva su `generationVersion`. La ABI nativa pasa a la versión 6: vegetación y estructuras resuelven anclas con el mismo muestreador versionado del mundo, y las estructuras usan bounding boxes locales para evitar trabajo en chunks que no intersectan. Los perfiles ARM/Mali y la validación física siguen pendientes de dispositivos reales.
+**Fase 2 — política unificada corregida:** un único generador actual (ríos, costas, cuevas conectadas, acuíferos, biomas, árboles y estructuras) se utiliza para toda zona no generada, incluso al abrir partidas antiguas. Los chunks existentes se cargan desde sus bloques guardados y no se regeneran. Los metadatos MFVOX antiguos se aceptan, pero ya no seleccionan una implementación distinta. Vegetación y estructuras usan el mismo muestreador actual y clipping por límites de chunk. Queda pendiente medir transición visual entre bordes antiguos/nuevos en dispositivos ARM/Mali.
 
 **Comprobaciones completadas:** continuidad de muestreo en bordes de chunk; compatibilidad de MFVOX001–004; snapshot numérico de contenido de mods sin punteros de strings; etapas separadas de terreno, vegetación y estructuras; clipping determinista de árboles y estructuras con bounding boxes; ríos y costas de V9; y conservación de los generadores antiguos. La única validación pendiente de esta fase es el perfil de rendimiento y la exploración prolongada en hardware Android ARM/Mali.
 
@@ -48,6 +48,14 @@ La selección de materiales, reglas de colocación, árboles, vegetación, ruina
 - Prueba Rust añadida para equivalencia lote/celda individual, reacciones agua-lava y rechazo de argumentos inválidos.
 - Pendiente de esta fase: validar el lote en CI y ampliar la integración a snapshots/revisiones, cancelación de trabajos obsoletos y presupuesto de scheduler.
 
+## Fase 4 — calidad visual, iluminación y presentación (iniciada)
+
+- Consolidar una única ruta de renderizado por secciones y evitar que los cambios de mundo publiquen meshes obsoletos.
+- Revisar iluminación ambiental, exposición día/noche, niebla y materiales de agua sin duplicar pipelines de shaders.
+- Mejorar filtrado y mipmaps del atlas de texturas, manteniendo el tamaño de memoria apropiado para Android.
+- Revisar las interfaces de juego y pausa para que compartan un sistema visual y controles coherentes.
+- Añadir pruebas de regresión visual/funcional y medir GPU/CPU en dispositivos reales antes de aumentar calidad por defecto.
+
 ## Validación obligatoria
 
 - cargo test --manifest-path rust-core/Cargo.toml
@@ -63,4 +71,4 @@ La selección de materiales, reglas de colocación, árboles, vegetación, ruina
 - Rust FastNoise Lite (referencia de algoritmos disponibles; no sustituye las fórmulas compatibles de fase 1): https://docs.rs/fastnoise-lite/latest/fastnoise_lite/
 - Rust noise crate: https://docs.rs/noise/latest/noise/
 
-La migración conserva los generadores v1–v8 y añade la versión 9 sin cambiar el formato base de los bloques ni descartar partidas guardadas. La comparación golden independiente entre el muestreador C++ anterior y Rust ya está implementada y pasó en CI para 16 combinaciones de semillas/coordenadas, incluidos negativos y bordes de chunk. La prueba física en Android/Mali sigue pendiente. Las mejoras visuales y de distribución del terreno se introducen en la fase 2 con un identificador de versión por mundo.
+La generación actual es única: los chunks guardados de versiones antiguas permanecen intactos y las zonas nuevas usan el mismo generador que las partidas nuevas. La comparación golden independiente entre el muestreador C++ anterior y Rust ya está implementada y pasó en CI para 16 combinaciones de semillas/coordenadas, incluidos negativos y bordes de chunk. La prueba física en Android/Mali sigue pendiente. Las mejoras visuales y de distribución del terreno se introducen en la fase 2 con un identificador de versión por mundo.
