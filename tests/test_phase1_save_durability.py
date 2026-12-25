@@ -81,7 +81,8 @@ def test_native_pause_releases_all_pointer_and_held_movement_state_before_saving
 
 def test_all_world_sidecars_use_fsynced_atomic_replacement_and_propagate_failure():
     assert "bool SyncAndReplaceSidecar(" in ENGINE
-    assert "O_RDWR | O_CLOEXEC" in ENGINE
+    assert "O_RDWR | O_CLOEXEC | O_NOFOLLOW" in ENGINE
+    assert "O_TRUNC | O_CLOEXEC | O_NOFOLLOW" in ENGINE
     assert "::fsync(descriptor)" in ENGINE
     assert "::rename(temporary.c_str(), target.c_str())" in ENGINE
     assert "bool WriteAtomicSidecar(" in ENGINE
