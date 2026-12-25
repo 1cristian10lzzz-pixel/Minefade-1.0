@@ -428,7 +428,7 @@ private:
     // Kept after GL cleanup so Java can show the exact native startup failure.
     std::array<float, 12> hudControlLayout_{{
         0.02f, 0.60f, 0.91f, 0.73f, 0.34f, 0.90f,
-        0.66f, 0.02f, 0.86f, 0.10f, 0.02f, 0.86f
+        0.98f, 0.02f, 0.98f, 0.20f, 0.02f, 0.78f
     }};
     std::string lastInitError_;
 };
