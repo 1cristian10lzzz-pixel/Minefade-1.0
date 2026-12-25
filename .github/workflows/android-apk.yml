@@ -362,7 +362,7 @@ jobs:
             versionCode: 57
             versionName: 1.1.8
             ABI: arm64-v8a + armeabi-v7a + x86_64
-            Nuevas mejoras: meshing opaco Rust en seis secciones de 16 bloques con halo vertical; terreno v7 con erosión, crestas, ríos y cámaras/entradas de cueva; árboles y estructuras MFMod anclados en coordenadas globales y recortados entre chunks; catálogo de mundos con fsync del directorio.
-            Los mundos v1–v6 conservan sus algoritmos de generación; solo los mundos nuevos usan generation version 7.
+            Nuevas mejoras: meshing opaco Rust en seis secciones de 16 bloques con halo vertical y máscaras reutilizables; terreno v9 con ríos continuos, costas escalonadas, cuevas conectadas y acuíferos; árboles y estructuras MFMod con anclas versionadas y límites deterministas entre chunks; ABI nativa 6.
+            Los mundos v1–v8 conservan sus algoritmos de generación y metadatos; solo los mundos nuevos usan generation version 9.
 
             APK Release verificada por apksigner. Mantén la misma clave privada para las próximas actualizaciones. La publicación permanece como borrador hasta completar la validación física de instalación, arranque y guardado.
