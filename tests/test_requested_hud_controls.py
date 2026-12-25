@@ -23,11 +23,13 @@ def test_fps_and_minimap_are_present_in_the_live_hud():
     assert 'id="minimap-grid"' in HUD
 
 def test_android_fallback_hud_keeps_fps_and_minimap_when_rmlui_is_unavailable():
-    assert 'output << "v2|"' in ENGINE
+    assert 'output << "v3|"' in ENGINE
     assert "minimapSnapshot_" in ENGINE
+    assert "sourceRow = 4 + row * 4" in ENGINE
     assert "fallbackStatsLabel" in FALLBACK
     assert "fallbackMinimapLabel" in FALLBACK
-    assert "updateFallbackMinimap(values[11], mapX, mapZ)" in FALLBACK
+    assert "updateFallbackMinimap(values[12], mapX, mapZ)" in FALLBACK
+    assert "fallbackMinimapContainer.setVisibility(minimapVisible ? View.VISIBLE : View.GONE)" in FALLBACK
     assert "requestHudSnapshot" in FALLBACK
 
 
