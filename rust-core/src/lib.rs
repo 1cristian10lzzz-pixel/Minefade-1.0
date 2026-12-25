@@ -1546,3 +1546,28 @@ mod tests {
         assert!(env.time_of_day > 0.25 && env.daylight.is_finite());
     }
 }
+
+#[cfg(test)]
+mod fluid_batch_ffi_tests {
+    use super::*;
+
+    #[test]
+    fn batch_matches_single_cell_kernel_and_rejects_invalid_ranges() {
+        let inputs = [
+            MfFluidCellInput { center: fluid::AIR, above: fluid::WATER_SOURCE, below_solid: 0, reserved: 0, north: 0, east: 0, south: 0, west: 0 },
+            MfFluidCellInput { center: fluid::AIR, above: 0, below_solid: 1, reserved: 0, north: fluid::WATER_SOURCE, east: 0, south: 0, west: 0 },
+            MfFluidCellInput { center: fluid::LAVA_SOURCE, above: 0, below_solid: 0, reserved: 0, north: fluid::WATER_SOURCE, east: 0, south: 0, west: 0 },
+            MfFluidCellInput { center: 7, above: fluid::WATER_SOURCE, below_solid: 0, reserved: 0, north: 0, east: 0, south: 0, west: 0 },
+        ];
+        let mut outputs = [u16::MAX; 4];
+        let processed = unsafe { minefade_fluid_step_batch(inputs.as_ptr(), inputs.len(), outputs.as_mut_ptr(), outputs.len()) };
+        assert_eq!(processed, inputs.len());
+        for (input, output) in inputs.iter().zip(outputs.iter()) {
+            assert_eq!(*output, fluid::next_cell(input.center, input.above, input.below_solid != 0, input.north, input.east, input.south, input.west));
+        }
+        assert_eq!(outputs[0], fluid::FLOWING_WATER);
+        assert_eq!(outputs[2], fluid::OBSIDIAN);
+        assert_eq!(unsafe { minefade_fluid_step_batch(inputs.as_ptr(), inputs.len(), outputs.as_mut_ptr(), 1) }, 0);
+        assert_eq!(unsafe { minefade_fluid_step_batch(core::ptr::null(), 1, outputs.as_mut_ptr(), outputs.len()) }, 0);
+    }
+}
