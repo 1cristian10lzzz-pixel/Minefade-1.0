@@ -73,7 +73,7 @@ def test_versioned_world_generators_preserve_v1_to_v7_and_enable_v8_for_new_worl
     assert "fn sample_column_for_version" in TERRAIN
     assert "if generation_version >= 5" in TERRAIN
     assert "sample_column_v1(seed, x, z, flat)" in TERRAIN
-    assert "kCurrentGenerationVersion = 8u" in WORLD_H
+    assert "kCurrentGenerationVersion = 9u" in WORLD_H
     assert "if generation_version >= 6 { sample_column_v3" in TERRAIN
     assert "sample_column_v2(seed, x, z, flat)" in TERRAIN
     assert "REDWOOD_GRASS" in TERRAIN and "AUTUMN_GRASS" in TERRAIN and "ALPINE_GRASS" in TERRAIN
@@ -215,6 +215,19 @@ def test_mod_structure_parser_accepts_only_the_documented_cross_chunk_radius():
     assert "x < -23.0 || x > 23.0" in registry
     assert "z < -23.0 || z > 23.0" in registry
     assert "estructura fuera de rango" in registry
+
+def test_generation_v9_adds_world_space_river_corridors_and_connected_cave_paths():
+    assert "fn sample_column_v5(" in TERRAIN
+    assert "generation_version >= 9" in TERRAIN
+    assert "0x6A09_E667" in TERRAIN
+    assert "column.biome = RIVER;" in TERRAIN
+    assert "column.biome = BEACH;" in TERRAIN
+    assert "terrain_generation_v9_adds_continuous_river_and_shore_bands_without_changing_v8" in TERRAIN
+    assert "terrain_v9_builds_broader_connected_cave_paths_without_changing_v8" in TERRAIN
+    assert "terrain_v9_chunk_edges_match_the_versioned_world_space_sampler" in TERRAIN
+    assert "kCurrentGenerationVersion = 9u" in WORLD_H
+    assert "legacyV3Loaded.GenerationVersion() == 1u" in (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
+
 
 def test_generation_v7_adds_surface_cave_entrances_without_touching_legacy_worlds():
     terrain = (ROOT / "rust-core/src/terrain.rs").read_text(encoding="utf-8")
