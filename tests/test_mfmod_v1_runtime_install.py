@@ -15,13 +15,15 @@ def test_mfmod_v1_install_is_rust_owned_and_transactional():
     assert "nativeInstallModPackage" in jni and "nativeInstallModPackage" in bridge
 
 
-def test_android_import_and_legacy_migration_target_one_canonical_format():
+def test_android_import_and_discovery_use_only_canonical_mfmod_v1():
     manager = (ROOT / "app/src/main/java/com/minefade/nativeengine/ModManager.java").read_text(encoding="utf-8")
     assert "importModV1(uri)" in manager
-    assert "convertLegacyFlatFile" in manager
-    assert "convertLegacyPackageToV1(checkRoot, 2)" in manager
-    assert "convertLegacyPackageToV1(checkRoot, 3)" in manager
-    assert "migrateInstalledLegacyPackages()" in manager
+    assert 'endsWith(".mfmod")' in manager
+    assert "readV1(file)" in manager
+    assert "migrateInstalledLegacyPackages" not in manager
+    for legacy in ("importMod2", "importMod3", ".mfmod2", ".mfmod3",
+                   "convertLegacyFlatFile", "convertLegacyPackageToV1"):
+        assert legacy not in manager
     assert '"format", "MFMod"' in manager
 
 
