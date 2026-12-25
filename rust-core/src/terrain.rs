@@ -1879,7 +1879,7 @@ mod tests {
         let structure_blocks = [MfTerrainStructureBlock::default(); 1];
         assert_eq!(unsafe {
             minefade_terrain_place_structures(
-                1, 0, 0, columns.as_ptr(), COLUMN_COUNT as u32,
+                1, 9, 0, 0, columns.as_ptr(), COLUMN_COUNT as u32,
                 definitions.as_ptr(), 1, structure_blocks.as_ptr(), 1,
                 blocks.as_mut_ptr(), BLOCK_COUNT as u32, 1,
             )
@@ -2027,7 +2027,7 @@ mod tests {
         }];
         assert_eq!(unsafe {
             minefade_terrain_place_structures(
-                1, 0, 0, columns.as_ptr(), COLUMN_COUNT as u32,
+                1, 9, 0, 0, columns.as_ptr(), COLUMN_COUNT as u32,
                 definitions.as_ptr(), 1, crossing_block.as_ptr(), 1,
                 blocks.as_mut_ptr(), BLOCK_COUNT as u32, 1,
             )
