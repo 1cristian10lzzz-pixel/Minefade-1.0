@@ -41,7 +41,7 @@ bool SyncDirectory(const std::string& target) {
 }
 
 bool SyncAndReplaceSidecar(const std::string& temporary, const std::string& target) {
-    const int descriptor = ::open(temporary.c_str(), O_RDWR | O_CLOEXEC);
+    const int descriptor = ::open(temporary.c_str(), O_RDWR | O_CLOEXEC | O_NOFOLLOW);
     if (descriptor < 0) return false;
     const bool synced = ::fsync(descriptor) == 0;
     const bool closed = ::close(descriptor) == 0;
@@ -54,7 +54,7 @@ bool WriteAtomicSidecar(const std::string& target, const void* data, std::size_t
     if (data == nullptr && size != 0u) return false;
     const std::string temporary = target + ".tmp";
     const int descriptor = ::open(temporary.c_str(),
-        O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+        O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600);
     if (descriptor < 0) return false;
     const auto* bytes = static_cast<const unsigned char*>(data);
     std::size_t written = 0u;
