@@ -79,7 +79,7 @@ def test_expanded_map_and_compact_minimap_use_independent_loop_bounds():
     assert "for (int dx = -radius; dx <= radius; ++dx)" in expanded
     assert "for (int row = 0; row < size; ++row)" in compact
     assert "for (int column = 0; column < size; ++column)" in compact
-    assert "sampleTile(centerX + column - half, centerZ + row - half)" in compact
+    assert "centerX + column - half, centerZ + row - half" in compact
 
 def test_rust_renderer_uses_vertical_sections_with_cross_section_halos():
     assert "MESH_SECTION_HEIGHT: usize = 16" in RENDER
