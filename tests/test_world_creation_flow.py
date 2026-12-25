@@ -336,9 +336,9 @@ def test_terrain_noise_biomes_height_and_cave_fields_are_generated_in_rust_batch
     assert "minefade_terrain_place_vegetation" in abi
     assert "MfTerrainStructureDefinition" in abi and "MfTerrainStructureBlock" in abi
     assert "minefade_terrain_place_structures" in abi
-    assert "MINEFADE_CORE_ABI_VERSION 5u" in abi
+    assert "MINEFADE_CORE_ABI_VERSION 6u" in abi
     assert 'minefade_core_abi_version() -> u32 {' in core
-    assert '\n    5\n}' in core
+    assert '\n    6\n}' in core
     assert "rust-core/src/terrain.rs" in cmake
 
 
@@ -355,7 +355,7 @@ def test_rust_terrain_migration_preserves_seed_flat_world_and_old_save_contracts
     assert "terrain_sampling_is_seeded_stable_and_bounded" in rust
     assert "chunk_batch_matches_single_column_at_negative_and_positive_edges" in rust
     assert "unified_generation_v1_is_deterministic_bounded_and_version_independent" in rust
-    assert "kCurrentGenerationVersion = 8u" in header
+    assert "kCurrentGenerationVersion = 9u" in header
     assert "minefade_terrain_generate_chunk(" in world
     assert "minefade_terrain_build_chunk(" in world
     assert "if (!rustTerrainReady || !rustBuildReady)" in world
