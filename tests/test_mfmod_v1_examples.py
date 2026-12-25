@@ -1,6 +1,8 @@
 from pathlib import Path
 import hashlib
 import json
+import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "examples" / "mfmod_v1"
@@ -27,3 +29,17 @@ def test_flat_mod_examples_are_archived_and_not_in_the_active_example_root():
     legacy = ROOT / "examples" / "legacy"
     assert (legacy / "README.md").is_file()
     assert list(legacy.glob("*.mfmod"))
+
+
+def test_adventure_examples_build_and_validate_as_installable_v1_archives(tmp_path):
+    tool = ROOT / "tools" / "mfmod.py"
+    for package in sorted(path for path in EXAMPLES.iterdir() if path.is_dir()):
+        archive = tmp_path / (package.name + ".mfmod")
+        subprocess.run(
+            [sys.executable, str(tool), "build", str(package), "--output", str(archive)],
+            check=True, capture_output=True, text=True,
+        )
+        subprocess.run(
+            [sys.executable, str(tool), "validate", str(archive), "--engine-version", "1.1.9"],
+            check=True, capture_output=True, text=True,
+        )
