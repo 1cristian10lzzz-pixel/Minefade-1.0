@@ -18,7 +18,7 @@ def test_gradle_version_is_forwarded_to_the_single_v1_runtime_verifier():
     match = re.search(r'(?m)^val minefadeVersionName = "([0-9]+\.[0-9]+\.[0-9]+)"$', GRADLE)
     assert match
     assert "versionName = minefadeVersionName" in GRADLE
-    assert "-DMINEFADE_ENGINE_VERSION=$minefadeVersionName}" in GRADLE
+    assert "-DMINEFADE_ENGINE_VERSION=${minefadeVersionName}" in GRADLE
     assert "MINEFADE_ENGINE_VERSION" in CMAKE
     assert "MINEFADE_ENGINE_VERSION" in REGISTRY
     assert "currentEngineVersion()" in MANAGER
