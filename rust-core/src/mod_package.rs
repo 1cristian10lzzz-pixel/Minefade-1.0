@@ -544,7 +544,7 @@ mod tests {
             "minefade-mod-engine-range-{}-{}", std::process::id(),
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
         ));
-        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(root.join("data")).unwrap();
         let mut manifest = valid_manifest();
         manifest["engine"]["min"] = serde_json::json!("1.2.0");
         manifest["engine"]["max"] = serde_json::json!("1.9.99");
