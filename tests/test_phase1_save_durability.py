@@ -161,14 +161,15 @@ def test_native_save_button_reports_storage_failure_without_false_workshop_diagn
 
 def test_fallback_hud_receives_a_real_7x7_minimap_and_visibility_flag():
     runtime = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
-    assert 'output << "v3|"' in ENGINE
+    assert 'output << "v4|"' in ENGINE
     assert "minimapSnapshot_.size() == 64u * 64u" in ENGINE
     assert "sourceRow = 8 + row * 8" in ENGINE
     assert "sourceColumn = 8 + column * 8" in ENGINE
     assert "(minimapVisible_ ? 1 : 0)" in ENGINE
-    assert '"v3".equals(values[0])' in ACTIVITY
+    assert '"v4".equals(values[0])' in ACTIVITY
     assert "fallbackMinimapContainer.setVisibility(minimapVisible ? View.VISIBLE : View.GONE)" in ACTIVITY
     assert "mapData.length() != 49" in ACTIVITY
+    assert "updateFallbackMinimapShape(Integer.parseInt(values[12]))" in ACTIVITY
     assert 'positionX(4u, kMinimapWidthDp)' in runtime
     assert 'positionY(4u, kMinimapHeightDp)' in runtime
     assert 'button id="map-position"' not in runtime
