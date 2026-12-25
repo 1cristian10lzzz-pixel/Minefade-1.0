@@ -336,7 +336,7 @@ def test_terrain_noise_biomes_height_and_cave_fields_are_generated_in_rust_batch
     assert "minefade_terrain_place_vegetation" in abi
     assert "MfTerrainStructureDefinition" in abi and "MfTerrainStructureBlock" in abi
     assert "minefade_terrain_place_structures" in abi
-    assert "MINEFADE_CORE_ABI_VERSION 6u" in abi
+    assert "MINEFADE_CORE_ABI_VERSION 7u" in abi
     assert 'minefade_core_abi_version() -> u32 {' in core
     assert '\n    6\n}' in core
     assert "rust-core/src/terrain.rs" in cmake
