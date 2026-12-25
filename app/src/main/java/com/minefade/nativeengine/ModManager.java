@@ -943,6 +943,11 @@ public final class ModManager {
             recordDiagnostic("Ajuste guardado en MFMod v1: " + info.id + " · " + key);
             return true;
         } catch (Exception error) {
+            if (previousGameplay != null) {
+                writeAtomically(gameplayFile, previousGameplay);
+            } else if (gameplayFile.exists()) {
+                gameplayFile.delete();
+            }
             recordDiagnostic("No se pudo editar MFMod v1 " + info.id + ": " + error.getMessage());
             return false;
         }
@@ -992,7 +997,7 @@ public final class ModManager {
         String enabled = values.get("enabled");
         String description = values.getOrDefault("description", "");
         if (id == null || !id.matches("[a-z][a-z0-9_.-]{0,63}")) return false;
-        if (name == null || name.trim().isEmpty() || name.length() > 96) return false;
+        if (name == null || name.trim().isEmpty() || name.length() > 128) return false;
         if (!"1".equals(format) && !"1.0".equals(format)) return false;
         if (!"true".equals(enabled) && !"false".equals(enabled)) return false;
         if (description.length() > 512) return false;
