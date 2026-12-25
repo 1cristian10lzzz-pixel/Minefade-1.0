@@ -575,6 +575,39 @@ public final class ModManager {
         }
     }
 
+    private Map<String, String> readGameplaySettings(File gameplayFile, String expectedId,
+                                                              String expectedName) {
+        Map<String, String> values = new LinkedHashMap<>();
+        if (!gameplayFile.exists()) return values;
+        try {
+            byte[] bytes = readModPackageFileBounded(gameplayFile, 32768);
+            String source = new String(bytes, StandardCharsets.UTF_8);
+            if (source.indexOf('\0') >= 0) return null;
+            String[] lines = source.split("\n", -1);
+            if (lines.length > 129) return null;
+            int totalBytes = 0;
+            for (String line : lines) {
+                totalBytes += line.getBytes(StandardCharsets.UTF_8).length + 1;
+                if (totalBytes > 32768) return null;
+                String trimmed = line.trim();
+                if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;
+                int split = trimmed.indexOf('=');
+                if (split <= 0) return null;
+                String key = trimmed.substring(0, split).trim();
+                String value = trimmed.substring(split + 1).trim();
+                if (!isSupportedKey(key) || key.length() > 64 || value.length() > 512 ||
+                        values.containsKey(key) || value.indexOf('\n') >= 0 ||
+                        value.indexOf('\r') >= 0) return null;
+                values.put(key, value);
+            }
+            if (!isValidPack(values) || !expectedId.equals(values.get("id")) ||
+                    !expectedName.equals(values.get("name"))) return null;
+            return values;
+        } catch (Exception invalid) {
+            return null;
+        }
+    }
+
     private ModInfo readV1(File root) {
         if (root == null || !root.isDirectory()) return null;
         File manifestFile = new File(root, "manifest.json");
@@ -582,6 +615,7 @@ public final class ModManager {
             byte[] bytes = readModPackageFileBounded(manifestFile, 256 * 1024);
             JSONObject manifest = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
             String id = manifest.optString("id", "");
+            String name = manifest.optString("name", id);
             String version = manifest.optString("version", "");
             JSONObject engineRange = manifest.getJSONObject("engine");
             String minimumEngine = engineRange.getString("min");
@@ -592,6 +626,7 @@ public final class ModManager {
             if (!"MFMod".equals(manifest.optString("format", "")) ||
                     manifest.optInt("format_version", -1) != 1 ||
                     !root.getName().equals(id) || !id.matches("[a-z0-9][a-z0-9_.-]{0,63}") ||
+                    name.trim().isEmpty() || name.length() > 128 ||
                     !isSemanticVersion(version) || !isSemanticVersion(minimumEngine) ||
                     !isSemanticVersion(maximumEngine) || compareVersions(minimumEngine, maximumEngine) > 0 ||
                     compareVersions(currentEngineVersion(), minimumEngine) < 0 ||
@@ -599,8 +634,8 @@ public final class ModManager {
                     minimumApi > 1 || maximumApi < 1) return null;
             Map<String,String> values = new LinkedHashMap<>();
             values.put("id", id);
-            values.put("name", manifest.optString("name", id));
-            values.put("version", version);
+            values.put("name", name);
+            values.put("version", "1");
             values.put("description", manifest.optString("description", "Paquete MFMod v1"));
             File enabledFile = new File(root, ".enabled");
             String enabled = "false";
@@ -608,6 +643,24 @@ public final class ModManager {
                 byte[] state = readModPackageFileBounded(enabledFile, 8);
                 String text = new String(state, StandardCharsets.UTF_8).trim();
                 if ("true".equals(text) || "false".equals(text)) enabled = text;
+            }
+            File gameplayFile = new File(root, "data/gameplay.mfmod");
+            if (gameplayFile.exists()) {
+                JSONObject fileIndex = manifest.getJSONObject("files");
+                JSONObject record = fileIndex.optJSONObject("data/gameplay.mfmod");
+                if (record == null) return null;
+                byte[] gameplayBytes = readModPackageFileBounded(gameplayFile, 32768);
+                if (record.optInt("size", -1) != gameplayBytes.length ||
+                        !sha256(gameplayBytes).equals(record.optString("sha256", ""))) return null;
+                Map<String,String> gameplay = readGameplaySettings(gameplayFile, id, name);
+                if (gameplay == null) return null;
+                for (Map.Entry<String,String> entry : gameplay.entrySet()) {
+                    String key = entry.getKey();
+                    if (!"id".equals(key) && !"name".equals(key) && !"version".equals(key) &&
+                            !"description".equals(key) && !"enabled".equals(key)) {
+                        values.put(key, entry.getValue());
+                    }
+                }
             }
             values.put("enabled", enabled);
             return new ModInfo(root, values);
@@ -910,7 +963,7 @@ public final class ModManager {
         String format = values.get("version");
         String enabled = values.get("enabled");
         String description = values.getOrDefault("description", "");
-        if (id == null || !id.matches("[a-z0-9][a-z0-9_.-]{1,63}")) return false;
+        if (id == null || !id.matches("[a-z][a-z0-9_.-]{0,63}")) return false;
         if (name == null || name.trim().isEmpty() || name.length() > 96) return false;
         if (!"1".equals(format) && !"1.0".equals(format)) return false;
         if (!"true".equals(enabled) && !"false".equals(enabled)) return false;
