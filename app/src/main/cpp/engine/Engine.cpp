@@ -6109,10 +6109,10 @@ void Engine::LoadMinimapPreferences() {
 bool Engine::SaveMinimapPreferences() const {
     if (storagePath_.empty()) return false;
     const std::string path = storagePath_ + ".hud";
-    const std::string contents = std::string("MFMAP1\\n") +
+    const std::string contents = std::string("MFMAP1\n") +
         (minimapVisible_ ? "1" : "0") + " " +
         std::to_string(minimapShape_) + " " +
-        std::to_string(minimapPosition_) + "\\n";
+        std::to_string(minimapPosition_) + "\n";
     // Reuse the same O_NOFOLLOW + fsync + atomic-rename path as other sidecars.
     // This also replaces a stale symlink itself rather than opening its target.
     return WriteAtomicSidecar(path, contents.data(), contents.size());
