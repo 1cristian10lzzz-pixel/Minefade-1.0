@@ -2567,45 +2567,62 @@ void Engine::Render() {
                     ui_.SetWorldMapCoordinates(coordinates);
                 }
             } else if (minimapVisible_ && !ui_.IsOverlayPanelVisible()) {
-                const bool needsBuild = !minimapCacheValid_ || minimapCenterX_ != centerX ||
-                    minimapCenterZ_ != centerZ || minimapWorldRevision_ != revision;
-                if (needsBuild) {
-                    // 64 contiguous world blocks per side, centred on the player.
-                    // The single RGBA minimap texture keeps the 4,096 samples off the DOM.
-                    constexpr int size = 64;
-                    constexpr int half = size / 2;
-                    constexpr int step = 1;
+                constexpr int size = 64;
+                constexpr int half = size / 2;
+                const int deltaX = centerX - minimapCenterX_;
+                const int deltaZ = centerZ - minimapCenterZ_;
+                const bool cacheCompatible = minimapCacheValid_ &&
+                    minimapSnapshot_.size() == static_cast<std::size_t>(size * size) &&
+                    minimapWorldRevision_ == revision;
+                const bool moved = deltaX != 0 || deltaZ != 0;
+                if (!cacheCompatible || moved) {
+                    // A one-block move shifts the existing 64x64 cache and samples
+                    // only the newly exposed edge. Chunk/block revision changes still
+                    // trigger a complete refresh so edits never leave stale terrain.
+                    const bool canShift = cacheCompatible &&
+                        std::abs(deltaX) < size && std::abs(deltaZ) < size;
                     const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
-                    std::string data;
-                    data.reserve(static_cast<std::size_t>(size * size));
-                    for (int dz = -half; dz < half; ++dz) {
-                        for (int dx = -half; dx < half; ++dx) {
-                            if (dx == 0 && dz == 0) {
-                                data.push_back('@');
-                                continue;
+                    const auto sampleTile = [this, centerHeight](int worldX, int worldZ) {
+                        MinimapSurfaceSample sample{};
+                        if (!world_.GetMinimapSurfaceSample(worldX, worldZ, sample)) return '?';
+                        const int delta = sample.height - centerHeight;
+                        const BlockId surface = sample.surfaceBlock;
+                        const bool sand = surface == BlockId::Sand || surface == BlockId::RedSandstone;
+                        const bool snow = surface == BlockId::Snow || surface == BlockId::SnowLayer ||
+                            surface == BlockId::Ice || surface == BlockId::PackedIce ||
+                            surface == BlockId::BlueIce || surface == BlockId::FrostedIce;
+                        const bool rock = surface == BlockId::Stone || surface == BlockId::Cobblestone ||
+                            surface == BlockId::Deepslate || surface == BlockId::Stonebrick ||
+                            surface == BlockId::Basalt || surface == BlockId::Tuff;
+                        const bool wet = surface == BlockId::Mud || surface == BlockId::Clay ||
+                            surface == BlockId::Gravel;
+                        return sample.water ? '~' : sand ? 's' : snow ? '*' :
+                            rock ? '#' : wet ? ':' : delta >= 4 ? '^' : delta <= -4 ? ',' : '.';
+                    };
+
+                    std::string data(static_cast<std::size_t>(size * size), '.');
+                    for (int row = 0; row < size; ++row) {
+                        for (int column = 0; column < size; ++column) {
+                            const int oldRow = row + deltaZ;
+                            const int oldColumn = column + deltaX;
+                            const std::size_t destination =
+                                static_cast<std::size_t>(row * size + column);
+                            if (canShift && oldRow >= 0 && oldRow < size &&
+                                    oldColumn >= 0 && oldColumn < size) {
+                                if (oldRow == half && oldColumn == half) {
+                                    // The cached player marker is terrain after the move.
+                                    data[destination] = sampleTile(minimapCenterX_, minimapCenterZ_);
+                                } else {
+                                    data[destination] = minimapSnapshot_[
+                                        static_cast<std::size_t>(oldRow * size + oldColumn)];
+                                }
+                            } else {
+                                data[destination] = sampleTile(
+                                    centerX + column - half, centerZ + row - half);
                             }
-                            MinimapSurfaceSample sample{};
-                            if (!world_.GetMinimapSurfaceSample(centerX + dx * step,
-                                    centerZ + dz * step, sample)) {
-                                data.push_back('?');
-                                continue;
-                            }
-                            const int delta = sample.height - centerHeight;
-                            const BlockId surface = sample.surfaceBlock;
-                            const bool sand = surface == BlockId::Sand || surface == BlockId::RedSandstone;
-                            const bool snow = surface == BlockId::Snow || surface == BlockId::SnowLayer ||
-                                surface == BlockId::Ice || surface == BlockId::PackedIce ||
-                                surface == BlockId::BlueIce || surface == BlockId::FrostedIce;
-                            const bool rock = surface == BlockId::Stone || surface == BlockId::Cobblestone ||
-                                surface == BlockId::Deepslate || surface == BlockId::Stonebrick ||
-                                surface == BlockId::Basalt || surface == BlockId::Tuff;
-                            const bool wet = surface == BlockId::Mud || surface == BlockId::Clay ||
-                                surface == BlockId::Gravel;
-                            data.push_back(sample.water ? '~' : sand ? 's' : snow ? '*' :
-                                rock ? '#' : wet ? ':' : delta >= 4 ? '^' : delta <= -4 ? ',' : '.');
                         }
                     }
-
+                    data[static_cast<std::size_t>(half * size + half)] = '@';
                     ui_.SetMinimap(data, coordinates);
                     minimapSnapshot_ = std::move(data);
                     minimapCenterX_ = centerX;
@@ -2615,6 +2632,7 @@ void Engine::Render() {
                 } else {
                     ui_.SetMinimapCoordinates(coordinates);
                 }
+            }
             }
         }
 
