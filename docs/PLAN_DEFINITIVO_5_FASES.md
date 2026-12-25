@@ -1,6 +1,6 @@
 # Minefade — nuevo plan maestro de cinco fases
 
-**Base actual de trabajo:** Minefade 1.1.10, versionCode 58, rama `work/minefade-1.1.8-phase1-2-complete`.  
+**Base actual de trabajo:** Minefade 1.1.10, versionCode 59, rama `work/minefade-1.1.8-phase1-2-complete`.  
 **Auditoría integral actual:** `docs/AUDITORIA_Y_PLAN_5_FASES_MINEFADE_1_1_9.md`.  
 **Repositorio principal:** `1cristian10lzzz-pixel/Minefade-1.0`.  
 **Auditoría asociada:** `docs/AUDITORIA_INTEGRAL_MINEFADE_1_1_5.md`.
