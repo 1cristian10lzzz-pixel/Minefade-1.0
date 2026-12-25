@@ -209,12 +209,7 @@ public final class ModManager {
         }
     }
 
-    /**
-     * Installs a bounded, data-only MFMod v2 ZIP package.
-     * Supported entries are deliberately limited to manifest.json and
-     * data/gameplay.mfmod. Executable files, scripts and arbitrary resources
-     * are rejected until their registries and sandboxed loaders exist.
-     */
+    /** Reads bounded files from the already installed canonical MFMod v1 package. */
     private static byte[] readModPackageFileBounded(File file, int maximum) throws Exception {
         if (file == null || !file.isFile() || file.length() <= 0L || file.length() > maximum)
             throw new IOException("Archivo de mod inválido.");
