@@ -196,3 +196,20 @@ def test_fallback_pause_reopens_without_unpausing_after_save_failure():
     assert "pauseVisible_ = true;" in ensure_pause
     assert "surfaceView.dispatchFallbackAction(12, true);" in activity
     assert "surfaceView.dispatchFallbackAction(3, true);" not in activity
+
+
+def test_native_pause_cancels_all_transient_actions_not_only_pointer_movement():
+    pause = ENGINE[ENGINE.index("bool Engine::Pause()"):ENGINE.index("void Engine::Resume()")]
+    for statement in (
+        "miningPointerId_ = -1;",
+        "miningElapsed_ = 0.0f;",
+        "SetTargetBlock({}, 0.0f);",
+        "eatHeld_ = false;",
+        "eatHoldConsumed_ = false;",
+        "ignoreEatClick_ = false;",
+        "pendingMeleeAttack_ = false;",
+        "sprintEnabled_ = false;",
+    ):
+        assert statement in pause
+    assert pause.index("touches_.clear();") < pause.index("SaveWorld()")
+    assert pause.index("pendingMeleeAttack_ = false;") < pause.index("SaveWorld()")
