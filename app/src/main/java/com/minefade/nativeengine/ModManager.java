@@ -105,111 +105,28 @@ public final class ModManager {
     }
 
     public synchronized boolean setEnabled(ModInfo info, boolean enabled) {
-        if (info == null || info.file == null) return false;
-        if (info.file.isDirectory() && new File(info.file, "manifest.json").isFile()) {
-            if (enabled) {
-                String dependencyError = dependencyError(info);
-                if (!dependencyError.isEmpty()) { recordDiagnostic(dependencyError); return false; }
-            } else {
-                for (ModInfo candidate : listMods()) {
-                    if (!candidate.enabled || candidate.id.equals(info.id)) continue;
-                    if (dependsOn(candidate, info.id)) {
-                        recordDiagnostic("No se puede desactivar " + info.name + ": " + candidate.name + " depende de él.");
-                        return false;
-                    }
-                }
-            }
-            return writeAtomically(new File(info.file, ".enabled"),
-                    (enabled ? "true\n" : "false\n").getBytes(StandardCharsets.UTF_8));
-        }
-        if (!info.file.isFile()) return false;
+        if (info == null || info.file == null || !info.file.isDirectory() ||
+                !new File(info.file, "manifest.json").isFile()) return false;
         if (enabled) {
             String dependencyError = dependencyError(info);
-            if (!dependencyError.isEmpty()) { recordDiagnostic(dependencyError); return false; }
+            if (!dependencyError.isEmpty()) {
+                recordDiagnostic(dependencyError);
+                return false;
+            }
         } else {
             for (ModInfo candidate : listMods()) {
                 if (!candidate.enabled || candidate.id.equals(info.id)) continue;
                 if (dependsOn(candidate, info.id)) {
-                    recordDiagnostic("No se puede desactivar " + info.name + ": " + candidate.name + " depende de él.");
+                    recordDiagnostic("No se puede desactivar " + info.name +
+                            ": " + candidate.name + " depende de él.");
                     return false;
                 }
             }
         }
-        byte[] previousGameplay;
-        try (InputStream input = new FileInputStream(info.file);
-             ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[2048];
-            int count;
-            while ((count = input.read(buffer)) != -1) {
-                if (bytes.size() + count > 32768) return false;
-                bytes.write(buffer, 0, count);
-            }
-            previousGameplay = bytes.toByteArray();
-        } catch (Exception error) {
-            return false;
-        }
-
-        File packageManifest = packageManifestFor(info.file);
-        byte[] previousManifest = null;
-        JSONObject manifest = null;
-        if (packageManifest != null) {
-            try (InputStream input = new FileInputStream(packageManifest);
-                 ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
-                byte[] buffer = new byte[2048];
-                int count;
-                while ((count = input.read(buffer)) != -1) {
-                    if (bytes.size() + count > 8192) return false;
-                    bytes.write(buffer, 0, count);
-                }
-                previousManifest = bytes.toByteArray();
-                manifest = new JSONObject(new String(previousManifest, StandardCharsets.UTF_8));
-            } catch (Exception error) {
-                return false;
-            }
-        }
-
-        try {
-            Map<String,String> values = new LinkedHashMap<>(info.settings);
-            values.put("enabled", Boolean.toString(enabled));
-            StringBuilder data = new StringBuilder("# Minefade data mod v1");
-            data.append((char) 10);
-            for (Map.Entry<String,String> entry : values.entrySet()) {
-                String key = entry.getKey();
-                String value = entry.getValue();
-                if (key.matches("[a-zA-Z0-9_.-]{1,64}") &&
-                        value.indexOf((char) 10) < 0 && value.indexOf((char) 13) < 0) {
-                    data.append(key).append('=').append(value).append((char) 10);
-                }
-            }
-            byte[] updatedGameplay = data.toString().getBytes(StandardCharsets.UTF_8);
-            if (!writeAtomically(info.file, updatedGameplay)) return false;
-            if (manifest != null && packageManifest != null) {
-                if (manifest.optInt("format", -1) == 3) {
-                    JSONObject fileIndex = manifest.getJSONObject("files");
-                    JSONObject gameplayRecord = fileIndex.getJSONObject("data/gameplay.mfmod");
-                    gameplayRecord.put("size", updatedGameplay.length);
-                    gameplayRecord.put("sha256", sha256(updatedGameplay));
-                    manifest.put("files", fileIndex);
-                } else {
-                    manifest.put("sha256", sha256(updatedGameplay));
-                }
-                if (!writeAtomically(packageManifest,
-                        manifest.toString().getBytes(StandardCharsets.UTF_8))) {
-                    writeAtomically(info.file, previousGameplay);
-                    return false;
-                }
-            }
-            return true;
-        } catch (Exception ignored) {
-            if (previousManifest != null && packageManifest != null) {
-                writeAtomically(packageManifest, previousManifest);
-            }
-            writeAtomically(info.file, previousGameplay);
-            return false;
-        }
+        return writeAtomically(new File(info.file, ".enabled"),
+                (enabled ? "true\n" : "false\n").getBytes(StandardCharsets.UTF_8));
     }
 
-    /** Reads bounded files from the already installed canonical MFMod v1 package. */
     private static byte[] readModPackageFileBounded(File file, int maximum) throws Exception {
         if (file == null || !file.isFile() || file.length() <= 0L || file.length() > maximum)
             throw new IOException("Archivo de mod inválido.");
