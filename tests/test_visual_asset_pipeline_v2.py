@@ -52,4 +52,4 @@ def test_world_generation_v9_is_the_new_world_default_and_preserves_legacy_versi
     assert "kCurrentGenerationVersion = 9u" in header
     assert "if generation_version < 8" in terrain
     assert "fn terrain_v8_adds_deterministic_aquifers_without_changing_v7" in terrain
-    assert "V1-V8 terrain is immutable for existing saves" in terrain
+    assert "V1-V7 terrain is immutable for existing saves" in terrain
