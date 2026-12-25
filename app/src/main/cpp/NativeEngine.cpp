@@ -344,6 +344,11 @@ Java_com_minefade_nativeengine_NativeBridge_nativeConsumeExitRequest(JNIEnv*, jc
     return minefade::GetEngine().ConsumeExitRequest() ? JNI_TRUE : JNI_FALSE;
 }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_minefade_nativeengine_NativeBridge_nativeConsumeSaveFailure(JNIEnv*, jclass) {
+    return minefade::GetEngine().ConsumeSaveFailureRequest() ? JNI_TRUE : JNI_FALSE;
+}
+
 extern "C" JNIEXPORT jint JNICALL
 Java_com_minefade_nativeengine_NativeBridge_nativeConsumeSoundEvents(JNIEnv*, jclass) {
     return static_cast<jint>(minefade::GetEngine().ConsumeSoundEvents());
