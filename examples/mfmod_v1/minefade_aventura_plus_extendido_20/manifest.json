@@ -1,0 +1,36 @@
+{
+  "format": "MFMod",
+  "format_version": 1,
+  "id": "minefade_aventura_plus_extendido_20",
+  "name": "Minefade Aventura Plus Extendido 2.0",
+  "version": "2.0.0",
+  "engine": {
+    "min": "1.1.9",
+    "max": "1.9.99"
+  },
+  "api": {
+    "min": 1,
+    "max": 1
+  },
+  "scope": "world",
+  "author": "Minefade",
+  "description": "Fauna abundante con límites, enemigos más atentos, movimiento ágil, minería mejorada y objetos más fáciles de recoger.",
+  "license": "MIT",
+  "modules": [
+    {
+      "type": "data",
+      "path": "data/"
+    }
+  ],
+  "dependencies": [],
+  "conflicts": [],
+  "load_after": [],
+  "capabilities": [],
+  "permissions": [],
+  "files": {
+    "data/gameplay.mfmod": {
+      "size": 765,
+      "sha256": "4ea3ba35d59ec9511d9a05d4b1ac0cf97373b8db61c3f8b2c277664bac1d168d"
+    }
+  }
+}
