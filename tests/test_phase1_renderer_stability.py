@@ -8,6 +8,7 @@ WORLD = (CPP / "world/VoxelWorld.cpp").read_text(encoding="utf-8")
 WORLD_H = (CPP / "world/VoxelWorld.h").read_text(encoding="utf-8")
 RENDERER = (CPP / "render/WorldMeshRenderer.cpp").read_text(encoding="utf-8")
 RENDERER_H = (CPP / "render/WorldMeshRenderer.h").read_text(encoding="utf-8")
+RUST_RENDER = (ROOT / "rust-core/src/render.rs").read_text(encoding="utf-8")
 ENGINE = (CPP / "engine/Engine.cpp").read_text(encoding="utf-8")
 ENGINE_H = (CPP / "engine/Engine.h").read_text(encoding="utf-8")
 
@@ -70,6 +71,13 @@ def test_rust_mesher_definition_scan_is_limited_to_dirty_sections():
     assert "std::countr_zero(remaining)" in WORLD
     assert "if ((result.dirtySections & sectionBit) == 0u) continue;" in WORLD
     assert "std::set<std::uint16_t> usedBlockIds;" not in WORLD
+
+
+def test_rust_greedy_meshers_reuse_fixed_masks_without_heap_allocation():
+    assert "let mut mask = [MeshFaceCell::default(); MESH_WORLD_HEIGHT * MESH_CHUNK_SIZE];" in RUST_RENDER
+    assert "mask[..mask_u * mask_v].fill(MeshFaceCell::default());" in RUST_RENDER
+    assert "let mut mask = [MeshFaceCell::default(); MESH_SECTION_HEIGHT * MESH_SECTION_HEIGHT];" in RUST_RENDER
+    assert "vec![MeshFaceCell::default(); mask_u * mask_v]" not in RUST_RENDER
 
 
 def test_compatibility_mesher_uses_a_bounded_stack_face_mask():
