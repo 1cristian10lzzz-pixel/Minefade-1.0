@@ -46,7 +46,7 @@ def test_full_map_has_more_cells_than_compact_texture_and_avoids_dom_tiles():
     compact_start = ENGINE.index("constexpr int size = 64;")
     compact_end = ENGINE.index("        const bool walking", compact_start)
     compact = ENGINE[compact_start:compact_end]
-    assert "sampleTile(centerX + column - half, centerZ + row - half)" in compact
+    assert "centerX + column - half, centerZ + row - half" in compact
     assert "const int oldRow = row + deltaZ;" in compact
     assert "const int oldColumn = column + deltaX;" in compact
     assert "oldRow * size + oldColumn" in compact

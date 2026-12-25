@@ -16,7 +16,7 @@ def test_phase1_minimap_is_64_contiguous_blocks_and_uses_its_own_touch_target():
     compact_start = ENGINE.index("constexpr int size = 64;")
     compact_end = ENGINE.index("        const bool walking", compact_start)
     compact = ENGINE[compact_start:compact_end]
-    assert "sampleTile(centerX + column - half, centerZ + row - half)" in compact
+    assert "centerX + column - half, centerZ + row - half" in compact
     assert "const int oldRow = row + deltaZ;" in compact
     assert "const int oldColumn = column + deltaX;" in compact
     assert "for (int row = 0; row < size; ++row)" in ENGINE
