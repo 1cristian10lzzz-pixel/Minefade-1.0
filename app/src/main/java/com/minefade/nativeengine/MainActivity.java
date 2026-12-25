@@ -70,6 +70,8 @@ public final class MainActivity extends Activity {
     private TextView fallbackStatsLabel;
     private TextView fallbackMinimapLabel;
     private TextView fallbackMinimapCoords;
+    private String fallbackMinimapData;
+    private int fallbackMinimapShape = -1;
     private TextView fallbackTargetLabel;
     private TextView fallbackLevelLabel;
     private TextView fallbackArmorLabel;
@@ -520,6 +522,8 @@ public final class MainActivity extends Activity {
                 .getBoolean("show_hud_stats", true) ? View.VISIBLE : View.GONE);
         fallbackTelemetry.addView(fallbackStatsLabel, new LinearLayout.LayoutParams(-1, dp(20)));
         fallbackMinimapLabel = statusText(".......\n.......\n.......\n...@...\n.......\n.......\n.......", 8, 0xff9bc982, true);
+        fallbackMinimapData = null;
+        fallbackMinimapShape = -1;
         fallbackMinimapLabel.setTypeface(Typeface.MONOSPACE);
         fallbackMinimapLabel.setGravity(Gravity.CENTER);
         fallbackMinimapLabel.setIncludeFontPadding(false);
@@ -740,7 +744,7 @@ public final class MainActivity extends Activity {
         perspectiveParams.leftMargin = dp(4);
         topButtons.addView(perspective, perspectiveParams);
 
-        TextView pause = statusButton("II", false);
+        TextView pause = statusButton("Ⅱ", false);
         pause.setTextSize(12);
         pause.setTag(FALLBACK_TAG_PAUSE);
         pause.setClickable(false);
@@ -1109,7 +1113,8 @@ public final class MainActivity extends Activity {
     }
 
     private void updateFallbackMinimapShape(int shape) {
-        if (fallbackMinimapLabel == null) return;
+        if (fallbackMinimapLabel == null || fallbackMinimapShape == shape) return;
+        fallbackMinimapShape = shape;
         GradientDrawable background = new GradientDrawable();
         background.setColor(0xff211d1a);
         if (shape == 1) {
@@ -1125,18 +1130,32 @@ public final class MainActivity extends Activity {
 
     private void updateFallbackMinimap(String mapData, int centerX, int centerZ) {
         if (fallbackMinimapLabel == null || mapData == null || mapData.length() != 49) return;
-        SpannableStringBuilder grid = new SpannableStringBuilder();
-        for (int i = 0; i < mapData.length(); ++i) {
-            char tile = mapData.charAt(i);
-            int color = tile == '@' ? 0xffffd36a : tile == '~' ? 0xff69bce8 :
-                    tile == '^' ? 0xffd2d4ce : tile == ',' ? 0xffb29b70 : 0xff91c77d;
-            int start = grid.length();
-            grid.append(tile);
-            grid.setSpan(new ForegroundColorSpan(color), start, start + 1,
-                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            if (i % 7 == 6 && i < 48) grid.append('\n');
+        if (!mapData.equals(fallbackMinimapData)) {
+            fallbackMinimapData = mapData;
+            SpannableStringBuilder grid = new SpannableStringBuilder();
+            for (int i = 0; i < mapData.length(); ++i) {
+                char tile = mapData.charAt(i);
+                final int color;
+                switch (tile) {
+                    case '@': color = 0xffffd36a; break;
+                    case '?': color = 0xff414449; break;
+                    case '~': color = 0xff326f9a; break;
+                    case 's': color = 0xffc6a35c; break;
+                    case '*': color = 0xffd7e8ee; break;
+                    case '#': color = 0xff737c83; break;
+                    case ':': color = 0xff657d69; break;
+                    case '^': color = 0xff8b9185; break;
+                    case ',': color = 0xff6c8064; break;
+                    default: color = 0xff52805b; break;
+                }
+                int spanStart = grid.length();
+                grid.append(tile);
+                grid.setSpan(new ForegroundColorSpan(color), spanStart, spanStart + 1,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                if (i % 7 == 6 && i < 48) grid.append('\\n');
+            }
+            fallbackMinimapLabel.setText(grid);
         }
-        fallbackMinimapLabel.setText(grid);
         if (fallbackMinimapCoords != null)
             fallbackMinimapCoords.setText("X " + centerX + " · Z " + centerZ);
     }
