@@ -147,6 +147,9 @@ button, .slot, #minimap, .panel, #chat-message { transition: background-color 0.
 #pickup { transition: opacity 0.16s linear; }
 button:hover { background: #365a77; }
 button:active { background: #47789b; }
+button:focus { border-color: #d9ed94; }
+button:disabled { color: #9caab4; background: #1a2530; border-color: #5b6670; opacity: 0.48; }
+button.active { color: #ffffff; background: #315b73; border-color: #d9ed94; }
 #crosshair { display: block; position: absolute; z-index: 5; left: 50%; top: 50%; width: 16dp; height: 16dp; margin-left: -8dp; margin-top: -8dp; pointer-events: none; }
 #crosshair-v { position: absolute; left: 7dp; top: 0dp; width: 2dp; height: 16dp; background: #ffffffee; border: 1dp #152331aa; }
 #crosshair-h { position: absolute; left: 0dp; top: 7dp; width: 16dp; height: 2dp; background: #ffffffee; border: 1dp #152331aa; }
