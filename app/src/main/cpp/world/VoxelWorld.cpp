@@ -3,6 +3,7 @@
 #include "../mods/ModContentRegistry.h"
 
 #include <algorithm>
+#include <bit>
 #include <array>
 #include <cmath>
 #include <chrono>
@@ -2006,29 +2007,46 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
         rustHaloScratch.resize(kMeshSectionHaloLength);
         auto& rustHalo = rustHaloScratch;
 
-        std::set<std::uint16_t> usedBlockIds;
-        for (int y = 0; y < kWorldHeight; ++y) {
-            for (int z = -1; z <= kChunkSize; ++z) {
-                for (int x = -1; x <= kChunkSize; ++x) {
-                    const auto rawId = static_cast<std::uint16_t>(
-                        getMeshBlock(baseX + x, y, baseZ + z));
-                    if (rawId != static_cast<std::uint16_t>(BlockId::Air))
-                        usedBlockIds.insert(rawId);
+        // Collect block definitions only from dirty sections and their one-block
+        // vertical halos. A single-block edit should not scan all 96 world layers.
+        // The bitset avoids thousands of tree-node allocations while deduplicating IDs.
+        std::array<std::uint64_t, 1024> usedBlockIdBits{};
+        for (std::size_t section = 0; section < kMeshSectionCount; ++section) {
+            const std::uint8_t sectionBit = static_cast<std::uint8_t>(1u << section);
+            if ((result.dirtySections & sectionBit) == 0u) continue;
+            for (int haloY = -1; haloY <= static_cast<int>(kMeshSectionHeight); ++haloY) {
+                const int worldY = static_cast<int>(section * kMeshSectionHeight) + haloY;
+                if (worldY < 0 || worldY >= kWorldHeight) continue;
+                for (int z = -1; z <= kChunkSize; ++z) {
+                    for (int x = -1; x <= kChunkSize; ++x) {
+                        const auto rawId = static_cast<std::uint16_t>(
+                            getMeshBlock(baseX + x, worldY, baseZ + z));
+                        if (rawId != static_cast<std::uint16_t>(BlockId::Air)) {
+                            usedBlockIdBits[rawId / 64u] |=
+                                std::uint64_t{1} << (rawId % 64u);
+                        }
+                    }
                 }
             }
         }
         std::vector<MfRenderBlockInfo> rustDefinitions;
-        rustDefinitions.reserve(usedBlockIds.size());
-        for (const std::uint16_t rawId : usedBlockIds) {
-            const BlockDefinition* definition = GetBlockDefinition(static_cast<BlockId>(rawId));
-            if (definition == nullptr) continue;
-            const bool opaqueCube = definition->shape == BlockShape::Cube &&
-                (definition->flags & BlockOpaque) != 0u &&
-                (definition->flags & (BlockTransparent | BlockFluid)) == 0u;
-            rustDefinitions.push_back(MfRenderBlockInfo{
-                rawId, static_cast<std::uint16_t>(opaqueCube ? 1u : 0u),
-                definition->tileTop, definition->tileSide, definition->tileBottom
-            });
+        rustDefinitions.reserve(64u);
+        for (std::size_t word = 0; word < usedBlockIdBits.size(); ++word) {
+            std::uint64_t remaining = usedBlockIdBits[word];
+            while (remaining != 0u) {
+                const unsigned int bit = static_cast<unsigned int>(std::countr_zero(remaining));
+                const auto rawId = static_cast<std::uint16_t>(word * 64u + bit);
+                remaining &= remaining - 1u;
+                const BlockDefinition* definition = GetBlockDefinition(static_cast<BlockId>(rawId));
+                if (definition == nullptr) continue;
+                const bool opaqueCube = definition->shape == BlockShape::Cube &&
+                    (definition->flags & BlockOpaque) != 0u &&
+                    (definition->flags & (BlockTransparent | BlockFluid)) == 0u;
+                rustDefinitions.push_back(MfRenderBlockInfo{
+                    rawId, static_cast<std::uint16_t>(opaqueCube ? 1u : 0u),
+                    definition->tileTop, definition->tileSide, definition->tileBottom
+                });
+            }
         }
 
         bool allSectionsBuilt = true;
