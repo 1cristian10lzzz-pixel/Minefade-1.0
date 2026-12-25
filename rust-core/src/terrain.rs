@@ -352,13 +352,41 @@ fn sample_column_relief(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColum
 
 /// V9 adds continuous world-space river corridors and dry stepped shore bands.
 /// V1-V8 remain unchanged so existing worlds keep their exact terrain algorithm.
-
-
 fn sample_column_current(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
-    // One active world generator for every save. Saved chunks are immutable data;
-    // only chunks not yet generated use this current sampler.
-    sample_column_current(seed, x, z, flat)
+    let mut column = sample_column_relief(seed, x, z, flat);
+    if flat { return column; }
+
+    if matches!(
+        column.biome,
+        OCEAN | WARM_OCEAN | LUKEWARM_OCEAN | COLD_OCEAN | DEEP_OCEAN
+            | DEEP_COLD_OCEAN | DEEP_FROZEN_OCEAN | RIVER | BEACH
+            | DESERT_LAKES | SWAMP | MANGROVE_SWAMP
+    ) {
+        return column;
+    }
+
+    // A single continuous low-frequency field produces long winding channels.
+    // Its zero contours are shared by every chunk because sampling is world-space.
+    let channel = noise2d(
+        seed ^ 0x6A09_E667,
+        x as f32 * 0.0054 + 211.0,
+        z as f32 * 0.0054 - 347.0,
+    ).abs();
+
+    if channel < 0.018 {
+        let depth = 2 + ((0.018 - channel) / 0.018 * 2.0).round() as i32;
+        column.biome = RIVER;
+        column.height = column.height.min(SEA_LEVEL - depth);
+    } else if channel < 0.045 {
+        let shore = ((0.045 - channel) / (0.045 - 0.018)).clamp(0.0, 1.0);
+        let shore_height = SEA_LEVEL + 1 + (shore * 2.0).round() as i32;
+        column.biome = BEACH;
+        column.height = column.height.min(shore_height).max(SEA_LEVEL + 1);
+    }
+    column
 }
+
+
 
 // Kept only as a source-compatibility helper for old test vectors and ABI callers.
 // The metadata value is deliberately ignored; it never selects another generator.
