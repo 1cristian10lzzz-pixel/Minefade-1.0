@@ -250,10 +250,10 @@ fn build_opaque_chunk_mesh(halo: &[u16], definitions: &[MfRenderBlockInfo],
             _ => (MESH_CHUNK_SIZE, height_range, MESH_CHUNK_SIZE),
         };
         // Fixed-size scratch avoids a heap allocation for every face pass. The largest
-        // column mask is 96x16 cells; the stack footprint is bounded at 1.5 KiB.
+        // column mask is 96x16 cells; the stack footprint is bounded at about 6 KiB.
         let mut mask = [MeshFaceCell::default(); MESH_WORLD_HEIGHT * MESH_CHUNK_SIZE];
         for slice in 0..slice_count {
-            mask.fill(MeshFaceCell::default());
+            mask[..mask_u * mask_v].fill(MeshFaceCell::default());
             for u in 0..mask_u {
                 for v in 0..mask_v {
                     let (x,y,z) = match face {
