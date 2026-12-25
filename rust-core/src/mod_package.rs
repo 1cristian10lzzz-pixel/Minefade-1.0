@@ -691,13 +691,13 @@ mod tests {
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
         ));
         std::fs::create_dir_all(root.join("data")).unwrap();
-        let mut manifest = valid_manifest();
-        manifest["engine"]["min"] = serde_json::json!("1.2.0");
-        manifest["engine"]["max"] = serde_json::json!("1.9.99");
         let file = b"[]";
-        manifest["files"]["data/blocks.json"]["size"] = serde_json::json!(file.len());
-        manifest["files"]["data/blocks.json"]["sha256"] = serde_json::json!(format!("{:x}", Sha256::digest(file)));
-        std::fs::write(root.join("manifest.json"), serde_json::to_vec(&manifest).unwrap()).unwrap();
+        let hash = format!("{:x}", Sha256::digest(file));
+        let manifest = format!(
+            r#"{{"format":"MFMod","format_version":1,"id":"test_mod","name":"Test Mod","version":"1.0.0","engine":{{"min":"1.2.0","max":"1.9.99"}},"api":{{"min":1,"max":1}},"scope":"world","capabilities":["items"],"modules":[{{"type":"data","path":"data/"}}],"files":{{"data/blocks.json":{{"size":{},"sha256":"{}"}}}}}}"#,
+            file.len(), hash
+        );
+        std::fs::write(root.join("manifest.json"), manifest).unwrap();
         std::fs::write(root.join("data/blocks.json"), file).unwrap();
         assert!(verify_installed_package(&root, "1.1.9").unwrap_err().contains("requiere Minefade"));
         assert!(verify_installed_package(&root, "1.2.0").is_ok());
