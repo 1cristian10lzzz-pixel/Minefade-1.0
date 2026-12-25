@@ -53,12 +53,12 @@ def test_legacy_chunk_height_is_not_silently_reinterpreted():
 def test_minimap_preferences_are_connected_to_real_engine_actions():
     assert 'id="toggle-minimap"' in RML
     assert 'id="map-shape"' in RML
-    assert 'id="map-position"' in RML
+    assert 'id="map-position"' not in RML
     assert 'action == "toggle-minimap"' in ENGINE
     assert 'action == "map-shape"' in ENGINE
-    assert 'action == "map-position"' in ENGINE
-    assert "SetMinimapPosition" in RML
+    assert 'action == "map-position"' not in ENGINE
     assert "SetMinimapVisible" in RML
+    assert "positionX(4u, kMinimapWidthDp)" in RML
 
 
 def test_fps_visibility_toggle_and_wordmark_are_present():
