@@ -1152,7 +1152,7 @@ public final class MainActivity extends Activity {
                 grid.append(tile);
                 grid.setSpan(new ForegroundColorSpan(color), spanStart, spanStart + 1,
                         Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                if (i % 7 == 6 && i < 48) grid.append('\\n');
+                if (i % 7 == 6 && i < 48) grid.append('\n');
             }
             fallbackMinimapLabel.setText(grid);
         }
