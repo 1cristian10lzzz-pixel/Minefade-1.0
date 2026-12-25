@@ -206,7 +206,7 @@ def test_cross_chunk_content_uses_current_generator_not_save_metadata():
     core = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
     assert "#define MINEFADE_CORE_ABI_VERSION 7u" in abi
     assert "minefade_core_abi_version() -> u32" in core
-    assert "    6\n}" in core
+    assert "    7\n}" in core
     assert "sample_column_current(seed, anchor_x, anchor_z, false)" in TERRAIN
     assert "sample_column_current(seed, anchor_world_x, anchor_world_z, false).height" in TERRAIN
     assert "let min_x = blocks.iter().map(|block| block.x as i32).min().unwrap_or(0);" in TERRAIN
