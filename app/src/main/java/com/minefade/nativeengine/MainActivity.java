@@ -830,14 +830,16 @@ public final class MainActivity extends Activity {
         hudLayoutEditor = new HudControlLayoutEditor(this, current, leftHanded,
                 new HudControlLayoutEditor.Listener() {
                     @Override public void onSave(float[] layout) {
-                        HudControlLayout.save(MainActivity.this, layout);
+                        final boolean saved = HudControlLayout.save(MainActivity.this, layout);
                         if (surfaceView != null) surfaceView.setHudControlLayout(layout);
                         applyFallbackHudLayout(layout);
                         closeHudLayoutEditor();
                         if (surfaceView != null && engineReady)
                             surfaceView.dispatchFallbackAction(4, true);
-                        Toast.makeText(MainActivity.this,
-                                "Posiciones de controles guardadas.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MainActivity.this, saved
+                                ? "Posiciones de controles guardadas."
+                                : "Los controles se aplicaron, pero no se pudieron guardar en el dispositivo.",
+                                Toast.LENGTH_LONG).show();
                     }
 
                     @Override public void onClose() {
