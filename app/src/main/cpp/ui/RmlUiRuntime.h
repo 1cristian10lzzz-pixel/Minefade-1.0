@@ -63,7 +63,6 @@ public:
     void SetWorldMapCoordinates(const std::string& coordinates);
     void SetMinimapShape(int shape);
     void SetMinimapVisible(bool visible);
-    void SetMinimapPosition(int position);
     void SetRenderDistanceChunks(int chunks);
     void SetMapExpanded(bool expanded);
     void ToggleMap();
@@ -175,7 +174,6 @@ private:
     bool mapExpanded_{false};
     bool minimapVisible_{true};
     std::vector<std::string> overlayPanelsVisible_;
-    int minimapPosition_{1};
     bool rmlInitialised_{false};
     bool mouseCaptured_{false};
     int mousePointerId_{-1};
