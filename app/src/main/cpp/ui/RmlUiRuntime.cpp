@@ -1905,9 +1905,11 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
                   positionX(1u, kJumpSizeDp), positionY(1u, kJumpSizeDp));
     applyAbsolute(document_->GetElementById("topbar"),
                   positionX(3u, kTopbarWidthDp), positionY(3u, kTopbarHeightDp));
+    // The minimap is part of the same normalized layout contract as the
+    // movement pad, jump button, quickbar, topbar and vitals. This makes the
+    // in-game HUD editor move the actual RmlUi minimap, not only the fallback.
     applyAbsolute(document_->GetElementById("minimap"),
-                  std::max(kSafeMarginDp, effectiveWidthDp - kMinimapWidthDp - kSafeMarginDp),
-                  54.0f);
+                  positionX(4u, kMinimapWidthDp), positionY(4u, kMinimapHeightDp));
     applyAbsolute(document_->GetElementById("vitals"),
                   positionX(5u, kVitalsWidthDp), positionY(5u, kVitalsHeightDp));
 
@@ -2050,8 +2052,6 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
             button->SetProperty("margin-right", "0dp");
         }
     }
-    // Reapply the selected minimap anchor after every surface resize/orientation change.
-    SetMinimapPosition(minimapPosition_);
 }
 
 void RmlUiRuntime::UpdateAndRender() {
