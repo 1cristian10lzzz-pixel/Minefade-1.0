@@ -113,3 +113,18 @@ def test_crouch_disables_auto_jump_and_sprint_for_both_touch_paths():
     assert "if (!crouching_ && moveY > 0.66f)" in touch
     fallback = function_body(ENGINE, "void Engine::FallbackAction(", "void Engine::SetLastInitError(")
     assert "action == 6 && pressed && !crouching_" in fallback
+
+
+def test_android_batches_all_multitouch_move_and_cancel_pointers_in_one_gl_task():
+    surface = (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeSurfaceView.java").read_text(encoding="utf-8")
+    start = surface.index("public boolean onTouchEvent(MotionEvent event)")
+    end = surface.index("public void setHudControlLayout", start)
+    touch = surface[start:end]
+    assert "action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_CANCEL" in touch
+    assert "final int nativeAction = action == MotionEvent.ACTION_MOVE ? 2 : 3;" in touch
+    assert touch.count("queueEvent(") == 2
+    assert "for (int i = 0; i < pointerCount; ++i)" in touch
+    assert "NativeBridge.nativeTouch(nativeAction, pointerIds[i]," in touch
+    assert "pointerIds[i] = event.getPointerId(i);" in touch
+    assert "pointerXs[i] = event.getX(i);" in touch
+    assert "pointerYs[i] = event.getY(i);" in touch
