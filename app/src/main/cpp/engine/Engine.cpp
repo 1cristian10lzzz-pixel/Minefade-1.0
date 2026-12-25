@@ -2571,20 +2571,42 @@ void Engine::Render() {
                 constexpr int half = size / 2;
                 const int deltaX = centerX - minimapCenterX_;
                 const int deltaZ = centerZ - minimapCenterZ_;
+                const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
+                const std::size_t tileCount = static_cast<std::size_t>(size * size);
                 const bool cacheCompatible = minimapCacheValid_ &&
-                    minimapSnapshot_.size() == static_cast<std::size_t>(size * size) &&
+                    minimapSnapshot_.size() == tileCount &&
+                    minimapSurfaceSnapshot_.size() == tileCount &&
                     minimapWorldRevision_ == revision;
                 const bool moved = deltaX != 0 || deltaZ != 0;
-                if (!cacheCompatible || moved) {
-                    // A one-block move shifts the existing 64x64 cache and samples
-                    // only the newly exposed edge. Chunk/block revision changes still
-                    // trigger a complete refresh so edits never leave stale terrain.
+                const bool heightChanged = cacheCompatible &&
+                    centerHeight != minimapCenterHeight_;
+                if (!cacheCompatible || moved || heightChanged) {
+                    // Keep raw surface facts separate from relative-height colors.
+                    // Vertical movement reclassifies cached samples without querying
+                    // the same 4,096 world columns again.
                     const bool canShift = cacheCompatible &&
                         std::abs(deltaX) < size && std::abs(deltaZ) < size;
-                    const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
-                    const auto sampleTile = [this, centerHeight](int worldX, int worldZ) {
-                        MinimapSurfaceSample sample{};
-                        if (!world_.GetMinimapSurfaceSample(worldX, worldZ, sample)) return '?';
+                    std::vector<MinimapSurfaceSample> samples(tileCount);
+                    for (int row = 0; row < size; ++row) {
+                        for (int column = 0; column < size; ++column) {
+                            const int oldRow = row + deltaZ;
+                            const int oldColumn = column + deltaX;
+                            const std::size_t destination =
+                                static_cast<std::size_t>(row * size + column);
+                            if (canShift && oldRow >= 0 && oldRow < size &&
+                                    oldColumn >= 0 && oldColumn < size) {
+                                samples[destination] = minimapSurfaceSnapshot_[
+                                    static_cast<std::size_t>(oldRow * size + oldColumn)];
+                            } else {
+                                (void)world_.GetMinimapSurfaceSample(
+                                    centerX + column - half, centerZ + row - half,
+                                    samples[destination]);
+                            }
+                        }
+                    }
+                    const auto classifySurface = [centerHeight](
+                            const MinimapSurfaceSample& sample) -> char {
+                        if (!sample.valid) return '?';
                         const int delta = sample.height - centerHeight;
                         const BlockId surface = sample.surfaceBlock;
                         const bool sand = surface == BlockId::Sand || surface == BlockId::RedSandstone;
@@ -2599,34 +2621,16 @@ void Engine::Render() {
                         return sample.water ? '~' : sand ? 's' : snow ? '*' :
                             rock ? '#' : wet ? ':' : delta >= 4 ? '^' : delta <= -4 ? ',' : '.';
                     };
-
-                    std::string data(static_cast<std::size_t>(size * size), '.');
-                    for (int row = 0; row < size; ++row) {
-                        for (int column = 0; column < size; ++column) {
-                            const int oldRow = row + deltaZ;
-                            const int oldColumn = column + deltaX;
-                            const std::size_t destination =
-                                static_cast<std::size_t>(row * size + column);
-                            if (canShift && oldRow >= 0 && oldRow < size &&
-                                    oldColumn >= 0 && oldColumn < size) {
-                                if (oldRow == half && oldColumn == half) {
-                                    // The cached player marker is terrain after the move.
-                                    data[destination] = sampleTile(minimapCenterX_, minimapCenterZ_);
-                                } else {
-                                    data[destination] = minimapSnapshot_[
-                                        static_cast<std::size_t>(oldRow * size + oldColumn)];
-                                }
-                            } else {
-                                data[destination] = sampleTile(
-                                    centerX + column - half, centerZ + row - half);
-                            }
-                        }
-                    }
+                    std::string data(tileCount, '.');
+                    for (std::size_t index = 0u; index < tileCount; ++index)
+                        data[index] = classifySurface(samples[index]);
                     data[static_cast<std::size_t>(half * size + half)] = '@';
                     ui_.SetMinimap(data, coordinates);
                     minimapSnapshot_ = std::move(data);
+                    minimapSurfaceSnapshot_ = std::move(samples);
                     minimapCenterX_ = centerX;
                     minimapCenterZ_ = centerZ;
+                    minimapCenterHeight_ = centerHeight;
                     minimapWorldRevision_ = revision;
                     minimapCacheValid_ = true;
                 } else {
