@@ -4191,11 +4191,11 @@ std::string Engine::HudSnapshot() const {
     } else if (minimapSnapshot_.size() == 49u) {
         mapData = minimapSnapshot_;
     }
-    output << "v3|" << healthPercent << '|' << hungerPercent << '|'
+    output << "v4|" << healthPercent << '|' << hungerPercent << '|'
            << armorPieces << '|' << level << '|' << xpPercent << '|'
            << targetPercent << '|' << targetBlockName_ << '|'
            << currentFps << '|' << minimapCenterX_ << '|' << minimapCenterZ_ << '|'
-           << (minimapVisible_ ? 1 : 0) << '|' << mapData;
+           << (minimapVisible_ ? 1 : 0) << '|' << minimapShape_ << '|' << mapData;
     return output.str();
 }
 
