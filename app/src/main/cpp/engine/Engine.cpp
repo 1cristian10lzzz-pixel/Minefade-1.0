@@ -41,7 +41,7 @@ bool SyncDirectory(const std::string& target) {
 }
 
 bool SyncAndReplaceSidecar(const std::string& temporary, const std::string& target) {
-    const int descriptor = ::open(temporary.c_str(), O_RDONLY | O_CLOEXEC);
+    const int descriptor = ::open(temporary.c_str(), O_RDWR | O_CLOEXEC);
     if (descriptor < 0) return false;
     const bool synced = ::fsync(descriptor) == 0;
     const bool closed = ::close(descriptor) == 0;
