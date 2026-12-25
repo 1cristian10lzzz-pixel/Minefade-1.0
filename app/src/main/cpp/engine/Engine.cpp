@@ -355,9 +355,11 @@ void Engine::FallbackAction(int action, bool pressed) {
         case 5:
             // The Android fallback pause menu must never leave the world when
             // its durable save failed. Match the native RmlUi save-exit contract.
+            saveFailureRequested_.store(false, std::memory_order_release);
             if (SaveWorld()) {
                 exitRequested_.store(true, std::memory_order_release);
             } else {
+                saveFailureRequested_.store(true, std::memory_order_release);
                 ui_.SetChatMessage("No se pudo guardar la partida; el mundo permanece abierto.");
             }
             break;
