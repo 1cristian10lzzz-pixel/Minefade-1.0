@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-#define MINEFADE_CORE_ABI_VERSION 5u
+#define MINEFADE_CORE_ABI_VERSION 6u
 
 typedef struct MfPlayerState {
     float x, y, z;
@@ -166,9 +166,14 @@ uint8_t minefade_terrain_place_vegetation_v7(
     uint32_t seed, int32_t chunk_x, int32_t chunk_z,
     const MfTerrainColumn* columns, uint32_t column_capacity,
     uint16_t* output_blocks, uint32_t output_capacity);
+/* Generation v9: tree anchors use the same versioned biome/height sampler as the chunk. */
+uint8_t minefade_terrain_place_vegetation_v9(
+    uint32_t seed, int32_t chunk_x, int32_t chunk_z,
+    const MfTerrainColumn* columns, uint32_t column_capacity,
+    uint16_t* output_blocks, uint32_t output_capacity);
 
 uint8_t minefade_terrain_place_structures(
-    uint32_t seed, int32_t chunk_x, int32_t chunk_z,
+    uint32_t seed, uint32_t generation_version, int32_t chunk_x, int32_t chunk_z,
     const MfTerrainColumn* columns, uint32_t column_capacity,
     const MfTerrainStructureDefinition* structures, uint32_t structure_count,
     const MfTerrainStructureBlock* structure_blocks, uint32_t structure_block_count,
