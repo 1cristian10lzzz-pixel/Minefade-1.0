@@ -40,7 +40,7 @@ public final class HudControlLayout {
                 0.34f, 0.90f,                        // nine-slot quickbar
                 0.98f, 0.02f,                        // fps + top action row at the right edge
                 0.98f, 0.20f,                        // live minimap below the top action row
-                0.02f, 0.86f                         // health, hunger, xp
+                0.02f, 0.78f                         // health, hunger, xp (clear of the quickbar)
         };
     }
 
