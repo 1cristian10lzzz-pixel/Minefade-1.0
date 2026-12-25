@@ -6184,11 +6184,10 @@ void Engine::LoadEnabledMods() {
         }
     };
     const auto validIdentifier = [](const std::string& id) {
-        if (id.size() < 2u || id.size() > 64u) return false;
+        if (id.empty() || id.size() > 64u || id.front() < 'a' || id.front() > 'z') return false;
         const auto isAlphaNumeric = [](unsigned char c) {
             return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
         };
-        if (!isAlphaNumeric(static_cast<unsigned char>(id.front()))) return false;
         for (const unsigned char c : id) {
             if (!isAlphaNumeric(c) && c != '_' && c != '.' && c != '-') return false;
         }
@@ -6274,7 +6273,7 @@ void Engine::LoadEnabledMods() {
         const auto enabled = values.find("enabled");
         if (id == values.end() || name == values.end() || version == values.end() ||
             enabled == values.end() || !validIdentifier(id->second) ||
-            name->second.empty() || name->second.size() > 96u ||
+            name->second.empty() || name->second.size() > 128u ||
             (version->second != "1" && version->second != "1.0") ||
             (enabled->second != "true" && enabled->second != "false")) continue;
         const auto description = values.find("description");
