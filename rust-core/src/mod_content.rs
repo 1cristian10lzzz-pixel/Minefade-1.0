@@ -378,9 +378,17 @@ mod tests {
     fn rejects_traversal_and_unbounded_definitions() {
         let unsafe_resource = br#"{"resources":["assets/../../private"]}"#;
         assert!(validate_content("addon", unsafe_resource).is_err());
-        let too_many = format!(r#"{{"blocks":[{}]}}"#,
-            (0..513).map(|i| format!(r#"{{"id":"addon:b{i}","name":"Block"}}"#))
-                .collect::<Vec<_>>().join(","));
-        assert!(validate_content("addon", too_many.as_bytes()).unwrap_err().contains("Demasiadas"));
+        let too_many = format!(
+            r#"{{"blocks":[{}]}}"#,
+            (0..513)
+                .map(|i| format!(r#"{{"id":"addon:b{i}","name":"Block"}}"#))
+                .collect::<Vec<_>>()
+                .join(",")
+        );
+        assert!(
+            validate_content("addon", too_many.as_bytes())
+                .unwrap_err()
+                .contains("Demasiadas")
+        );
     }
 }
