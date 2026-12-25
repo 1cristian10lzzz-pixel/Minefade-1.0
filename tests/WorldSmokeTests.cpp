@@ -163,7 +163,7 @@ int main() {
 
     // MFMod v3 optional data sections may be absent, but a present malformed
     // section must fail the load instead of silently disabling that feature.
-    const std::filesystem::path modJsonRoot = "/tmp/minefade-mod-v3-json-test";
+    const std::filesystem::path modJsonRoot = "/tmp/minefade-mod-v1-json-test";
     const std::filesystem::path modJsonPackage = modJsonRoot / "runtime_test";
     std::filesystem::remove_all(modJsonRoot);
     std::filesystem::create_directories(modJsonPackage / "data");
