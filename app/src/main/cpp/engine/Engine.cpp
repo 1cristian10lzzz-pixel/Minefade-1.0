@@ -5946,6 +5946,20 @@ bool Engine::SaveWorld() {
 
 bool Engine::Pause() {
     if (!ready_) return true;
+    // Android may suspend the surface without delivering a final ACTION_UP.
+    // Release every captured RmlUi pointer and clear movement/crouch state before
+    // saving so no held control can remain stuck after the next resume.
+    for (const auto& entry : touches_) {
+        ui_.Touch(3, entry.first, entry.second.lastX, entry.second.lastY);
+    }
+    touches_.clear();
+    fallbackMovementButtons_.fill(false);
+    UpdateTouchMovement();
+    crouching_ = false;
+    player_.SetCrouching(false);
+    ui_.SetCrouchEnabled(false);
+    lastForwardTapAt_ = -1.0;
+
     // Save and world transitions must not race a worker reading generation
     // settings from this VoxelWorld instance.
     world_.CancelBackgroundWork();
