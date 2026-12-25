@@ -554,7 +554,7 @@ mod tests {
     fn package(resource_path: &str, resource: &[u8]) -> Vec<u8> {
         let hash = format!("{:x}", Sha256::digest(resource));
         let manifest = format!(
-            r#"{{"format":"MFMod","format_version":1,"id":"test_mod","name":"Test Mod","version":"1.0.0","engine":{{"min":"1.0.0","max":"1.9.9"}},"api":{{"min":1,"max":1}},"scope":"world","capabilities":["blocks"],"modules":[{{"type":"data","path":"data/"}}],"files":{{"{resource_path}":{{"size":{},"sha256":"{}"}}}}}}"#,
+            r#"{{"format":"MFMod","format_version":1,"id":"test_mod","name":"Test Mod","version":"1.0.0","engine":{{"min":"1.0.0","max":"1.9.9"}},"api":{{"min":1,"max":1}},"scope":"world","capabilities":["items"],"modules":[{{"type":"data","path":"data/"}}],"files":{{"{resource_path}":{{"size":{},"sha256":"{}"}}}}}}"#,
             resource.len(), hash
         );
         let mut cursor = Cursor::new(Vec::new());
@@ -694,10 +694,10 @@ mod tests {
         let file = b"[]";
         let hash = format!("{:x}", Sha256::digest(file));
         let manifest = format!(
-            r#"{{"format":"MFMod","format_version":1,"id":"test_mod","name":"Test Mod","version":"1.0.0","engine":{{"min":"1.2.0","max":"1.9.99"}},"api":{{"min":1,"max":1}},"scope":"world","capabilities":["items"],"modules":[{{"type":"data","path":"data/"}}],"files":{{"data/blocks.json":{{"size":{},"sha256":"{}"}}}}}}"#,
+            r#"{{"format":"MFMod","format_version":1,"id":"test_mod","name":"Test Mod","version":"1.0.0","engine":{{"min":"1.2.0","max":"1.9.99"}},"api":{{"min":1,"max":1}},"scope":"world","capabilities":["blocks"],"modules":[{{"type":"data","path":"data/"}}],"files":{{"data/blocks.json":{{"size":{},"sha256":"{}"}}}}}}"#,
             file.len(), hash
         );
-        std::fs::write(root.join("manifest.json"), manifest).unwrap();
+        std::fs::write(root.join("manifest.json"), manifest.as_bytes()).unwrap();
         std::fs::write(root.join("data/blocks.json"), file).unwrap();
         assert!(verify_installed_package(&root, "1.1.9").unwrap_err().contains("requiere Minefade"));
         assert!(verify_installed_package(&root, "1.2.0").is_ok());
