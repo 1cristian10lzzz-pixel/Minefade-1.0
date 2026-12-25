@@ -192,24 +192,16 @@ bool IsV1Manifest(const JsonValue& manifest) {
     return GetString(manifest, "format") == "MFMod" && value != nullptr &&
            value->Number(version) && version == 1.0;
 }
-bool IsV3Manifest(const JsonValue& manifest) {
-    double format = 0.0;
-    const JsonValue* value = manifest.Find("format");
-    return value != nullptr && value->Number(format) && format == 3.0;
-}
 bool ReadPackageEnabled(const std::filesystem::path& root, const JsonValue& manifest) {
-    if (IsV1Manifest(manifest)) {
-        const auto marker = root / ".enabled";
-        std::error_code ec;
-        if (std::filesystem::is_symlink(marker, ec) || ec ||
-            !std::filesystem::is_regular_file(marker, ec) || ec) return false;
-        std::ifstream input(marker);
-        std::string value;
-        std::getline(input, value);
-        return value == "true";
-    }
-    return std::filesystem::is_regular_file(root / "data" / "gameplay.mfmod") &&
-           ReadEnabled(root / "data" / "gameplay.mfmod");
+    if (!IsV1Manifest(manifest)) return false;
+    const auto marker = root / ".enabled";
+    std::error_code ec;
+    if (std::filesystem::is_symlink(marker, ec) || ec ||
+        !std::filesystem::is_regular_file(marker, ec) || ec) return false;
+    std::ifstream input(marker);
+    std::string value;
+    std::getline(input, value);
+    return input.good() || input.eof() ? value == "true" : false;
 }
 
 void AppendJsonString(std::string& output, std::string_view value) {
@@ -341,27 +333,12 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
             }
             if (!ReadPackageEnabled(root, manifest)) continue;
             packages.push_back(root);
-        } else if (IsV3Manifest(manifest)) {
-            const std::string rootPath = root.string();
-            std::array<std::uint8_t, 512u> integrityError{};
-            constexpr std::string_view engineVersion{MINEFADE_ENGINE_VERSION};
-            const std::uint32_t integrityStatus = minefade_mod_verify_installed_v3(
-                reinterpret_cast<const std::uint8_t*>(rootPath.data()), rootPath.size(),
-                reinterpret_cast<const std::uint8_t*>(engineVersion.data()), engineVersion.size(),
-                integrityError.data(), integrityError.size());
-            if (integrityStatus != 0u) {
-                error = "MFMod v3 instalado rechazado por integridad: " +
-                    std::string(reinterpret_cast<const char*>(integrityError.data()));
-                return false;
-            }
-            if (!ReadPackageEnabled(root, manifest)) continue;
-            packages.push_back(root);
         }
     }
     if (fsError) { error = "no se pudo recorrer la carpeta de mods"; return false; }
     std::sort(packages.begin(), packages.end());
 
-    // Resolve all enabled MFMod v3 packages before registering content. A pack
+    // Resolve all enabled MFMod v1 packages before registering content. A pack
     // with a missing or too-old dependency is rejected before it can partially
     // mutate block/entity registries.
     std::map<std::string, std::string> enabledPackageVersions;
@@ -376,7 +353,7 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
             !ParseJson(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()),
                        manifest, parseError)) continue;
         const bool isV1 = IsV1Manifest(manifest);
-        if (!isV1 && !IsV3Manifest(manifest)) continue;
+        if (!isV1) continue;
         const std::string id = GetString(manifest, "id");
         const std::string version = GetString(manifest, "version", "0.0.0");
         if (id.empty() || !enabledPackageVersions.emplace(id, version).second ||
@@ -523,8 +500,8 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
             return false;
         }
         const bool isV1 = IsV1Manifest(manifest);
-        if (!isV1 && !IsV3Manifest(manifest)) {
-            error = "formato de paquete MFMod no compatible";
+        if (!isV1) {
+            error = "formato de paquete MFMod v1 no compatible";
             return false;
         }
         const std::string modId = GetString(manifest, "id");
@@ -532,35 +509,11 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
             error = "id de mod repetido o inválido";
             return false;
         }
-        if (!isV1)         if (const JsonValue* dependencies = manifest.Find("dependencies")) {
-            const auto* required = dependencies->Members();
-            if (required == nullptr || required->size() > 64u) {
-                error = "tabla de dependencias de mod inválida: " + modId;
-                return false;
-            }
-            for (const auto& dependency : *required) {
-                const std::string* minimum = dependency.second.String();
-                const auto installed = enabledPackageVersions.find(dependency.first);
-                if (installed == enabledPackageVersions.end()) {
-                    error = "el mod " + modId + " necesita " + dependency.first + " activo";
-                    return false;
-                }
-                // The Rust resolver has already validated full SemVer requirements.
-                // Keep this exact-version guard as a second check for legacy v3 manifests.
-                if (minimum != nullptr && !minimum->empty() &&
-                    minimum->find_first_of("<>=^~*+-") == std::string::npos &&
-                    !VersionAtLeast(installed->second, *minimum)) {
-                    error = "versión insuficiente de " + dependency.first +
-                            " para el mod " + modId + " (requiere " + *minimum + ")";
-                    return false;
-                }
-            }
-        }
         if (!LoadPackage(package, expandedAtlas, baseAtlasWidth,
                          expandedAtlasHeight, nextTile, modId,
                          error)) { Clear(); return false; }
 
-        // Optional mod interfaces live only inside an enabled, validated MFMod v3
+        // Optional mod interfaces may be declared by an enabled, validated MFMod v1
         // package. Discover bounded RML entry points without following symlinks.
         std::error_code rootError;
         const std::filesystem::path canonicalRoot =
