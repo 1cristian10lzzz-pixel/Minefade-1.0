@@ -18,6 +18,7 @@ La extensión .mfmod queda reservada al paquete canónico ZIP. Un archivo que no
     Example.mfmod
     ├── manifest.json
     ├── data/
+    │   ├── gameplay.mfmod (módulo opcional de ajustes, solo dentro del paquete v1)
     │   ├── blocks.json
     │   ├── items.json
     │   ├── recipes.json
@@ -72,7 +73,7 @@ Carpetas opcionales; cada archivo incluido debe estar indexado en files.
       }
     }
 
-El hash es un marcador y debe reemplazarse por SHA-256 real. files debe indexar exactamente todos los archivos, excepto manifest.json. Los registros JSON canónicos del runtime actual son arrays en data/blocks.json, items.json, recipes.json, entities.json, biomes.json, structures.json y events.json. No se admite data/gameplay.mfmod ni un manifiesto de otro formato. El formato por carpetas con un JSON por definición queda reservado y no se debe anunciar como cargable hasta añadir su agregador.
+El hash es un marcador y debe reemplazarse por SHA-256 real. files debe indexar exactamente todos los archivos, excepto manifest.json. Los registros JSON canónicos del runtime actual son arrays en data/blocks.json, items.json, recipes.json, entities.json, biomes.json, structures.json y events.json. data/gameplay.mfmod no es un paquete ni se puede importar por separado; solo se acepta como archivo interno indexado por el manifiesto de un paquete MFMod v1 verificado. El formato por carpetas con un JSON por definición queda reservado y no se debe anunciar como cargable hasta añadir su agregador.
 
 
 ## API declarativa de eventos MFMod v1
