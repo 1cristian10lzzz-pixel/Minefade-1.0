@@ -1449,7 +1449,8 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     ui_.SetPerspectiveEnabled(false);
     ui_.SetMinimapShape(minimapShape_);
     ui_.SetMinimapVisible(minimapVisible_);
-    ui_.SetMinimapPosition(minimapPosition_);
+    // The shared HUD layout is the sole active minimap-position authority.
+    // Legacy per-world corner metadata is still read for save compatibility.
     minimapCacheValid_ = false;
     worldMapCacheValid_ = false;
     ui_.SetChestButtonVisible(false);
@@ -3491,13 +3492,6 @@ void Engine::HandleUiAction(const std::string& action) {
             ui_.SetChatMessage("La forma cambió, pero no se pudo guardar la preferencia.");
         else
             ui_.SetChatMessage(minimapShape_ == 1 ? "Minimapa circular." : "Minimapa cuadrado.");
-    } else if (action == "map-position") {
-        minimapPosition_ = (minimapPosition_ + 1) % 4;
-        ui_.SetMinimapPosition(minimapPosition_);
-        if (!SaveMinimapPreferences())
-            ui_.SetChatMessage("La posición cambió, pero no se pudo guardar la preferencia.");
-        else
-            ui_.SetChatMessage("Posición del minimapa actualizada.");
     } else if (action == "toggle-stats") {
         showHudStats_ = !showHudStats_;
         pendingShowHudStats_ = showHudStats_;
