@@ -286,7 +286,7 @@ fn sample_column_climate_base(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrai
     }
 }
 
-/// V3 adds three climate-selected forest sub-biomes without changing V1/V2.
+/// Add climate-selected forest sub-biomes to the current biome field.
 fn sample_column_biome_variants(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
     let mut column = sample_column_climate_base(seed, x, z, flat);
     if flat { return column; }
@@ -308,8 +308,7 @@ fn sample_column_biome_variants(seed: u32, x: i32, z: i32, flat: bool) -> MfTerr
 }
 
 
-/// V7 keeps the V3 climate/biome map but adds coordinate-stable erosion,
-/// ridge and river shaping. V1-V6 remain bit-for-bit unchanged for saved worlds.
+/// Add coordinate-stable erosion, ridge and river shaping to the current biome field.
 fn sample_column_relief(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
     let mut column = sample_column_biome_variants(seed, x, z, flat);
     if flat { return column; }
@@ -350,8 +349,7 @@ fn sample_column_relief(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColum
     column
 }
 
-/// V9 adds continuous world-space river corridors and dry stepped shore bands.
-/// V1-V8 remain unchanged so existing worlds keep their exact terrain algorithm.
+/// Add continuous world-space river corridors and dry stepped shore bands.
 fn sample_column_current(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
     let mut column = sample_column_relief(seed, x, z, flat);
     if flat { return column; }
@@ -979,7 +977,7 @@ fn place_cross_chunk_trees(
     }
 }
 
-/// Legacy path for worlds generated with versions 1-6.
+/// Single vegetation path used by every newly generated chunk.
 /// # Safety
 /// The column and output pointers must reference their declared readable and writable lengths.
 #[no_mangle]
@@ -996,7 +994,7 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation(
     }
 }
 
-/// Version 7 clips deterministic world-space tree crowns into all intersecting chunks.
+/// Compatibility alias for the single cross-chunk vegetation implementation.
 /// # Safety
 /// The column and output pointers must reference their declared readable and writable lengths.
 #[no_mangle]
@@ -1013,7 +1011,7 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation_v7(
     }
 }
 
-/// Version 9 clips deterministic trees using the same versioned biome and height sampler as terrain.
+/// Compatibility alias for the single cross-chunk vegetation implementation.
 /// # Safety
 /// The column and output pointers must reference their declared readable and writable lengths.
 #[no_mangle]
@@ -1290,7 +1288,7 @@ mod tests {
     }
 
     #[test]
-    fn terrain_v9_builds_broader_connected_cave_paths_without_changing_v8() {
+    fn current_generator_builds_broader_connected_cave_paths() {
         let mut columns = [MfTerrainColumn::default(); COLUMN_COUNT];
         let mut noise = vec![MfTerrainNoiseColumn::default(); COLUMN_COUNT];
         for column in &mut columns {
@@ -1322,7 +1320,7 @@ mod tests {
     }
 
     #[test]
-    fn terrain_v9_chunk_edges_match_the_versioned_world_space_sampler() {
+    fn current_generator_chunk_edges_match_the_world_space_sampler() {
         let seed = 0x4d464445;
         for (chunk_x, chunk_z, local_x, local_z) in [
             (-1, 2, 15, 0), (0, -1, 0, 15), (-2, -2, 15, 15), (3, -4, 0, 0),
@@ -1721,7 +1719,7 @@ mod tests {
     }
 
     #[test]
-    fn generation_v9_vegetation_ffi_keeps_tree_canopies_continuous_across_chunk_seams() {
+    fn current_vegetation_ffi_keeps_tree_canopies_continuous_across_chunk_seams() {
         let anchor_x = 17i32;
         let anchor_z = 10i32;
         let cell_x = (anchor_x - 3).div_euclid(7);
