@@ -65,6 +65,8 @@ def test_phase4_fluid_kernel_is_deterministic_bounded_and_integrated():
     assert "minefade_fluid_next_cell" in RUST and "minefade_fluid_next_cell" in ABI
     assert "minefade_fluid_step_batch" in RUST and "minefade_fluid_step_batch" in ABI
     assert "batch_matches_single_cell_kernel_and_rejects_invalid_ranges" in RUST
+    assert "lava_reacts_to_water_on_all_six_faces" in FLUID
+    assert "pub below: u16" in RUST
     assert "StepFluids" in WORLD_H and "StepFluids" in WORLD_CPP
     assert "one snapshot" in WORLD_CPP and "commit after the scan" in WORLD_CPP
     assert "minefade_fluid_step_batch(" in WORLD_CPP
