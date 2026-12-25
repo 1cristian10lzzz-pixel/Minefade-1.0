@@ -69,9 +69,9 @@ def test_fallback_controls_route_multiple_pointers_through_one_parent_dispatcher
     assert "fallbackPointers.get(pointerId)" in ACTIVITY
     assert "state.camera" in ACTIVITY
     assert "surfaceView.dispatchFallbackTouch(0, pointerId, x, y)" in ACTIVITY
-    assert "surfaceView.dispatchFallbackTouch(2, pointerId, state.lastX, state.lastY)" in ACTIVITY
+    assert "surfaceView.dispatchFallbackTouches(2," in ACTIVITY
+    assert "surfaceView.dispatchFallbackCancel(pointerIds, heldActions, pointerXs, pointerYs)" in ACTIVITY
     assert "surfaceView.dispatchFallbackTouch(1, pointerId, x, y)" in ACTIVITY
-    assert "surfaceView.dispatchFallbackTouch(3, entry.getKey()" in ACTIVITY
     assert "surfaceView.dispatchFallbackAction(tag, true)" in ACTIVITY
     assert "surfaceView.dispatchFallbackAction(state.holdAction, false)" in ACTIVITY
     for direction, action in (("up", 6), ("down", 7), ("left", 8), ("right", 9)):
