@@ -31,7 +31,7 @@
 using namespace minefade;
 
 int main() {
-    static_assert(VoxelWorld::kCurrentGenerationVersion == 8u);
+    static_assert(VoxelWorld::kCurrentGenerationVersion == 9u);
     static_assert(static_cast<std::uint16_t>(BlockId::RedwoodLog) == 439u);
     static_assert(static_cast<std::uint16_t>(BlockId::RedwoodLeaves) == 442u);
     static_assert(static_cast<std::uint16_t>(BlockId::AutumnLog) == 454u);
@@ -1514,7 +1514,7 @@ int main() {
     std::filesystem::create_directories(lazyRoot);
     const std::string lazySavePath = (lazyRoot / "world.mfworld").string();
     VoxelWorld lazySource(0x55112233u, true, false);
-    assert(lazySource.GenerationVersion() == 8u);
+    assert(lazySource.GenerationVersion() == 9u);
     lazySource.GenerateAround(8, 8, 1);
     assert(lazySource.ChunkCount() == 9u);
     assert(lazySource.SetBlock(8, 95, 8, BlockId::Stone));
@@ -1531,7 +1531,7 @@ int main() {
     Vec3 lazyPlayer{};
     std::array<std::uint32_t, 36> lazyInventory{};
     assert(lazyReload.Load(lazySavePath, lazyPlayer, lazyInventory));
-    assert(lazyReload.GenerationVersion() == 8u);
+    assert(lazyReload.GenerationVersion() == 9u);
     assert(lazyReload.ChunkCount() == 9u);
     assert(lazyReload.ChunkStorageBytes() == 0u);
     lazyReload.SetGenerationOptions(true, false);
