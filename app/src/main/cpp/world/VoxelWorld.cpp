@@ -561,7 +561,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         return chunk;
     }
 
-    // The single Rust V1 pipeline prepares the columns, strata, caves, ores and water table.
+    // The single current Rust pipeline prepares columns, strata, caves, ores and aquifers.
     // C++ only resolves mod registrations and adds deterministic world content.
     std::array<MfTerrainColumn, MINEFADE_TERRAIN_COLUMN_COUNT> terrainColumns{};
     // Reuse per-worker scratch storage on the heap. Keeping these large arrays out
@@ -927,7 +927,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
 
     }
 
-    // Unified terrain V1 adds deterministic biome landmarks to every new non-flat world.
+    // The unified terrain stage adds deterministic biome landmarks to every new non-flat world.
     if (generateStructures_ && !flatWorld_) {
         const int centerX = kChunkSize / 2;
         const int centerZ = kChunkSize / 2;
