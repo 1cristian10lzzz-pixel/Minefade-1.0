@@ -1055,11 +1055,12 @@ public final class MainActivity extends Activity {
 
     private void updateFallbackHudSnapshot(String snapshot) {
         if (snapshot == null || snapshot.isEmpty() || fallbackOverlay == null) return;
-        String[] values = snapshot.split("\\|", 13);
+        String[] values = snapshot.split("\\|", 14);
         boolean versionOne = values.length >= 8 && "v1".equals(values[0]);
         boolean versionTwo = values.length >= 12 && "v2".equals(values[0]);
         boolean versionThree = values.length >= 13 && "v3".equals(values[0]);
-        if (!versionOne && !versionTwo && !versionThree) return;
+        boolean versionFour = values.length >= 14 && "v4".equals(values[0]);
+        if (!versionOne && !versionTwo && !versionThree && !versionFour) return;
         try {
             int health = Math.max(0, Math.min(100, Integer.parseInt(values[1])));
             int hunger = Math.max(0, Math.min(100, Integer.parseInt(values[2])));
@@ -1073,16 +1074,21 @@ public final class MainActivity extends Activity {
             if (fallbackXpBar != null) fallbackXpBar.setProgress(xp);
             if (fallbackLevelLabel != null) fallbackLevelLabel.setText("NV " + level);
             if (fallbackArmorLabel != null) fallbackArmorLabel.setText("A" + armor);
-            if (versionTwo || versionThree) {
+            if (versionTwo || versionThree || versionFour) {
                 int fps = Math.max(0, Math.min(1000, Integer.parseInt(values[8])));
                 int mapX = Integer.parseInt(values[9]);
                 int mapZ = Integer.parseInt(values[10]);
                 if (fallbackStatsLabel != null) fallbackStatsLabel.setText("FPS " + fps);
-                if (versionThree) {
+                if (versionThree || versionFour) {
                     boolean minimapVisible = "1".equals(values[11]);
                     if (fallbackMinimapContainer != null)
                         fallbackMinimapContainer.setVisibility(minimapVisible ? View.VISIBLE : View.GONE);
-                    updateFallbackMinimap(values[12], mapX, mapZ);
+                    if (versionFour) {
+                        updateFallbackMinimapShape(Integer.parseInt(values[12]));
+                        updateFallbackMinimap(values[13], mapX, mapZ);
+                    } else {
+                        updateFallbackMinimap(values[12], mapX, mapZ);
+                    }
                 } else {
                     updateFallbackMinimap(values[11], mapX, mapZ);
                 }
@@ -1100,6 +1106,21 @@ public final class MainActivity extends Activity {
         } catch (NumberFormatException error) {
             android.util.Log.w("Minefade", "Ignored malformed fallback HUD snapshot", error);
         }
+    }
+
+    private void updateFallbackMinimapShape(int shape) {
+        if (fallbackMinimapLabel == null) return;
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(0xff211d1a);
+        if (shape == 1) {
+            background.setShape(GradientDrawable.OVAL);
+            fallbackMinimapLabel.setClipToOutline(true);
+        } else {
+            background.setShape(GradientDrawable.RECTANGLE);
+            background.setCornerRadius(dp(4));
+            fallbackMinimapLabel.setClipToOutline(false);
+        }
+        fallbackMinimapLabel.setBackground(background);
     }
 
     private void updateFallbackMinimap(String mapData, int centerX, int centerZ) {
