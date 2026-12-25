@@ -65,6 +65,12 @@ def test_world_and_mesh_memory_metrics_are_saturating_and_runtime_only():
 
 
 
+def test_compatibility_mesher_uses_a_bounded_stack_face_mask():
+    assert "std::array<FaceCell, static_cast<std::size_t>(kWorldHeight * kChunkSize)> mask{};" in WORLD
+    assert "std::fill_n(mask.begin(),maskSize,FaceCell{});" in WORLD
+    assert "std::vector<FaceCell> mask(maskSize)" not in WORLD
+
+
 def test_gameplay_meshing_never_waits_for_multiworker_batch_on_render_thread():
     engine = (CPP / "engine/Engine.cpp").read_text(encoding="utf-8")
     rebuild = engine.split("void Engine::RebuildWorldMesh()", 1)[1].split(
