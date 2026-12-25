@@ -135,7 +135,6 @@ target_include_directories(minefade_native PRIVATE
 
 target_compile_features(minefade_native PRIVATE cxx_std_20)
 target_compile_definitions(minefade_native PRIVATE
-    MINEFADE_ENGINE_VERSION="${MINEFADE_ENGINE_VERSION}"
 )
 target_compile_options(minefade_native PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow
