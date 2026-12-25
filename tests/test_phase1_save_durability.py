@@ -135,7 +135,7 @@ def test_android_fallback_multitouch_batches_moves_and_cancels_on_gl_thread():
     assert "surfaceView.dispatchFallbackTouches(2," in dispatch
     assert "clearFallbackPointerStates();" in dispatch
     assert "surfaceView.dispatchFallbackTouch(2, pointerId" not in dispatch
-    assert "surfaceView.dispatchFallbackCancel(int[] pointerIds" in SURFACE
+    assert "public void dispatchFallbackCancel(int[] pointerIds" in SURFACE
     assert "queueEvent(() -> {" in SURFACE[SURFACE.index("public void dispatchFallbackCancel"):]
 
 
