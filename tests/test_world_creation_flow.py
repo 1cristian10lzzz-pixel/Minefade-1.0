@@ -113,7 +113,9 @@ def test_world_switch_is_blocked_until_native_save_finishes_successfully():
     assert "const bool saved = SaveWorld();" in engine
     assert "return saved;" in engine[engine.index("bool Engine::Pause()"):
                                      engine.index("void Engine::Resume()")]
-    assert activity.count("if (!surfaceView.pauseNativeEngine())") >= 2
+    assert activity.count("if (!surfaceView.pauseNativeEngine())") >= 1
+    assert "pauseNativeEngineAsync" in activity
+    assert "homeTransitionPending" in activity
     assert "No se cambiará de partida para proteger tus datos." in activity
 
 
