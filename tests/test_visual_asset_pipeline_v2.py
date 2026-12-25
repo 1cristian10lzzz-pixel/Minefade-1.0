@@ -57,4 +57,4 @@ def test_world_generation_uses_one_current_sampler_for_every_ungenerated_chunk()
     assert "_legacy_metadata: u32" in terrain
     assert "generationVersion_ = kCurrentGenerationVersion" in world
     assert "generationVersion_ = loadedGenerationVersion" not in world
-    assert "saved voxel chunks remain byte-for-byte intact" in world
+    assert "Saved voxel chunks remain byte-for-byte intact" in world
