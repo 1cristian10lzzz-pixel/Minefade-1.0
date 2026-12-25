@@ -4,11 +4,11 @@ Repositorio principal y exclusivo de la línea **Minefade 1.x**. No importar có
 
 ## Estado actual
 
-- Versión Android candidata de esta continuación: **1.1.11** (`versionCode 60`); la última release publicada que sirve de base es 1.1.5 (`versionCode 53`).
+- Versión Android candidata de esta continuación: **1.1.12** (`versionCode 61`); la última release publicada que sirve de base es 1.1.5 (`versionCode 53`).
 - `applicationId`: `com.minefade.nativeengine`.
 - Motor nativo: Java/Android + C++/OpenGL ES + Rust.
 - Sistema de mods activo: **un único MFMod v1**. Se retiraron los importadores, verificadores, registro nativo y herramientas v2/v3, además de la importación de archivos planos. Los paquetes antiguos quedan archivados y no se cargan ni migran automáticamente; sus archivos no se borran. Los autores deben reconstruir sus mods con `docs/MFMOD_V1_SPEC.md`.
-- Rama de implementación actual: `work/minefade-1.1.8-phase1-2-complete`.  
+- Rama de implementación actual: `work/1.1.12-phases1-3-completion`.  
 - Auditoría completa y hoja de ruta consolidada de cinco fases: `docs/AUDITORIA_Y_PLAN_5_FASES_MINEFADE_1_1_9.md`.
 
 ## Compilación y validación
@@ -17,7 +17,7 @@ El flujo oficial es [android-apk.yml](.github/workflows/android-apk.yml). Ejecut
 
 Una compilación no se considera validada solo porque el APK se haya generado. Para publicar una Release deben pasar también las pruebas de arranque, entrada al mundo, guardado y reentrada.
 
-**Última validación de la base anterior:** el workflow Android #1204 pasó Python, Rust, C++, compilación y verificación de firma; el test de entrada al mundo falló al buscar el selector inglés `Got it`, mientras la interfaz mostraba el diálogo localizado de diagnóstico. La línea 1.1.11 incorpora el cierre durable del catálogo de mundos, meshing Rust por secciones verticales con pruebas de caras, máscaras de trabajo sin asignaciones temporales, generación actual con ríos y costas continuos, cuevas más conectadas y anclas de árboles/estructuras estables entre chunks; los bloques guardados de mundos antiguos se conservan y todas las zonas nuevas usan un único generador actual. La compilación de distribución debe validarse en el workflow del commit final; no se declara una APK distribuible mientras las pruebas Android no concluyan correctamente.
+**Última validación de la base anterior:** el workflow Android #1204 pasó Python, Rust, C++, compilación y verificación de firma; el test de entrada al mundo falló al buscar el selector inglés `Got it`, mientras la interfaz mostraba el diálogo localizado de diagnóstico. La línea 1.1.12 incorpora el cierre durable del catálogo de mundos, meshing Rust por secciones verticales con pruebas de caras, máscaras de trabajo sin asignaciones temporales, generación actual con ríos y costas continuos, cuevas más conectadas y anclas de árboles/estructuras estables entre chunks; los bloques guardados de mundos antiguos se conservan y todas las zonas nuevas usan un único generador actual. La compilación de distribución debe validarse en el workflow del commit final; no se declara una APK distribuible mientras las pruebas Android no concluyan correctamente.
 
 **Compatibilidad de mundos:** MFVOX001–004 siguen siendo legibles. Los chunks guardados no se regeneran; al abrir una partida antigua, el metadato se normaliza y todo chunk nuevo se crea con el generador actual. No hay selección de generadores antiguos por partida.
 
@@ -29,7 +29,7 @@ Una compilación no se considera validada solo porque el APK se haya generado. P
 4. **Agua, fluidos, natación, clima y ambientes.** Agua/lava usan lotes Rust con snapshots y reacciones en seis caras. Faltan niveles, recipientes, persistencia avanzada, lluvia, nieve y clima.
 5. **Interfaces, ajustes, mods, LAN y migración final a Rust.** El único contrato activo de mods es MFMod v1 con verificación de integridad y rango SemVer desde Rust. Faltan terminar interfaces, replicación LAN autoritativa, más sistemas Rust y retirar Java solo después de validar sustitutos.
 
-Las cinco fases siguen en desarrollo; no se declara completada ninguna por tener solo una parte implementada. El ABI nativo actual es 8. No hay APK 1.1.11 certificado todavía: la compilación, pruebas y arranque Android del commit final deben pasar antes de distribuirlo.
+Las cinco fases siguen en desarrollo; no se declara completada ninguna por tener solo una parte implementada. El ABI nativo actual es 8. No hay APK 1.1.12 certificado todavía: la compilación, pruebas y arranque Android del commit final deben pasar antes de distribuirlo.
 
 ## Reglas del repositorio
 
