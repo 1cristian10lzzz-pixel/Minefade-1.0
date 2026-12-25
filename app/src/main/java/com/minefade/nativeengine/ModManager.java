@@ -580,10 +580,11 @@ public final class ModManager {
         String[] parts = name.split("/", -1);
         for (String part : parts)
             if (part.isEmpty() || part.equals(".") || part.equals("..")) return false;
+        if ("manifest.json".equals(name)) return true;
         Set<String> dataFiles = new HashSet<>();
         Collections.addAll(dataFiles, "data/gameplay.mfmod", "data/blocks.json", "data/items.json",
                 "data/recipes.json", "data/entities.json", "data/biomes.json",
-                "data/structures.json", "data/events.json", "data/ui.json", "data/sounds.json");
+                "data/structures.json", "data/events.json", "data/ui.json", "data/sounds.json", "data/overrides.json");
         if (dataFiles.contains(name)) return true;
         if (!name.startsWith("assets/") || parts.length < 3) return false;
         String lower = name.toLowerCase(Locale.ROOT);
