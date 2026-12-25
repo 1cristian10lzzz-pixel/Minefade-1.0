@@ -460,8 +460,44 @@ fn sample_column_v4(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
     column
 }
 
+/// V9 adds continuous world-space river corridors and dry stepped shore bands.
+/// V1-V8 remain unchanged so existing worlds keep their exact terrain algorithm.
+fn sample_column_v5(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
+    let mut column = sample_column_v4(seed, x, z, flat);
+    if flat { return column; }
+
+    if matches!(
+        column.biome,
+        OCEAN | WARM_OCEAN | LUKEWARM_OCEAN | COLD_OCEAN | DEEP_OCEAN
+            | DEEP_COLD_OCEAN | DEEP_FROZEN_OCEAN | RIVER | BEACH
+            | DESERT_LAKES | SWAMP | MANGROVE_SWAMP
+    ) {
+        return column;
+    }
+
+    // A single continuous low-frequency field produces long winding channels.
+    // Its zero contours are shared by every chunk because sampling is world-space.
+    let channel = noise2d(
+        seed ^ 0x6A09_E667,
+        x as f32 * 0.0054 + 211.0,
+        z as f32 * 0.0054 - 347.0,
+    ).abs();
+
+    if channel < 0.018 {
+        let depth = 2 + ((0.018 - channel) / 0.018 * 2.0).round() as i32;
+        column.biome = RIVER;
+        column.height = column.height.min(SEA_LEVEL - depth);
+    } else if channel < 0.045 {
+        let shore = ((0.045 - channel) / (0.045 - 0.018)).clamp(0.0, 1.0);
+        let shore_height = SEA_LEVEL + 1 + (shore * 2.0).round() as i32;
+        column.biome = BEACH;
+        column.height = column.height.min(shore_height).max(SEA_LEVEL + 1);
+    }
+    column
+}
+
 fn sample_column_for_version(seed: u32, x: i32, z: i32, flat: bool, generation_version: u32) -> MfTerrainColumn {
-    if generation_version >= 7 { sample_column_v4(seed, x, z, flat) }
+    if generation_version >= 9 { sample_column_v5(seed, x, z, flat) }\n    else if generation_version >= 7 { sample_column_v4(seed, x, z, flat) }
     else if generation_version >= 6 { sample_column_v3(seed, x, z, flat) }
     else if generation_version >= 5 { sample_column_v2(seed, x, z, flat) }
     else { sample_column_v1(seed, x, z, flat) }
@@ -684,7 +720,19 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
                     // V1 stays bit-for-bit stable for existing worlds. V2 uses
                     // domain-warped fields for larger connected rooms and less uniform tunnels.
                     let (broad_cavern, winding_tunnel, spaghetti_tunnel, surface_entrance) =
-                        if generation_version >= 7 {
+                        if generation_version >= 9 {
+                            let cave_gate = 0.625 + fy * 0.00025;
+                            (
+                                y > 7 && y < height - 7 && cavern > 0.66 && cave_b > -0.18,
+                                y > 4 && y < height - 4 && cave_a > cave_gate && cave_b > -0.12,
+                                y > 6 && y < height - 5 && cave_a > 0.52 && cave_b > 0.12 && cavern < 0.96,
+                                height > SEA_LEVEL + 4 && !matches!(biome, OCEAN | WARM_OCEAN | LUKEWARM_OCEAN
+                                    | COLD_OCEAN | DEEP_OCEAN | DEEP_COLD_OCEAN
+                                    | DEEP_FROZEN_OCEAN | RIVER | SWAMP | MANGROVE_SWAMP | BEACH)
+                                    && y > height - 16 && y < height - 3
+                                    && cave_a > 0.77 && cave_b > 0.38 && cavern > 0.45,
+                            )
+                        } else if generation_version >= 7 {
                             let cave_gate = 0.645 + fy * 0.00030;
                             (
                                 y > 8 && y < height - 8 && cavern > 0.69 && cave_b > -0.12,
@@ -1364,6 +1412,87 @@ mod tests {
         assert_eq!(flat.biome, PLAINS);
     }
 
+
+    #[test]
+    fn terrain_generation_v9_adds_continuous_river_and_shore_bands_without_changing_v8() {
+        let mut river_columns = 0usize;
+        let mut shore_columns = 0usize;
+        for seed in [1u32, 42, 0x4d464445, 0x12345678] {
+            for z in (0..512).step_by(2) {
+                for x in (0..512).step_by(2) {
+                    let v8 = sample_column_for_version(seed, x, z, false, 8);
+                    let v9 = sample_column_for_version(seed, x, z, false, 9);
+                    assert_eq!(v8, sample_column_v4(seed, x, z, false));
+                    assert_eq!(v9, sample_column_v5(seed, x, z, false));
+                    assert_eq!(v9, sample_column_for_version(seed, x, z, false, 9));
+                    assert!((5..=(WORLD_HEIGHT as i32 - 7)).contains(&v9.height));
+                    assert!(v9.temperature.is_finite() && v9.humidity.is_finite());
+                    river_columns += usize::from(v9.biome == RIVER);
+                    shore_columns += usize::from(v9.biome == BEACH && v8.biome != BEACH);
+                }
+            }
+        }
+        assert!(river_columns > 0, "V9 must generate world-space river corridors");
+        assert!(shore_columns > 0, "V9 must generate stepped transitions beside rivers");
+        let flat = sample_column_for_version(42, -500, 900, true, 9);
+        assert_eq!(flat.biome, PLAINS);
+        assert_eq!(flat.height, 3);
+    }
+
+    #[test]
+    fn terrain_v9_builds_broader_connected_cave_paths_without_changing_v8() {
+        let mut columns = [MfTerrainColumn::default(); COLUMN_COUNT];
+        let mut noise = vec![MfTerrainNoiseColumn::default(); COLUMN_COUNT];
+        for column in &mut columns {
+            column.biome = PLAINS;
+            column.height = 60;
+        }
+        for sample in &mut noise {
+            sample.cave_a.fill(0.90);
+            sample.cave_b.fill(-0.15);
+            sample.cavern.fill(0.80);
+            sample.cave_climate = 0.0;
+        }
+        let surface = [0u16; COLUMN_COUNT];
+        let filler = [0u16; COLUMN_COUNT];
+        let mut legacy = vec![0u16; BLOCK_COUNT];
+        let mut modern = vec![0u16; BLOCK_COUNT];
+        for (version, output) in [(8u32, &mut legacy), (9u32, &mut modern)] {
+            assert_eq!(unsafe {
+                minefade_terrain_build_chunk(
+                    77, 0, 0, version, columns.as_ptr(), COLUMN_COUNT as u32,
+                    noise.as_ptr(), COLUMN_COUNT as u32,
+                    surface.as_ptr(), filler.as_ptr(), COLUMN_COUNT as u32,
+                    output.as_mut_ptr(), BLOCK_COUNT as u32,
+                )
+            }, 1);
+        }
+        assert_eq!(legacy[voxel_index(8, 40, 8)], 1);
+        assert_eq!(modern[voxel_index(8, 40, 8)], 0);
+    }
+
+    #[test]
+    fn terrain_v9_chunk_edges_match_the_versioned_world_space_sampler() {
+        let seed = 0x4d464445;
+        for (chunk_x, chunk_z, local_x, local_z) in [
+            (-1, 2, 15, 0), (0, -1, 0, 15), (-2, -2, 15, 15), (3, -4, 0, 0),
+        ] {
+            let mut columns = [MfTerrainColumn::default(); COLUMN_COUNT];
+            let mut noise = vec![MfTerrainNoiseColumn::default(); COLUMN_COUNT];
+            assert_eq!(unsafe {
+                minefade_terrain_generate_chunk(
+                    seed, chunk_x, chunk_z, 9, 0,
+                    columns.as_mut_ptr(), COLUMN_COUNT as u32,
+                    noise.as_mut_ptr(), COLUMN_COUNT as u32,
+                )
+            }, 1);
+            let world_x = chunk_x * CHUNK_SIZE as i32 + local_x;
+            let world_z = chunk_z * CHUNK_SIZE as i32 + local_z;
+            let index = local_z as usize * CHUNK_SIZE + local_x as usize;
+            assert_eq!(columns[index], sample_column_for_version(seed, world_x, world_z, false, 9));
+            assert!(noise[index].cave_a.iter().all(|value| value.is_finite()));
+        }
+    }
 
     #[test]
     fn terrain_v8_adds_deterministic_aquifers_without_changing_v7() {
