@@ -213,3 +213,15 @@ def test_native_pause_cancels_all_transient_actions_not_only_pointer_movement():
         assert statement in pause
     assert pause.index("touches_.clear();") < pause.index("SaveWorld()")
     assert pause.index("pendingMeleeAttack_ = false;") < pause.index("SaveWorld()")
+
+
+def test_local_world_has_throttled_periodic_durable_autosave():
+    header = (ROOT / "app/src/main/cpp/engine/Engine.h").read_text(encoding="utf-8")
+    render = ENGINE[ENGINE.index("void Engine::Render()"):ENGINE.index("void Engine::Touch(")]
+    save = ENGINE[ENGINE.index("bool Engine::SaveWorld()"):ENGINE.index("bool Engine::Pause()")]
+    assert "lastWorldAutosave_" in header
+    assert "std::chrono::seconds(120)" in render
+    assert "(!multiplayerMode_ || multiplayerSlot_ == 0)" in render
+    assert "Periodic world autosave completed" in render
+    assert "No se pudo completar el guardado automático" in render
+    assert "lastWorldAutosave_ = std::chrono::steady_clock::now();" in save
