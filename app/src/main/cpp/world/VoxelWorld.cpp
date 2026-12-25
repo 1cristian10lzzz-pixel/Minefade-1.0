@@ -612,15 +612,20 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         static_cast<std::uint32_t>(customSurfaceBlocks.size()),
         rustBlocks.data(), static_cast<std::uint32_t>(rustBlocks.size())) != 0u;
     const bool rustVegetationReady = rustBuildReady &&
-        (generationVersion_ >= 7u
-            ? minefade_terrain_place_vegetation_v7(
+        (generationVersion_ >= 9u
+            ? minefade_terrain_place_vegetation_v9(
                 seed_, chunkX, chunkZ, terrainColumns.data(),
                 static_cast<std::uint32_t>(terrainColumns.size()), rustBlocks.data(),
                 static_cast<std::uint32_t>(rustBlocks.size()))
-            : minefade_terrain_place_vegetation(
-                seed_, chunkX, chunkZ, terrainColumns.data(),
-                static_cast<std::uint32_t>(terrainColumns.size()), rustBlocks.data(),
-                static_cast<std::uint32_t>(rustBlocks.size()))) != 0u;
+            : generationVersion_ >= 7u
+                ? minefade_terrain_place_vegetation_v7(
+                    seed_, chunkX, chunkZ, terrainColumns.data(),
+                    static_cast<std::uint32_t>(terrainColumns.size()), rustBlocks.data(),
+                    static_cast<std::uint32_t>(rustBlocks.size()))
+                : minefade_terrain_place_vegetation(
+                    seed_, chunkX, chunkZ, terrainColumns.data(),
+                    static_cast<std::uint32_t>(terrainColumns.size()), rustBlocks.data(),
+                    static_cast<std::uint32_t>(rustBlocks.size()))) != 0u;
     if (!rustTerrainReady || !rustBuildReady) {
         const int safeSurface = std::clamp(kSeaLevel + 2, 5, kWorldHeight - 2);
         for (int z = 0; z < kChunkSize; ++z) {
@@ -719,7 +724,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
     }
     const bool rustStructuresReady = rustVegetationReady &&
         minefade_terrain_place_structures(
-            seed_, chunkX, chunkZ, terrainColumns.data(),
+            seed_, generationVersion_, chunkX, chunkZ, terrainColumns.data(),
             static_cast<std::uint32_t>(terrainColumns.size()),
             rustStructures.data(), static_cast<std::uint32_t>(rustStructures.size()),
             rustStructureBlocks.data(), static_cast<std::uint32_t>(rustStructureBlocks.size()),
