@@ -1963,12 +1963,19 @@ mod tests {
         }
 
         let canopy_y = (anchor_y + trunk_height - 1) as usize;
+        let anchor_biome = sample_column_for_version(seed, anchor_x, anchor_z, false, 9).biome;
+        let trunk_id = if anchor_biome == CHERRY_GROVE { 306 }
+            else if anchor_biome == MANGROVE_SWAMP { 314 }
+            else if anchor_biome == REDWOOD_FOREST { REDWOOD_LOG }
+            else if anchor_biome == AUTUMN_FOREST { AUTUMN_LOG }
+            else if anchor_biome == ALPINE_GROVE { ALPINE_LOG }
+            else { 17 };
         // The same world-space tree is clipped into both chunk-local buffers.
         assert_ne!(generated[0][voxel_index(15, canopy_y, anchor_z as usize)], 0);
         assert_ne!(generated[1][voxel_index(0, canopy_y, anchor_z as usize)], 0);
         // The trunk remains owned by the eastern chunk and is not duplicated.
-        assert_eq!(generated[1][voxel_index(1, (anchor_y + 1) as usize, anchor_z as usize)], 17);
-        assert_ne!(generated[0][voxel_index(15, (anchor_y + 1) as usize, anchor_z as usize)], 17);
+        assert_eq!(generated[1][voxel_index(1, (anchor_y + 1) as usize, anchor_z as usize)], trunk_id);
+        assert_ne!(generated[0][voxel_index(15, (anchor_y + 1) as usize, anchor_z as usize)], trunk_id);
     }
 
     #[test]
