@@ -159,10 +159,10 @@ def test_player_avatar_front_axis_matches_camera_forward_and_three_camera_modes_
 def test_surface_caves_keep_a_deep_roof_and_do_not_create_huge_exposed_voids():
     world = (CPP / "world/VoxelWorld.cpp").read_text(encoding="utf-8")
     assert "minefade_terrain_build_chunk(" in world
-    assert "let cave_gate = 0.645 + fy * 0.00050" in RUST_TERRAIN
-    assert "y > 9 && y < height - 9 && cavern > 0.67 && cave_b > -0.01" in RUST_TERRAIN
-    assert "y > 6 && y < height - 6 && cave_a > cave_gate && cave_b > 0.08" in RUST_TERRAIN
-    assert "y > 8 && y < height - 7 && cave_a > 0.54 && cave_b > 0.28 && cavern < 0.87" in RUST_TERRAIN
+    assert "let cave_gate = 0.625 + fy * 0.00025" in RUST_TERRAIN
+    assert "y > 7 && y < height - 7 && cavern > 0.66 && cave_b > -0.18" in RUST_TERRAIN
+    assert "y > 4 && y < height - 4 && cave_a > cave_gate && cave_b > -0.12" in RUST_TERRAIN
+    assert "y > 6 && y < height - 5 && cave_a > 0.52 && cave_b > 0.12 && cavern < 0.96" in RUST_TERRAIN
     assert "noise.ore[y as usize]" in RUST_TERRAIN
 
 
@@ -219,14 +219,16 @@ def test_main_menu_style_refresh_preserves_navigation_handlers():
     assert '() -> showSection("avatar")' in home
     assert '() -> showSection("settings")' in home
 
-def test_versioned_terrain_keeps_legacy_world_algorithms_stable():
+def test_single_current_terrain_sampler_upgrades_old_worlds_without_regenerating_saved_chunks():
     assert "kCurrentGenerationVersion = 9u" in HEADER
-    assert "sample_column_for_version" in RUST_TERRAIN
-    assert "generationVersion_" in WORLD
-    assert "generationVersion_ = loadedGenerationVersion" in WORLD
+    assert "fn sample_column_current(" in RUST_TERRAIN
+    assert "sample_column_current(seed, x, z, flat)" in RUST_TERRAIN
+    assert "#[cfg(test)]\nfn sample_column_for_version(" in RUST_TERRAIN
+    assert "_legacy_metadata: u32" in RUST_TERRAIN
+    assert "generationVersion_ = kCurrentGenerationVersion" in WORLD
+    assert "generationVersion_ = loadedGenerationVersion" not in WORLD
+    assert "saved voxel chunks remain byte-for-byte intact" in WORLD
     assert "loadedGenerationVersion > kCurrentGenerationVersion" in WORLD
-    assert "terrain_generation_v2_is_seed_stable_bounded_and_distinct_from_legacy" in RUST_TERRAIN
-    assert "terrain_v2_chunk_edges_match_single_column_sampling" in RUST_TERRAIN
 
 
 def test_saved_chunks_are_lazy_loaded_and_evicted_only_after_durable_save():
