@@ -448,6 +448,7 @@ int main() {
     // the map signature or change the historical world-save representation.
     MinimapSurfaceSample mapSample{};
     assert(world.GetMinimapSurfaceSample(8, 8, mapSample));
+    assert(mapSample.valid);
     assert(mapSample.height == world.GetSurfaceHeight(8, 8));
     // Clear any tree/foliage above this column so the test has a known top.
     for (int y = mapSample.height + 1; y < VoxelWorld::kWorldHeight; ++y)
@@ -464,6 +465,7 @@ int main() {
     const int cachedSurfaceHeight = mapSample.height;
     assert(world.SetBlock(8, cachedSurfaceHeight + 2, 8, BlockId::Stone));
     assert(world.GetMinimapSurfaceSample(8, 8, mapSample));
+    assert(mapSample.valid);
     assert(mapSample.height == cachedSurfaceHeight + 2);
     assert(mapSample.surfaceBlock == BlockId::Stone);
     // Restore the test column so later ray-placement checks see their original
