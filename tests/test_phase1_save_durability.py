@@ -271,3 +271,16 @@ def test_fallback_save_failure_reaches_android_as_a_user_visible_message():
     assert "nativeConsumeSaveFailure" in java_bridge
     assert "NativeBridge.nativeConsumeSaveFailure()" in exit_poll
     assert "El mundo sigue abierto y en pausa" in exit_poll
+
+
+def test_hud_editor_confirms_only_a_durable_shared_layout_save():
+    layout = (ROOT / "app/src/main/java/com/minefade/nativeengine/HudControlLayout.java").read_text(encoding="utf-8")
+    activity = ACTIVITY[
+        ACTIVITY.index("private void showHudLayoutEditor()"):
+        ACTIVITY.index("private void closeHudLayoutEditor()")
+    ]
+    assert "public static boolean save(Context context, float[] values)" in layout
+    assert ".putString(LAYOUT_KEY, encoded.toString()).commit()" in layout
+    assert "final boolean saved = HudControlLayout.save(MainActivity.this, layout);" in activity
+    assert "pero no se pudieron guardar en el dispositivo" in activity
+    assert "surfaceView.setHudControlLayout(layout)" in activity
