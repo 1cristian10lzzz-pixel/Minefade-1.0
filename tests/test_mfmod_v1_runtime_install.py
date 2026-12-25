@@ -95,6 +95,6 @@ def test_gameplay_settings_are_loaded_only_from_integrity_verified_v1_packages()
     assert "Legacy flat MFMod v1 file" not in load
     assert "Ignoring non-canonical or invalid MFMod settings module" in load
     assert "Legacy packages are ignored by the v1 library, never deleted here." in manager
-    assert "minefade_ultimate_core.mfmod").delete()" not in manager
-    assert "example_fauna.mfmod").delete()" not in manager
+    assert 'new File(modsDirectory, "minefade_ultimate_core.mfmod").delete()' not in manager
+    assert 'new File(modsDirectory, "example_fauna.mfmod").delete()' not in manager
 
