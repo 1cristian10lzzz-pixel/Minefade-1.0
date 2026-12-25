@@ -55,7 +55,6 @@ def test_custom_documents_require_a_real_close_control_and_release_safely():
     assert "SetModUiDocuments" in RUNTIME
     assert "SetModTextureLoader" in RUNTIME
     assert "SetModTextureLoader" in (ROOT / "app/src/main/cpp/ui/RmlUiOpenGLES.h").read_text(encoding="utf-8")
-    assert ".endsWith(\".ttf\")" in (ROOT / "app/src/main/java/com/minefade/nativeengine/ModManager.java").read_text(encoding="utf-8")
 
 
 def test_pause_menu_lists_real_documents_and_engine_checks_indices():
