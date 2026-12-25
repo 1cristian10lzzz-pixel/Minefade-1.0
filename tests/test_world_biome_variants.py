@@ -202,7 +202,7 @@ def test_generation_v7_is_preserved_and_v8_adds_aquifers_without_resetting_old_w
     assert "minefade_terrain_place_vegetation_v9" in WORLD_CPP
     assert "minefade_terrain_place_vegetation_v7" in WORLD_CPP
     assert "place_cross_chunk_trees" in TERRAIN
-    assert "sample_column_for_version(seed, anchor_x, anchor_z, false, 7)" in TERRAIN
+    assert "sample_column_for_version(seed, anchor_x, anchor_z, false, generation_version)" in TERRAIN
     assert "anchor_offset_x" in TERRAIN
     assert "anchor_offset_z" in TERRAIN
     assert "structure_stage_clips_one_seeded_mod_structure_across_a_chunk_seam" in TERRAIN
