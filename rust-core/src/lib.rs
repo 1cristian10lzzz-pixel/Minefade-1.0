@@ -48,6 +48,41 @@ pub unsafe extern "C" fn minefade_fluid_next_cell(
     1
 }
 
+/// Immutable six-neighbour input for one fluid cell in a simulation tick.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MfFluidCellInput {
+    pub center: u16,
+    pub above: u16,
+    pub below_solid: u8,
+    pub reserved: u8,
+    pub north: u16,
+    pub east: u16,
+    pub south: u16,
+    pub west: u16,
+}
+
+/// Computes a bounded batch of fluid cells from one immutable world snapshot.
+/// Returns the number of cells written, or zero for invalid arguments.
+/// # Safety
+/// `inputs` must point to `count` initialized, aligned readable inputs and `outputs`
+/// to `output_capacity` aligned writable u16 values. Both ranges must remain valid
+/// for the call and must not overlap. `count` is capped at 4096.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_fluid_step_batch(
+    inputs: *const MfFluidCellInput, count: usize,
+    outputs: *mut u16, output_capacity: usize,
+) -> usize {
+    if count == 0 || count > 4096 || inputs.is_null() || outputs.is_null()
+        || output_capacity < count { return 0; }
+    let inputs = unsafe { core::slice::from_raw_parts(inputs, count) };
+    let outputs = unsafe { core::slice::from_raw_parts_mut(outputs, count) };
+    for (input, output) in inputs.iter().zip(outputs.iter_mut()) {
+        *output = fluid::next_cell(input.center, input.above, input.below_solid != 0,
+            input.north, input.east, input.south, input.west);
+    }
+    count
+}
 /// # Safety
 /// Each non-null pointer must refer to an aligned, readable array of five `u64` values. Both arrays must remain valid and unmodified for the duration of the call.
 #[no_mangle]
