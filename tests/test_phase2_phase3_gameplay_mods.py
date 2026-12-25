@@ -153,7 +153,7 @@ def test_loaded_tool_durability_is_clamped_to_its_material_maximum():
 
 def test_mod_toggle_writes_valid_java_line_endings():
     method_start = MODS.index("public synchronized boolean setEnabled(")
-    method_end = MODS.index("Installs a bounded", method_start)
+    method_end = MODS.index("private static byte[] readModPackageFileBounded", method_start)
     method = MODS[method_start:method_end]
     assert "new StringBuilder(\"# Minefade data mod v1\")" in method
     assert "data.append((char) 10);" in method
