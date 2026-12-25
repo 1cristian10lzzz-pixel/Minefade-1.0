@@ -39,12 +39,12 @@ pub unsafe extern "C" fn minefade_navigation_find_step(
 /// `output` must be null or point to an aligned, writable `u16` that remains valid for the duration of the call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_fluid_next_cell(
-    center: u16, above: u16, below_solid: u8,
+    center: u16, above: u16, below: u16, below_solid: u8,
     north: u16, east: u16, south: u16, west: u16,
     output: *mut u16,
 ) -> u8 {
     let Some(output) = (unsafe { output.as_mut() }) else { return 0 };
-    *output = fluid::next_cell(center, above, below_solid != 0, north, east, south, west);
+    *output = fluid::next_cell(center, above, below, below_solid != 0, north, east, south, west);
     1
 }
 
@@ -54,6 +54,7 @@ pub unsafe extern "C" fn minefade_fluid_next_cell(
 pub struct MfFluidCellInput {
     pub center: u16,
     pub above: u16,
+    pub below: u16,
     pub below_solid: u8,
     pub reserved: u8,
     pub north: u16,
@@ -78,8 +79,8 @@ pub unsafe extern "C" fn minefade_fluid_step_batch(
     let inputs = unsafe { core::slice::from_raw_parts(inputs, count) };
     let outputs = unsafe { core::slice::from_raw_parts_mut(outputs, count) };
     for (input, output) in inputs.iter().zip(outputs.iter_mut()) {
-        *output = fluid::next_cell(input.center, input.above, input.below_solid != 0,
-            input.north, input.east, input.south, input.west);
+        *output = fluid::next_cell(input.center, input.above, input.below,
+            input.below_solid != 0, input.north, input.east, input.south, input.west);
     }
     count
 }
@@ -1554,16 +1555,16 @@ mod fluid_batch_ffi_tests {
     #[test]
     fn batch_matches_single_cell_kernel_and_rejects_invalid_ranges() {
         let inputs = [
-            MfFluidCellInput { center: fluid::AIR, above: fluid::WATER_SOURCE, below_solid: 0, reserved: 0, north: 0, east: 0, south: 0, west: 0 },
-            MfFluidCellInput { center: fluid::AIR, above: 0, below_solid: 1, reserved: 0, north: fluid::WATER_SOURCE, east: 0, south: 0, west: 0 },
-            MfFluidCellInput { center: fluid::LAVA_SOURCE, above: 0, below_solid: 0, reserved: 0, north: fluid::WATER_SOURCE, east: 0, south: 0, west: 0 },
-            MfFluidCellInput { center: 7, above: fluid::WATER_SOURCE, below_solid: 0, reserved: 0, north: 0, east: 0, south: 0, west: 0 },
+            MfFluidCellInput { center: fluid::AIR, above: fluid::WATER_SOURCE, below: 0, below_solid: 0, reserved: 0, north: 0, east: 0, south: 0, west: 0 },
+            MfFluidCellInput { center: fluid::AIR, above: 0, below: 1, below_solid: 1, reserved: 0, north: fluid::WATER_SOURCE, east: 0, south: 0, west: 0 },
+            MfFluidCellInput { center: fluid::LAVA_SOURCE, above: 0, below: 0, below_solid: 0, reserved: 0, north: fluid::WATER_SOURCE, east: 0, south: 0, west: 0 },
+            MfFluidCellInput { center: 7, above: fluid::WATER_SOURCE, below: 0, below_solid: 0, reserved: 0, north: 0, east: 0, south: 0, west: 0 },
         ];
         let mut outputs = [u16::MAX; 4];
         let processed = unsafe { minefade_fluid_step_batch(inputs.as_ptr(), inputs.len(), outputs.as_mut_ptr(), outputs.len()) };
         assert_eq!(processed, inputs.len());
         for (input, output) in inputs.iter().zip(outputs.iter()) {
-            assert_eq!(*output, fluid::next_cell(input.center, input.above, input.below_solid != 0, input.north, input.east, input.south, input.west));
+            assert_eq!(*output, fluid::next_cell(input.center, input.above, input.below, input.below_solid != 0, input.north, input.east, input.south, input.west));
         }
         assert_eq!(outputs[0], fluid::FLOWING_WATER);
         assert_eq!(outputs[2], fluid::OBSIDIAN);
