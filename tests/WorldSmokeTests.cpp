@@ -376,7 +376,7 @@ int main() {
     // adapter. Legacy fluid block IDs remain unchanged in the save catalog.
     std::uint16_t nextFluid = 0u;
     assert(minefade_fluid_next_cell(
-        0u, static_cast<std::uint16_t>(BlockId::Water), 0u,
+        0u, static_cast<std::uint16_t>(BlockId::Water), 0u, 0u,
         0u, 0u, 0u, 0u, &nextFluid) == 1u);
     assert(nextFluid == static_cast<std::uint16_t>(BlockId::FlowingWater));
     VoxelWorld fluidWorld(0x4D464445u, true, false);
