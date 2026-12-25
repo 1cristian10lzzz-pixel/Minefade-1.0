@@ -199,7 +199,8 @@ def test_grass_atlas_faces_have_grassy_blades_and_a_distinct_soil_layer():
 
 def test_generation_v7_is_preserved_and_v8_adds_aquifers_without_resetting_old_worlds():
     assert "kCurrentGenerationVersion = 9u" in WORLD_H
-    assert "minefade_terrain_place_vegetation_v9" in WORLD_CPP\n    assert "minefade_terrain_place_vegetation_v7" in WORLD_CPP
+    assert "minefade_terrain_place_vegetation_v9" in WORLD_CPP
+    assert "minefade_terrain_place_vegetation_v7" in WORLD_CPP
     assert "place_cross_chunk_trees" in TERRAIN
     assert "sample_column_for_version(seed, anchor_x, anchor_z, false, 7)" in TERRAIN
     assert "anchor_offset_x" in TERRAIN
