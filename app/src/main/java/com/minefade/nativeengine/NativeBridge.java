@@ -49,6 +49,7 @@ public final class NativeBridge {
     public static native String nativeGetHudSnapshot();
     public static native void nativeSelectInventorySlot(int slot);
     public static native boolean nativeConsumeExitRequest();
+    public static native boolean nativeConsumeSaveFailure();
     public static native int nativeConsumeSoundEvents();
     public static native void nativeSetMultiplayerMode(boolean enabled, int playerSlot);
     public static native void nativeSetGraphicsOptions(int quality, int renderDistanceChunks, boolean waterWaves, float fieldOfView, boolean contactShadows, boolean lodEnabled);
