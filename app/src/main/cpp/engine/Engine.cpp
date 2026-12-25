@@ -2633,7 +2633,6 @@ void Engine::Render() {
                     ui_.SetMinimapCoordinates(coordinates);
                 }
             }
-            }
         }
 
         const bool walking = player_.grounded &&
