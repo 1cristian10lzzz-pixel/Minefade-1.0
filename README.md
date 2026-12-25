@@ -18,6 +18,10 @@ Una compilación no se considera validada solo porque el APK se haya generado. P
 
 **Última validación de la base anterior:** el workflow Android #1204 pasó Python, Rust, C++, compilación y verificación de firma; el test de entrada al mundo falló al buscar el selector inglés `Got it`, mientras la interfaz mostraba el diálogo localizado de diagnóstico. La línea 1.1.8 incorpora el cierre durable del catálogo de mundos, meshing Rust por secciones verticales con pruebas de caras, máscaras de trabajo sin asignaciones temporales, generación de terreno v9 con ríos y costas continuos, cuevas más conectadas y anclas versionadas de árboles/estructuras; los generadores v1–v8 siguen disponibles para mundos existentes. La compilación de distribución debe validarse en el workflow del commit final; no se declara una APK distribuible mientras las pruebas Android no concluyan correctamente.
 
+## Fase 3 en curso
+
+Primer bloque integrado: simulación de fluidos por lotes en Rust, con snapshots inmutables y confirmación diferida de cambios en C++. Se mantiene el fallback por celda y no se modifica el formato MFVOX. El commit y el APK de esta fase deben pasar CI antes de considerarse validados.
+
 ## Reglas del repositorio
 
 - Mantener aquí únicamente el código y los recursos necesarios para Minefade 1.x.
