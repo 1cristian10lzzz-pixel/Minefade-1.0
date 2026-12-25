@@ -127,7 +127,7 @@ int main() {
     };
     const MfTerrainStructureBlock structureBlock{0, 2, 0, 500u};
     assert(minefade_terrain_place_structures(
-        1u, -20, -18, terrainColumns.data(),
+        1u, 9u, -20, -18, terrainColumns.data(),
         static_cast<std::uint32_t>(terrainColumns.size()),
         &structureDefinition, 1u, &structureBlock, 1u,
         builtBlocks.data(), static_cast<std::uint32_t>(builtBlocks.size()), 1u) == 1u);
