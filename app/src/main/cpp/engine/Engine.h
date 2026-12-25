@@ -49,6 +49,9 @@ public:
     std::string HudSnapshot() const;
     void SelectInventorySlot(int slot);
     bool ConsumeExitRequest();
+    bool ConsumeSaveFailureRequest() noexcept {
+        return saveFailureRequested_.exchange(false, std::memory_order_acq_rel);
+    }
     bool ConsumeChatRequest() noexcept {
         return chatRequested_.exchange(false, std::memory_order_acq_rel);
     }
@@ -418,6 +421,7 @@ private:
     int framesSinceStats_{0};
     float fps_{0.0f};
     std::atomic_bool exitRequested_{false};
+    std::atomic_bool saveFailureRequested_{false};
     std::atomic_bool chatRequested_{false};
     std::atomic_bool hudLayoutEditRequested_{false};
     std::atomic<std::uint32_t> soundEvents_{0};
