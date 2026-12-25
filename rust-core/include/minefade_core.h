@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-#define MINEFADE_CORE_ABI_VERSION 6u
+#define MINEFADE_CORE_ABI_VERSION 7u
 
 typedef struct MfPlayerState {
     float x, y, z;
