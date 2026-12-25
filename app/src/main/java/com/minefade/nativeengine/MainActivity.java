@@ -827,14 +827,22 @@ public final class MainActivity extends Activity {
     }
 
     private void clearFallbackPointerStates() {
-        if (surfaceView != null) {
-            for (java.util.Map.Entry<Integer, FallbackPointerState> entry :
-                    new java.util.ArrayList<>(fallbackPointers.entrySet())) {
+        if (surfaceView != null && !fallbackPointers.isEmpty()) {
+            final int count = fallbackPointers.size();
+            final int[] pointerIds = new int[count];
+            final int[] heldActions = new int[count];
+            final float[] pointerXs = new float[count];
+            final float[] pointerYs = new float[count];
+            int index = 0;
+            for (java.util.Map.Entry<Integer, FallbackPointerState> entry : fallbackPointers.entrySet()) {
                 FallbackPointerState state = entry.getValue();
-                if (state.holdAction >= 0) surfaceView.dispatchFallbackAction(state.holdAction, false);
-                if (state.camera) surfaceView.dispatchFallbackTouch(3, entry.getKey(),
-                        state.lastX, state.lastY);
+                pointerIds[index] = entry.getKey();
+                heldActions[index] = state.holdAction >= 0 ? state.holdAction : (state.camera ? -2 : -1);
+                pointerXs[index] = state.lastX;
+                pointerYs[index] = state.lastY;
+                ++index;
             }
+            surfaceView.dispatchFallbackCancel(pointerIds, heldActions, pointerXs, pointerYs);
         }
         fallbackPointers.clear();
     }
@@ -897,26 +905,32 @@ public final class MainActivity extends Activity {
         if (surfaceView == null || !engineReady) return true;
         final int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_CANCEL) {
-            for (java.util.Map.Entry<Integer, FallbackPointerState> entry :
-                    new java.util.ArrayList<>(fallbackPointers.entrySet())) {
-                FallbackPointerState state = entry.getValue();
-                if (state.holdAction >= 0) surfaceView.dispatchFallbackAction(state.holdAction, false);
-                if (state.camera) surfaceView.dispatchFallbackTouch(3, entry.getKey(),
-                        state.lastX, state.lastY);
-            }
-            fallbackPointers.clear();
+            clearFallbackPointerStates();
             return true;
         }
         if (action == MotionEvent.ACTION_MOVE) {
+            final int capacity = Math.min(event.getPointerCount(), fallbackPointers.size());
+            final int[] pointerIds = new int[capacity];
+            final float[] pointerXs = new float[capacity];
+            final float[] pointerYs = new float[capacity];
+            int count = 0;
             for (int i = 0; i < event.getPointerCount(); ++i) {
                 int pointerId = event.getPointerId(i);
                 FallbackPointerState state = fallbackPointers.get(pointerId);
                 if (state == null) continue;
                 state.lastX = event.getX(i);
                 state.lastY = event.getY(i);
-                if (state.camera)
-                    surfaceView.dispatchFallbackTouch(2, pointerId, state.lastX, state.lastY);
+                if (state.camera) {
+                    pointerIds[count] = pointerId;
+                    pointerXs[count] = state.lastX;
+                    pointerYs[count] = state.lastY;
+                    ++count;
+                }
             }
+            if (count > 0) surfaceView.dispatchFallbackTouches(2,
+                    java.util.Arrays.copyOf(pointerIds, count),
+                    java.util.Arrays.copyOf(pointerXs, count),
+                    java.util.Arrays.copyOf(pointerYs, count));
             return true;
         }
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
