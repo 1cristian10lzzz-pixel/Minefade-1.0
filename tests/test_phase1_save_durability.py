@@ -58,3 +58,12 @@ def test_world_catalog_metadata_fsyncs_parent_directory_and_reports_failures():
     assert "OsConstants.O_RDONLY" in WORLD_MANAGER
     assert "Log.e(\"MinefadeWorlds\"" in write
     assert "world.json.tmp" in write
+
+
+def test_world_preview_replacement_is_atomic_and_never_deletes_the_last_good_file():
+    assert "Os.rename(temporary.getAbsolutePath(), destination.getAbsolutePath())" in SURFACE
+    assert "if (destination.exists() && !destination.delete())" not in SURFACE
+    assert "Could not atomically replace world preview" in SURFACE
+    assert "Os.open(parent.getAbsolutePath()" in SURFACE
+    assert "Os.fsync(directoryFd)" in SURFACE
+    assert "output.getFD().sync()" in SURFACE
