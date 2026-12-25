@@ -285,3 +285,29 @@ def test_hud_editor_confirms_only_a_durable_shared_layout_save():
     assert "final boolean saved = HudControlLayout.save(MainActivity.this, layout);" in activity
     assert "pero no se pudieron guardar en el dispositivo" in activity
     assert "surfaceView.setHudControlLayout(layout)" in activity
+
+
+def test_minimap_is_exactly_64_by_64_centered_and_drawn_as_one_rgba_texture():
+    render = ENGINE[ENGINE.index("void Engine::Render()"):ENGINE.index("void Engine::Touch(")]
+    runtime = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
+    renderer = (ROOT / "app/src/main/cpp/ui/RmlUiOpenGLES.cpp").read_text(encoding="utf-8")
+    assert "constexpr int size = 64;" in render
+    assert "constexpr int half = size / 2;" in render
+    assert "for (int dz = -half; dz < half; ++dz)" in render
+    assert "for (int dx = -half; dx < half; ++dx)" in render
+    assert "if (dx == 0 && dz == 0)" in render
+    assert "data.push_back('@');" in render
+    assert "world_.MinimapRegionRevision(centerX, centerZ, 32)" in render
+    assert "gridData.size() != 64u * 64u" in runtime
+    assert "renderer_.SetMinimapPixels(pixels.data(), pixels.size(), 64, 64);" in runtime
+    assert "width > 128 || height > 128" in renderer
+    assert "minimapPixels_" in renderer
+
+
+def test_fallback_minimap_preserves_visibility_and_square_or_round_shape():
+    assert 'output << "v4|"' in ENGINE
+    assert "(minimapVisible_ ? 1 : 0) << '|' << minimapShape_" in ENGINE
+    assert '"v4".equals(values[0])' in ACTIVITY
+    assert "updateFallbackMinimapShape(Integer.parseInt(values[12]))" in ACTIVITY
+    assert "GradientDrawable.OVAL" in ACTIVITY
+    assert "GradientDrawable.RECTANGLE" in ACTIVITY
