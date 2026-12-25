@@ -6108,39 +6108,14 @@ void Engine::LoadMinimapPreferences() {
 
 bool Engine::SaveMinimapPreferences() const {
     if (storagePath_.empty()) return false;
-    const std::filesystem::path path(storagePath_ + ".hud");
-    const std::filesystem::path temporary(path.string() + ".tmp");
-    std::error_code error;
-    const bool exists = std::filesystem::exists(path, error);
-    if (error || (exists && std::filesystem::is_symlink(path, error)) || error) return false;
-    if (std::filesystem::exists(temporary, error) &&
-        (error || std::filesystem::is_symlink(temporary, error) || error)) return false;
-    if (error) return false;
-    {
-        std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
-        if (!output) return false;
-        output << "MFMAP1\n" << (minimapVisible_ ? 1 : 0) << ' '
-               << minimapShape_ << ' ' << minimapPosition_ << '\n';
-        output.flush();
-        if (!output) { output.close(); std::filesystem::remove(temporary, error); return false; }
-    }
-    // Sidecar preferences must have the same crash-safe write ordering as the
-    // main MFVOX world: sync bytes before publishing the replacement.
-    const int tempFd = ::open(temporary.c_str(), O_RDONLY | O_CLOEXEC);
-    if (tempFd < 0) { std::filesystem::remove(temporary, error); return false; }
-    const int syncResult = ::fsync(tempFd);
-    const int closeResult = ::close(tempFd);
-    if (syncResult != 0 || closeResult != 0) {
-        std::filesystem::remove(temporary, error);
-        return false;
-    }
-    std::filesystem::rename(temporary, path, error);
-    if (error) { std::filesystem::remove(temporary, error); return false; }
-    const std::filesystem::path parent = path.has_parent_path()
-        ? path.parent_path() : std::filesystem::path(".");
-    const int directoryFd = ::open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-    if (directoryFd >= 0) { (void)::fsync(directoryFd); (void)::close(directoryFd); }
-    return true;
+    const std::string path = storagePath_ + ".hud";
+    const std::string contents = std::string("MFMAP1\\n") +
+        (minimapVisible_ ? "1" : "0") + " " +
+        std::to_string(minimapShape_) + " " +
+        std::to_string(minimapPosition_) + "\\n";
+    // Reuse the same O_NOFOLLOW + fsync + atomic-rename path as other sidecars.
+    // This also replaces a stale symlink itself rather than opening its target.
+    return WriteAtomicSidecar(path, contents.data(), contents.size());
 }
 
 void Engine::SetWorldOptions(int gameMode, bool allowCheats, bool starterChest, std::uint32_t seed, bool flatWorld, int difficulty, bool generateStructures) {
