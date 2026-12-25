@@ -116,3 +116,40 @@ def test_android_back_waits_for_durable_native_save_before_returning_home():
     assert "Android back requested" in activity
     assert "Home return aborted because native world save was not confirmed" in activity
     assert "Native world save confirmed; returning to home menu" in activity
+
+
+def test_android_fallback_multitouch_batches_moves_and_cancels_on_gl_thread():
+    activity = ACTIVITY[
+        ACTIVITY.index("private void clearFallbackPointerStates()"):
+        ACTIVITY.index("private ProgressBar fallbackProgressBar")
+    ]
+    dispatch = ACTIVITY[
+        ACTIVITY.index("private boolean dispatchFallbackOverlayTouch"):
+        ACTIVITY.index("private void performFallbackClick")
+    ]
+    assert "surfaceView.dispatchFallbackCancel(pointerIds, heldActions, pointerXs, pointerYs)" in activity
+    assert "surfaceView.dispatchFallbackTouches(2," in dispatch
+    assert "clearFallbackPointerStates();" in dispatch
+    assert "surfaceView.dispatchFallbackTouch(2, pointerId" not in dispatch
+    assert "surfaceView.dispatchFallbackCancel(int[] pointerIds" in SURFACE
+    assert "queueEvent(() -> {" in SURFACE[SURFACE.index("public void dispatchFallbackCancel"):]
+
+
+def test_fallback_save_and_exit_only_requests_exit_after_successful_save():
+    fallback = ENGINE[
+        ENGINE.index("void Engine::FallbackAction"):
+        ENGINE.index("void Engine::SetLastInitError")
+    ]
+    save_exit = fallback[fallback.index("case 5:"):fallback.index("case 10:")]
+    assert "if (SaveWorld())" in save_exit
+    assert "exitRequested_.store(true, std::memory_order_release);" in save_exit
+    assert save_exit.index("if (SaveWorld())") < save_exit.index("exitRequested_.store")
+    assert "el mundo permanece abierto" in save_exit
+
+
+def test_native_save_button_reports_storage_failure_without_false_workshop_diagnosis():
+    save = ENGINE[ENGINE.index('} else if (action == "save")'):
+                  ENGINE.index('} else if (action == "save-exit")')]
+    assert "if (SaveWorld())" in save
+    assert "No se pudo confirmar el guardado" in save
+    assert "revisa los ingredientes del taller" not in save
