@@ -1076,7 +1076,6 @@ button:active { background: #a77b48; }
   <div class="actions"><button id="toggle-lod">LOD: Activar / desactivar</button><button id="toggle-rain">Lluvia</button></div>
   <div class="actions"><button id="toggle-animations">Animaciones</button><button id="toggle-stats">FPS: mostrar / ocultar</button></div>
   <div class="actions"><button id="toggle-minimap">Minimapa: mostrar / ocultar</button><button id="map-shape">Forma: cuadrado / circular</button></div>
-  <div class="actions"><button id="map-position">Mover minimapa</button></div>
   <div class="render-distance-control">
     <div class="render-distance-heading">DISTANCIA DE RENDERIZADO</div>
     <div class="render-distance-row"><button id="render-distance-down">−</button><div id="render-distance-value">8 chunks</div><button id="render-distance-up">+</button></div>
@@ -1466,7 +1465,6 @@ bool RmlUiRuntime::Initialise(int width, int height, float displayDensity, Actio
     AttachAction("toggle-animations", "toggle-animations");
     AttachAction("toggle-minimap", "toggle-minimap");
     AttachAction("map-shape", "map-shape");
-    AttachAction("map-position", "map-position");
     AttachAction("render-distance-down", "render-distance-down");
     AttachAction("render-distance-up", "render-distance-up");
     AttachAction("toggle-stats", "toggle-stats");
