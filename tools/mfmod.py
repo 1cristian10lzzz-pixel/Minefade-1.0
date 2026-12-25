@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import math
 import json
 import os
 import re
@@ -157,6 +158,122 @@ def _read_json(data: bytes, source: str) -> dict[str, Any]:
     return value
 
 
+GAMEPLAY_ALLOWED = {
+    "id", "name", "version", "description", "enabled",
+    "spawn.sheep", "spawn.cow", "spawn.bird", "spawn.pig",
+    "spawn.rabbit", "spawn.zombie", "spawn.skeleton",
+    "player.speed", "player.jump", "player.crouch_speed",
+    "entity.speed", "entity.passive_speed", "entity.hostile_speed",
+    "entity.flee_radius", "entity.alert_radius", "entity.spawn_radius",
+    "world.day_speed", "world.entity_cap", "world.spawn_interval",
+    "world.spawn_distance", "world.passive_cap",
+    "drops.pickup_radius", "drops.lifetime", "drops.quantity",
+    "mining.speed",
+}
+GAMEPLAY_SPAWN = {
+    "spawn.sheep", "spawn.cow", "spawn.bird", "spawn.pig",
+    "spawn.rabbit", "spawn.zombie", "spawn.skeleton",
+}
+GAMEPLAY_INTEGER_RANGES = {
+    "world.entity_cap": (8, 128),
+    "world.passive_cap": (1, 64),
+    "drops.quantity": (1, 4),
+}
+GAMEPLAY_FLOAT_RANGES = {
+    "player.speed": (0.5, 2.0),
+    "player.jump": (0.75, 1.5),
+    "player.crouch_speed": (0.25, 1.0),
+    "entity.speed": (0.5, 2.0),
+    "entity.passive_speed": (0.5, 2.0),
+    "entity.hostile_speed": (0.5, 2.0),
+    "entity.flee_radius": (2.0, 16.0),
+    "entity.alert_radius": (4.0, 32.0),
+    "entity.spawn_radius": (1.0, 8.0),
+    "world.day_speed": (0.25, 4.0),
+    "world.spawn_interval": (30.0, 900.0),
+    "world.spawn_distance": (8.0, 48.0),
+    "drops.pickup_radius": (0.8, 4.0),
+    "drops.lifetime": (30.0, 900.0),
+    "mining.speed": (0.5, 3.0),
+}
+
+
+def validate_gameplay_settings(
+    payload: bytes, expected_id: str | None = None, expected_name: str | None = None
+) -> dict[str, str]:
+    if not payload or len(payload) > 32768:
+        raise ValueError("data/gameplay.mfmod: tamaño fuera del límite")
+    try:
+        lines = payload.decode("utf-8").splitlines()
+    except UnicodeDecodeError as error:
+        raise ValueError("data/gameplay.mfmod: UTF-8 inválido") from error
+    if len(lines) > 128:
+        raise ValueError("data/gameplay.mfmod: demasiadas líneas")
+    values: dict[str, str] = {}
+    for number, raw_line in enumerate(lines, 1):
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "=" not in line:
+            raise ValueError(f"data/gameplay.mfmod:{number}: se esperaba clave=valor")
+        key, value = (part.strip() for part in line.split("=", 1))
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", key):
+            raise ValueError(f"data/gameplay.mfmod:{number}: clave inválida")
+        if key not in GAMEPLAY_ALLOWED:
+            raise ValueError(f"data/gameplay.mfmod:{number}: propiedad no soportada: {key}")
+        if key in values:
+            raise ValueError(f"data/gameplay.mfmod:{number}: propiedad duplicada: {key}")
+        if len(value) > 512 or "\\n" in value or "\\r" in value:
+            raise ValueError(f"data/gameplay.mfmod:{number}: valor demasiado largo o multilínea")
+        values[key] = value
+
+    required = {"id", "name", "version", "enabled"}
+    missing = required - values.keys()
+    if missing:
+        raise ValueError("data/gameplay.mfmod: faltan campos: " + ", ".join(sorted(missing)))
+    if not isinstance(values["id"], str) or not ID_RE.fullmatch(values["id"]):
+        raise ValueError("data/gameplay.mfmod: id inválido")
+    if not values["name"].strip() or len(values["name"]) > 128:
+        raise ValueError("data/gameplay.mfmod: name inválido")
+    if expected_id is not None and values["id"] != expected_id:
+        raise ValueError("data/gameplay.mfmod: id no coincide con manifest.json")
+    if expected_name is not None and values["name"] != expected_name:
+        raise ValueError("data/gameplay.mfmod: name no coincide con manifest.json")
+    if values["version"] not in {"1", "1.0"}:
+        raise ValueError("data/gameplay.mfmod: versión de módulo no compatible")
+    if values["enabled"] not in {"true", "false"}:
+        raise ValueError("data/gameplay.mfmod: enabled debe ser true o false")
+    if len(values.get("description", "")) > 512:
+        raise ValueError("data/gameplay.mfmod: description demasiado largo")
+
+    for key in GAMEPLAY_SPAWN & values.keys():
+        try:
+            count = int(values[key], 10)
+        except ValueError as error:
+            raise ValueError(f"{key} debe ser entero") from error
+        if not 0 <= count <= 24:
+            raise ValueError(f"{key} fuera de rango 0..24")
+    for key, (minimum, maximum) in GAMEPLAY_INTEGER_RANGES.items():
+        if key not in values:
+            continue
+        try:
+            number = int(values[key], 10)
+        except ValueError as error:
+            raise ValueError(f"{key} debe ser entero") from error
+        if not minimum <= number <= maximum:
+            raise ValueError(f"{key} fuera de rango {minimum}..{maximum}")
+    for key, (minimum, maximum) in GAMEPLAY_FLOAT_RANGES.items():
+        if key not in values:
+            continue
+        try:
+            number = float(values[key])
+        except ValueError as error:
+            raise ValueError(f"{key} debe ser numérico") from error
+        if not math.isfinite(number) or not minimum <= number <= maximum:
+            raise ValueError(f"{key} fuera de rango {minimum}..{maximum}")
+    return values
+
+
 def _validate_manifest(manifest: dict[str, Any], payloads: dict[str, bytes]) -> None:
     missing = REQUIRED_MANIFEST_KEYS - manifest.keys()
     unknown = manifest.keys() - ALLOWED_MANIFEST_KEYS
@@ -190,6 +307,9 @@ def _validate_manifest(manifest: dict[str, Any], payloads: dict[str, bytes]) -> 
         or api["min"] <= 0 or api["min"] > api["max"]
     ):
         raise ValueError("rango api inválido")
+    gameplay_payload = payloads.get("data/gameplay.mfmod")
+    if gameplay_payload is not None:
+        validate_gameplay_settings(gameplay_payload, manifest["id"], manifest["name"])
     if manifest["scope"] not in ("world", "global"):
         raise ValueError("scope debe ser world o global")
     for key in ("author", "description", "license"):
