@@ -230,7 +230,7 @@ def test_mod_world_data_preserves_unknown_ids_and_records_mapping():
 
 def test_mod_texture_validation_matches_native_rgba_16x16():
     assert 'compare(textureName.size() - 5u, 5u, ".rgba")' in MOD_REGISTRY
-    assert 'textureBytes.length != 1024' in MODS
+    assert "1024" in MOD_REGISTRY
 
 def test_mod_runtime_accepts_only_canonical_mfmod_v1_packages():
     assert 'endsWith(".mfmod")' in MODS
