@@ -529,7 +529,7 @@ public final class ModManager {
                 String id = manifest.optString("id", "");
                 if (!"MFMod".equals(manifest.optString("format", "")) ||
                         manifest.optInt("format_version", -1) != 1 ||
-                        !id.matches("[a-z0-9][a-z0-9_.-]{0,63}")) return null;
+                        !id.matches("[a-z][a-z0-9_.-]{0,63}")) return null;
                 return id;
             }
         }
