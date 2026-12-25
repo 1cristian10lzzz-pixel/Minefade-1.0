@@ -165,6 +165,114 @@ pub fn verify_installed_package(root: &std::path::Path, engine_version: &str) ->
     Ok(())
 }
 
+fn validate_gameplay_settings(payload: &[u8], expected_id: &str, expected_name: &str) -> Result<(), String> {
+    if payload.is_empty() || payload.len() > 32_768 {
+        return Err("data/gameplay.mfmod supera el límite de tamaño.".into());
+    }
+    let source = std::str::from_utf8(payload)
+        .map_err(|_| "data/gameplay.mfmod no es UTF-8.".to_string())?;
+    if source.as_bytes().contains(&0) {
+        return Err("data/gameplay.mfmod contiene bytes nulos.".into());
+    }
+    let mut values = BTreeMap::<String, String>::new();
+    for (index, raw_line) in source.lines().enumerate() {
+        if index >= 128 {
+            return Err("data/gameplay.mfmod supera 128 líneas.".into());
+        }
+        let line = raw_line.trim();
+        if line.is_empty() || line.starts_with('#') { continue; }
+        let (key, value) = line.split_once('=')
+            .ok_or_else(|| format!("data/gameplay.mfmod línea {}: se esperaba clave=valor.", index + 1))?;
+        let key = key.trim();
+        let value = value.trim();
+        if key.is_empty() || key.len() > 64 ||
+            !key.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"_.-".contains(&byte)) {
+            return Err(format!("data/gameplay.mfmod línea {}: clave inválida.", index + 1));
+        }
+        if value.len() > 512 || value.contains('\n') || value.contains('\r') {
+            return Err(format!("data/gameplay.mfmod línea {}: valor demasiado largo.", index + 1));
+        }
+        if !matches!(key,
+            "id" | "name" | "version" | "description" | "enabled" |
+            "spawn.sheep" | "spawn.cow" | "spawn.bird" | "spawn.pig" |
+            "spawn.rabbit" | "spawn.zombie" | "spawn.skeleton" |
+            "player.speed" | "player.jump" | "player.crouch_speed" |
+            "entity.speed" | "entity.passive_speed" | "entity.hostile_speed" |
+            "entity.flee_radius" | "entity.alert_radius" | "entity.spawn_radius" |
+            "world.day_speed" | "world.entity_cap" | "world.spawn_interval" |
+            "world.spawn_distance" | "world.passive_cap" |
+            "drops.pickup_radius" | "drops.lifetime" | "drops.quantity" |
+            "mining.speed") {
+            return Err(format!("Propiedad de gameplay no soportada: {key}"));
+        }
+        if values.insert(key.to_string(), value.to_string()).is_some() {
+            return Err(format!("Propiedad gameplay duplicada: {key}"));
+        }
+    }
+    let id = values.get("id").ok_or("Falta id en data/gameplay.mfmod.")?;
+    let name = values.get("name").ok_or("Falta name en data/gameplay.mfmod.")?;
+    let version = values.get("version").ok_or("Falta version en data/gameplay.mfmod.")?;
+    let enabled = values.get("enabled").ok_or("Falta enabled en data/gameplay.mfmod.")?;
+    if id != expected_id || !valid_id(id) || name != expected_name || name.trim().is_empty() ||
+        name.len() > 128 || !matches!(version.as_str(), "1" | "1.0") ||
+        !matches!(enabled.as_str(), "true" | "false") {
+        return Err("Metadatos de data/gameplay.mfmod no coinciden con manifest.json.".into());
+    }
+    if values.get("description").map(|value| value.len() > 512).unwrap_or(false) {
+        return Err("description de gameplay supera 512 bytes.".into());
+    }
+
+    for key in ["spawn.sheep", "spawn.cow", "spawn.bird", "spawn.pig",
+                "spawn.rabbit", "spawn.zombie", "spawn.skeleton"] {
+        if let Some(value) = values.get(key) {
+            let number = value.parse::<i32>()
+                .map_err(|_| format!("{key} debe ser entero."))?;
+            if !(0..=24).contains(&number) {
+                return Err(format!("{key} fuera de rango 0..24."));
+            }
+        }
+    }
+    for (key, minimum, maximum) in [
+        ("world.entity_cap", 8, 128),
+        ("world.passive_cap", 1, 64),
+        ("drops.quantity", 1, 4),
+    ] {
+        if let Some(value) = values.get(key) {
+            let number = value.parse::<i32>()
+                .map_err(|_| format!("{key} debe ser entero."))?;
+            if number < minimum || number > maximum {
+                return Err(format!("{key} fuera de rango {minimum}..{maximum}."));
+            }
+        }
+    }
+    for (key, minimum, maximum) in [
+        ("player.speed", 0.5, 2.0),
+        ("player.jump", 0.75, 1.5),
+        ("player.crouch_speed", 0.25, 1.0),
+        ("entity.speed", 0.5, 2.0),
+        ("entity.passive_speed", 0.5, 2.0),
+        ("entity.hostile_speed", 0.5, 2.0),
+        ("entity.flee_radius", 2.0, 16.0),
+        ("entity.alert_radius", 4.0, 32.0),
+        ("entity.spawn_radius", 1.0, 8.0),
+        ("world.day_speed", 0.25, 4.0),
+        ("world.spawn_interval", 30.0, 900.0),
+        ("world.spawn_distance", 8.0, 48.0),
+        ("drops.pickup_radius", 0.8, 4.0),
+        ("drops.lifetime", 30.0, 900.0),
+        ("mining.speed", 0.5, 3.0),
+    ] {
+        if let Some(value) = values.get(key) {
+            let number = value.parse::<f64>()
+                .map_err(|_| format!("{key} debe ser numérico."))?;
+            if !number.is_finite() || number < minimum || number > maximum {
+                return Err(format!("{key} fuera de rango {minimum}..{maximum}."));
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn validate_package(bytes: &[u8]) -> Result<(), String> {
     if bytes.is_empty() || bytes.len() > MAX_ARCHIVE {
         return Err("Paquete vacío o supera 128 MiB.".into());
