@@ -7,7 +7,7 @@ Repositorio principal y exclusivo de la línea **Minefade 1.x**. No importar có
 - Versión Android candidata de esta continuación: **1.1.9** (`versionCode 58`); la última release publicada que sirve de base es 1.1.5 (`versionCode 53`).
 - `applicationId`: `com.minefade.nativeengine`.
 - Motor nativo: Java/Android + C++/OpenGL ES + Rust.
-- Sistema de mods objetivo: **una sola versión MFMod v1**. El código actual todavía acepta rutas heredadas v2/v3 (importadores Java, verificador Rust v3 y registro C++ v3); su retirada completa está pendiente de la Fase 8. No se deben ampliar: cuando cambie la API, el creador tendrá que actualizar su mod.
+- Sistema de mods activo: **un único MFMod v1**. Se retiraron los importadores, verificadores, registro nativo y herramientas v2/v3, además de la importación de archivos planos. Los paquetes antiguos quedan archivados y no se cargan ni migran automáticamente; sus archivos no se borran. Los autores deben reconstruir sus mods con `docs/MFMOD_V1_SPEC.md`.
 - Rama de implementación actual: `work/minefade-1.1.8-phase1-2-complete`.  
 - Auditoría completa y hoja de ruta consolidada de cinco fases: `docs/AUDITORIA_Y_PLAN_5_FASES_MINEFADE_1_1_9.md`.
 
@@ -21,17 +21,15 @@ Una compilación no se considera validada solo porque el APK se haya generado. P
 
 **Compatibilidad de mundos:** MFVOX001–004 siguen siendo legibles. Los chunks guardados no se regeneran; al abrir una partida antigua, el metadato se normaliza y todo chunk nuevo se crea con el generador actual. No hay selección de generadores antiguos por partida.
 
-## Fase 3 en curso
+## Plan consolidado de cinco fases
 
-Combate, mitigación de armadura, movimiento en agua/lava y scheduler de chunks con prioridades y descarte de trabajos de ventanas antiguas. La validación de sesiones largas y rendimiento ARM/Mali sigue pendiente.
+1. **Controles, HUD, minimapa, pausa y guardado.** Ya se agrupan los eventos multitáctiles, se limpian punteros/controles al pausar y los sidecars de mundo se reemplazan con escritura durable y atómica. Falta cerrar las pruebas de ciclo de vida, restauración y guardado en Android.
+2. **Renderer 2.0, chunks, terreno, biomas y estructuras.** Se conserva el mesher Rust por secciones, la validación de caras y un solo generador para chunks nuevos de mundos antiguos y nuevos. Faltan pruebas ARM/Mali, blending de bordes entre terreno guardado y nuevo y correcciones visuales adicionales.
+3. **Jugador, objetos, entidades, supervivencia y combate.** Hay movimiento, combate Rust, mitigación de armadura, durabilidad y navegación local; faltan IA completa, loot tables, equilibrio y pruebas de sesiones largas.
+4. **Agua, fluidos, natación, clima y ambientes.** Agua/lava usan lotes Rust con snapshots y reacciones en seis caras. Faltan niveles, recipientes, persistencia avanzada, lluvia, nieve y clima.
+5. **Interfaces, ajustes, mods, LAN y migración final a Rust.** El único contrato activo de mods es MFMod v1 con verificación de integridad y rango SemVer desde Rust. Faltan terminar interfaces, replicación LAN autoritativa, más sistemas Rust y retirar Java solo después de validar sustitutos.
 
-## Fase 4 iniciada — simulación de fluidos
-
-El agua y la lava se calculan en Rust mediante un lote de snapshots inmutables; C++ confirma las ediciones tras completar el lote. Se conserva un respaldo por celda y el ABI nativo queda en la versión 8. El único verificador MFMod v1 recibe la versión SemVer del motor desde Gradle y rechaza paquetes fuera de su rango antes de que el registro nativo los active. La validación CI y el perfil en dispositivos reales siguen pendientes.
-
-## Fase 5 prevista — acabado visual
-
-Iluminación, materiales de agua, niebla, texturas y coherencia de las interfaces; sin duplicar renderizadores ni exceder el presupuesto móvil.
+Las cinco fases siguen en desarrollo; no se declara completada ninguna por tener solo una parte implementada. El ABI nativo actual es 8. No hay APK 1.1.9 certificado todavía: la compilación, pruebas y arranque Android del commit final deben pasar antes de distribuirlo.
 
 ## Reglas del repositorio
 
