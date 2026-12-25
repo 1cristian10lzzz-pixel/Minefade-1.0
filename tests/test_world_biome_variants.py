@@ -142,7 +142,8 @@ def test_minimap_has_heading_biome_colours_and_persistent_per_world_options():
     assert 'storagePath_ + ".hud"' in ENGINE
     assert '"MFMAP1"' in ENGINE
     assert "SaveMinimapPreferences()" in ENGINE
-    assert "SetMinimapPosition(minimapPosition_)" in ENGINE
+    assert "ui_.SetHudControlLayout(hudControlLayout_)" in ENGINE
+    assert "positionX(4u, kMinimapWidthDp)" in RML
 
 
 
