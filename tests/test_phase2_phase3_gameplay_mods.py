@@ -67,26 +67,6 @@ def test_melee_combat_is_forward_limited_and_targets_hostiles_only():
     assert "TryAttackTarget(false)" in ENGINE
 
 
-def test_mfmod2_is_a_bounded_data_only_container():
-    assert 'endsWith(".mfmod2")' in MODS
-    assert 'name.equals("manifest.json") || name.equals("data/gameplay.mfmod")' in MODS
-    assert r"""name.indexOf('\\')""" in MODS
-    assert "entryCount > 3" in MODS
-    assert "totalExpanded + count > 40960" in MODS
-    assert "expectedHash.equals(sha256(gameplayBytes))" in MODS
-    assert '!"false".equals(validated.settings.get("enabled"))' in MODS
-    assert "org.json.JSONObject" in MODS
-    assert "ZipInputStream" in MODS
-
-
-def test_legacy_mfmod_and_installed_v2_payloads_are_both_loaded():
-    assert 'endsWith(".mfmod")' in MODS
-    assert 'new File(new File(file, "data"), "gameplay.mfmod")' in MODS
-    assert "recursive_directory_iterator" in ENGINE
-    assert 'entry.path().parent_path().filename() == "data"' in ENGINE
-    assert 'packageRoot / "manifest.json"' in ENGINE
-
-
 def test_worlds_pin_enabled_mod_fingerprint_without_silently_overwriting_it():
     assert "enabledModsFingerprint()" in MODS
     assert "pinOrCompareWorldMods(String worldPath)" in MODS
@@ -171,11 +151,6 @@ def test_loaded_tool_durability_is_clamped_to_its_material_maximum():
     assert "std::uint16_t SlotItemDurability(std::size_t slot) const;" in PLAYER_H
 
 
-def test_installed_mfmod2_packages_are_revalidated_during_library_scan():
-    assert "isValidInstalledV2Package(file, values)" in MODS
-    assert "compareVersions(minimum, currentEngineVersion()) > 0" in MODS
-    assert "expected.equals(sha256(payload))" in MODS
-
 def test_mod_toggle_writes_valid_java_line_endings():
     method_start = MODS.index("public synchronized boolean setEnabled(")
     method_end = MODS.index("Installs a bounded", method_start)
@@ -256,3 +231,12 @@ def test_mod_world_data_preserves_unknown_ids_and_records_mapping():
 def test_mod_texture_validation_matches_native_rgba_16x16():
     assert 'compare(textureName.size() - 5u, 5u, ".rgba")' in MOD_REGISTRY
     assert 'textureBytes.length != 1024' in MODS
+
+def test_mod_runtime_accepts_only_canonical_mfmod_v1_packages():
+    assert 'endsWith(".mfmod")' in MODS
+    assert "importModV1(uri)" in MODS
+    assert "readV1(file)" in MODS
+    for legacy in ("mfmod2", "mfmod3", "MFMod v2", "MFMod v3",
+                   "importMod2", "importMod3", "IsV3Manifest"):
+        assert legacy not in MODS + MOD_REGISTRY
+    assert "minefade_mod_verify_installed_v3" not in RUST_ABI
