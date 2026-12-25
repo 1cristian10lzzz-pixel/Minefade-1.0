@@ -6,6 +6,10 @@
 
 Este plan no vuelve a implementar desde cero lo que Minefade ya tiene. Cada tarea comienza por inspeccionar su implementación actual, reparar lo incompleto y conservar compatibilidad.
 
+## Regla obligatoria de generación de mundos (aclaración vigente)
+
+Minefade mantiene **un solo generador de terreno activo**. MFVOX001–004 y los chunks guardados siguen siendo legibles; los chunks que ya existen no se regeneran y conservan sus bloques/ediciones. Todo chunk todavía no generado utiliza el mismo generador actual, tanto en partidas antiguas como nuevas. El metadato de generación antiguo se acepta solo para compatibilidad del guardado y nunca selecciona otro algoritmo. No se añadirán rutas paralelas de generación por versión. La mezcla visual de bordes entre chunks históricos y nuevos se valida por separado para evitar escalones.
+
 ## Reglas que no se negocian
 
 1. No eliminar una función, asset, ID, receta, entidad, bioma, mod o mundo anterior para introducir una mejora.
@@ -104,7 +108,7 @@ Este plan no vuelve a implementar desde cero lo que Minefade ya tiene. Cada tare
 - Cero caras fantasma en pruebas repetidas de romper/colocar.
 - Sin pérdidas de chunks al explorar/guardar/expulsar.
 - Sin caída de FPS no medida al generar regiones.
-- Mundos anteriores conservan la generación versionada original.
+- Mundos anteriores conservan exactamente los chunks guardados; los chunks nuevos usan el único generador actual.
 
 ---
 
