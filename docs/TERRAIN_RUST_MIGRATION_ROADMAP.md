@@ -40,6 +40,14 @@ La selección de materiales, reglas de colocación, árboles, vegetación, ruina
 - Reducir memoria mediante regiones persistentes y descarga segura.
 - Validar guardado, LAN, mods, reanudación y rendimiento en ARM64/Mali.
 
+### Fase 3 — primer bloque integrado (en esta rama)
+
+- El paso de fluidos se calcula en Rust por lotes de snapshots inmutables, con una sola llamada FFI por tick en lugar de una llamada por celda.
+- C++ conserva la lectura del mundo y confirma los cambios después de completar el lote, evitando que el orden de iteración propague líquidos varias celdas en un mismo tick.
+- Se conserva el FFI de celda individual como fallback; los IDs MFVOX y los guardados no cambian.
+- Prueba Rust añadida para equivalencia lote/celda individual, reacciones agua-lava y rechazo de argumentos inválidos.
+- Pendiente de esta fase: validar el lote en CI y ampliar la integración a snapshots/revisiones, cancelación de trabajos obsoletos y presupuesto de scheduler.
+
 ## Validación obligatoria
 
 - cargo test --manifest-path rust-core/Cargo.toml
