@@ -172,6 +172,7 @@ private:
     float density_{1.0f};
     bool ready_{false};
     bool mapExpanded_{false};
+    bool mapCloseBoundsLogged_{false};
     bool minimapVisible_{true};
     std::vector<std::string> overlayPanelsVisible_;
     bool rmlInitialised_{false};
