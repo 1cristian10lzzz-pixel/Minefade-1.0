@@ -157,6 +157,9 @@ pub fn verify_installed_package(root: &std::path::Path, engine_version: &str) ->
             if format!("{:x}", digest) != record.sha256 {
                 return Err(format!("SHA-256 incorrecto en archivo instalado: {relative}"));
             }
+            if relative == "data/gameplay.mfmod" {
+                validate_gameplay_settings(&bytes, &manifest.id, &manifest.name)?;
+            }
         }
     }
     if actual != declared {
@@ -287,6 +290,7 @@ pub fn validate_package(bytes: &[u8]) -> Result<(), String> {
     let mut files = BTreeSet::new();
     let mut expanded = 0u64;
     let mut manifest_bytes = None;
+    let mut gameplay_settings = None;
 
     for index in 0..zip.len() {
         let mut entry = zip.by_index(index).map_err(|_| "Entrada ZIP ilegible.".to_string())?;
@@ -325,6 +329,15 @@ pub fn validate_package(bytes: &[u8]) -> Result<(), String> {
             manifest_bytes = Some(data);
         } else {
             files.insert(name.clone());
+            let is_gameplay_settings = name == "data/gameplay.mfmod";
+            if is_gameplay_settings && announced > 32_768 {
+                return Err("data/gameplay.mfmod supera el límite de tamaño.".into());
+            }
+            let mut gameplay_bytes = if is_gameplay_settings {
+                Vec::with_capacity(announced as usize)
+            } else {
+                Vec::new()
+            };
             let mut total = 0u64;
             let mut buffer = [0u8; 8192];
             loop {
@@ -336,9 +349,15 @@ pub fn validate_package(bytes: &[u8]) -> Result<(), String> {
                 if total > announced || total > MAX_FILE {
                     return Err(format!("Tamaño real excesivo: {name}"));
                 }
+                if is_gameplay_settings {
+                    gameplay_bytes.extend_from_slice(&buffer[..count]);
+                }
             }
             if total != announced {
                 return Err(format!("Tamaño ZIP inconsistente: {name}"));
+            }
+            if is_gameplay_settings {
+                gameplay_settings = Some(gameplay_bytes);
             }
         }
     }
@@ -347,6 +366,9 @@ pub fn validate_package(bytes: &[u8]) -> Result<(), String> {
     let manifest: Manifest = serde_json::from_slice(&raw)
         .map_err(|error| format!("Manifiesto MFMod v1 inválido: {error}"))?;
     validate_manifest(&manifest)?;
+    if let Some(payload) = gameplay_settings.as_deref() {
+        validate_gameplay_settings(payload, &manifest.id, &manifest.name)?;
+    }
     let declared: BTreeSet<String> = manifest.files.keys().cloned().collect();
     if declared != files {
         return Err("El índice files no coincide exactamente con el ZIP.".into());
