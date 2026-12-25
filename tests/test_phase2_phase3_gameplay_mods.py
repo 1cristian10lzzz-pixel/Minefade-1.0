@@ -153,7 +153,7 @@ def test_loaded_tool_durability_is_clamped_to_its_material_maximum():
 
 def test_mod_toggle_writes_only_the_v1_enabled_marker():
     method_start = MODS.index("public synchronized boolean setEnabled(")
-    method_end = MODS.index("private static byte[] readModPackageFileBounded", method_start)
+    method_end = MODS.index("private static byte[] readBoundedFile", method_start)
     method = MODS[method_start:method_end]
     assert "info.file.isDirectory()" in method
     assert 'new File(info.file, ".enabled")' in method
