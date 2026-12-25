@@ -872,52 +872,80 @@ public final class ModManager {
     }
 
     public synchronized boolean updateSetting(ModInfo info, String key, String value) {
-        if (info == null || !isSupportedKey(key) || "id".equals(key) || "version".equals(key)
-                || "enabled".equals(key) || "name".equals(key)) return false;
+        if (info == null || info.file == null || !info.file.isDirectory() ||
+                !isSupportedKey(key) || "id".equals(key) || "version".equals(key) ||
+                "enabled".equals(key) || "name".equals(key) || "description".equals(key)) return false;
         Map<String,String> values = new LinkedHashMap<>(info.settings);
+        values.put("id", info.id);
+        values.put("name", info.name);
+        values.put("version", "1");
+        values.put("enabled", Boolean.toString(info.enabled));
         values.put(key, value == null ? "" : value.trim());
         if (!isValidPack(values)) return false;
-        StringBuilder data = new StringBuilder("# Minefade data mod v1\n");
-        for (Map.Entry<String,String> entry : values.entrySet())
-            data.append(entry.getKey()).append('=').append(entry.getValue()).append('\n');
-        byte[] bytes = data.toString().getBytes(StandardCharsets.UTF_8);
-        File temporary = new File(info.file.getParentFile(), info.file.getName() + ".editor.tmp");
-        try (FileOutputStream output = new FileOutputStream(temporary, false)) {
-            output.write(bytes); output.flush(); output.getFD().sync();
-        } catch (Exception error) { temporary.delete(); recordDiagnostic("No se pudo guardar la edición de " + info.name); return false; }
-        File manifestFile = packageManifestFor(info.file);
-        byte[] oldManifest = null;
-        if (manifestFile != null && manifestFile.isFile()) {
-            try {
-                oldManifest = readBoundedFile(manifestFile, 65536);
-                JSONObject manifest = new JSONObject(new String(oldManifest, StandardCharsets.UTF_8));
-                JSONObject files = manifest.getJSONObject("files");
-                String relative = "data/gameplay.mfmod";
-                if (files.has(relative)) {
-                    JSONObject record = files.getJSONObject(relative);
-                    record.put("size", bytes.length);
-                    record.put("sha256", sha256(bytes));
-                    files.put(relative, record);
-                }
-                byte[] updatedManifest = manifest.toString().getBytes(StandardCharsets.UTF_8);
-                File manifestTemp = new File(manifestFile.getParentFile(), "manifest.editor.tmp");
-                try (FileOutputStream output = new FileOutputStream(manifestTemp, false)) {
-                    output.write(updatedManifest); output.flush(); output.getFD().sync();
-                }
-                if (!manifestTemp.renameTo(manifestFile)) { manifestTemp.delete(); temporary.delete(); return false; }
-            } catch (Exception error) {
-                temporary.delete(); recordDiagnostic("No se pudo actualizar la integridad del manifiesto de " + info.name); return false;
+
+        StringBuilder data = new StringBuilder("# Minefade MFMod v1 gameplay settings\n");
+        for (Map.Entry<String,String> entry : values.entrySet()) {
+            String entryKey = entry.getKey();
+            String entryValue = entry.getValue();
+            if (isSupportedKey(entryKey) && entryValue.indexOf('\n') < 0 &&
+                    entryValue.indexOf('\r') < 0) {
+                data.append(entryKey).append('=').append(entryValue).append('\n');
             }
         }
-        if (!temporary.renameTo(info.file)) {
-            temporary.delete();
-            if (oldManifest != null) try (FileOutputStream output = new FileOutputStream(manifestFile, false)) {
-                output.write(oldManifest);
-            } catch (Exception ignored) { }
+        byte[] updatedGameplay = data.toString().getBytes(StandardCharsets.UTF_8);
+        File dataDirectory = new File(info.file, "data");
+        if (!dataDirectory.isDirectory() && !dataDirectory.mkdirs()) return false;
+        File gameplayFile = new File(dataDirectory, "gameplay.mfmod");
+        File manifestFile = new File(info.file, "manifest.json");
+        byte[] previousGameplay = null;
+        byte[] previousManifest;
+        try {
+            if (gameplayFile.isFile()) previousGameplay = readModPackageFileBounded(gameplayFile, 32768);
+            previousManifest = readModPackageFileBounded(manifestFile, 256 * 1024);
+            JSONObject manifest = new JSONObject(new String(previousManifest, StandardCharsets.UTF_8));
+            JSONObject fileIndex = manifest.getJSONObject("files");
+            JSONObject gameplayRecord = new JSONObject();
+            gameplayRecord.put("size", updatedGameplay.length);
+            gameplayRecord.put("sha256", sha256(updatedGameplay));
+            fileIndex.put("data/gameplay.mfmod", gameplayRecord);
+            manifest.put("files", fileIndex);
+
+            JSONArray modules = manifest.optJSONArray("modules");
+            if (modules == null) modules = new JSONArray();
+            boolean hasDataModule = false;
+            for (int i = 0; i < modules.length(); i++) {
+                JSONObject module = modules.optJSONObject(i);
+                if (module != null && "data".equals(module.optString("type", "")) &&
+                        "data/".equals(module.optString("path", ""))) {
+                    hasDataModule = true;
+                    break;
+                }
+            }
+            if (!hasDataModule) {
+                JSONObject dataModule = new JSONObject();
+                dataModule.put("type", "data");
+                dataModule.put("path", "data/");
+                modules.put(dataModule);
+            }
+            manifest.put("modules", modules);
+            byte[] updatedManifest = manifest.toString().getBytes(StandardCharsets.UTF_8);
+
+            if (!writeAtomically(gameplayFile, updatedGameplay)) {
+                recordDiagnostic("No se pudo guardar el módulo de ajustes de " + info.name);
+                return false;
+            }
+            if (!writeAtomically(manifestFile, updatedManifest)) {
+                if (previousGameplay != null) writeAtomically(gameplayFile, previousGameplay);
+                else gameplayFile.delete();
+                recordDiagnostic("No se pudo actualizar el índice de integridad de " + info.name);
+                return false;
+            }
+            recordDiagnostic("Ajuste guardado en MFMod v1: " + info.id + " · " + key);
+            return true;
+        } catch (Exception error) {
+            recordDiagnostic("No se pudo editar MFMod v1 " + info.id + ": " + error.getMessage());
             return false;
         }
-        recordDiagnostic("Configuración editada: " + info.id + " · " + key);
-        return true;
     }
 
     public synchronized boolean removeMod(ModInfo info) {
