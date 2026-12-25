@@ -353,8 +353,13 @@ void Engine::FallbackAction(int action, bool pressed) {
             Resume();
             break;
         case 5:
-            SaveWorld();
-            exitRequested_.store(true, std::memory_order_release);
+            // The Android fallback pause menu must never leave the world when
+            // its durable save failed. Match the native RmlUi save-exit contract.
+            if (SaveWorld()) {
+                exitRequested_.store(true, std::memory_order_release);
+            } else {
+                ui_.SetChatMessage("No se pudo guardar la partida; el mundo permanece abierto.");
+            }
             break;
         case 10: HandleUiAction("attack"); break;
         case 11: HandleUiAction("map-toggle"); break;
@@ -3532,8 +3537,11 @@ void Engine::HandleUiAction(const std::string& action) {
         ENGINE_LOGI("HUD pause state: visible=%d paused=%d",
                     pauseVisible_ ? 1 : 0, paused_ ? 1 : 0);
     } else if (action == "save") {
-        if (ReturnCraftingInputs() && SaveWorld()) ui_.SetStatus("Mundo guardado");
-        else ui_.SetChatMessage("No se pudo guardar: revisa los ingredientes del taller.");
+        if (SaveWorld()) {
+            ui_.SetStatus("Mundo guardado");
+        } else {
+            ui_.SetChatMessage("No se pudo confirmar el guardado. La partida permanece abierta; comprueba el almacenamiento.");
+        }
     } else if (action == "save-exit") {
         if (!ReturnCraftingInputs() || !SaveWorld()) {
             ui_.SetChatMessage("No se pudo guardar la partida; no se cerró el mundo.");
