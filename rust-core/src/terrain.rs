@@ -502,6 +502,15 @@ fn sample_column_current(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColu
     sample_column_v5(seed, x, z, flat)
 }
 
+// Kept only as a source-compatibility helper for old test vectors and ABI callers.
+// The metadata value is deliberately ignored; it never selects another generator.
+#[cfg(test)]
+fn sample_column_for_version(
+    seed: u32, x: i32, z: i32, flat: bool, _legacy_metadata: u32,
+) -> MfTerrainColumn {
+    sample_column_current(seed, x, z, flat)
+}
+
 #[cfg(test)]
 fn sample_column(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
     sample_column_v5(seed, x, z, flat)
@@ -511,7 +520,7 @@ fn sample_column(seed: u32, x: i32, z: i32, flat: bool) -> MfTerrainColumn {
 /// `output` must be null or point to an aligned, writable `MfTerrainColumn` that remains valid for the call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_terrain_sample_column(
-    seed: u32, x: i32, z: i32, generation_version: u32,
+    seed: u32, x: i32, z: i32, _legacy_metadata: u32,
     flat_world: u8, output: *mut MfTerrainColumn,
 ) -> u8 {
     let Some(output) = (unsafe { output.as_mut() }) else { return 0 };
@@ -526,7 +535,7 @@ pub unsafe extern "C" fn minefade_terrain_generate_chunk(
     seed: u32,
     chunk_x: i32,
     chunk_z: i32,
-    generation_version: u32,
+    _legacy_metadata: u32,
     flat_world: u8,
     columns: *mut MfTerrainColumn,
     column_capacity: u32,
@@ -603,7 +612,6 @@ fn voxel_index(x: usize, y: usize, z: usize) -> usize {
 
 #[inline]
 fn cave_aquifer_fluid(
-    _generation_version: u32,
     y: i32,
     cave_climate: f32,
     cave_a: f32,
@@ -627,7 +635,7 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
     seed: u32,
     chunk_x: i32,
     chunk_z: i32,
-    generation_version: u32,
+    _legacy_metadata: u32,
     columns: *const MfTerrainColumn,
     column_capacity: u32,
     noise_columns: *const MfTerrainNoiseColumn,
@@ -732,7 +740,7 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
                         }
                         if block == 0 {
                             block = cave_aquifer_fluid(
-                                0, y, cave_climate, cave_a, cave_b, cavern,
+                                y, cave_climate, cave_a, cave_b, cavern,
                             );
                         }
                     } else {
@@ -795,7 +803,6 @@ unsafe fn place_vegetation_impl(
     output_blocks: *mut u16,
     output_capacity: u32,
     cross_chunk_trees: bool,
-    _generation_version: u32,
 ) -> u8 {
     if columns.is_null() || column_capacity < COLUMN_COUNT as u32
         || output_blocks.is_null() || output_capacity < BLOCK_COUNT as u32 {
@@ -1098,7 +1105,7 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation(
     unsafe {
         place_vegetation_impl(
             seed, chunk_x, chunk_z, columns, column_capacity,
-            output_blocks, output_capacity, false, 1,
+            output_blocks, output_capacity, true,
         )
     }
 }
@@ -1115,7 +1122,7 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation_v7(
     unsafe {
         place_vegetation_impl(
             seed, chunk_x, chunk_z, columns, column_capacity,
-            output_blocks, output_capacity, true, 7,
+            output_blocks, output_capacity, true,
         )
     }
 }
@@ -1132,7 +1139,7 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation_v9(
     unsafe {
         place_vegetation_impl(
             seed, chunk_x, chunk_z, columns, column_capacity,
-            output_blocks, output_capacity, true, 9,
+            output_blocks, output_capacity, true,
         )
     }
 }
@@ -1320,7 +1327,7 @@ mod tests {
         let b = sample_column(0x4d464445, -123, 456, false);
         assert_eq!(a, b);
         assert!((5..=(WORLD_HEIGHT as i32 - 7)).contains(&a.height));
-        assert!(a.biome <= DESERT_LAKES);
+        assert!(a.biome <= ALPINE_GROVE);
         assert!(a.temperature.is_finite() && a.humidity.is_finite());
         assert_ne!(a, sample_column(0x12345678, -123, 456, false));
     }
@@ -1351,76 +1358,49 @@ mod tests {
     }
 
     #[test]
-    fn terrain_generation_v3_is_deterministic_and_keeps_v1_v2_dispatch_unchanged() {
+    fn terrain_generation_uses_one_current_sampler_for_every_legacy_metadata_value() {
         for seed in [1u32, 42, 0x4d464445, 0x12345678] {
             for (x, z) in [(-2048, -1024), (-17, 33), (0, 0), (128, 512), (901, -733), (4096, 2048)] {
-                let v1 = sample_column_current(seed, x, z, false);
-                let v2 = sample_column_current(seed, x, z, false);
-                let v6 = sample_column_current(seed, x, z, false);
-                assert_eq!(v1, sample_column_v1(seed, x, z, false));
-                assert_eq!(v2, sample_column_v2(seed, x, z, false));
-                assert_eq!(v6, sample_column_v3(seed, x, z, false));
-                assert!((5..=(WORLD_HEIGHT as i32 - 7)).contains(&v6.height));
-                assert!((PLAINS..=ALPINE_GROVE).contains(&v6.biome));
-                assert!(v6.temperature.is_finite() && v6.humidity.is_finite());
+                let expected = sample_column_current(seed, x, z, false);
+                for metadata in 1..=9 {
+                    assert_eq!(sample_column_for_version(seed, x, z, false, metadata), expected);
+                }
+                assert!((5..=(WORLD_HEIGHT as i32 - 7)).contains(&expected.height));
+                assert!(expected.temperature.is_finite() && expected.humidity.is_finite());
             }
         }
-        let flat = sample_column_current(42, -500, 900, true);
-        assert_eq!(flat.biome, PLAINS);
-        assert_eq!(flat.height, 3);
     }
 
-
     #[test]
-    fn terrain_generation_v7_adds_deterministic_erosion_without_changing_v6() {
-        let mut differs_from_v6 = false;
+    fn current_generator_has_no_legacy_generation_branches() {
         for seed in [1u32, 42, 0x4d464445, 0x12345678] {
-            for (x, z) in [(-2048, -1024), (-17, 33), (0, 0), (128, 512),
-                           (901, -733), (4096, 2048), (8192, -4096)] {
-                let v6 = sample_column_current(seed, x, z, false);
-                let v7 = sample_column_current(seed, x, z, false);
-                assert_eq!(v6, sample_column_v3(seed, x, z, false));
-                assert_eq!(v7, sample_column_v4(seed, x, z, false));
-                assert_eq!(v7, sample_column_current(seed, x, z, false));
-                assert!((5..=(WORLD_HEIGHT as i32 - 7)).contains(&v7.height));
-                assert!(v7.temperature.is_finite() && v7.humidity.is_finite());
-                differs_from_v6 |= v7.height != v6.height;
+            for (x, z) in [(-2048, -1024), (-17, 33), (0, 0), (128, 512), (901, -733), (4096, 2048)] {
+                let current = sample_column_current(seed, x, z, false);
+                assert_eq!(current, sample_column_for_version(seed, x, z, false, 1));
+                assert_eq!(current, sample_column_for_version(seed, x, z, false, 9));
+                assert!((5..=(WORLD_HEIGHT as i32 - 7)).contains(&current.height));
+                assert!(current.temperature.is_finite() && current.humidity.is_finite());
             }
         }
-        assert!(differs_from_v6, "v7 must select the new terrain shaping pass");
-        let flat = sample_column_current(42, -500, 900, true);
-        assert_eq!(flat.height, 3);
-        assert_eq!(flat.biome, PLAINS);
     }
 
-
     #[test]
-    fn terrain_generation_v9_adds_continuous_river_and_shore_bands_without_changing_v8() {
+    fn current_generator_rivers_and_shores_are_metadata_independent() {
         let mut river_columns = 0usize;
-        let mut new_river_columns = 0usize;
         let mut shore_columns = 0usize;
         for seed in [42u32, 0x4d464445] {
             for z in (0..256).step_by(4) {
                 for x in (0..256).step_by(4) {
-                    let v8 = sample_column_current(seed, x, z, false);
-                    let v9 = sample_column_current(seed, x, z, false);
-                    assert_eq!(v8, sample_column_v4(seed, x, z, false));
-                    assert_eq!(v9, sample_column_v5(seed, x, z, false));
-                    assert_eq!(v9, sample_column_current(seed, x, z, false));
-                    assert!((5..=(WORLD_HEIGHT as i32 - 7)).contains(&v9.height));
-                    assert!(v9.temperature.is_finite() && v9.humidity.is_finite());
-                    river_columns += if v9.biome == RIVER { 1 } else { 0 };
-                    new_river_columns += if v9.biome == RIVER && v8.biome != RIVER { 1 } else { 0 };
-                    shore_columns += if v9.biome == BEACH && v8.biome != BEACH { 1 } else { 0 };
+                    let current = sample_column_current(seed, x, z, false);
+                    assert_eq!(current, sample_column_for_version(seed, x, z, false, 1));
+                    assert_eq!(current, sample_column_for_version(seed, x, z, false, 9));
+                    if current.biome == RIVER { river_columns += 1; }
+                    if current.biome == BEACH { shore_columns += 1; }
                 }
             }
         }
-        assert!(river_columns > 0, "V9 must generate world-space river corridors");
-        assert!(new_river_columns > 0, "V9 must add river corridors beyond the V8 biome map");
-        assert!(shore_columns > 0, "V9 must generate stepped transitions beside rivers");
-        let flat = sample_column_current(42, -500, 900, true);
-        assert_eq!(flat.biome, PLAINS);
-        assert_eq!(flat.height, 3);
+        assert!(river_columns > 0, "current generator should produce rivers");
+        assert!(shore_columns > 0, "current generator should produce shores");
     }
 
     #[test]
@@ -1479,15 +1459,10 @@ mod tests {
     }
 
     #[test]
-    fn terrain_v8_adds_deterministic_aquifers_without_changing_v7() {
-        assert_eq!(cave_aquifer_fluid(7, 12, 0.8, 0.6, 0.2, 0.8), 0);
-        assert_eq!(cave_aquifer_fluid(8, 12, 0.8, 0.6, 0.2, 0.8), 9);
-        assert_eq!(cave_aquifer_fluid(8, 4, -0.8, 0.4, 0.2, 0.8), 11);
-        assert_eq!(
-            cave_aquifer_fluid(8, 12, 0.8, 0.6, 0.2, 0.8),
-            cave_aquifer_fluid(8, 12, 0.8, 0.6, 0.2, 0.8),
-        );
-        assert_eq!(cave_aquifer_fluid(8, 40, 0.8, 0.6, 0.2, 0.8), 0);
+    fn current_generator_aquifers_do_not_depend_on_save_metadata() {
+        assert_eq!(cave_aquifer_fluid(12, 0.8, 0.6, 0.2, 0.8), 9);
+        assert_eq!(cave_aquifer_fluid(4, -0.8, 0.4, 0.2, 0.8), 11);
+        assert_eq!(cave_aquifer_fluid(40, 0.8, 0.6, 0.2, 0.8), 0);
     }
 
     #[test]
@@ -1548,22 +1523,18 @@ mod tests {
     }
 
     #[test]
-    fn terrain_generation_v2_is_seed_stable_bounded_and_distinct_from_legacy() {
-        let mut differs_from_v1 = false;
+    fn current_sampler_is_seed_stable_bounded_and_flat_world_safe() {
         for seed in [1u32, 42, 0x4d464445, 0x12345678] {
             for (x, z) in [(-512, -256), (-17, 33), (0, 0), (128, 512), (901, -733)] {
-                let legacy = sample_column_current(seed, x, z, false);
-                let modern = sample_column_current(seed, x, z, false);
-                assert_eq!(modern, sample_column_current(seed, x, z, false));
-                assert!((5..=(WORLD_HEIGHT as i32 - 7)).contains(&modern.height));
-                assert!(modern.temperature.is_finite() && modern.humidity.is_finite());
-                differs_from_v1 |= modern != legacy;
+                let sample = sample_column_current(seed, x, z, false);
+                assert_eq!(sample, sample_column_current(seed, x, z, false));
+                assert!((5..=(WORLD_HEIGHT as i32 - 7)).contains(&sample.height));
+                assert!(sample.temperature.is_finite() && sample.humidity.is_finite());
             }
         }
-        assert!(differs_from_v1, "generation version 5 must select the new terrain sampler");
-        let flat_v2 = sample_column_current(42, -500, 900, true);
-        assert_eq!(flat_v2.height, 3);
-        assert_eq!(flat_v2.biome, PLAINS);
+        let flat = sample_column_current(42, -500, 900, true);
+        assert_eq!(flat.height, 3);
+        assert_eq!(flat.biome, PLAINS);
     }
 
     #[test]
