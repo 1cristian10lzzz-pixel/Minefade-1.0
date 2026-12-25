@@ -107,3 +107,14 @@ def test_missing_mod_activation_marker_never_self_enables_package_payload():
     assert 'values["enabled"] = "false";' in block
     assert "values[\"enabled\"] = state;" in block
     assert block.index('values["enabled"] = "false";') < block.index("std::filesystem::exists(enabledMarker")
+
+def test_gameplay_settings_are_validated_by_the_same_v1_package_contract():
+    rust = (ROOT / "rust-core/src/mod_package.rs").read_text(encoding="utf-8")
+    tool = (ROOT / "tools/mfmod.py").read_text(encoding="utf-8")
+    assert "fn validate_gameplay_settings(" in rust
+    assert 'relative == "data/gameplay.mfmod"' in rust
+    assert 'name == "data/gameplay.mfmod"' in rust
+    assert "validate_gameplay_settings(payload, manifest[\"id\"], manifest[\"name\"])" in tool
+    assert "def validate_gameplay_settings(" in tool
+    assert "tools.validate_mfmod" not in (ROOT / "tests/test_mfmod_pack.py").read_text(encoding="utf-8")
+
