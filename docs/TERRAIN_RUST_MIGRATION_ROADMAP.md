@@ -27,14 +27,9 @@ La selección de materiales, reglas de colocación, árboles, vegetación, ruina
 
 **Metadatos de generación integrados:** el guardado `MFVOX004` persiste `generationVersion`; los formatos `MFVOX001`–`MFVOX003` siguen cargando con versión 1 por defecto. La versión actual para mundos nuevos es 9; las versiones 1–8 se conservan como rutas deterministas de compatibilidad. Los mundos existentes conservan la versión de generación que guardaron; MFVOX001–003 se cargan con la versión histórica predeterminada y MFVOX004 conserva el metadato explícito. Cualquier cambio futuro de distribución del terreno debe incrementar la versión sin modificar las fórmulas anteriores.
 
-**Cierre de Fase 2 en esta rama:** se añaden pruebas FFI de vegetación real entre chunks, se comprueba la continuidad de copas con el mismo ancla de mundo, se conservan las pruebas de estructuras de mods que cruzan costuras y los fixtures MFVOX antiguos. La versión de generación activa es 8; los mundos guardados conservan su `generationVersion` y no se reinterpretan al actualizar. Los perfiles ARM/Mali y la validación física en dispositivos siguen siendo una comprobación externa de lanzamiento, no algo que pueda declararse superado solo con pruebas de escritorio.
+**Cierre de Fase 2 en esta rama:** se añaden pruebas FFI de vegetación real entre chunks y estructuras de mods que cruzan costuras. La versión 9 incorpora canales fluviales continuos en coordenadas de mundo, bandas de costa escalonadas y cuevas más conectadas. Los generadores v1–v8 permanecen intactos y cada mundo conserva su `generationVersion`. La ABI nativa pasa a la versión 6: vegetación y estructuras resuelven anclas con el mismo muestreador versionado del mundo, y las estructuras usan bounding boxes locales para evitar trabajo en chunks que no intersectan. Los perfiles ARM/Mali y la validación física siguen pendientes de dispositivos reales.
 
-- Completar pruebas de continuidad entre chunks y compatibilidad de mundos con mods.
-- Pasar registros de bloques y biomas de mods mediante snapshots/ABI versionada, sin punteros a strings de vida incierta.
-- Separar etapas: base terrain, carvers, ores, surface rules, vegetation y structures.
-- Introducir estructuras con bounding boxes y ownership determinista para que los límites de chunks no corten edificios.
-- Añadir ríos con drenaje coherente, costas, transiciones de bioma y sistemas de cuevas conectadas.
-- Versionar el generador por mundo. Los mundos antiguos siguen usando su versión anterior al generar chunks nuevos, evitando cambios de terreno y costuras al explorar.
+**Comprobaciones completadas:** continuidad de muestreo en bordes de chunk; compatibilidad de MFVOX001–004; snapshot numérico de contenido de mods sin punteros de strings; etapas separadas de terreno, vegetación y estructuras; clipping determinista de árboles y estructuras con bounding boxes; ríos y costas de V9; y conservación de los generadores antiguos. La única validación pendiente de esta fase es el perfil de rendimiento y la exploración prolongada en hardware Android ARM/Mali.
 
 ## Fase 3 — Simulación integrada y rendimiento móvil
 
@@ -60,4 +55,4 @@ La selección de materiales, reglas de colocación, árboles, vegetación, ruina
 - Rust FastNoise Lite (referencia de algoritmos disponibles; no sustituye las fórmulas compatibles de fase 1): https://docs.rs/fastnoise-lite/latest/fastnoise_lite/
 - Rust noise crate: https://docs.rs/noise/latest/noise/
 
-La migración conserva los generadores v1–v7 y añade la versión 9 sin cambiar el formato base de los bloques ni descartar partidas guardadas. La comparación golden independiente entre el muestreador C++ anterior y Rust ya está implementada y pasó en CI para 16 combinaciones de semillas/coordenadas, incluidos negativos y bordes de chunk. La prueba física en Android/Mali sigue pendiente. Las mejoras visuales y de distribución del terreno se introducen en la fase 2 con un identificador de versión por mundo.
+La migración conserva los generadores v1–v8 y añade la versión 9 sin cambiar el formato base de los bloques ni descartar partidas guardadas. La comparación golden independiente entre el muestreador C++ anterior y Rust ya está implementada y pasó en CI para 16 combinaciones de semillas/coordenadas, incluidos negativos y bordes de chunk. La prueba física en Android/Mali sigue pendiente. Las mejoras visuales y de distribución del terreno se introducen en la fase 2 con un identificador de versión por mundo.
