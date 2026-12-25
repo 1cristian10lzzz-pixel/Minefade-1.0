@@ -98,3 +98,12 @@ def test_gameplay_settings_are_loaded_only_from_integrity_verified_v1_packages()
     assert 'new File(modsDirectory, "minefade_ultimate_core.mfmod").delete()' not in manager
     assert 'new File(modsDirectory, "example_fauna.mfmod").delete()' not in manager
 
+
+def test_missing_mod_activation_marker_never_self_enables_package_payload():
+    engine = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
+    start = engine.index("// A missing activation marker always means disabled;")
+    end = engine.index("const auto id = values.find", start)
+    block = engine[start:end]
+    assert 'values["enabled"] = "false";' in block
+    assert "values[\"enabled\"] = state;" in block
+    assert block.index('values["enabled"] = "false";') < block.index("std::filesystem::exists(enabledMarker")
