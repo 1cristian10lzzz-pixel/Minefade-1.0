@@ -29,7 +29,7 @@ La selección de materiales, reglas de colocación, árboles, vegetación, ruina
 
 **Fase 2 — política unificada corregida:** un único generador actual (ríos, costas, cuevas conectadas, acuíferos, biomas, árboles y estructuras) se utiliza para toda zona no generada, incluso al abrir partidas antiguas. Los chunks existentes se cargan desde sus bloques guardados y no se regeneran. Los metadatos MFVOX antiguos se aceptan, pero ya no seleccionan una implementación distinta. Vegetación y estructuras usan el mismo muestreador actual y clipping por límites de chunk. Queda pendiente medir transición visual entre bordes antiguos/nuevos en dispositivos ARM/Mali.
 
-**Comprobaciones completadas:** continuidad de muestreo en bordes de chunk; compatibilidad de MFVOX001–004; snapshot numérico de contenido de mods sin punteros de strings; etapas separadas de terreno, vegetación y estructuras; clipping determinista de árboles y estructuras con bounding boxes; ríos y costas de V9; y conservación de los generadores antiguos. La única validación pendiente de esta fase es el perfil de rendimiento y la exploración prolongada en hardware Android ARM/Mali.
+**Comprobaciones completadas:** continuidad de muestreo en bordes de chunk; compatibilidad de MFVOX001–004; snapshot numérico de contenido de mods sin punteros de strings; etapas separadas de terreno, vegetación y estructuras; clipping determinista de árboles y estructuras con bounding boxes; ríos y costas del generador actual; y conservación de los chunks guardados antiguos. La única validación pendiente de esta fase es el perfil de rendimiento y la exploración prolongada en hardware Android ARM/Mali.
 
 ## Fase 3 — Simulación integrada y rendimiento móvil
 
