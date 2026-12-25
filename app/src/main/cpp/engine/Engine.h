@@ -396,7 +396,7 @@ private:
     float entityMeshAccumulator_{0.0f};
     float itemMeshAccumulator_{0.0f};
     float minimapAccumulator_{0.0f};
-    std::string minimapSnapshot_ = std::string(49u, '.');
+    std::string minimapSnapshot_ = std::string(64u * 64u, '.');
     std::string worldMapSnapshot_;
     int minimapCenterX_{0};
     int minimapCenterZ_{0};
