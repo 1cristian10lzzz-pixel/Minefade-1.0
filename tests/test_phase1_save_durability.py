@@ -107,3 +107,12 @@ def test_all_world_sidecars_use_fsynced_atomic_replacement_and_propagate_failure
     assert "std::filesystem::remove(survivalPath" not in save
     assert "std::filesystem::remove(durabilityPath" not in save
     assert "std::filesystem::remove(chestPath" not in save
+
+def test_android_back_waits_for_durable_native_save_before_returning_home():
+    surface = (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeSurfaceView.java").read_text(encoding="utf-8")
+    activity = (ROOT / "app/src/main/java/com/minefade/nativeengine/MainActivity.java").read_text(encoding="utf-8")
+    assert "completed.await(20, TimeUnit.SECONDS)" in surface
+    assert "Native pause/save completed in" in surface
+    assert "Android back requested" in activity
+    assert "Home return aborted because native world save was not confirmed" in activity
+    assert "Native world save confirmed; returning to home menu" in activity
