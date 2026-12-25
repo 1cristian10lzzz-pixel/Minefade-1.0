@@ -85,7 +85,7 @@ def test_versioned_world_generators_preserve_v1_to_v7_and_enable_v8_for_new_worl
     smoke = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
     assert "legacyV3Loaded.Load(v3Path" in smoke
     assert "oldV4Loaded.Load(oldV4Path" in smoke
-    assert "static_assert(VoxelWorld::kCurrentGenerationVersion == 8u)" in smoke
+    assert "static_assert(VoxelWorld::kCurrentGenerationVersion == 9u)" in smoke
     assert "static_cast<std::uint16_t>(BlockId::RedwoodLog) == 439u" in smoke
     assert "static_cast<std::uint16_t>(BlockId::AlpineGrass) == 486u" in smoke
 
@@ -198,8 +198,8 @@ def test_grass_atlas_faces_have_grassy_blades_and_a_distinct_soil_layer():
     assert sum(r for r, g, b in bottom_colors) / len(bottom_colors) > sum(g for r, g, b in bottom_colors) / len(bottom_colors)
 
 def test_generation_v7_is_preserved_and_v8_adds_aquifers_without_resetting_old_worlds():
-    assert "kCurrentGenerationVersion = 8u" in WORLD_H
-    assert "minefade_terrain_place_vegetation_v7" in WORLD_CPP
+    assert "kCurrentGenerationVersion = 9u" in WORLD_H
+    assert "minefade_terrain_place_vegetation_v9" in WORLD_CPP\n    assert "minefade_terrain_place_vegetation_v7" in WORLD_CPP
     assert "place_cross_chunk_trees" in TERRAIN
     assert "sample_column_for_version(seed, anchor_x, anchor_z, false, 7)" in TERRAIN
     assert "anchor_offset_x" in TERRAIN
@@ -250,4 +250,4 @@ def test_phase2_worldgen_version_and_android_release_metadata_stay_in_sync():
     assert "minefade_terrain_build_chunk(" in WORLD_CPP
     assert "minefade_terrain_place_vegetation_v7(" in WORLD_CPP
     assert "minefade_terrain_place_structures(" in WORLD_CPP
-    assert "generation_v8_vegetation_ffi_keeps_tree_canopies_continuous_across_chunk_seams" in TERRAIN
+    assert "generation_v9_vegetation_ffi_keeps_tree_canopies_continuous_across_chunk_seams" in TERRAIN
