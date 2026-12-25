@@ -257,3 +257,17 @@ def test_android_lifecycle_and_return_home_do_not_block_main_thread_for_world_sa
     assert "CountDownLatch" not in pause
     assert "queueEvent(() -> {" in surface
     assert "post(() -> callback.onComplete(result))" in surface
+
+
+def test_fallback_save_failure_reaches_android_as_a_user_visible_message():
+    header = (ROOT / "app/src/main/cpp/engine/Engine.h").read_text(encoding="utf-8")
+    bridge = (ROOT / "app/src/main/cpp/NativeEngine.cpp").read_text(encoding="utf-8")
+    java_bridge = (ROOT / "app/src/main/java/com/minefade/nativeengine/NativeBridge.java").read_text(encoding="utf-8")
+    exit_poll = ACTIVITY[ACTIVITY.index("private final Runnable exitPoll"):
+                         ACTIVITY.index("private final Runnable engineTimeout")]
+    assert "saveFailureRequested_" in header
+    assert "ConsumeSaveFailureRequest()" in header
+    assert "nativeConsumeSaveFailure" in bridge
+    assert "nativeConsumeSaveFailure" in java_bridge
+    assert "NativeBridge.nativeConsumeSaveFailure()" in exit_poll
+    assert "El mundo sigue abierto y en pausa" in exit_poll
