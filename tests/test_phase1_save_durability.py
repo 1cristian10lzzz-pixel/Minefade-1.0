@@ -180,3 +180,19 @@ def test_minimap_preferences_are_validated_and_atomically_persisted():
     assert "::fsync(tempFd)" in save
     assert "std::filesystem::rename(temporary, path, error)" in save
     assert "::fsync(directoryFd)" in save
+
+
+def test_fallback_pause_reopens_without_unpausing_after_save_failure():
+    fallback = ENGINE[
+        ENGINE.index("void Engine::FallbackAction"):
+        ENGINE.index("void Engine::SetLastInitError")
+    ]
+    activity = ACTIVITY[
+        ACTIVITY.index("private void showFallbackPauseDialog()"):
+        ACTIVITY.index("void showCommandDialog()")
+    ]
+    ensure_pause = fallback[fallback.index("case 12:"):fallback.index("default:")]
+    assert "if (!paused_) Pause();" in ensure_pause
+    assert "pauseVisible_ = true;" in ensure_pause
+    assert "surfaceView.dispatchFallbackAction(12, true);" in activity
+    assert "surfaceView.dispatchFallbackAction(3, true);" not in activity
