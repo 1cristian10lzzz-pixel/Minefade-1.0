@@ -304,7 +304,7 @@ def pause_button_screen_point():
     window_node = accessibility_hierarchy.find("node")
     if window_node is None:
         raise RuntimeError("Android accessibility hierarchy did not expose the app window.")
-        values = [int(part) for part in re.findall(r"-?\d+", node.attrib.get("bounds", ""))]
+        values = [int(part) for part in re.findall("[0-9]+", node.attrib.get("bounds", ""))]
     if len(values) != 4:
         raise RuntimeError("Android app-window node did not expose valid bounds.")
     left, top, right, bottom = values
