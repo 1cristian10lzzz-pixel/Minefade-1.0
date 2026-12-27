@@ -386,16 +386,25 @@ def app_window_metrics():
 def app_surface_bounds():
     # RmlUi/touch coordinates are local to GLSurfaceView, not the app window.
     root = hierarchy()
+    candidate = None
     for node in root.iter("node"):
-        if node.attrib.get("content-desc") != GAMEPLAY_READY:
-            continue
-        values = [int(part) for part in re.findall(r"-?\\d+", node.attrib.get("bounds", ""))]
+        bounds = node.attrib.get("bounds", "")
+        values = [int(part) for part in re.findall("[0-9]+", bounds)]
         if len(values) != 4:
-            break
+            continue
         left, top, right, bottom = values
-        if right > left and bottom > top:
+        if right <= left or bottom <= top:
+            continue
+        description = node.attrib.get("content-desc", "").strip()
+        class_name = node.attrib.get("class", "")
+        if description == GAMEPLAY_READY or "SurfaceView" in class_name:
             return left, top, right - left, bottom - top
-        break
+        # Keep a potential view rectangle as a diagnostic fallback, but prefer
+        # the explicitly labelled gameplay surface when it exists.
+        if candidate is None and description:
+            candidate = (left, top, right - left, bottom - top)
+    if candidate is not None:
+        return candidate
     raise RuntimeError("Android accessibility hierarchy did not expose the gameplay SurfaceView bounds.")
 
 
