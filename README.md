@@ -50,3 +50,11 @@ Las cinco fases siguen en desarrollo; no se declara completada ninguna por tener
 
 
 La primera ejecución CI de 1.1.12 detectó pruebas Python que aún exigían coordenadas fijas y metadatos 1.1.11/60; se han actualizado para validar los límites táctiles reales de RmlUi, los contratos actuales del minimapa/navegación y la versión leída desde Gradle. La compatibilidad del ejemplo MFMod v1 se amplió a la línea 1.1.x. La siguiente ejecución debe confirmar estas correcciones antes de generar una APK.
+
+
+### Correcciones adicionales de renderizado y entrada — candidata 1.1.12
+
+- Android obtiene ancho, alto, tamaño de celda, número de tiles y SHA-256 del atlas desde `minefade_block_catalog.json`, el mismo manifiesto del que se genera el header nativo. Se elimina la dimensión fija que dejó el atlas de 414 bloques mientras el generador ya producía un catálogo mayor.
+- El atlas se valida por longitud y SHA-256 antes de enviarlo al JNI; si sus píxeles están dañados, el fallback se genera con exactamente las dimensiones del manifiesto.
+- La textura del minimapa conserva sus dimensiones GPU reales y usa `glTexImage2D` cuando el tamaño cambia; mantiene `glTexSubImage2D` solo cuando la asignación ya coincide.
+- El smoke test traduce los límites de RmlUi desde el origen real de `GLSurfaceView` a coordenadas absolutas de pantalla, incluyendo los insets de Android en horizontal.

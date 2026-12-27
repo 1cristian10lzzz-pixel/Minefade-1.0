@@ -20,6 +20,8 @@ def test_emulator_checks_minimap_open_and_close_by_touching_the_map_itself():
     assert 'map_result = verify_minimap_open_and_close()' in SMOKE
     assert 'def world_map_close_button_screen_point():' in SMOKE
     # Touch the actual native RmlUi hit rectangle, not a guessed CSS coordinate.
+    assert 'def app_surface_bounds():' in SMOKE
+    assert 'left, top, view_width, view_height = app_surface_bounds()' in SMOKE
     assert 'r"HUD world map close bounds: x=' in SMOKE
     assert 'screen_x = left + round(x + width * 0.5)' in SMOKE
     assert 'screen_y = top + round(y + height * 0.5)' in SMOKE

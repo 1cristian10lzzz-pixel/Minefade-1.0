@@ -45,23 +45,33 @@ def test_accessibility_hierarchy_exposes_world_ready_and_error_states():
 
 
 def test_pause_resume_button_screen_point_uses_native_measured_bounds(monkeypatch):
-    monkeypatch.setattr(smoke, "app_window_metrics", lambda: (0, 0, 1794, 1080, 2.0))
+    monkeypatch.setattr(smoke, "app_surface_bounds", lambda: (0, 63, 1794, 1017))
     log = (
         "I MinefadeRmlUi: HUD pause resume bounds: "
         "x=250.9 y=385.2 width=1381.2 height=131.8"
     )
     monkeypatch.setattr(smoke, "adb", lambda *args, **kwargs: log)
-    assert smoke.pause_resume_button_screen_point() == (942, 451)
+    assert smoke.pause_resume_button_screen_point() == (942, 514)
 
 
 def test_world_map_close_button_screen_point_uses_native_measured_bounds(monkeypatch):
-    monkeypatch.setattr(smoke, "app_window_metrics", lambda: (10, 20, 1794, 1080, 2.0))
+    monkeypatch.setattr(smoke, "app_surface_bounds", lambda: (10, 63, 1794, 1017))
     log = (
         "I MinefadeRmlUi: HUD world map close bounds: "
         "x=700.0 y=750.0 width=150.0 height=60.0"
     )
     monkeypatch.setattr(smoke, "adb", lambda *args, **kwargs: log)
-    assert smoke.world_map_close_button_screen_point() == (785, 800)
+    assert smoke.world_map_close_button_screen_point() == (785, 843)
+
+def test_surface_bounds_include_the_native_view_origin_for_landscape_insets(monkeypatch):
+    root = ET.fromstring(
+        '<hierarchy><node class="android.widget.FrameLayout" bounds="[0,0][1920,1080]">'
+        '<node class="android.view.View" content-desc="Minefade: partida lista" '
+        'bounds="[0,63][1794,1080]"/></node></hierarchy>'
+    )
+    monkeypatch.setattr(smoke, "hierarchy", lambda: root)
+    assert smoke.app_surface_bounds() == (0, 63, 1794, 1017)
+
 
 def test_previous_exit_diagnostic_is_preserved_and_closed_with_localized_action(
         monkeypatch, tmp_path):

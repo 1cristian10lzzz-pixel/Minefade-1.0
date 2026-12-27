@@ -383,6 +383,22 @@ def app_window_metrics():
     return left, top, right-left, bottom-top, density
 
 
+def app_surface_bounds():
+    # RmlUi/touch coordinates are local to GLSurfaceView, not the app window.
+    root = hierarchy()
+    for node in root.iter("node"):
+        if node.attrib.get("content-desc") != GAMEPLAY_READY:
+            continue
+        values = [int(part) for part in re.findall(r"-?\\d+", node.attrib.get("bounds", ""))]
+        if len(values) != 4:
+            break
+        left, top, right, bottom = values
+        if right > left and bottom > top:
+            return left, top, right - left, bottom - top
+        break
+    raise RuntimeError("Android accessibility hierarchy did not expose the gameplay SurfaceView bounds.")
+
+
 def minimap_button_screen_point():
     left, top, view_width, view_height, density = app_window_metrics()
     framebuffer_width, framebuffer_height = screenshot_dimensions()
@@ -418,7 +434,7 @@ def wait_for_log_count(marker: str, previous_count: int, stage: str, timeout: in
 
 def world_map_close_button_screen_point():
     # Read the actual RmlUi hit rectangle after the GL-thread layout pass.
-    left, top, view_width, view_height, _density = app_window_metrics()
+    left, top, view_width, view_height = app_surface_bounds()
     deadline = time.monotonic() + 10
     match = None
     last_log = ""
@@ -469,7 +485,7 @@ def pause_resume_button_screen_point():
     # The native runtime records the actual RmlUi button bounds after layout.
     # Use the measured element rectangle, not a CSS-height estimate: fonts,
     # density and landscape insets can change the vertical position.
-    left, top, view_width, view_height, _density = app_window_metrics()
+    left, top, view_width, view_height = app_surface_bounds()
     deadline = time.monotonic() + 10
     match = None
     last_log = ""

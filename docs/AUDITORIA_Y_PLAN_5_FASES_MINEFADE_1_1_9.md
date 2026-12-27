@@ -162,3 +162,11 @@ No se declara ninguna fase completa por este documento.
 - El ejemplo oficial MFMod v1 ahora declara compatibilidad hasta 1.1.x (1.1.99), en lugar de bloquearse en 1.1.11.
 - El workflow Android sincroniza APK, ZIP, tag y verificación con 1.1.12 / versionCode 61.
 - Fase 4: el kernel Rust ya tiene propagación vertical por snapshot, expansión lateral solo desde fuentes, reacción agua/lava en seis caras y ABI batch acotada. Se añade prueba ABI de lote para verificar resultados y rechazo de buffers cortos. No se habilitan niveles de fluido inexistentes en MFVOX ni se afirma que haya corrientes/clima completos.
+
+
+## Registro de corrección de atlas, minimapa y coordenadas Android — 1.1.12
+
+- Se detectó en el log del emulador una discrepancia entre el atlas empaquetado y el manifiesto nativo: Java tenía dimensiones fijas antiguas (576×702), mientras el generador ya había ampliado el catálogo y producido un atlas de 576×828. Ahora Java lee dimensiones, número de tiles, padding, tamaño de celda y SHA-256 desde `data/minefade_block_catalog.json`, y valida el payload antes de JNI; el atlas de emergencia usa la misma geometría.
+- El upload de minimapa intentaba escribir 64×64 sobre una textura inicial de 32×32 (`GL_INVALID_VALUE`). Se almacena el tamaño realmente asignado por textura y se reasigna con `glTexImage2D` al cambiar; `glTexSubImage2D` queda para dimensiones iguales.
+- El test táctil usaba el origen de la ventana de actividad, aunque los eventos nativos se expresan desde `GLSurfaceView`, que puede comenzar desplazado por insets del sistema. Los puntos medidos del mapa/pausa ahora añaden el origen real de la superficie.
+- Se agregan regresiones Python para atlas dinámico, hash, reasignación del minimapa y origen de la vista. El formato MFVOX, IDs de bloques, mundos, recursos originales y contrato MFMod v1 no cambian.

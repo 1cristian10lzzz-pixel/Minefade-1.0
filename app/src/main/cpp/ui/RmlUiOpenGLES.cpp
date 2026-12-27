@@ -211,9 +211,23 @@ void RmlUiOpenGLES::SetMinimapPixels(
     glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
     glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
     glBindTexture(GL_TEXTURE_2D, resource->second.object);
-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height,
-                    GL_RGBA, GL_UNSIGNED_BYTE, minimapPixels_.data());
+    const bool dimensionsChanged =
+        resource->second.width != width || resource->second.height != height;
+    if (dimensionsChanged) {
+        // The minimap data can arrive after RmlUi first requested its image.
+        // Reallocate storage when the source grows (e.g. 32x32 -> 64x64);
+        // glTexSubImage2D on the old allocation raises GL_INVALID_VALUE.
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0,
+                     GL_RGBA, GL_UNSIGNED_BYTE, minimapPixels_.data());
+    } else {
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height,
+                        GL_RGBA, GL_UNSIGNED_BYTE, minimapPixels_.data());
+    }
     const GLenum uploadError = glGetError();
+    if (uploadError == GL_NO_ERROR) {
+        resource->second.width = width;
+        resource->second.height = height;
+    }
     glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previousTexture));
     glPixelStorei(GL_UNPACK_ALIGNMENT, previousUnpackAlignment);
     glPixelStorei(GL_UNPACK_ROW_LENGTH, previousUnpackRowLength);
@@ -562,7 +576,7 @@ Rml::TextureHandle RmlUiOpenGLES::CreateTexture(
     }
 
     const std::uintptr_t id = nextTexture_++;
-    textures_.emplace(id, TextureResource{texture, 1u, {}});
+    textures_.emplace(id, TextureResource{texture, 1u, {}, sourceDimensions.x, sourceDimensions.y});
     return static_cast<Rml::TextureHandle>(id);
 }
 
