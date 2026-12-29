@@ -81,6 +81,17 @@ typedef struct MfEnvironmentState {
     float time_of_day;
     float daylight;
 } MfEnvironmentState;
+typedef struct MfWeatherState {
+    float weather_clock;
+    float weather_change_timer;
+    float lightning_countdown;
+    float lightning_visible_seconds;
+    float lightning_flash;
+    uint32_t weather_seed;
+    uint8_t weather_state;
+    uint8_t thunder_event_pending;
+    uint8_t reserved[2];
+} MfWeatherState;
 
 #define MINEFADE_TERRAIN_CHUNK_SIZE 16u
 #define MINEFADE_TERRAIN_WORLD_HEIGHT 96u
@@ -323,6 +334,7 @@ void minefade_entity_compute_pose(
     uint8_t animations_enabled,
     MfEntityPose* output);
 
+void minefade_weather_update(MfWeatherState* state, float delta_seconds);
 void minefade_environment_update(MfEnvironmentState* state, float delta_seconds);
 void minefade_environment_sky_color(const MfEnvironmentState* state, float output_rgb[3]);
 void minefade_environment_sun_direction(const MfEnvironmentState* state, float output_xyz[3]);

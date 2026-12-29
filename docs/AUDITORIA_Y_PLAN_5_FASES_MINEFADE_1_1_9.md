@@ -180,3 +180,5 @@ No se declara ninguna fase completa por este documento.
 - El recurso GPU del minimapa conserva dimensiones reales; se reserva de nuevo con glTexImage2D al cambiar el tamaño y se usa glTexSubImage2D solo con dimensiones coincidentes.
 - La simulación de fluidos avanza un tramo rotatorio acotado del vecindario. Se mantiene el kernel Rust, el batch ABI, el máximo de cambios y el snapshot antes del commit; el cursor es transitorio y no se serializa.
 - No se cambian los bytes MFVOX, los IDs históricos, las recetas, los mundos existentes, la firma Android ni el contrato único MFMod v1.
+
+- La transición meteorológica (Xorshift aislado, probabilidades de cuatro estados, temporizadores y activación de relámpago/sonido) se trasladó de C++ a Rust. C++ construye y recoge un MfWeatherState transitorio con un contrato C ABI de 28 bytes; la capa de renderizado conserva cielo, nubes, lluvia y relámpago. No se añade a los datos guardados de los mundos.

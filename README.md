@@ -69,3 +69,5 @@ La primera ejecución CI de 1.1.13 detectó pruebas Python que aún exigían coo
 - Se corrige un fallo del smoke test de pausa que impedía validar una APK que había instalado y arrancado correctamente.
 
 Esta candidata conserva applicationId, firma persistente, IDs de bloques, MFVOX y MFMod v1. La validación final de Android sigue siendo obligatoria antes de distribuir el APK.
+
+- El selector de clima y el calendario de lluvia/tormenta/rayos se ejecutan en Rust mediante un estado C ABI versionado; C++ sigue dibujando los efectos y consume el evento de trueno, sin mover ni guardar el estado meteorológico en MFVOX.

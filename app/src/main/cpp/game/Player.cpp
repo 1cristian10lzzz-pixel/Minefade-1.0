@@ -13,6 +13,7 @@ static_assert(sizeof(MfPlayerPoseV2) == 72u, "Rust/C player pose v2 ABI mismatch
 static_assert(sizeof(MfEntityState) == 24u, "Rust/C entity state ABI mismatch");
 static_assert(sizeof(MfEntityPose) == 44u, "Rust/C entity pose ABI mismatch");
 static_assert(sizeof(MfEnvironmentState) == 8u, "Rust/C environment ABI mismatch");
+static_assert(sizeof(MfWeatherState) == 28u, "Rust/C weather ABI mismatch");
 
 #include <algorithm>
 #include <cmath>
@@ -1745,35 +1746,20 @@ void EnvironmentSystem::Update(float deltaSeconds) {
     timeOfDay_ = state.time_of_day;
     daylight_ = state.daylight;
 
-    weatherClock_ += dt;
-    weatherChangeTimer_ -= dt;
-    lightningVisibleSeconds_ = std::max(0.0f, lightningVisibleSeconds_ - dt);
-    lightningFlash_ = std::max(0.0f, lightningFlash_ - dt * 4.8f);
-    if (weatherChangeTimer_ <= 0.0f) {
-        // Xorshift keeps the weather independent from entity/world generation.
-        weatherSeed_ ^= weatherSeed_ << 13u;
-        weatherSeed_ ^= weatherSeed_ >> 17u;
-        weatherSeed_ ^= weatherSeed_ << 5u;
-        const std::uint32_t roll = weatherSeed_ % 100u;
-        weatherState_ = roll < 52u ? 0u : (roll < 78u ? 1u : (roll < 94u ? 2u : 3u));
-        weatherChangeTimer_ = 120.0f + static_cast<float>((weatherSeed_ >> 8u) % 181u);
-        if (weatherState_ == 3u) lightningCountdown_ = 7.0f + static_cast<float>((weatherSeed_ >> 16u) % 12u);
-    }
-    if (weatherState_ == 3u) {
-        lightningCountdown_ -= dt;
-        if (lightningCountdown_ <= 0.0f) {
-            lightningVisibleSeconds_ = 0.34f;
-            lightningFlash_ = 1.0f;
-            thunderEventPending_ = true;
-            weatherSeed_ ^= weatherSeed_ << 13u;
-            weatherSeed_ ^= weatherSeed_ >> 17u;
-            weatherSeed_ ^= weatherSeed_ << 5u;
-            lightningCountdown_ = 8.0f + static_cast<float>(weatherSeed_ % 15u);
-        }
-    } else {
-        lightningVisibleSeconds_ = 0.0f;
-        lightningFlash_ = 0.0f;
-    }
+    MfWeatherState weather{
+        weatherClock_, weatherChangeTimer_, lightningCountdown_,
+        lightningVisibleSeconds_, lightningFlash_, weatherSeed_, weatherState_,
+        static_cast<std::uint8_t>(thunderEventPending_ ? 1u : 0u), {0u, 0u}
+    };
+    minefade_weather_update(&weather, dt);
+    weatherClock_ = weather.weather_clock;
+    weatherChangeTimer_ = weather.weather_change_timer;
+    lightningCountdown_ = weather.lightning_countdown;
+    lightningVisibleSeconds_ = weather.lightning_visible_seconds;
+    lightningFlash_ = weather.lightning_flash;
+    weatherSeed_ = weather.weather_seed;
+    weatherState_ = weather.weather_state;
+    thunderEventPending_ = weather.thunder_event_pending != 0u;
 }
 
 float EnvironmentSystem::CloudCoverage() const {

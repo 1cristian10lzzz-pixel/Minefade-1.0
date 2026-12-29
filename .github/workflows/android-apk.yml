@@ -194,7 +194,7 @@ jobs:
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee dist/signature-verification.txt
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$APK" > dist/apk-badging.txt
           grep -q "package: name='com.minefade.nativeengine'" dist/apk-badging.txt
-          grep -q "versionCode='61'" dist/apk-badging.txt
+          grep -q "versionCode='62'" dist/apk-badging.txt
           grep -q "versionName='1.1.13'" dist/apk-badging.txt
           if grep -q "application-debuggable" dist/apk-badging.txt; then
             echo "::error::Release APK is marked debuggable."
@@ -356,7 +356,7 @@ jobs:
             dist/Minefade-1.1.13-RELEASE-APK.zip
             dist/PACKAGE-SHA256.txt
           body: |
-            Minefade 1.1.13 — atlas de bloques enlazado a manifiesto con hash, minimapa con reasignación GPU segura, entrada táctil medida desde GLSurfaceView, scheduler rotatorio de fluidos y un solo sistema MFMod v1.
+            Minefade 1.1.13 — atlas de bloques enlazado a manifiesto con hash, minimapa con reasignación GPU segura, entrada táctil medida desde GLSurfaceView, scheduler rotatorio de fluidos, transición meteorológica determinista en Rust y un solo sistema MFMod v1.
 
             Application ID: com.minefade.nativeengine
             versionCode: 62

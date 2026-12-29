@@ -71,6 +71,8 @@ def test_phase4_fluid_kernel_is_deterministic_bounded_and_integrated():
     assert "pub below: u16" in RUST
     assert "StepFluids" in WORLD_H and "StepFluids" in WORLD_CPP
     assert "one snapshot" in WORLD_CPP and "commit after the scan" in WORLD_CPP
+    assert "fluidScanCursor_ = (startCursor + scannedCells) % totalCells;" in WORLD_CPP
+    assert "scannedCells < scanBudget && inputs.size() < maxChanges" in WORLD_CPP
     assert "minefade_fluid_step_batch(" in WORLD_CPP
     assert "fluidSimulationAccumulator_" in ENGINE_H
     assert "world_.StepFluids(bodyX, bodyY, bodyZ, 6, 24u)" in ENGINE_CPP

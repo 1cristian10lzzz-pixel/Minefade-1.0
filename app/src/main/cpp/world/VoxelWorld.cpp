@@ -1533,6 +1533,7 @@ std::size_t VoxelWorld::StepFluids(int centerWorldX, int centerWorldY, int cente
         candidates.push_back({x, y, z});
     }
     fluidScanCursor_ = (startCursor + scannedCells) % totalCells;
+    // Rust receives one snapshot; commit after the scan/batch so no cell observes another cell's edit in this tick.
     if (inputs.empty()) return 0u;
 
     const std::size_t processed = minefade_fluid_step_batch(
