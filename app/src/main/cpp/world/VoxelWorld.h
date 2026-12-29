@@ -252,6 +252,8 @@ private:
     bool generateStructures_{true};
     std::map<std::pair<int, int>, Chunk> chunks_;
     mutable std::map<std::pair<int, int>, ChunkMeshCache> chunkMeshCache_;
+    // Runtime-only round-robin scheduler for bounded fluid work; never serialized to MFVOX.
+    std::size_t fluidScanCursor_{0u};
     mutable std::set<std::pair<int, int>> dirtyChunkMeshes_;
     std::deque<std::pair<int, int>> generationQueue_;
     std::set<std::pair<int, int>> queuedChunks_;

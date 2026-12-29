@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regression tests for the real clickable target and world-ready signal."""
 from pathlib import Path
+import struct
 import sys
 import xml.etree.ElementTree as ET
 
@@ -42,6 +43,28 @@ def test_accessibility_hierarchy_exposes_world_ready_and_error_states():
     assert "GLES startup vendor=" in SMOKE
     assert "Full world shader compiled and linked" in SMOKE
     assert "Fallback GLES world shader" not in SMOKE
+
+
+def test_pause_button_point_uses_surface_origin_and_defined_bounds(monkeypatch):
+    png = b"\\x89PNG\\r\\n\\x1a\\n" + b"\\x00" * 8 + struct.pack(">II", 1920, 1080)
+    monkeypatch.setattr(smoke, "app_surface_bounds", lambda: (0, 63, 1794, 1017))
+    monkeypatch.setattr(
+        smoke.subprocess, "run",
+        lambda *args, **kwargs: type("Result", (), {"stdout": png})(),
+    )
+    monkeypatch.setattr(
+        smoke, "adb",
+        lambda *args, **kwargs: "Physical density: 320" if args[:2] == ("shell", "wm") else "",
+    )
+    assert smoke.pause_button_screen_point() == (1769, 131)
+
+
+def test_pause_button_point_does_not_reference_an_uninitialised_accessibility_local():
+    function = SMOKE[SMOKE.index("def pause_button_screen_point"):
+                     SMOKE.index("def screenshot_dimensions")]
+    assert "app_surface_bounds()" in function
+    assert "window_bounds" not in function
+    assert "node.attrib.get(\\"bounds\\" " not in function
 
 
 def test_pause_resume_button_screen_point_uses_native_measured_bounds(monkeypatch):

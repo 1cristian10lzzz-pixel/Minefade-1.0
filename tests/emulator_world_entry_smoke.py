@@ -300,16 +300,9 @@ def pause_button_screen_point():
     # logical display coordinate space. screencap may expose a larger physical
     # framebuffer (1920x1080 vs a 1794x1080 app window); do not scale the tap
     # into framebuffer coordinates or it will miss the in-window control.
-    accessibility_hierarchy = hierarchy()
-    window_node = accessibility_hierarchy.find("node")
-    if window_node is None:
-        raise RuntimeError("Android accessibility hierarchy did not expose the app window.")
-        values = [int(part) for part in re.findall("[0-9]+", node.attrib.get("bounds", ""))]
-    if len(values) != 4:
-        raise RuntimeError("Android app-window node did not expose valid bounds.")
-    left, top, right, bottom = values
-    view_width = right - left
-    view_height = bottom - top
+    left, top, view_width, view_height = app_surface_bounds()
+    right = left + view_width
+    bottom = top + view_height
     if (screenshot_width <= 0 or screenshot_height <= 0 or
             view_width <= 0 or view_height <= 0 or density <= 0):
         raise RuntimeError("Invalid emulator screenshot or app-window dimensions.")

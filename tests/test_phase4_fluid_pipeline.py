@@ -4,6 +4,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FLUID = (ROOT / "rust-core/src/fluid.rs").read_text(encoding="utf-8")
 CORE = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
 WORLD = (ROOT / "app/src/main/cpp/world/VoxelWorld.cpp").read_text(encoding="utf-8")
+HEADER = (ROOT / "app/src/main/cpp/world/VoxelWorld.h").read_text(encoding="utf-8")
 ENGINE = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
 
 
@@ -34,6 +35,22 @@ def test_world_fluid_updates_are_local_bounded_and_commit_after_snapshot():
     assert "inputs.size() < maxChanges" in step
     assert "minefade_fluid_step_batch(" in step
     assert "for (const FluidEdit& edit : edits)" in step
+    assert step.index("minefade_fluid_step_batch(") < step.index("for (const FluidEdit& edit : edits)")
+
+
+def test_fluid_candidate_scheduler_rotates_and_bounds_work_without_new_save_metadata():
+    start = WORLD.index("std::size_t VoxelWorld::StepFluids")
+    end = WORLD.index("bool VoxelWorld::IsSolid", start)
+    step = WORLD[start:end]
+    assert "std::size_t fluidScanCursor_{0u};" in HEADER
+    assert "Runtime-only round-robin scheduler" in HEADER
+    assert "const std::size_t startCursor = fluidScanCursor_ % totalCells;" in step
+    assert "std::max<std::size_t>(maxChanges * 64u, 512u)" in step
+    assert "scannedCells < scanBudget && inputs.size() < maxChanges" in step
+    assert "const std::size_t linear = (startCursor + scannedCells) % totalCells;" in step
+    assert "fluidScanCursor_ = (startCursor + scannedCells) % totalCells;" in step
+    assert "for (int y = minY;" not in step
+    assert "minefade_fluid_step_batch(" in step
     assert step.index("minefade_fluid_step_batch(") < step.index("for (const FluidEdit& edit : edits)")
 
 

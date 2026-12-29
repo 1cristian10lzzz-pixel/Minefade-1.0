@@ -1,8 +1,8 @@
-# Auditoría integral y plan de cinco fases — Minefade 1.1.12
+# Auditoría integral y plan de cinco fases — Minefade 1.1.13
 
 **Repositorio principal:** `1cristian10lzzz-pixel/Minefade-1.0`  
 **Base inspeccionada:** rama `work/minefade-1.1.8-phase1-2-complete`, commit `fecb2421380a109c84a7712a5251cff402a65e57` antes de esta iteración.  
-**Versión candidata de partida:** 1.1.12, versionCode 61.  
+**Versión candidata de partida:** 1.1.13, versionCode 62.  
 **Propósito:** revisar lo que ya existe, completar lo pendiente de los planes anteriores y evitar volver a crear sistemas paralelos.
 
 ## 1. Alcance y método de auditoría
@@ -170,3 +170,13 @@ No se declara ninguna fase completa por este documento.
 - El upload de minimapa intentaba escribir 64×64 sobre una textura inicial de 32×32 (`GL_INVALID_VALUE`). Se almacena el tamaño realmente asignado por textura y se reasigna con `glTexImage2D` al cambiar; `glTexSubImage2D` queda para dimensiones iguales.
 - El test táctil usaba el origen de la ventana de actividad, aunque los eventos nativos se expresan desde `GLSurfaceView`, que puede comenzar desplazado por insets del sistema. Los puntos medidos del mapa/pausa ahora añaden el origen real de la superficie.
 - Se agregan regresiones Python para atlas dinámico, hash, reasignación del minimapa y origen de la vista. El formato MFVOX, IDs de bloques, mundos, recursos originales y contrato MFMod v1 no cambian.
+
+
+## Registro de mejoras adicionales — candidata 1.1.13
+
+- Se reparó el cálculo de coordenadas de pausa del smoke test: el parser vuelve a leer los límites de la variable local correcta (window_node) y tiene prueba unitaria con ventana horizontal de 1794×1080 y framebuffer de 1920×1080.
+- El test de entrada Android deja de usar el origen de la ventana para controles RmlUi y usa límites visibles de la superficie de juego.
+- El atlas y el recorte de iconos ya no dependen de dimensiones Java fijadas manualmente: se lee minefade_block_catalog.json, se valida el SHA-256 y se usa un fallback con el mismo tamaño publicado.
+- El recurso GPU del minimapa conserva dimensiones reales; se reserva de nuevo con glTexImage2D al cambiar el tamaño y se usa glTexSubImage2D solo con dimensiones coincidentes.
+- La simulación de fluidos avanza un tramo rotatorio acotado del vecindario. Se mantiene el kernel Rust, el batch ABI, el máximo de cambios y el snapshot antes del commit; el cursor es transitorio y no se serializa.
+- No se cambian los bytes MFVOX, los IDs históricos, las recetas, los mundos existentes, la firma Android ni el contrato único MFMod v1.
