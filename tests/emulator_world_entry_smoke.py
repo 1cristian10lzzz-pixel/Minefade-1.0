@@ -287,9 +287,9 @@ def pause_button_screen_point():
     match = None
     last_log = ""
     pattern = re.compile(
-        r"HUD pause button bounds: x=([0-9]+(?:\\.[0-9]+)?) "
-        r"y=([0-9]+(?:\\.[0-9]+)?) width=([0-9]+(?:\\.[0-9]+)?) "
-        r"height=([0-9]+(?:\\.[0-9]+)?)"
+        r"HUD pause button bounds: x=([0-9]+(?:[.][0-9]+)?) "
+        r"y=([0-9]+(?:[.][0-9]+)?) width=([0-9]+(?:[.][0-9]+)?) "
+        r"height=([0-9]+(?:[.][0-9]+)?)"
     )
     while time.monotonic() < deadline:
         last_log = adb("logcat", "-d", "-t", "12000", check=False)
@@ -309,7 +309,6 @@ def pause_button_screen_point():
             top <= screen_y < top + view_height):
         raise RuntimeError(f"Measured pause-button center is outside the SurfaceView: {(screen_x, screen_y)}")
     return screen_x, screen_y
-
 
 
 def screenshot_dimensions():
