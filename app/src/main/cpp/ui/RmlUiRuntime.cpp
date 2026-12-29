@@ -1560,6 +1560,7 @@ void RmlUiRuntime::Shutdown() {
     lastRenderedMapFacing_.clear();
     mapExpanded_ = false;
     mapCloseBoundsLogged_ = false;
+    pauseButtonBoundsLogged_ = false;
     minimapVisible_ = true;
     overlayPanelsVisible_.clear();
     renderer_.Shutdown();
@@ -2071,6 +2072,19 @@ void RmlUiRuntime::UpdateAndRender() {
                     "HUD world map close bounds: x=%.1f y=%.1f width=%.1f height=%.1f",
                     offset.x, offset.y, width, height);
                 mapCloseBoundsLogged_ = true;
+            }
+        }
+    }
+    if (!pauseButtonBoundsLogged_) {
+        if (Rml::Element* pause = document_->GetElementById("pause")) {
+            const Rml::Vector2f offset = pause->GetAbsoluteOffset();
+            const float width = pause->GetClientWidth();
+            const float height = pause->GetClientHeight();
+            if (width > 0.0f && height > 0.0f) {
+                __android_log_print(ANDROID_LOG_INFO, kTag,
+                    "HUD pause button bounds: x=%.1f y=%.1f width=%.1f height=%.1f",
+                    offset.x, offset.y, width, height);
+                pauseButtonBoundsLogged_ = true;
             }
         }
     }

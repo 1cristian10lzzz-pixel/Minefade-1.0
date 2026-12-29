@@ -45,26 +45,24 @@ def test_accessibility_hierarchy_exposes_world_ready_and_error_states():
     assert "Fallback GLES world shader" not in SMOKE
 
 
-def test_pause_button_point_uses_surface_origin_and_defined_bounds(monkeypatch):
-    png = bytes((137, 80, 78, 71, 13, 10, 26, 10)) + bytes(8) + struct.pack(">II", 1920, 1080)
-    monkeypatch.setattr(smoke, "app_surface_bounds", lambda: (0, 63, 1794, 1017))
-    monkeypatch.setattr(
-        smoke.subprocess, "run",
-        lambda *args, **kwargs: type("Result", (), {"stdout": png})(),
+def test_pause_button_point_uses_actual_rmlui_bounds_and_surface_origin(monkeypatch):
+    monkeypatch.setattr(smoke, "app_surface_bounds", lambda: (10, 63, 1794, 1017))
+    log = (
+        "I MinefadeRmlUi: HUD pause button bounds: "
+        "x=1600.0 y=16.0 width=32.0 height=30.0"
     )
-    monkeypatch.setattr(
-        smoke, "adb",
-        lambda *args, **kwargs: "Physical density: 320" if args[:2] == ("shell", "wm") else "",
-    )
-    assert smoke.pause_button_screen_point() == (1769, 131)
+    monkeypatch.setattr(smoke, "adb", lambda *args, **kwargs: log)
+    assert smoke.pause_button_screen_point() == (1626, 94)
 
 
-def test_pause_button_point_does_not_reference_an_uninitialised_accessibility_local():
+def test_pause_button_point_requires_native_measured_bounds_not_estimated_topbar_layout():
     function = SMOKE[SMOKE.index("def pause_button_screen_point"):
                      SMOKE.index("def screenshot_dimensions")]
+    assert "HUD pause button bounds:" in SMOKE
     assert "app_surface_bounds()" in function
-    assert "window_bounds" not in function
-    assert "node.attrib.get(" not in function
+    assert "minimap_button_screen_point()" not in function
+    assert "topbar_left_dp" not in function
+    assert "topbar_top_dp" not in function
 
 
 def test_pause_resume_button_screen_point_uses_native_measured_bounds(monkeypatch):

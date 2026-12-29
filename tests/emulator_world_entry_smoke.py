@@ -281,68 +281,35 @@ def wait_for_gameplay(stage: str, previous_ready_count: int, timeout: int = 120)
 
 
 def pause_button_screen_point():
-    screenshot = subprocess.run(
-        ["adb", "exec-out", "screencap", "-p"],
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=True,
-    ).stdout
-    if len(screenshot) < 24 or screenshot[:8] != b"\x89PNG\r\n\x1a\n":
-        raise RuntimeError("Could not read emulator screenshot dimensions.")
-    screenshot_width, screenshot_height = struct.unpack(">II", screenshot[16:24])
-    density_output = adb("shell", "wm", "density")
-    match = re.search(r"Override density:\s*(\d+)", density_output)
-    if match is None:
-        match = re.search(r"Physical density:\s*(\d+)", density_output)
-    if match is None:
-        raise RuntimeError("Android did not report display density.")
-    density = int(match.group(1)) / 160.0
-
-    # UIAutomator bounds and adb shell input tap use the same Android
-    # logical display coordinate space. screencap may expose a larger physical
-    # framebuffer (1920x1080 vs a 1794x1080 app window); do not scale the tap
-    # into framebuffer coordinates or it will miss the in-window control.
+    # Use the exact hit rectangle produced by RmlUi after the real layout pass.
     left, top, view_width, view_height = app_surface_bounds()
-    right = left + view_width
-    bottom = top + view_height
-    if (screenshot_width <= 0 or screenshot_height <= 0 or
-            view_width <= 0 or view_height <= 0 or density <= 0):
-        raise RuntimeError("Invalid emulator screenshot or app-window dimensions.")
-
-    # The HUD topbar is a movable 340x38dp group. Its saved normalized
-    # position can differ from the screen edge, so derive the pause button
-    # from the same shared layout contract instead of guessing from the
-    # activity bounds.
-    layout = [0.02, 0.60, 0.91, 0.73, 0.34, 0.90,
-              0.98, 0.02, 0.98, 0.20, 0.02, 0.86]
-    saved_layout = adb(
-        "shell", "run-as", "com.minefade.nativeengine",
-        "cat", "shared_prefs/minefade_ui.xml", check=False,
+    deadline = time.monotonic() + 10
+    match = None
+    last_log = ""
+    pattern = re.compile(
+        r"HUD pause button bounds: x=([0-9]+(?:\\.[0-9]+)?) "
+        r"y=([0-9]+(?:\\.[0-9]+)?) width=([0-9]+(?:\\.[0-9]+)?) "
+        r"height=([0-9]+(?:\\.[0-9]+)?)"
     )
-    try:
-        preferences = ET.fromstring(saved_layout)
-        for entry in preferences.findall("string"):
-            if entry.attrib.get("name") == "hud_control_layout_v1" and entry.text:
-                parsed = [float(value) for value in entry.text.split(",")]
-                if len(parsed) == 12 and all(0.0 <= value <= 1.0 for value in parsed):
-                    layout = parsed
-                break
-    except (ET.ParseError, ValueError):
-        pass
+    while time.monotonic() < deadline:
+        last_log = adb("logcat", "-d", "-t", "12000", check=False)
+        matches = list(pattern.finditer(last_log))
+        if matches:
+            match = matches[-1]
+            break
+        time.sleep(0.25)
+    if match is None:
+        raise RuntimeError("RmlUi did not report pause-button bounds. " + last_log[-1200:])
+    x, y, width, height = (float(value) for value in match.groups())
+    if width <= 0.0 or height <= 0.0:
+        raise RuntimeError("Native pause button has empty touch bounds.")
+    screen_x = left + round(x + width * 0.5)
+    screen_y = top + round(y + height * 0.5)
+    if not (left <= screen_x < left + view_width and
+            top <= screen_y < top + view_height):
+        raise RuntimeError(f"Measured pause-button center is outside the SurfaceView: {(screen_x, screen_y)}")
+    return screen_x, screen_y
 
-    # RmlUi receives the EGL framebuffer dimensions, which can be wider
-    # than the app-window bounds on landscape Android (navigation strip).
-    surface_width_dp = screenshot_width / density
-    surface_height_dp = screenshot_height / density
-    landscape_navigation_inset_dp = 48.0 if screenshot_width > screenshot_height else 0.0
-    effective_width_dp = max(0.0, surface_width_dp - landscape_navigation_inset_dp)
-    topbar_left_dp = layout[6] * max(0.0, effective_width_dp - 340.0)
-    topbar_top_dp = layout[7] * max(0.0, surface_height_dp - 38.0)
-    # Final HUD CSS: 340dp-wide topbar, 36dp high, 6dp from its top;
-    # the 32dp pause control is the final right-aligned action.
-    x = left + round((topbar_left_dp + 340.0 - 16.0) * density)
-    y = top + round((topbar_top_dp + 24.0) * density)
-    if not (left <= x < right and top <= y < bottom):
-        raise RuntimeError("Calculated pause-button coordinate is outside the app window.")
-    return x, y
 
 
 def screenshot_dimensions():

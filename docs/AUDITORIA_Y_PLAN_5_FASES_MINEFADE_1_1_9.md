@@ -182,3 +182,5 @@ No se declara ninguna fase completa por este documento.
 - No se cambian los bytes MFVOX, los IDs históricos, las recetas, los mundos existentes, la firma Android ni el contrato único MFMod v1.
 
 - La transición meteorológica (Xorshift aislado, probabilidades de cuatro estados, temporizadores y activación de relámpago/sonido) se trasladó de C++ a Rust. C++ construye y recoge un MfWeatherState transitorio con un contrato C ABI de 28 bytes; la capa de renderizado conserva cielo, nubes, lluvia y relámpago. No se añade a los datos guardados de los mundos.
+
+- El smoke test del botón de pausa ya no se basa en el tamaño/posición estimados del topbar. RmlUi registra el rectángulo real del elemento `pause` después del layout; el test añade el origen de `GLSurfaceView` y toca el centro exacto. Esto evita falsos negativos cuando se personaliza el HUD o hay insets Android.

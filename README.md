@@ -71,3 +71,5 @@ La primera ejecución CI de 1.1.13 detectó pruebas Python que aún exigían coo
 Esta candidata conserva applicationId, firma persistente, IDs de bloques, MFVOX y MFMod v1. La validación final de Android sigue siendo obligatoria antes de distribuir el APK.
 
 - El selector de clima y el calendario de lluvia/tormenta/rayos se ejecutan en Rust mediante un estado C ABI versionado; C++ sigue dibujando los efectos y consume el evento de trueno, sin mover ni guardar el estado meteorológico en MFVOX.
+
+- La prueba Android de pausa usa ahora el rectángulo real que entrega RmlUi y el origen de la superficie GL; deja de aproximar el botón por una posición fija de la barra superior.
