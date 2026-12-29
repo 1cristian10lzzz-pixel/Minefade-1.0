@@ -46,7 +46,7 @@ def test_accessibility_hierarchy_exposes_world_ready_and_error_states():
 
 
 def test_pause_button_point_uses_surface_origin_and_defined_bounds(monkeypatch):
-    png = b"\\x89PNG\\r\\n\\x1a\\n" + b"\\x00" * 8 + struct.pack(">II", 1920, 1080)
+    png = bytes((137, 80, 78, 71, 13, 10, 26, 10)) + bytes(8) + struct.pack(">II", 1920, 1080)
     monkeypatch.setattr(smoke, "app_surface_bounds", lambda: (0, 63, 1794, 1017))
     monkeypatch.setattr(
         smoke.subprocess, "run",
@@ -64,7 +64,7 @@ def test_pause_button_point_does_not_reference_an_uninitialised_accessibility_lo
                      SMOKE.index("def screenshot_dimensions")]
     assert "app_surface_bounds()" in function
     assert "window_bounds" not in function
-    assert "node.attrib.get(\\"bounds\\" " not in function
+    assert "node.attrib.get(" not in function
 
 
 def test_pause_resume_button_screen_point_uses_native_measured_bounds(monkeypatch):
