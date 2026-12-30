@@ -372,3 +372,18 @@ def test_world_mod_id_registry_reports_the_source_of_new_mapping_collisions():
     assert '"equipped armor"' in save
     assert "maps runtime ID " in save and "to both " in save
     assert "uses runtime ID " in save and "inside the built-in BlockId range" in save
+
+
+
+def test_missing_mod_id_registry_is_a_valid_new_world_state_but_existing_symlinks_are_rejected():
+    save = ENGINE[ENGINE.index("bool Engine::SaveWorld()"):ENGINE.index("bool Engine::Pause()")]
+    exists_check = save.index("const bool idsExist = std::filesystem::exists(idsPath, readError);")
+    symlink_check = save.index("std::filesystem::is_symlink(idsPath, readError)")
+    assert exists_check < symlink_check
+    guard = save.rfind("else if (idsExist)", exists_check, symlink_check)
+    assert guard != -1
+    assert "else if (idsExist) {\n                    const bool idsIsSymlink" in save
+    assert "if (idsIsSymlink)" in save
+    assert "idsFailureReason = \"registry path is a symlink\";" in save
+
+

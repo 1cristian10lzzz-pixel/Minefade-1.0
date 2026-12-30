@@ -78,3 +78,5 @@ Esta candidata conserva applicationId, firma persistente, IDs de bloques, MFVOX 
 ### Minefade 1.1.14 — diagnóstico seguro de guardado MFMod
 
 - La validación del sidecar `.modids` registra el motivo exacto del rechazo y su origen (archivo previo, bloque guardado, inventario o armadura). No borra ni sobrescribe un mapa anterior si está corrupto o entra en conflicto.
+
+- Corregido el guardado de mundos recién creados: la ausencia normal del sidecar `.modids` ya no se confunde con un enlace simbólico. La comprobación anti-symlink sólo se aplica si el archivo existe; los archivos previos inválidos siguen preservándose.

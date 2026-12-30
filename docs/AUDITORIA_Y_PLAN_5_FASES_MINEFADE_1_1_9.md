@@ -189,3 +189,5 @@ No se declara ninguna fase completa por este documento.
 ## Candidata 1.1.14 — diagnóstico de guardado
 
 - Añadido diagnóstico granular para `.modids`: ruta, existencia, versión/cabecera, truncamiento, IDs que invaden el rango vanilla, claves inválidas/duplicadas y colisiones entre IDs y namespaced IDs. El guardado mantiene la política fail-closed y preserva el sidecar anterior hasta conocer la causa.
+
+- Causa del fallo Android de guardado localizada y corregida: `std::filesystem::is_symlink(path, ec)` establece `ENOENT` para un `.modids` inexistente. El flujo ahora sólo ejecuta esa comprobación cuando `exists` ha confirmado el archivo; para mundos nuevos, el registro vacío es un estado válido. Se mantiene el rechazo de symlinks existentes y de datos previos corruptos.

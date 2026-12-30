@@ -5783,7 +5783,7 @@ bool Engine::SaveWorld() {
                 if (readError) {
                     idsValid = false;
                     idsFailureReason = "could not inspect registry path: " + readError.message();
-                } else {
+                } else if (idsExist) {
                     const bool idsIsSymlink = std::filesystem::is_symlink(idsPath, readError);
                     if (readError) {
                         idsValid = false;
