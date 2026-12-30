@@ -1,4 +1,4 @@
-# Auditoría integral y plan de cinco fases — Minefade 1.1.13
+# Auditoría integral y plan de cinco fases — Minefade 1.1.14
 
 **Repositorio principal:** `1cristian10lzzz-pixel/Minefade-1.0`  
 **Base inspeccionada:** rama `work/minefade-1.1.8-phase1-2-complete`, commit `fecb2421380a109c84a7712a5251cff402a65e57` antes de esta iteración.  
@@ -184,3 +184,8 @@ No se declara ninguna fase completa por este documento.
 - La transición meteorológica (Xorshift aislado, probabilidades de cuatro estados, temporizadores y activación de relámpago/sonido) se trasladó de C++ a Rust. C++ construye y recoge un MfWeatherState transitorio con un contrato C ABI de 28 bytes; la capa de renderizado conserva cielo, nubes, lluvia y relámpago. No se añade a los datos guardados de los mundos.
 
 - El smoke test del botón de pausa ya no se basa en el tamaño/posición estimados del topbar. RmlUi registra el rectángulo real del elemento `pause` después del layout; el test añade el origen de `GLSurfaceView` y toca el centro exacto. Esto evita falsos negativos cuando se personaliza el HUD o hay insets Android.
+
+
+## Candidata 1.1.14 — diagnóstico de guardado
+
+- Añadido diagnóstico granular para `.modids`: ruta, existencia, versión/cabecera, truncamiento, IDs que invaden el rango vanilla, claves inválidas/duplicadas y colisiones entre IDs y namespaced IDs. El guardado mantiene la política fail-closed y preserva el sidecar anterior hasta conocer la causa.

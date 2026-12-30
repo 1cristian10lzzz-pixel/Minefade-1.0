@@ -2,7 +2,7 @@ plugins {
     id("com.android.application")
 }
 
-val minefadeVersionName = "1.1.13"
+val minefadeVersionName = "1.1.14"
 val minefadeAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
 
 android {
@@ -14,7 +14,7 @@ android {
         applicationId = "com.minefade.nativeengine"
         minSdk = 24
         targetSdk = 36
-        versionCode = 62
+        versionCode = 63
         versionName = minefadeVersionName
 
         ndk {

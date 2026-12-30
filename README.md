@@ -60,7 +60,7 @@ La primera ejecución CI de 1.1.13 detectó pruebas Python que aún exigían coo
 - El smoke test traduce los límites de RmlUi desde el origen real de `GLSurfaceView` a coordenadas absolutas de pantalla, incluyendo los insets de Android en horizontal.
 
 
-### Minefade 1.1.13 — correcciones y mejora de simulación
+### Minefade 1.1.14 — correcciones y mejora de simulación
 
 - Android carga el atlas a partir del manifiesto generado y compara longitud y SHA-256 antes de entregarlo al motor nativo; los iconos de inventario y el atlas de reserva usan esa misma distribución.
 - El minimapa detecta si cambió el tamaño GPU y reasigna el almacenamiento antes de copiar píxeles; ya no hace una subcopia de 64×64 dentro de una textura que todavía mida 32×32.
@@ -73,3 +73,8 @@ Esta candidata conserva applicationId, firma persistente, IDs de bloques, MFVOX 
 - El selector de clima y el calendario de lluvia/tormenta/rayos se ejecutan en Rust mediante un estado C ABI versionado; C++ sigue dibujando los efectos y consume el evento de trueno, sin mover ni guardar el estado meteorológico en MFVOX.
 
 - La prueba Android de pausa usa ahora el rectángulo real que entrega RmlUi y el origen de la superficie GL; deja de aproximar el botón por una posición fija de la barra superior.
+
+
+### Minefade 1.1.14 — diagnóstico seguro de guardado MFMod
+
+- La validación del sidecar `.modids` registra el motivo exacto del rechazo y su origen (archivo previo, bloque guardado, inventario o armadura). No borra ni sobrescribe un mapa anterior si está corrupto o entra en conflicto.

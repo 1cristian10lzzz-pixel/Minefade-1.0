@@ -104,7 +104,9 @@ def test_all_world_sidecars_use_fsynced_atomic_replacement_and_propagate_failure
         assert f"SyncAndReplaceSidecar({temporary}, {target})" in save
     assert "WriteAtomicSidecar(path, bytes.data(), bytes.size())" in save
     assert "if (!protection_.Save())" in save
-    assert "World mod ID registry is invalid; preserving previous mapping file\");\n                    return false;" in save
+    assert "World mod ID registry is invalid (%s)" in save
+    assert "preserving previous mapping file" in save
+    assert "std::string idsFailureReason" in save
     assert "std::filesystem::remove(progressionPath" not in save
     assert "std::filesystem::remove(gearPath" not in save
     assert "std::filesystem::remove(modePath" not in save
@@ -347,3 +349,26 @@ def test_android_hud_respects_display_cutouts_and_system_safe_insets():
         assert inset in ACTIVITY
     assert "view.setPadding(left, top, right, bottom);" in ACTIVITY
     assert "root.requestApplyInsets();" in ACTIVITY
+
+
+
+def test_world_mod_id_registry_rejects_corruption_with_a_specific_reason_and_preserves_old_file():
+    save = ENGINE[ENGINE.index("bool Engine::SaveWorld()"):ENGINE.index("bool Engine::Pause()")]
+    assert "previous registry header is truncated" in save
+    assert "previous registry magic is not MFMODID1" in save
+    assert "previous registry version is unsupported" in save
+    assert "previous mapping ID " in save
+    assert "previous mapping has invalid namespaced key" in save
+    assert "previous registry repeats namespaced key" in save
+    assert "preserving previous mapping file at %s" in save
+    assert "std::filesystem::remove(idsPath" not in save
+
+
+def test_world_mod_id_registry_reports_the_source_of_new_mapping_collisions():
+    save = ENGINE[ENGINE.index("bool Engine::SaveWorld()"):ENGINE.index("bool Engine::Pause()")]
+    assert "world_.UsedModBlocks()" in save
+    assert 'keepMapping(entry.runtimeId, entry.namespacedId, "world chunk")' in save
+    assert 'addInventoryModId(encoded, "inventory")' in save
+    assert '"equipped armor"' in save
+    assert "maps runtime ID " in save and "to both " in save
+    assert "uses runtime ID " in save and "inside the built-in BlockId range" in save
