@@ -5844,7 +5844,7 @@ bool Engine::SaveWorld() {
                                     std::to_string(keyLength) + " at index " + std::to_string(index);
                                 break;
                             }
-                            std::string key(keyLength, '\\0');
+                            std::string key(keyLength, '\0');
                             if (!existingIds.read(key.data(), static_cast<std::streamsize>(keyLength))) {
                                 idsValid = false;
                                 idsFailureReason = "previous mapping key is truncated at index " +
@@ -5933,7 +5933,9 @@ bool Engine::SaveWorld() {
                 }
 
                 if (!idsValid || usedModIds.size() > 4096u) {
-                    ENGINE_LOGE("World mod ID registry is invalid (%s); preserving previous mapping file at %s",\n                                idsFailureReason.empty() ? "mapping count exceeds 4096" : idsFailureReason.c_str(),\n                                idsPath.c_str());
+                    ENGINE_LOGE("World mod ID registry is invalid (%s); preserving previous mapping file at %s",
+                                idsFailureReason.empty() ? "mapping count exceeds 4096" : idsFailureReason.c_str(),
+                                idsPath.c_str());
                     return false;
                 } else {
                     std::ofstream idsFile(idsTemp, std::ios::binary | std::ios::trunc);
