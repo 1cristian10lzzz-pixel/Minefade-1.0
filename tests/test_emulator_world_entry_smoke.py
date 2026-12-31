@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regression tests for the real clickable target and world-ready signal."""
 from pathlib import Path
+import struct
 import sys
 import xml.etree.ElementTree as ET
 
@@ -44,21 +45,53 @@ def test_accessibility_hierarchy_exposes_world_ready_and_error_states():
     assert "Fallback GLES world shader" not in SMOKE
 
 
+def test_pause_button_point_uses_actual_rmlui_bounds_and_surface_origin(monkeypatch):
+    monkeypatch.setattr(smoke, "app_surface_bounds", lambda: (10, 63, 1794, 1017))
+    log = (
+        "I MinefadeRmlUi: HUD pause button bounds: "
+        "x=1600.0 y=16.0 width=32.0 height=30.0"
+    )
+    monkeypatch.setattr(smoke, "adb", lambda *args, **kwargs: log)
+    assert smoke.pause_button_screen_point() == (1626, 94)
+
+
+def test_pause_button_point_requires_native_measured_bounds_not_estimated_topbar_layout():
+    function = SMOKE[SMOKE.index("def pause_button_screen_point"):
+                     SMOKE.index("def screenshot_dimensions")]
+    assert "HUD pause button bounds:" in SMOKE
+    assert "app_surface_bounds()" in function
+    assert "minimap_button_screen_point()" not in function
+    assert "topbar_left_dp" not in function
+    assert "topbar_top_dp" not in function
+
+
 def test_pause_resume_button_screen_point_uses_native_measured_bounds(monkeypatch):
-    monkeypatch.setattr(smoke, "app_window_metrics", lambda: (0, 0, 1794, 1080, 2.0))
+    monkeypatch.setattr(smoke, "app_surface_bounds", lambda: (0, 63, 1794, 1017))
     log = (
         "I MinefadeRmlUi: HUD pause resume bounds: "
         "x=250.9 y=385.2 width=1381.2 height=131.8"
     )
     monkeypatch.setattr(smoke, "adb", lambda *args, **kwargs: log)
-    assert smoke.pause_resume_button_screen_point() == (942, 451)
+    assert smoke.pause_resume_button_screen_point() == (942, 514)
 
 
-def test_world_map_close_button_screen_point_uses_rml_panel_geometry(monkeypatch):
-    monkeypatch.setattr(smoke, "app_window_metrics", lambda: (0, 0, 1794, 1080, 2.625))
-    monkeypatch.setattr(smoke, "screenshot_dimensions", lambda: (1920, 1080))
+def test_world_map_close_button_screen_point_uses_native_measured_bounds(monkeypatch):
+    monkeypatch.setattr(smoke, "app_surface_bounds", lambda: (10, 63, 1794, 1017))
+    log = (
+        "I MinefadeRmlUi: HUD world map close bounds: "
+        "x=700.0 y=750.0 width=150.0 height=60.0"
+    )
+    monkeypatch.setattr(smoke, "adb", lambda *args, **kwargs: log)
+    assert smoke.world_map_close_button_screen_point() == (785, 843)
 
-    assert smoke.world_map_close_button_screen_point() == (992, 865)
+def test_surface_bounds_include_the_native_view_origin_for_landscape_insets(monkeypatch):
+    root = ET.fromstring(
+        '<hierarchy><node class="android.widget.FrameLayout" bounds="[0,0][1920,1080]">'
+        '<node class="android.view.View" content-desc="Minefade: partida lista" '
+        'bounds="[0,63][1794,1080]"/></node></hierarchy>'
+    )
+    monkeypatch.setattr(smoke, "hierarchy", lambda: root)
+    assert smoke.app_surface_bounds() == (0, 63, 1794, 1017)
 
 
 def test_previous_exit_diagnostic_is_preserved_and_closed_with_localized_action(

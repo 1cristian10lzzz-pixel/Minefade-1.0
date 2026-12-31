@@ -32,6 +32,8 @@ def test_minimap_sample_returns_height_surface_and_water_from_one_chunk():
 def test_minimap_cache_invalidates_on_block_and_chunk_revision_changes():
     assert "world_.MinimapRegionRevision(centerX, centerZ, 32)" in ENGINE
     assert "minimapWorldRevision_" in ENGINE_H
+    assert "minimapCenterHeight_" in ENGINE_H
+    assert "minimapSurfaceSnapshot_" in ENGINE_H
     assert "worldMapWorldRevision_" in ENGINE_H
     assert "minimapCacheValid_" in ENGINE_H
     assert "worldMapCacheValid_" in ENGINE_H
@@ -43,7 +45,13 @@ def test_full_map_has_more_cells_than_compact_texture_and_avoids_dom_tiles():
     assert "constexpr int step = 4;" in ENGINE
     assert "constexpr int size = 64;" in ENGINE
     assert "constexpr int half = size / 2;" in ENGINE
-    assert "constexpr int step = 1;" in ENGINE
+    compact_start = ENGINE.index("constexpr int size = 64;")
+    compact_end = ENGINE.index("        const bool walking", compact_start)
+    compact = ENGINE[compact_start:compact_end]
+    assert "centerX + column - half, centerZ + row - half" in compact
+    assert "const int oldRow = row + deltaZ;" in compact
+    assert "const int oldColumn = column + deltaX;" in compact
+    assert "oldRow * size + oldColumn" in compact
     assert "for (int row = 0; row < size; ++row)" in ENGINE
     assert "for (int column = 0; column < size; ++column)" in ENGINE
     assert "minimapSnapshot_.assign(64u * 64u, '.');" in ENGINE
@@ -147,3 +155,16 @@ def test_minimap_background_uses_opaque_dark_colors_not_light_fallback():
     assert "background: #10171d; border: 1dp #c5a477;" in RML
     assert 'grid->SetProperty("background-color", "#342b22")' in RML
     assert "#e5d4b8f2" not in RML
+
+
+def test_minimap_reclassifies_cached_relief_after_player_vertical_movement():
+    assert "bool valid{false};" in WORLD_H
+    assert "sample.valid = true;" in WORLD
+    assert "minimapSurfaceSnapshot_" in ENGINE_H
+    section = ENGINE[ENGINE.index("minimapAccumulator_ += safeDelta"):
+                     ENGINE.index("const bool walking = player_.grounded")]
+    assert "const bool heightChanged = cacheCompatible" in section
+    assert "centerHeight != minimapCenterHeight_" in section
+    assert "if (!cacheCompatible || moved || heightChanged)" in section
+    assert "classifySurface(samples[index])" in section
+

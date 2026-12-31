@@ -1,8 +1,8 @@
-# Auditoría integral y plan de cinco fases — Minefade 1.1.11
+# Auditoría integral y plan de cinco fases — Minefade 1.1.15
 
 **Repositorio principal:** `1cristian10lzzz-pixel/Minefade-1.0`  
 **Base inspeccionada:** rama `work/minefade-1.1.8-phase1-2-complete`, commit `fecb2421380a109c84a7712a5251cff402a65e57` antes de esta iteración.  
-**Versión candidata de partida:** 1.1.11, versionCode 59.  
+**Versión candidata de partida:** 1.1.13, versionCode 62.  
 **Propósito:** revisar lo que ya existe, completar lo pendiente de los planes anteriores y evitar volver a crear sistemas paralelos.
 
 ## 1. Alcance y método de auditoría
@@ -67,7 +67,7 @@ Las fases incluyen todos los pendientes de los planes anteriores. Los sistemas q
 8. Persistencia: sidecars con temporal/checksum/versionado/fsync/reemplazo atómico; fallos de disco, cierres forzados, A→B→A, migraciones MFVOX001–004, exportación y actualización sobre instalación previa.
 9. Pruebas: suite Python/Rust/C++, emulador de arranque/entrada/pausa/guardar/reabrir y validación manual táctil/GPU.
 
-**Implementación de esta iteración:** `MinefadeSurfaceView.onTouchEvent` agrupa todos los punteros de ACTION_MOVE y ACTION_CANCEL en una única tarea de la cola GL por MotionEvent. El HUD fallback también agrupa movimientos y cancelaciones multitáctiles en una sola tarea GL; el minimapa principal cubre 64×64 bloques (4.096 muestras) en una sola textura RGBA; al caminar desplaza la caché y remuestrea solo los bordes expuestos, y reconstruye el mapa completo si cambia la revisión de chunks/bloques. El fallback recibe una vista 7×7 muestreada del mismo mapa, con visibilidad, colores de bioma/terreno y forma cuadrada/circular; la posición del minimapa se controla desde el mismo editor de HUD en RmlUi y en el fallback, y se conserva al rotar. El editor permite restablecer la distribución y confirma el guardado sincrónico de las 12 coordenadas normalizadas; Android informa si no pudo persistirlas. Los controles aplican estados visibles de foco, pulsado, deshabilitado y activo, y la ventana respeta los insets seguros de notch/cutout en ambas orientaciones. El botón fallback Guardar y salir solo abandona el mundo tras un guardado correcto y permite reabrir la pausa sin reanudar accidentalmente. La pausa cancela minería, comida mantenida, combate pendiente, sprint y punteros; el guardado automático local/host se ejecuta cada 120 segundos. Las transiciones de pausa y retorno al menú esperan el guardado de forma asíncrona en el hilo GL sin bloquear el hilo principal de Android; si falla Guardar y salir en el HUD fallback, el resultado llega a Android por JNI y se muestra un aviso sin cerrar la partida. Las preferencias del minimapa usan el escritor de sidecars O_NOFOLLOW/fsync/rename con aviso si falla. `Engine::Pause` cancela las capturas RmlUi, libera todos los IDs de puntero, limpia movimiento/agachado y solo después guarda. Las vistas previas reemplazan el JPEG mediante `Os.rename` atómico. Además, `Engine::SaveWorld` usa un único helper de escritura durable para sidecars: escritura completa, `fsync` del temporal, reemplazo POSIX sin borrar el archivo anterior, `fsync` del directorio y rechazo de temporales simbólicos; si falla un sidecar requerido, pausa informa error y la partida permanece abierta. Los registros de armadura, modo, supervivencia, durabilidad, progreso, cofre, spawn, IDs de mods y protección ya no se tratan como guardado exitoso cuando fallan. Se añadieron regresiones. La compilación y las pruebas de esta iteración siguen pendientes; no se declara completa la fase.
+**Implementación de esta iteración:** `MinefadeSurfaceView.onTouchEvent` agrupa todos los punteros de ACTION_MOVE y ACTION_CANCEL en una única tarea de la cola GL por MotionEvent. El HUD fallback también agrupa movimientos y cancelaciones multitáctiles en una sola tarea GL; el minimapa principal cubre 64×64 bloques (4.096 muestras) en una sola textura RGBA; al caminar desplaza la caché y remuestrea solo los bordes expuestos, y reconstruye el mapa completo si cambia la revisión de chunks/bloques. El fallback recibe una vista 7×7 muestreada del mismo mapa, con visibilidad, colores de bioma/terreno y forma cuadrada/circular; la posición del minimapa se controla desde el mismo editor de HUD en RmlUi y en el fallback, y se conserva al rotar. El editor permite restablecer la distribución y confirma el guardado sincrónico de las 12 coordenadas normalizadas; Android informa si no pudo persistirlas. Los controles aplican estados visibles de foco, pulsado, deshabilitado y activo, y la ventana respeta los insets seguros de notch/cutout en ambas orientaciones. El botón fallback Guardar y salir solo abandona el mundo tras un guardado correcto y permite reabrir la pausa sin reanudar accidentalmente. La pausa cancela minería, comida mantenida, combate pendiente, sprint y punteros; el guardado automático local/host se ejecuta cada 120 segundos. Las transiciones de pausa y retorno al menú esperan el guardado de forma asíncrona en el hilo GL sin bloquear el hilo principal de Android; si falla Guardar y salir en el HUD fallback, el resultado llega a Android por JNI y se muestra un aviso sin cerrar la partida. Las preferencias del minimapa usan el escritor de sidecars O_NOFOLLOW/fsync/rename con aviso si falla. `Engine::Pause` cancela las capturas RmlUi, libera todos los IDs de puntero, limpia movimiento/agachado y solo después guarda. Las vistas previas reemplazan el JPEG mediante `Os.rename` atómico. Además, `Engine::SaveWorld` usa un único helper de escritura durable para sidecars: escritura completa, `fsync` del temporal, reemplazo POSIX sin borrar el archivo anterior, `fsync` del directorio y rechazo de temporales simbólicos; si falla un sidecar requerido, pausa informa error y la partida permanece abierta. Los registros de armadura, modo, supervivencia, durabilidad, progreso, cofre, spawn, IDs de mods y protección ya no se tratan como guardado exitoso cuando fallan. Se añadieron regresiones. Esta actualización añade el cierre de mapa basado en bounds RmlUi medidos en el hilo GL y una caché de superficies crudas para reclasificar el relieve al cambiar la altura del jugador sin volver a consultar las 4.096 columnas. La validación Android completa del commit candidato sigue pendiente; no se declara completa la fase.
 
 **Gate F1:** todos los controles tienen acción real; ningún dedo queda atascado; pausa/reanudación y guardar/reabrir pasan; un fallo de guardado no descarta el mundo; instalación encima de la anterior conserva datos.
 
@@ -139,9 +139,62 @@ Las fases incluyen todos los pendientes de los planes anteriores. Los sistemas q
 ## 5. Estado de esta entrega
 
 - Fase 1: batching multitouch nativo y fallback, liberación de controles al pausar, minimapa fallback 7×7/visibilidad/posiciones, salida condicionada al guardado, previews atómicos y sidecars durables implementados; pendientes CI, matriz de fallos de disco y prueba en Android real.
-- Fase 2: base Rust de renderer/terreno y generador único ya existen; blending de bordes y validación física pendientes.
-- Fase 3: movimiento, combate, navegación Rust y durabilidad de herramientas tienen base; IA avanzada, loot completo y pruebas de ciclos de entidades pendientes.
+- Fase 2: base Rust de renderer/terreno y generador único ya existen; la muestra de superficie distingue columnas vacías de chunks ausentes y la caché minimapa evita relieve obsoleto al subir/bajar; blending de bordes y validación física ARM/Mali siguen pendientes.
+- Fase 3: movimiento, combate, navegación Rust y durabilidad de herramientas tienen base; la IA de persecución/huida reutiliza la ruta local y vuelve a ejecutar A* en una cadencia acotada (~0,15 s) con colisión comprobada cada frame. IA por bioma, loot completo, monturas/reproducción y pruebas de ciclos de entidades siguen pendientes.
 - Fase 4: kernel Rust batch de agua/lava existe; simulación completa y clima pendientes.
 - Fase 5: el código MFMod v1 único y su verificación SemVer en Rust están implementados; interfaces finales, LAN de dos dispositivos y retirada gradual de Java siguen pendientes.
 
 No se declara ninguna fase completa por este documento.
+
+
+## Registro de actualización 1.1.12 (candidata, 25-12-2026)
+
+- Fase 1: la prueba de emulador lee el rectángulo táctil real del botón Cerrar mapa desde RmlUi tras el layout, en vez de adivinar coordenadas. El minimapa conserva muestras crudas y vuelve a clasificar el relieve al cambiar la altura sin remuestrear todo el mapa.
+- Fase 2: las muestras distinguen un chunk ausente de una columna válida vacía; la caché sigue invalidándose por revisión local de chunk.
+- Fase 3: la navegación A* local se recalcula por intervalo y cuando cambia de forma significativa la dirección objetivo; la colisión inmediata se comprueba cada frame. Se añade una regresión nativa de cadencia.
+- Conservación: no se renumeran bloques, no se cambian formatos MFVOX ni sidecars, no se regeneran chunks guardados y no se modifica MFMod v1.
+- Estado: candidata 1.1.12 / versionCode 61. No publicar como estable hasta que pasen Python, Rust/C++, firma, instalación, apertura, minimapa, pausa/reanudación, guardado y reentrada Android.
+
+
+## Registro de corrección CI 1.1.12 (25-12-2026)
+
+- El primer CI de la candidata detectó pruebas Python desincronizadas: el test del mapa esperaba coordenadas fijas, otros buscaban la implementación antigua del minimapa y navegación, y dos pruebas fijaban metadatos 1.1.11/60. Se actualizaron para comprobar el contrato actual y leer la versión desde Gradle.
+- El ejemplo oficial MFMod v1 ahora declara compatibilidad hasta 1.1.x (1.1.99), en lugar de bloquearse en 1.1.11.
+- El workflow Android sincroniza APK, ZIP, tag y verificación con 1.1.12 / versionCode 61.
+- Fase 4: el kernel Rust ya tiene propagación vertical por snapshot, expansión lateral solo desde fuentes, reacción agua/lava en seis caras y ABI batch acotada. Se añade prueba ABI de lote para verificar resultados y rechazo de buffers cortos. No se habilitan niveles de fluido inexistentes en MFVOX ni se afirma que haya corrientes/clima completos.
+
+
+## Registro de corrección de atlas, minimapa y coordenadas Android — 1.1.12
+
+- Se detectó en el log del emulador una discrepancia entre el atlas empaquetado y el manifiesto nativo: Java tenía dimensiones fijas antiguas (576×702), mientras el generador ya había ampliado el catálogo y producido un atlas de 576×828. Ahora Java lee dimensiones, número de tiles, padding, tamaño de celda y SHA-256 desde `data/minefade_block_catalog.json`, y valida el payload antes de JNI; el atlas de emergencia usa la misma geometría.
+- El upload de minimapa intentaba escribir 64×64 sobre una textura inicial de 32×32 (`GL_INVALID_VALUE`). Se almacena el tamaño realmente asignado por textura y se reasigna con `glTexImage2D` al cambiar; `glTexSubImage2D` queda para dimensiones iguales.
+- El test táctil usaba el origen de la ventana de actividad, aunque los eventos nativos se expresan desde `GLSurfaceView`, que puede comenzar desplazado por insets del sistema. Los puntos medidos del mapa/pausa ahora añaden el origen real de la superficie.
+- Se agregan regresiones Python para atlas dinámico, hash, reasignación del minimapa y origen de la vista. El formato MFVOX, IDs de bloques, mundos, recursos originales y contrato MFMod v1 no cambian.
+
+
+## Registro de mejoras adicionales — candidata 1.1.13
+
+- Se reparó el cálculo de coordenadas de pausa del smoke test: el parser vuelve a leer los límites de la variable local correcta (window_node) y tiene prueba unitaria con ventana horizontal de 1794×1080 y framebuffer de 1920×1080.
+- El test de entrada Android deja de usar el origen de la ventana para controles RmlUi y usa límites visibles de la superficie de juego.
+- El atlas y el recorte de iconos ya no dependen de dimensiones Java fijadas manualmente: se lee minefade_block_catalog.json, se valida el SHA-256 y se usa un fallback con el mismo tamaño publicado.
+- El recurso GPU del minimapa conserva dimensiones reales; se reserva de nuevo con glTexImage2D al cambiar el tamaño y se usa glTexSubImage2D solo con dimensiones coincidentes.
+- La simulación de fluidos avanza un tramo rotatorio acotado del vecindario. Se mantiene el kernel Rust, el batch ABI, el máximo de cambios y el snapshot antes del commit; el cursor es transitorio y no se serializa.
+- No se cambian los bytes MFVOX, los IDs históricos, las recetas, los mundos existentes, la firma Android ni el contrato único MFMod v1.
+
+- La transición meteorológica (Xorshift aislado, probabilidades de cuatro estados, temporizadores y activación de relámpago/sonido) se trasladó de C++ a Rust. C++ construye y recoge un MfWeatherState transitorio con un contrato C ABI de 28 bytes; la capa de renderizado conserva cielo, nubes, lluvia y relámpago. No se añade a los datos guardados de los mundos.
+
+- El smoke test del botón de pausa ya no se basa en el tamaño/posición estimados del topbar. RmlUi registra el rectángulo real del elemento `pause` después del layout; el test añade el origen de `GLSurfaceView` y toca el centro exacto. Esto evita falsos negativos cuando se personaliza el HUD o hay insets Android.
+
+
+## Candidata 1.1.14 — diagnóstico de guardado
+
+- Añadido diagnóstico granular para `.modids`: ruta, existencia, versión/cabecera, truncamiento, IDs que invaden el rango vanilla, claves inválidas/duplicadas y colisiones entre IDs y namespaced IDs. El guardado mantiene la política fail-closed y preserva el sidecar anterior hasta conocer la causa.
+
+- Causa del fallo Android de guardado localizada y corregida: `std::filesystem::is_symlink(path, ec)` establece `ENOENT` para un `.modids` inexistente. El flujo ahora sólo ejecuta esa comprobación cuando `exists` ha confirmado el archivo; para mundos nuevos, el registro vacío es un estado válido. Se mantiene el rechazo de symlinks existentes y de datos previos corruptos.
+
+
+## Candidata 1.1.15 — compatibilidad visual RmlUi
+
+- Las capturas de emulador de 1.1.14 mostraron que varios símbolos Unicode del HUD no existían en la fuente cargada y se renderizaban como cuadrados. Se sustituyeron por caracteres ASCII (`C`, `...`, `INV`, `3D`, `WASD`, `H/F`, `^/V`) sin tocar IDs ni acciones.
+- Se limpiaron propiedades RCSS rechazadas por la versión de RmlUi (`text-shadow`, `transition`, `color: inherit`, `justify-content: stretch`, `border-radius: 50%`, `border: none`) y la asignación de fondo de imagen `none` en quickbar. Se añade regresión estática para impedir que vuelvan.
+- Pendiente de revalidar en APK/emulador; no considerar validado hasta pasar pruebas.

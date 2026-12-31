@@ -43,7 +43,7 @@ def test_terrain_gpu_resources_are_incremental_per_chunk():
     assert "GL_DYNAMIC_DRAW" in RENDERER
     assert "glBufferSubData" in RENDERER
     assert "glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(newCapacity)" in RENDERER
-    assert "worldRenderer_.DrawOpaque(frustum)" in ENGINE
+    assert "worldRenderer_.DrawOpaque(frustum, eye)" in ENGINE
     assert "worldRenderer_.DrawTransparent(frustum, eye, worldChunkViews_)" in ENGINE
     assert "glBufferData(GL_ARRAY_BUFFER,\n                 static_cast<GLsizeiptr>(worldMesh_.size()" not in ENGINE
     assert "worldVao_" not in ENGINE and "transparentVao_" not in ENGINE
@@ -159,3 +159,15 @@ def test_shader_paths_declare_matching_varyings_and_report_fallback():
     assert "vWaterGlint" in ENGINE and "vLavaEmission" in ENGINE
     assert "uLavaAnimations == 1" in ENGINE
 
+
+
+def test_opaque_chunks_are_submitted_front_to_back_with_reused_scratch_storage():
+    assert "struct OpaqueDrawItem" in RENDERER_H
+    assert "mutable std::vector<OpaqueDrawItem> opaqueDrawScratch_" in RENDERER_H
+    assert "opaqueDrawScratch_.clear();" in RENDERER
+    assert "opaqueDrawScratch_.reserve(chunks_.size())" in RENDERER
+    assert "left.distanceSquared < right.distanceSquared" in RENDERER
+    draw = RENDERER[RENDERER.index("void WorldMeshRenderer::DrawOpaque"):
+                    RENDERER.index("void WorldMeshRenderer::DrawTransparent")]
+    assert "RustIntersectsAabb" in draw
+    assert "glDrawArrays(GL_TRIANGLES, 0, item.vertexCount)" in draw

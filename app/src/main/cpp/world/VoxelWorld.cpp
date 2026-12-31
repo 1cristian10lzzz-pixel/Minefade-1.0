@@ -1458,68 +1458,82 @@ std::size_t VoxelWorld::StepFluids(int centerWorldX, int centerWorldY, int cente
     outputs.resize(maxChanges);
     edits.reserve(maxChanges);
 
-    // Gather every candidate before simulation. Rust receives one snapshot and
-    // computes the whole tick in one FFI call; commit after the scan so no edit is
-    // visible to another cell until the batch has completed.
+    // Scan a bounded rotating slice of the active neighborhood. The former
+    // y/z/x traversal always restarted at the same corner and could starve
+    // sources farther away whenever the per-tick candidate limit was reached.
+    // This cursor is runtime-only and does not alter saved chunks or fluid IDs.
     const int minY = std::clamp(centerWorldY - 8, 1, kWorldHeight - 2);
     const int maxY = std::clamp(centerWorldY + 8, minY, kWorldHeight - 2);
-    for (int y = minY; y <= maxY && inputs.size() < maxChanges; ++y) {
-        for (int z = centerWorldZ - radiusInBlocks;
-             z <= centerWorldZ + radiusInBlocks && inputs.size() < maxChanges; ++z) {
-            for (int x = centerWorldX - radiusInBlocks;
-                 x <= centerWorldX + radiusInBlocks && inputs.size() < maxChanges; ++x) {
-                const BlockId center = GetBlock(x, y, z);
-                if (center != BlockId::Air && center != BlockId::FlowingLava &&
-                    center != BlockId::Lava) continue;
-                const auto id = [](BlockId block) { return static_cast<std::uint16_t>(block); };
-                const auto isWater = [](BlockId block) {
-                    return block == BlockId::Water || block == BlockId::FlowingWater;
-                };
-                const auto isLava = [](BlockId block) {
-                    return block == BlockId::Lava || block == BlockId::FlowingLava;
-                };
-                const BlockId above = GetBlock(x, y + 1, z);
-                const BlockId below = GetBlock(x, y - 1, z);
-                const bool belowSolid = HasBlockFlag(below, BlockCollidable);
-                BlockId north = BlockId::Air;
-                BlockId east = BlockId::Air;
-                BlockId south = BlockId::Air;
-                BlockId west = BlockId::Air;
-                if (center == BlockId::Air) {
-                    // Empty cells are only candidates when fluid can fall from above
-                    // or a source can spread across a supporting floor.
-                    if (!isWater(above) && !isLava(above) && !belowSolid) continue;
-                    if (belowSolid) {
-                        north = GetBlock(x, y, z - 1);
-                        east = GetBlock(x + 1, y, z);
-                        south = GetBlock(x, y, z + 1);
-                        west = GetBlock(x - 1, y, z);
-                        const bool hasSideSource =
-                            north == BlockId::Water || east == BlockId::Water ||
-                            south == BlockId::Water || west == BlockId::Water ||
-                            north == BlockId::Lava || east == BlockId::Lava ||
-                            south == BlockId::Lava || west == BlockId::Lava;
-                        if (!isWater(above) && !isLava(above) && !hasSideSource) continue;
-                    }
-                } else {
-                    // Existing lava is only scheduled when water touches one of
-                    // its six faces; inert lava cells consume no batch budget.
-                    north = GetBlock(x, y, z - 1);
-                    east = GetBlock(x + 1, y, z);
-                    south = GetBlock(x, y, z + 1);
-                    west = GetBlock(x - 1, y, z);
-                    if (!isWater(above) && !isWater(below) && !isWater(north) &&
-                        !isWater(east) && !isWater(south) && !isWater(west)) continue;
-                }
-                inputs.push_back({
-                    id(center), id(above), id(below),
-                    static_cast<std::uint8_t>(belowSolid ? 1u : 0u), 0u,
-                    id(north), id(east), id(south), id(west)
-                });
-                candidates.push_back({x, y, z});
+    const std::size_t diameter = static_cast<std::size_t>(radiusInBlocks * 2 + 1);
+    const std::size_t planeCells = diameter * diameter;
+    const std::size_t yCount = static_cast<std::size_t>(maxY - minY + 1);
+    const std::size_t totalCells = planeCells * yCount;
+    if (totalCells == 0u) return 0u;
+    const std::size_t startCursor = fluidScanCursor_ % totalCells;
+    const std::size_t scanBudget = std::min(
+        totalCells, std::max<std::size_t>(maxChanges * 64u, 512u));
+    std::size_t scannedCells = 0u;
+
+    for (; scannedCells < scanBudget && inputs.size() < maxChanges; ++scannedCells) {
+        const std::size_t linear = (startCursor + scannedCells) % totalCells;
+        const std::size_t planeIndex = linear % planeCells;
+        const int y = minY + static_cast<int>(linear / planeCells);
+        const int z = centerWorldZ - radiusInBlocks +
+            static_cast<int>(planeIndex / diameter);
+        const int x = centerWorldX - radiusInBlocks +
+            static_cast<int>(planeIndex % diameter);
+        const BlockId center = GetBlock(x, y, z);
+        if (center != BlockId::Air && center != BlockId::FlowingLava &&
+            center != BlockId::Lava) continue;
+        const auto id = [](BlockId block) { return static_cast<std::uint16_t>(block); };
+        const auto isWater = [](BlockId block) {
+            return block == BlockId::Water || block == BlockId::FlowingWater;
+        };
+        const auto isLava = [](BlockId block) {
+            return block == BlockId::Lava || block == BlockId::FlowingLava;
+        };
+        const BlockId above = GetBlock(x, y + 1, z);
+        const BlockId below = GetBlock(x, y - 1, z);
+        const bool belowSolid = HasBlockFlag(below, BlockCollidable);
+        BlockId north = BlockId::Air;
+        BlockId east = BlockId::Air;
+        BlockId south = BlockId::Air;
+        BlockId west = BlockId::Air;
+        if (center == BlockId::Air) {
+            // Empty cells are only candidates when fluid can fall from above
+            // or a source can spread across a supporting floor.
+            if (!isWater(above) && !isLava(above) && !belowSolid) continue;
+            if (belowSolid) {
+                north = GetBlock(x, y, z - 1);
+                east = GetBlock(x + 1, y, z);
+                south = GetBlock(x, y, z + 1);
+                west = GetBlock(x - 1, y, z);
+                const bool hasSideSource =
+                    north == BlockId::Water || east == BlockId::Water ||
+                    south == BlockId::Water || west == BlockId::Water ||
+                    north == BlockId::Lava || east == BlockId::Lava ||
+                    south == BlockId::Lava || west == BlockId::Lava;
+                if (!isWater(above) && !isLava(above) && !hasSideSource) continue;
             }
+        } else {
+            // Existing lava is only scheduled when water touches one of
+            // its six faces; inert lava cells consume no batch budget.
+            north = GetBlock(x, y, z - 1);
+            east = GetBlock(x + 1, y, z);
+            south = GetBlock(x, y, z + 1);
+            west = GetBlock(x - 1, y, z);
+            if (!isWater(above) && !isWater(below) && !isWater(north) &&
+                !isWater(east) && !isWater(south) && !isWater(west)) continue;
         }
+        inputs.push_back({
+            id(center), id(above), id(below),
+            static_cast<std::uint8_t>(belowSolid ? 1u : 0u), 0u,
+            id(north), id(east), id(south), id(west)
+        });
+        candidates.push_back({x, y, z});
     }
+    fluidScanCursor_ = (startCursor + scannedCells) % totalCells;
+    // Rust receives one snapshot; commit after the scan/batch so no cell observes another cell's edit in this tick.
     if (inputs.empty()) return 0u;
 
     const std::size_t processed = minefade_fluid_step_batch(
@@ -1607,6 +1621,7 @@ bool VoxelWorld::GetMinimapSurfaceSample(int x, int z,
         for (int localZ = 0; localZ < kChunkSize; ++localZ) {
             for (int localX = 0; localX < kChunkSize; ++localX) {
                 MinimapSurfaceSample sample{};
+                sample.valid = true;
                 for (int y = kWorldHeight - 1; y >= 0; --y) {
                     const BlockId block = chunk->blocks[Index(localX, y, localZ)];
                     if (!HasBlockFlag(block, BlockCollidable)) continue;

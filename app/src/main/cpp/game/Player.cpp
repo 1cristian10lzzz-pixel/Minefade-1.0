@@ -13,6 +13,7 @@ static_assert(sizeof(MfPlayerPoseV2) == 72u, "Rust/C player pose v2 ABI mismatch
 static_assert(sizeof(MfEntityState) == 24u, "Rust/C entity state ABI mismatch");
 static_assert(sizeof(MfEntityPose) == 44u, "Rust/C entity pose ABI mismatch");
 static_assert(sizeof(MfEnvironmentState) == 8u, "Rust/C environment ABI mismatch");
+static_assert(sizeof(MfWeatherState) == 28u, "Rust/C weather ABI mismatch");
 
 #include <algorithm>
 #include <cmath>
@@ -1184,6 +1185,9 @@ void EntitySystem::Update(const VoxelWorld& world, const Player& player, float d
             entity.verticalVelocity = 0.0f;
             entity.knockbackVelocity = {};
             entity.movementAmount = 0.0f;
+            entity.navigationPathValid = false;
+            entity.navigationRefreshTimer = 0.0f;
+            entity.navigationBehavior = 0xffu;
             if (entity.visualState != 0u) {
                 entity.previousVisualState = entity.visualState;
                 entity.visualState = 0u;
@@ -1239,8 +1243,8 @@ void EntitySystem::Update(const VoxelWorld& world, const Player& player, float d
         }
 
         if (entity.behavior == 1 || entity.behavior == 3) {
-            // Local steering: flee from the player or pursue it, preferring the
-            // clearest of eight neighbouring directions when a block obstructs the direct path.
+            // Keep movement and collision responsive per frame, but update the
+            // expensive 5x5 world snapshot and Rust A* route at a bounded cadence.
             const float sign = entity.behavior == 1 ? -1.0f : 1.0f;
             const float length = std::sqrt(std::max(distanceSquared, 0.0001f));
             const float desiredX = towardX / length * sign;
@@ -1249,61 +1253,108 @@ void EntitySystem::Update(const VoxelWorld& world, const Player& player, float d
             const float speed = entity.speed * speedMultiplier_ * speciesSpeed *
                 (entity.behavior == 1 ? 2.8f : 1.65f);
             const float step = std::min(speed * dt, 0.12f);
-            // Build a bounded 5x5 walkability snapshot around this entity.
-            // Rust runs A* over at most 25 cells; diagonals cannot cut corners.
-            constexpr int navSide = 5;
-            const int feetCell = FloorToInt(entity.position.y + 0.25f);
-            const int originX = FloorToInt(entity.position.x);
-            const int originZ = FloorToInt(entity.position.z);
-            std::uint32_t blockedMask = 0u;
-            for (int nz = 0; nz < navSide; ++nz) {
-                for (int nx = 0; nx < navSide; ++nx) {
-                    if (nx == 2 && nz == 2) continue;
-                    const int cellX = originX + nx - 2;
-                    const int cellZ = originZ + nz - 2;
-                    const bool solidAtFeet = world.IsSolid(cellX, feetCell, cellZ);
-                    const bool solidAbove = world.IsSolid(cellX, feetCell + 1, cellZ);
-                    const bool canStepUp = solidAtFeet && !solidAbove &&
-                        !world.IsSolid(cellX, feetCell + 2, cellZ);
-                    if (solidAtFeet && !canStepUp)
-                        blockedMask |= (1u << static_cast<unsigned>(nz * navSide + nx));
+            entity.navigationRefreshTimer = std::max(0.0f, entity.navigationRefreshTimer - dt);
+            const bool behaviorChanged =
+                entity.navigationBehavior != static_cast<std::uint8_t>(entity.behavior);
+            const bool goalChanged =
+                std::abs(desiredX - entity.navigationGoalX) > 0.28f ||
+                std::abs(desiredZ - entity.navigationGoalZ) > 0.28f;
+            if (!entity.navigationPathValid || behaviorChanged ||
+                    goalChanged || entity.navigationRefreshTimer <= 0.0f) {
+                constexpr int navSide = 5;
+                const int feetCell = FloorToInt(entity.position.y + 0.25f);
+                const int originX = FloorToInt(entity.position.x);
+                const int originZ = FloorToInt(entity.position.z);
+                std::uint32_t blockedMask = 0u;
+                for (int nz = 0; nz < navSide; ++nz) {
+                    for (int nx = 0; nx < navSide; ++nx) {
+                        if (nx == 2 && nz == 2) continue;
+                        const int cellX = originX + nx - 2;
+                        const int cellZ = originZ + nz - 2;
+                        const bool solidAtFeet = world.IsSolid(cellX, feetCell, cellZ);
+                        const bool solidAbove = world.IsSolid(cellX, feetCell + 1, cellZ);
+                        const bool canStepUp = solidAtFeet && !solidAbove &&
+                            !world.IsSolid(cellX, feetCell + 2, cellZ);
+                        if (solidAtFeet && !canStepUp)
+                            blockedMask |= (1u << static_cast<unsigned>(nz * navSide + nx));
+                    }
                 }
+                const int goalX = std::clamp(
+                    2 + static_cast<int>(std::lround(desiredX * 2.0f)), 0, 4);
+                const int goalZ = std::clamp(
+                    2 + static_cast<int>(std::lround(desiredZ * 2.0f)), 0, 4);
+                std::int32_t pathX = 0, pathZ = 0;
+                entity.navigationDirectionX = 0.0f;
+                entity.navigationDirectionZ = 0.0f;
+                if (minefade_navigation_find_step(
+                        goalX, goalZ, blockedMask, &pathX, &pathZ) != 0u) {
+                    const float pathLength = std::sqrt(
+                        static_cast<float>(pathX * pathX + pathZ * pathZ));
+                    if (pathLength > 0.0f) {
+                        entity.navigationDirectionX = static_cast<float>(pathX) / pathLength;
+                        entity.navigationDirectionZ = static_cast<float>(pathZ) / pathLength;
+                    }
+                } else {
+                    static constexpr float directions[8][2] = {
+                        {1.0f,0.0f},{0.7071f,0.7071f},{0.0f,1.0f},{-0.7071f,0.7071f},
+                        {-1.0f,0.0f},{-0.7071f,-0.7071f},{0.0f,-1.0f},{0.7071f,-0.7071f}
+                    };
+                    float bestAlignment = -2.0f;
+                    for (const auto& direction : directions) {
+                        const int blockX = FloorToInt(entity.position.x + direction[0] * step);
+                        const int blockZ = FloorToInt(entity.position.z + direction[1] * step);
+                        const bool blocked = world.IsSolid(blockX, feetCell, blockZ);
+                        const bool canStepUp = blocked &&
+                            !world.IsSolid(blockX, feetCell + 1, blockZ) &&
+                            !world.IsSolid(blockX, feetCell + 2, blockZ);
+                        if (blocked && !canStepUp) continue;
+                        const float alignment = direction[0] * desiredX + direction[1] * desiredZ;
+                        if (alignment > bestAlignment) {
+                            bestAlignment = alignment;
+                            entity.navigationDirectionX = direction[0];
+                            entity.navigationDirectionZ = direction[1];
+                        }
+                    }
+                }
+                entity.navigationGoalX = desiredX;
+                entity.navigationGoalZ = desiredZ;
+                entity.navigationBehavior = static_cast<std::uint8_t>(entity.behavior);
+                entity.navigationPathValid = true;
+                entity.navigationRefreshTimer = 0.15f;
+                ++entity.navigationRefreshCount;
             }
-            const int goalX = std::clamp(2 + static_cast<int>(std::lround(desiredX * 2.0f)), 0, 4);
-            const int goalZ = std::clamp(2 + static_cast<int>(std::lround(desiredZ * 2.0f)), 0, 4);
-            std::int32_t pathX = 0, pathZ = 0;
-            if (minefade_navigation_find_step(goalX, goalZ, blockedMask, &pathX, &pathZ) != 0u) {
-                const float pathLength = std::sqrt(static_cast<float>(pathX * pathX + pathZ * pathZ));
-                if (pathLength > 0.0f) {
-                    entity.position.x += static_cast<float>(pathX) / pathLength * step;
-                    entity.position.z += static_cast<float>(pathZ) / pathLength * step;
+            if (entity.navigationPathValid &&
+                    (std::abs(entity.navigationDirectionX) +
+                     std::abs(entity.navigationDirectionZ) > 0.001f)) {
+                const float nextX = entity.position.x + entity.navigationDirectionX * step;
+                const float nextZ = entity.position.z + entity.navigationDirectionZ * step;
+                const int feetCell = FloorToInt(entity.position.y + 0.25f);
+                const int blockX = FloorToInt(nextX);
+                const int blockZ = FloorToInt(nextZ);
+                const bool blocked = world.IsSolid(blockX, feetCell, blockZ);
+                const bool canStepUp = blocked &&
+                    !world.IsSolid(blockX, feetCell + 1, blockZ) &&
+                    !world.IsSolid(blockX, feetCell + 2, blockZ);
+                if (!blocked || canStepUp) {
+                    entity.position.x = nextX;
+                    entity.position.z = nextZ;
+                } else {
+                    // A newly placed block invalidates the cached route immediately.
+                    entity.navigationPathValid = false;
+                    entity.navigationRefreshTimer = 0.0f;
                 }
-            } else {
-                // Safe fallback if the local window has no route (e.g. enclosed entity).
-                static constexpr float directions[8][2] = {
-                    {1.0f,0.0f},{0.7071f,0.7071f},{0.0f,1.0f},{-0.7071f,0.7071f},
-                    {-1.0f,0.0f},{-0.7071f,-0.7071f},{0.0f,-1.0f},{0.7071f,-0.7071f}
-                };
-                float bestAlignment = -2.0f;
-                float bestX = entity.position.x, bestZ = entity.position.z;
-                for (const auto& direction : directions) {
-                    const float nextX = entity.position.x + direction[0] * step;
-                    const float nextZ = entity.position.z + direction[1] * step;
-                    const int blockX = FloorToInt(nextX), blockZ = FloorToInt(nextZ);
-                    const bool blocked = world.IsSolid(blockX, feetCell, blockZ);
-                    const bool canStepUp = blocked && !world.IsSolid(blockX, feetCell + 1, blockZ) &&
-                        !world.IsSolid(blockX, feetCell + 2, blockZ);
-                    if (blocked && !canStepUp) continue;
-                    const float alignment = direction[0] * desiredX + direction[1] * desiredZ;
-                    if (alignment > bestAlignment) { bestAlignment = alignment; bestX = nextX; bestZ = nextZ; }
-                }
-                if (bestAlignment > -1.0f) { entity.position.x = bestX; entity.position.z = bestZ; }
             }
             entity.phase = std::fmod(entity.phase + dt * speed * 7.0f, 4096.0f);
         } else if (entity.behavior == 2) {
+            entity.navigationPathValid = false;
+            entity.navigationRefreshTimer = 0.0f;
+            entity.navigationBehavior = 0xffu;
             // Eating animals hold position and keep a slow animation clock.
             entity.phase = std::fmod(entity.phase + dt * 0.55f, 4096.0f);
         } else if (entity.modded) {
+            entity.navigationPathValid = false;
+            entity.navigationRefreshTimer = 0.0f;
+            entity.navigationBehavior = 0xffu;
             entity.behaviorTimer -= dt;
             if (entity.behaviorTimer <= 0.0f) {
                 entity.phase = std::fmod(entity.phase + 1.1f, 4096.0f);
@@ -1323,6 +1374,9 @@ void EntitySystem::Update(const VoxelWorld& world, const Player& player, float d
                 entity.position.z = nextZ;
             }
         } else {
+            entity.navigationPathValid = false;
+            entity.navigationRefreshTimer = 0.0f;
+            entity.navigationBehavior = 0xffu;
             MfEntityState state{entity.position.x, entity.position.y, entity.position.z,
                                 entity.phase, std::clamp(entity.speed * speedMultiplier_ *
                                     (passive ? passiveSpeedMultiplier_ : hostileSpeedMultiplier_), 0.0f, 3.0f), entity.kind};
@@ -1692,35 +1746,20 @@ void EnvironmentSystem::Update(float deltaSeconds) {
     timeOfDay_ = state.time_of_day;
     daylight_ = state.daylight;
 
-    weatherClock_ += dt;
-    weatherChangeTimer_ -= dt;
-    lightningVisibleSeconds_ = std::max(0.0f, lightningVisibleSeconds_ - dt);
-    lightningFlash_ = std::max(0.0f, lightningFlash_ - dt * 4.8f);
-    if (weatherChangeTimer_ <= 0.0f) {
-        // Xorshift keeps the weather independent from entity/world generation.
-        weatherSeed_ ^= weatherSeed_ << 13u;
-        weatherSeed_ ^= weatherSeed_ >> 17u;
-        weatherSeed_ ^= weatherSeed_ << 5u;
-        const std::uint32_t roll = weatherSeed_ % 100u;
-        weatherState_ = roll < 52u ? 0u : (roll < 78u ? 1u : (roll < 94u ? 2u : 3u));
-        weatherChangeTimer_ = 120.0f + static_cast<float>((weatherSeed_ >> 8u) % 181u);
-        if (weatherState_ == 3u) lightningCountdown_ = 7.0f + static_cast<float>((weatherSeed_ >> 16u) % 12u);
-    }
-    if (weatherState_ == 3u) {
-        lightningCountdown_ -= dt;
-        if (lightningCountdown_ <= 0.0f) {
-            lightningVisibleSeconds_ = 0.34f;
-            lightningFlash_ = 1.0f;
-            thunderEventPending_ = true;
-            weatherSeed_ ^= weatherSeed_ << 13u;
-            weatherSeed_ ^= weatherSeed_ >> 17u;
-            weatherSeed_ ^= weatherSeed_ << 5u;
-            lightningCountdown_ = 8.0f + static_cast<float>(weatherSeed_ % 15u);
-        }
-    } else {
-        lightningVisibleSeconds_ = 0.0f;
-        lightningFlash_ = 0.0f;
-    }
+    MfWeatherState weather{
+        weatherClock_, weatherChangeTimer_, lightningCountdown_,
+        lightningVisibleSeconds_, lightningFlash_, weatherSeed_, weatherState_,
+        static_cast<std::uint8_t>(thunderEventPending_ ? 1u : 0u), {0u, 0u}
+    };
+    minefade_weather_update(&weather, dt);
+    weatherClock_ = weather.weather_clock;
+    weatherChangeTimer_ = weather.weather_change_timer;
+    lightningCountdown_ = weather.lightning_countdown;
+    lightningVisibleSeconds_ = weather.lightning_visible_seconds;
+    lightningFlash_ = weather.lightning_flash;
+    weatherSeed_ = weather.weather_seed;
+    weatherState_ = weather.weather_state;
+    thunderEventPending_ = weather.thunder_event_pending != 0u;
 }
 
 float EnvironmentSystem::CloudCoverage() const {

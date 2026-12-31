@@ -344,7 +344,9 @@ def test_android_fallback_hud_and_inventory_are_bound_to_real_engine_state():
     assert "NativeBridge_nativeSelectInventorySlot" in native
     assert "requestInventorySnapshot" in surface and "requestHudSnapshot" in surface
     assert "createBlockIcon(int tileIndex)" in surface
-    assert "((y0 + y) * ATLAS_WIDTH + x0 + x) * 4" in surface
+    assert "((y0 + y) * info.width + x0 + x) * 4" in surface
+    assert "cachedBlockAtlasInfo" in surface
+    assert "info.columns" in surface and "info.cellSize" in surface
     assert "FALLBACK_TAG_QUICKBAR_BASE" in ACTIVITY
     assert "slot.setCompoundDrawables(null, drawable, null, null)" in ACTIVITY
     assert "renderFallbackInventoryGrid" in ACTIVITY

@@ -104,7 +104,9 @@ def test_all_world_sidecars_use_fsynced_atomic_replacement_and_propagate_failure
         assert f"SyncAndReplaceSidecar({temporary}, {target})" in save
     assert "WriteAtomicSidecar(path, bytes.data(), bytes.size())" in save
     assert "if (!protection_.Save())" in save
-    assert "World mod ID registry is invalid; preserving previous mapping file\");\n                    return false;" in save
+    assert "World mod ID registry is invalid (%s)" in save
+    assert "preserving previous mapping file" in save
+    assert "std::string idsFailureReason" in save
     assert "std::filesystem::remove(progressionPath" not in save
     assert "std::filesystem::remove(gearPath" not in save
     assert "std::filesystem::remove(modePath" not in save
@@ -301,7 +303,9 @@ def test_minimap_is_exactly_64_by_64_centered_and_drawn_as_one_rgba_texture():
     assert "const bool canShift = cacheCompatible" in render
     assert "const int oldRow = row + deltaZ;" in render
     assert "const int oldColumn = column + deltaX;" in render
-    assert "data[destination] = sampleTile(minimapCenterX_, minimapCenterZ_);" in render
+    assert "samples[destination] = minimapSurfaceSnapshot_[" in render
+    assert "classifySurface(samples[index])" in render
+    assert "minimapSurfaceSnapshot_ = std::move(samples)" in render
     assert "minimapWorldRevision_ == revision" in render
     assert "gridData.size() != 64u * 64u" in runtime
     assert "renderer_.SetMinimapPixels(pixels.data(), pixels.size(), 64, 64);" in runtime
@@ -345,3 +349,41 @@ def test_android_hud_respects_display_cutouts_and_system_safe_insets():
         assert inset in ACTIVITY
     assert "view.setPadding(left, top, right, bottom);" in ACTIVITY
     assert "root.requestApplyInsets();" in ACTIVITY
+
+
+
+def test_world_mod_id_registry_rejects_corruption_with_a_specific_reason_and_preserves_old_file():
+    save = ENGINE[ENGINE.index("bool Engine::SaveWorld()"):ENGINE.index("bool Engine::Pause()")]
+    assert "previous registry header is truncated" in save
+    assert "previous registry magic is not MFMODID1" in save
+    assert "previous registry version is unsupported" in save
+    assert "previous mapping ID " in save
+    assert "previous mapping has invalid namespaced key" in save
+    assert "previous registry repeats namespaced key" in save
+    assert "preserving previous mapping file at %s" in save
+    assert "std::filesystem::remove(idsPath" not in save
+
+
+def test_world_mod_id_registry_reports_the_source_of_new_mapping_collisions():
+    save = ENGINE[ENGINE.index("bool Engine::SaveWorld()"):ENGINE.index("bool Engine::Pause()")]
+    assert "world_.UsedModBlocks()" in save
+    assert 'keepMapping(entry.runtimeId, entry.namespacedId, "world chunk")' in save
+    assert 'addInventoryModId(encoded, "inventory")' in save
+    assert '"equipped armor"' in save
+    assert "maps runtime ID " in save and "to both " in save
+    assert "uses runtime ID " in save and "inside the built-in BlockId range" in save
+
+
+
+def test_missing_mod_id_registry_is_a_valid_new_world_state_but_existing_symlinks_are_rejected():
+    save = ENGINE[ENGINE.index("bool Engine::SaveWorld()"):ENGINE.index("bool Engine::Pause()")]
+    exists_check = save.index("const bool idsExist = std::filesystem::exists(idsPath, readError);")
+    symlink_check = save.index("std::filesystem::is_symlink(idsPath, readError)")
+    assert exists_check < symlink_check
+    guard = save.rfind("else if (idsExist)", exists_check, symlink_check)
+    assert guard != -1
+    assert "else if (idsExist) {\n                    const bool idsIsSymlink" in save
+    assert "if (idsIsSymlink)" in save
+    assert "idsFailureReason = \"registry path is a symlink\";" in save
+
+

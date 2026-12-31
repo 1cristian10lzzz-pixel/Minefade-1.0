@@ -2571,20 +2571,42 @@ void Engine::Render() {
                 constexpr int half = size / 2;
                 const int deltaX = centerX - minimapCenterX_;
                 const int deltaZ = centerZ - minimapCenterZ_;
+                const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
+                const std::size_t tileCount = static_cast<std::size_t>(size * size);
                 const bool cacheCompatible = minimapCacheValid_ &&
-                    minimapSnapshot_.size() == static_cast<std::size_t>(size * size) &&
+                    minimapSnapshot_.size() == tileCount &&
+                    minimapSurfaceSnapshot_.size() == tileCount &&
                     minimapWorldRevision_ == revision;
                 const bool moved = deltaX != 0 || deltaZ != 0;
-                if (!cacheCompatible || moved) {
-                    // A one-block move shifts the existing 64x64 cache and samples
-                    // only the newly exposed edge. Chunk/block revision changes still
-                    // trigger a complete refresh so edits never leave stale terrain.
+                const bool heightChanged = cacheCompatible &&
+                    centerHeight != minimapCenterHeight_;
+                if (!cacheCompatible || moved || heightChanged) {
+                    // Keep raw surface facts separate from relative-height colors.
+                    // Vertical movement reclassifies cached samples without querying
+                    // the same 4,096 world columns again.
                     const bool canShift = cacheCompatible &&
                         std::abs(deltaX) < size && std::abs(deltaZ) < size;
-                    const int centerHeight = world_.GetSurfaceHeight(centerX, centerZ);
-                    const auto sampleTile = [this, centerHeight](int worldX, int worldZ) {
-                        MinimapSurfaceSample sample{};
-                        if (!world_.GetMinimapSurfaceSample(worldX, worldZ, sample)) return '?';
+                    std::vector<MinimapSurfaceSample> samples(tileCount);
+                    for (int row = 0; row < size; ++row) {
+                        for (int column = 0; column < size; ++column) {
+                            const int oldRow = row + deltaZ;
+                            const int oldColumn = column + deltaX;
+                            const std::size_t destination =
+                                static_cast<std::size_t>(row * size + column);
+                            if (canShift && oldRow >= 0 && oldRow < size &&
+                                    oldColumn >= 0 && oldColumn < size) {
+                                samples[destination] = minimapSurfaceSnapshot_[
+                                    static_cast<std::size_t>(oldRow * size + oldColumn)];
+                            } else {
+                                (void)world_.GetMinimapSurfaceSample(
+                                    centerX + column - half, centerZ + row - half,
+                                    samples[destination]);
+                            }
+                        }
+                    }
+                    const auto classifySurface = [centerHeight](
+                            const MinimapSurfaceSample& sample) -> char {
+                        if (!sample.valid) return '?';
                         const int delta = sample.height - centerHeight;
                         const BlockId surface = sample.surfaceBlock;
                         const bool sand = surface == BlockId::Sand || surface == BlockId::RedSandstone;
@@ -2599,40 +2621,21 @@ void Engine::Render() {
                         return sample.water ? '~' : sand ? 's' : snow ? '*' :
                             rock ? '#' : wet ? ':' : delta >= 4 ? '^' : delta <= -4 ? ',' : '.';
                     };
-
-                    std::string data(static_cast<std::size_t>(size * size), '.');
-                    for (int row = 0; row < size; ++row) {
-                        for (int column = 0; column < size; ++column) {
-                            const int oldRow = row + deltaZ;
-                            const int oldColumn = column + deltaX;
-                            const std::size_t destination =
-                                static_cast<std::size_t>(row * size + column);
-                            if (canShift && oldRow >= 0 && oldRow < size &&
-                                    oldColumn >= 0 && oldColumn < size) {
-                                if (oldRow == half && oldColumn == half) {
-                                    // The cached player marker is terrain after the move.
-                                    data[destination] = sampleTile(minimapCenterX_, minimapCenterZ_);
-                                } else {
-                                    data[destination] = minimapSnapshot_[
-                                        static_cast<std::size_t>(oldRow * size + oldColumn)];
-                                }
-                            } else {
-                                data[destination] = sampleTile(
-                                    centerX + column - half, centerZ + row - half);
-                            }
-                        }
-                    }
+                    std::string data(tileCount, '.');
+                    for (std::size_t index = 0u; index < tileCount; ++index)
+                        data[index] = classifySurface(samples[index]);
                     data[static_cast<std::size_t>(half * size + half)] = '@';
                     ui_.SetMinimap(data, coordinates);
                     minimapSnapshot_ = std::move(data);
+                    minimapSurfaceSnapshot_ = std::move(samples);
                     minimapCenterX_ = centerX;
                     minimapCenterZ_ = centerZ;
+                    minimapCenterHeight_ = centerHeight;
                     minimapWorldRevision_ = revision;
                     minimapCacheValid_ = true;
                 } else {
                     ui_.SetMinimapCoordinates(coordinates);
                 }
-            }
             }
         }
 
@@ -2801,7 +2804,7 @@ void Engine::Render() {
         // Uploads are incremental per-chunk; frustum culling and transparent
         // ordering live in the dedicated terrain renderer component.
         if (worldRenderer_.OpaqueVertexCount() > 0)
-            worldRenderer_.DrawOpaque(frustum);
+            worldRenderer_.DrawOpaque(frustum, eye);
 
         if (entityVertexCount_ > 0) {
             glUniform1i(useAtlasLocation_, 0);
@@ -5774,76 +5777,165 @@ bool Engine::SaveWorld() {
                 // stored as their original numeric IDs in the world file.
                 std::map<std::uint16_t, std::string> usedModIds;
                 bool idsValid = true;
+                std::string idsFailureReason;
                 std::error_code readError;
                 const bool idsExist = std::filesystem::exists(idsPath, readError);
-                if (readError || std::filesystem::is_symlink(idsPath, readError) || readError)
+                if (readError) {
                     idsValid = false;
+                    idsFailureReason = "could not inspect registry path: " + readError.message();
+                } else if (idsExist) {
+                    const bool idsIsSymlink = std::filesystem::is_symlink(idsPath, readError);
+                    if (readError) {
+                        idsValid = false;
+                        idsFailureReason = "could not inspect registry symlink state: " + readError.message();
+                    } else if (idsIsSymlink) {
+                        idsValid = false;
+                        idsFailureReason = "registry path is a symlink";
+                    }
+                }
+                ENGINE_LOGI("World mod ID registry: exists=%d path=%s",
+                            idsExist ? 1 : 0, idsPath.c_str());
                 if (idsValid && idsExist) {
                     std::ifstream existingIds(idsPath, std::ios::binary);
                     char oldMagic[8]{};
                     std::uint32_t oldVersion = 0u;
                     std::uint32_t oldCount = 0u;
-                    if (!existingIds ||
-                        !existingIds.read(oldMagic, sizeof(oldMagic)) ||
-                        std::memcmp(oldMagic, "MFMODID1", sizeof(oldMagic)) != 0 ||
-                        !existingIds.read(reinterpret_cast<char*>(&oldVersion), sizeof(oldVersion)) ||
-                        !existingIds.read(reinterpret_cast<char*>(&oldCount), sizeof(oldCount)) ||
-                        oldVersion != 1u || oldCount > 4096u) {
+                    if (!existingIds) {
                         idsValid = false;
+                        idsFailureReason = "could not open previous registry";
+                    } else if (!existingIds.read(oldMagic, sizeof(oldMagic))) {
+                        idsValid = false;
+                        idsFailureReason = "previous registry header is truncated";
+                    } else if (std::memcmp(oldMagic, "MFMODID1", sizeof(oldMagic)) != 0) {
+                        idsValid = false;
+                        idsFailureReason = "previous registry magic is not MFMODID1";
+                    } else if (!existingIds.read(reinterpret_cast<char*>(&oldVersion), sizeof(oldVersion)) ||
+                               !existingIds.read(reinterpret_cast<char*>(&oldCount), sizeof(oldCount))) {
+                        idsValid = false;
+                        idsFailureReason = "previous registry header fields are truncated";
+                    } else if (oldVersion != 1u) {
+                        idsValid = false;
+                        idsFailureReason = "previous registry version is unsupported";
+                    } else if (oldCount > 4096u) {
+                        idsValid = false;
+                        idsFailureReason = "previous registry contains more than 4096 mappings";
                     } else {
+                        ENGINE_LOGI("World mod ID registry: reading %u previous mappings", oldCount);
                         std::set<std::string> existingKeys;
                         for (std::uint32_t index = 0u; index < oldCount && idsValid; ++index) {
                             std::uint16_t runtimeId = 0u;
                             std::uint16_t keyLength = 0u;
                             if (!existingIds.read(reinterpret_cast<char*>(&runtimeId), sizeof(runtimeId)) ||
-                                !existingIds.read(reinterpret_cast<char*>(&keyLength), sizeof(keyLength)) ||
-                                runtimeId < static_cast<std::uint16_t>(BlockId::Count) ||
-                                keyLength < 3u || keyLength > 129u) {
+                                !existingIds.read(reinterpret_cast<char*>(&keyLength), sizeof(keyLength))) {
                                 idsValid = false;
+                                idsFailureReason = "previous registry mapping header is truncated at index " +
+                                    std::to_string(index);
+                                break;
+                            }
+                            if (runtimeId < static_cast<std::uint16_t>(BlockId::Count)) {
+                                idsValid = false;
+                                idsFailureReason = "previous mapping ID " + std::to_string(runtimeId) +
+                                    " now overlaps the built-in BlockId range";
+                                break;
+                            }
+                            if (keyLength < 3u || keyLength > 129u) {
+                                idsValid = false;
+                                idsFailureReason = "previous mapping has invalid key length " +
+                                    std::to_string(keyLength) + " at index " + std::to_string(index);
                                 break;
                             }
                             std::string key(keyLength, '\0');
-                            if (!existingIds.read(key.data(), static_cast<std::streamsize>(keyLength)) ||
-                                !validNamespacedKey(key) || !existingKeys.insert(key).second) {
+                            if (!existingIds.read(key.data(), static_cast<std::streamsize>(keyLength))) {
                                 idsValid = false;
+                                idsFailureReason = "previous mapping key is truncated at index " +
+                                    std::to_string(index);
+                                break;
+                            }
+                            if (!validNamespacedKey(key)) {
+                                idsValid = false;
+                                idsFailureReason = "previous mapping has invalid namespaced key at index " +
+                                    std::to_string(index) + ": " + key;
+                                break;
+                            }
+                            if (!existingKeys.insert(key).second) {
+                                idsValid = false;
+                                idsFailureReason = "previous registry repeats namespaced key: " + key;
                                 break;
                             }
                             const auto inserted = usedModIds.emplace(runtimeId, key);
-                            if (!inserted.second && inserted.first->second != key) idsValid = false;
+                            if (!inserted.second && inserted.first->second != key) {
+                                idsValid = false;
+                                idsFailureReason = "previous registry maps runtime ID " +
+                                    std::to_string(runtimeId) + " to multiple keys";
+                                break;
+                            }
                         }
-                        if (idsValid && existingIds.peek() != std::char_traits<char>::eof())
+                        if (idsValid && existingIds.peek() != std::char_traits<char>::eof()) {
                             idsValid = false;
+                            idsFailureReason = "previous registry contains trailing bytes";
+                        }
                     }
                 }
 
-                const auto keepMapping = [&usedModIds, &validNamespacedKey, &idsValid](
-                                             std::uint16_t runtimeId, const std::string& key) {
-                    if (!validNamespacedKey(key) ||
-                        runtimeId < static_cast<std::uint16_t>(BlockId::Count)) {
+                const auto keepMapping = [&usedModIds, &validNamespacedKey, &idsValid,
+                                          &idsFailureReason](std::uint16_t runtimeId,
+                                                             const std::string& key,
+                                                             const char* source) {
+                    if (!validNamespacedKey(key)) {
                         idsValid = false;
+                        idsFailureReason = std::string(source) +
+                            " has invalid namespaced key: " + key;
+                        return;
+                    }
+                    if (runtimeId < static_cast<std::uint16_t>(BlockId::Count)) {
+                        idsValid = false;
+                        idsFailureReason = std::string(source) + " uses runtime ID " +
+                            std::to_string(runtimeId) + " inside the built-in BlockId range for " + key;
                         return;
                     }
                     const auto inserted = usedModIds.emplace(runtimeId, key);
-                    if (!inserted.second && inserted.first->second != key) idsValid = false;
+                    if (!inserted.second && inserted.first->second != key) {
+                        idsValid = false;
+                        idsFailureReason = std::string(source) + " maps runtime ID " +
+                            std::to_string(runtimeId) + " to both " + inserted.first->second +
+                            " and " + key;
+                    }
                 };
                 if (idsValid) {
-                    for (const UsedModBlockId& entry : world_.UsedModBlocks())
-                        keepMapping(entry.runtimeId, entry.namespacedId);
-                    const auto addInventoryModId = [&keepMapping](std::uint32_t encoded) {
+                    const std::vector<UsedModBlockId> worldModBlocks = world_.UsedModBlocks();
+                    ENGINE_LOGI("World mod ID registry: found %zu namespaced blocks in resident and stored chunks",
+                                worldModBlocks.size());
+                    for (const UsedModBlockId& entry : worldModBlocks) {
+                        keepMapping(entry.runtimeId, entry.namespacedId, "world chunk");
+                        if (!idsValid) break;
+                    }
+                    const auto addInventoryModId = [&keepMapping, &idsValid](std::uint32_t encoded,
+                                                                              const char* source) {
+                        if (!idsValid) return;
                         const std::uint16_t itemId = static_cast<std::uint16_t>(encoded / 1000u);
                         if (itemId == 0u) return;
                         const BlockDefinition* definition = GetBlockDefinition(static_cast<BlockId>(itemId));
                         if (definition != nullptr && definition->key != nullptr &&
                             std::string_view(definition->key).find(':') != std::string_view::npos)
-                            keepMapping(itemId, definition->key);
+                            keepMapping(itemId, definition->key, source);
                     };
-                    for (std::uint32_t encoded : inventory_.counts) addInventoryModId(encoded);
-                    for (std::uint16_t itemId : inventory_.equippedArmor)
-                        addInventoryModId(static_cast<std::uint32_t>(itemId) * 1000u + 1u);
+                    for (std::uint32_t encoded : inventory_.counts) {
+                        addInventoryModId(encoded, "inventory");
+                        if (!idsValid) break;
+                    }
+                    if (idsValid) {
+                        for (std::uint16_t itemId : inventory_.equippedArmor) {
+                            addInventoryModId(static_cast<std::uint32_t>(itemId) * 1000u + 1u,
+                                              "equipped armor");
+                            if (!idsValid) break;
+                        }
+                    }
                 }
 
                 if (!idsValid || usedModIds.size() > 4096u) {
-                    ENGINE_LOGE("World mod ID registry is invalid; preserving previous mapping file");
+                    ENGINE_LOGE("World mod ID registry is invalid (%s); preserving previous mapping file at %s",
+                                idsFailureReason.empty() ? "mapping count exceeds 4096" : idsFailureReason.c_str(),
+                                idsPath.c_str());
                     return false;
                 } else {
                     std::ofstream idsFile(idsTemp, std::ios::binary | std::ios::trunc);

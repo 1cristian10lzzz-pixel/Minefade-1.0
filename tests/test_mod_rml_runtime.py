@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regression checks for sandboxed, dynamically loaded MFMod RML interfaces."""
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
@@ -71,8 +72,10 @@ def test_pause_menu_lists_real_documents_and_engine_checks_indices():
     assert 'id="mod-ui-list"' in RUNTIME
     assert "mod-ui-empty" in RUNTIME
     assert "width: 36dp; height: 42dp" in RUNTIME
-    assert "versionCode = 60" in APP_GRADLE
-    assert 'val minefadeVersionName = "1.1.11"' in APP_GRADLE
+    version_match = re.search(r'val minefadeVersionName = "([^"]+)"', APP_GRADLE)
+    code_match = re.search(r"versionCode = (\d+)", APP_GRADLE)
+    assert version_match and code_match
+    assert int(code_match.group(1)) >= 61
     assert "versionName = minefadeVersionName" in APP_GRADLE
     assert '"mod-ui-open:" + std::to_string(index)' in RUNTIME
     assert "ModContentRegistry::Instance().UiDocuments()" in ENGINE
@@ -92,3 +95,30 @@ if __name__ == "__main__":
     test_custom_documents_require_a_real_close_control_and_release_safely()
     test_pause_menu_lists_real_documents_and_engine_checks_indices()
     print("MFMod RML sandbox regressions passed.")
+
+
+def test_native_hud_uses_supported_rml_styles_and_ascii_fallback_glyphs():
+    start = RUNTIME.index("constexpr char kHudDocument[]")
+    end = RUNTIME.index(')RML";', start)
+    hud = RUNTIME[start:end]
+    for unsupported in (
+        "text-shadow:", "transition:", "border: none;",
+        "justify-content: stretch;", "color: inherit;",
+        "border-radius: 50%;",
+    ):
+        assert unsupported not in hud
+    assert 'quickbar->SetProperty("background-image", "none")' not in RUNTIME
+    for fallback in (
+        'starter-chest-open" aria-label="Cofre inicial">C</button>',
+        'chat" aria-label="Chat">...</button>',
+        'inventory" aria-label="Inventario">INV</button>',
+        'perspective" aria-label="Cambiar perspectiva">3D</button>',
+        'id="move-up" class="pad-arrow">W',
+        'id="move-down" class="pad-arrow">S',
+        'id="move-left" class="pad-arrow">A',
+        'id="move-right" class="pad-arrow">D',
+        'aria-label="Saltar">^</button>',
+        'vital-symbol heart-on">H</span>',
+        'vital-symbol food-on">F</span>',
+    ):
+        assert fallback in hud

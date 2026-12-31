@@ -304,6 +304,22 @@ pub struct MfEnvironmentState {
     pub daylight: f32,
 }
 
+/// Transient weather simulation state; contains no world-save or block metadata.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MfWeatherState {
+    pub weather_clock: f32,
+    pub weather_change_timer: f32,
+    pub lightning_countdown: f32,
+    pub lightning_visible_seconds: f32,
+    pub lightning_flash: f32,
+    pub weather_seed: u32,
+    /// 0=clear, 1=cloudy, 2=rain, 3=storm.
+    pub weather_state: u8,
+    pub thunder_event_pending: u8,
+    pub reserved: [u8; 2],
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MfDroppedItemState {
@@ -1200,6 +1216,59 @@ pub unsafe extern "C" fn minefade_dropped_item_update(
 }
 
 /// # Safety
+/// `state` must be null or point to an aligned, initialized, writable `MfWeatherState`
+/// that is exclusively accessible for the duration of the call.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_weather_update(
+    state: *mut MfWeatherState,
+    delta_seconds: f32,
+) {
+    let Some(state) = (unsafe { state.as_mut() }) else { return };
+    let dt = finite_or(delta_seconds, 0.0).clamp(0.0, 0.25);
+    state.weather_clock = finite_or(state.weather_clock, 0.0) + dt;
+    state.weather_change_timer = finite_or(state.weather_change_timer, 120.0) - dt;
+    state.lightning_visible_seconds =
+        (finite_or(state.lightning_visible_seconds, 0.0) - dt).max(0.0);
+    state.lightning_flash =
+        (finite_or(state.lightning_flash, 0.0) - dt * 4.8).max(0.0);
+    state.weather_state = state.weather_state.min(3);
+
+    if state.weather_change_timer <= 0.0 {
+        let mut seed = state.weather_seed;
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        if seed == 0 { seed = 0x4d46_5745; }
+        state.weather_seed = seed;
+        let roll = seed % 100;
+        state.weather_state = if roll < 52 { 0 } else if roll < 78 { 1 } else if roll < 94 { 2 } else { 3 };
+        state.weather_change_timer = 120.0 + ((seed >> 8) % 181) as f32;
+        if state.weather_state == 3 {
+            state.lightning_countdown = 7.0 + ((seed >> 16) % 12) as f32;
+        }
+    }
+
+    if state.weather_state == 3 {
+        state.lightning_countdown = finite_or(state.lightning_countdown, 0.0) - dt;
+        if state.lightning_countdown <= 0.0 {
+            state.lightning_visible_seconds = 0.34;
+            state.lightning_flash = 1.0;
+            state.thunder_event_pending = 1;
+            let mut seed = state.weather_seed;
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            if seed == 0 { seed = 0x4d46_5745; }
+            state.weather_seed = seed;
+            state.lightning_countdown = 8.0 + (seed % 15) as f32;
+        }
+    } else {
+        state.lightning_visible_seconds = 0.0;
+        state.lightning_flash = 0.0;
+    }
+}
+
+/// # Safety
 /// `state` must be null or point to an aligned, initialized, writable `MfEnvironmentState` that is exclusively accessible for the call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_environment_update(
@@ -1539,4 +1608,112 @@ mod fluid_batch_ffi_tests {
         assert_eq!(unsafe { minefade_fluid_step_batch(inputs.as_ptr(), inputs.len(), outputs.as_mut_ptr(), 1) }, 0);
         assert_eq!(unsafe { minefade_fluid_step_batch(core::ptr::null(), 1, outputs.as_mut_ptr(), outputs.len()) }, 0);
     }
+
+    #[test]
+    fn fluid_batch_matches_scalar_kernel_and_rejects_short_output_buffers() {
+        let inputs = [
+            MfFluidCellInput {
+                center: fluid::AIR, above: fluid::WATER_SOURCE, below: fluid::AIR,
+                below_solid: 0, reserved: 0, north: fluid::AIR, east: fluid::AIR,
+                south: fluid::AIR, west: fluid::AIR,
+            },
+            MfFluidCellInput {
+                center: fluid::LAVA_SOURCE, above: fluid::AIR, below: fluid::AIR,
+                below_solid: 0, reserved: 0, north: fluid::FLOWING_WATER, east: fluid::AIR,
+                south: fluid::AIR, west: fluid::AIR,
+            },
+        ];
+        let mut output = [u16::MAX; 2];
+        assert_eq!(unsafe {
+            minefade_fluid_step_batch(inputs.as_ptr(), inputs.len(), output.as_mut_ptr(), output.len())
+        }, 2);
+        assert_eq!(output, [fluid::FLOWING_WATER, fluid::OBSIDIAN]);
+
+        let mut untouched = [0xBEEFu16; 2];
+        assert_eq!(unsafe {
+            minefade_fluid_step_batch(inputs.as_ptr(), inputs.len(), untouched.as_mut_ptr(), 1)
+        }, 0);
+        assert_eq!(untouched, [0xBEEFu16; 2]);
+    }
 }
+
+#[cfg(test)]
+mod weather_state_tests {
+    use super::*;
+
+    fn storm_state() -> MfWeatherState {
+        MfWeatherState {
+            weather_clock: 2.0,
+            weather_change_timer: 120.0,
+            lightning_countdown: 0.05,
+            lightning_visible_seconds: 0.0,
+            lightning_flash: 0.0,
+            weather_seed: 0x4d46_5745,
+            weather_state: 3,
+            thunder_event_pending: 0,
+            reserved: [0; 2],
+        }
+    }
+
+    #[test]
+    fn weather_tick_clamps_delta_and_keeps_four_state_range() {
+        let mut weather = MfWeatherState {
+            weather_clock: 3.0,
+            weather_change_timer: 100.0,
+            weather_seed: 12345,
+            weather_state: 0,
+            ..MfWeatherState::default()
+        };
+        unsafe { minefade_weather_update(&mut weather, 2.0); }
+        assert_eq!(weather.weather_clock, 3.25);
+        assert_eq!(weather.weather_change_timer, 99.75);
+        assert!(weather.weather_state <= 3);
+        assert!(weather.weather_clock.is_finite());
+    }
+
+    #[test]
+    fn weather_transitions_are_reproducible_for_the_same_world_seed() {
+        let initial = MfWeatherState {
+            weather_change_timer: 0.0,
+            weather_seed: 0x1357_9bdf,
+            ..MfWeatherState::default()
+        };
+        let mut first = initial;
+        let mut second = initial;
+        unsafe {
+            minefade_weather_update(&mut first, 0.1);
+            minefade_weather_update(&mut second, 0.1);
+        }
+        assert_eq!(first.weather_seed, second.weather_seed);
+        assert_eq!(first.weather_state, second.weather_state);
+        assert_eq!(first.weather_change_timer, second.weather_change_timer);
+        assert!((120.0..=300.0).contains(&first.weather_change_timer));
+    }
+
+    #[test]
+    fn storm_lightning_sets_flash_visibility_and_a_pending_thunder_event() {
+        let mut weather = storm_state();
+        unsafe { minefade_weather_update(&mut weather, 0.1); }
+        assert!((weather.lightning_visible_seconds - 0.34).abs() < f32::EPSILON);
+        assert_eq!(weather.lightning_flash, 1.0);
+        assert_eq!(weather.thunder_event_pending, 1);
+        assert!((8.0..=22.0).contains(&weather.lightning_countdown));
+    }
+
+    #[test]
+    fn non_storm_weather_clears_flash_but_preserves_unconsumed_thunder() {
+        let mut weather = MfWeatherState {
+            weather_change_timer: 50.0,
+            lightning_visible_seconds: 0.2,
+            lightning_flash: 0.8,
+            weather_state: 1,
+            thunder_event_pending: 1,
+            ..MfWeatherState::default()
+        };
+        unsafe { minefade_weather_update(&mut weather, 0.05); }
+        assert_eq!(weather.lightning_visible_seconds, 0.0);
+        assert_eq!(weather.lightning_flash, 0.0);
+        assert_eq!(weather.thunder_event_pending, 1);
+    }
+}
+

@@ -281,75 +281,34 @@ def wait_for_gameplay(stage: str, previous_ready_count: int, timeout: int = 120)
 
 
 def pause_button_screen_point():
-    screenshot = subprocess.run(
-        ["adb", "exec-out", "screencap", "-p"],
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=True,
-    ).stdout
-    if len(screenshot) < 24 or screenshot[:8] != b"\x89PNG\r\n\x1a\n":
-        raise RuntimeError("Could not read emulator screenshot dimensions.")
-    screenshot_width, screenshot_height = struct.unpack(">II", screenshot[16:24])
-    density_output = adb("shell", "wm", "density")
-    match = re.search(r"Override density:\s*(\d+)", density_output)
-    if match is None:
-        match = re.search(r"Physical density:\s*(\d+)", density_output)
-    if match is None:
-        raise RuntimeError("Android did not report display density.")
-    density = int(match.group(1)) / 160.0
-
-    # UIAutomator bounds and adb shell input tap use the same Android
-    # logical display coordinate space. screencap may expose a larger physical
-    # framebuffer (1920x1080 vs a 1794x1080 app window); do not scale the tap
-    # into framebuffer coordinates or it will miss the in-window control.
-    accessibility_hierarchy = hierarchy()
-    window_node = accessibility_hierarchy.find("node")
-    if window_node is None:
-        raise RuntimeError("Android accessibility hierarchy did not expose the app window.")
-    values = [int(part) for part in re.findall(r"-?\d+", window_node.attrib.get("bounds", ""))]
-    if len(values) != 4:
-        raise RuntimeError("Android app-window node did not expose valid bounds.")
-    left, top, right, bottom = values
-    view_width = right - left
-    view_height = bottom - top
-    if (screenshot_width <= 0 or screenshot_height <= 0 or
-            view_width <= 0 or view_height <= 0 or density <= 0):
-        raise RuntimeError("Invalid emulator screenshot or app-window dimensions.")
-
-    # The HUD topbar is a movable 340x38dp group. Its saved normalized
-    # position can differ from the screen edge, so derive the pause button
-    # from the same shared layout contract instead of guessing from the
-    # activity bounds.
-    layout = [0.02, 0.60, 0.91, 0.73, 0.34, 0.90,
-              0.98, 0.02, 0.98, 0.20, 0.02, 0.86]
-    saved_layout = adb(
-        "shell", "run-as", "com.minefade.nativeengine",
-        "cat", "shared_prefs/minefade_ui.xml", check=False,
+    # Use the exact hit rectangle produced by RmlUi after the real layout pass.
+    left, top, view_width, view_height = app_surface_bounds()
+    deadline = time.monotonic() + 10
+    match = None
+    last_log = ""
+    pattern = re.compile(
+        r"HUD pause button bounds: x=([0-9]+(?:[.][0-9]+)?) "
+        r"y=([0-9]+(?:[.][0-9]+)?) width=([0-9]+(?:[.][0-9]+)?) "
+        r"height=([0-9]+(?:[.][0-9]+)?)"
     )
-    try:
-        preferences = ET.fromstring(saved_layout)
-        for entry in preferences.findall("string"):
-            if entry.attrib.get("name") == "hud_control_layout_v1" and entry.text:
-                parsed = [float(value) for value in entry.text.split(",")]
-                if len(parsed) == 12 and all(0.0 <= value <= 1.0 for value in parsed):
-                    layout = parsed
-                break
-    except (ET.ParseError, ValueError):
-        pass
-
-    # RmlUi receives the EGL framebuffer dimensions, which can be wider
-    # than the app-window bounds on landscape Android (navigation strip).
-    surface_width_dp = screenshot_width / density
-    surface_height_dp = screenshot_height / density
-    landscape_navigation_inset_dp = 48.0 if screenshot_width > screenshot_height else 0.0
-    effective_width_dp = max(0.0, surface_width_dp - landscape_navigation_inset_dp)
-    topbar_left_dp = layout[6] * max(0.0, effective_width_dp - 340.0)
-    topbar_top_dp = layout[7] * max(0.0, surface_height_dp - 38.0)
-    # Final HUD CSS: 340dp-wide topbar, 36dp high, 6dp from its top;
-    # the 32dp pause control is the final right-aligned action.
-    x = left + round((topbar_left_dp + 340.0 - 16.0) * density)
-    y = top + round((topbar_top_dp + 24.0) * density)
-    if not (left <= x < right and top <= y < bottom):
-        raise RuntimeError("Calculated pause-button coordinate is outside the app window.")
-    return x, y
+    while time.monotonic() < deadline:
+        last_log = adb("logcat", "-d", "-t", "12000", check=False)
+        matches = list(pattern.finditer(last_log))
+        if matches:
+            match = matches[-1]
+            break
+        time.sleep(0.25)
+    if match is None:
+        raise RuntimeError("RmlUi did not report pause-button bounds. " + last_log[-1200:])
+    x, y, width, height = (float(value) for value in match.groups())
+    if width <= 0.0 or height <= 0.0:
+        raise RuntimeError("Native pause button has empty touch bounds.")
+    screen_x = left + round(x + width * 0.5)
+    screen_y = top + round(y + height * 0.5)
+    if not (left <= screen_x < left + view_width and
+            top <= screen_y < top + view_height):
+        raise RuntimeError(f"Measured pause-button center is outside the SurfaceView: {(screen_x, screen_y)}")
+    return screen_x, screen_y
 
 
 def screenshot_dimensions():
@@ -381,6 +340,31 @@ def app_window_metrics():
     if density <= 0 or right <= left or bottom <= top:
         raise RuntimeError("Invalid app-window bounds or density.")
     return left, top, right-left, bottom-top, density
+
+
+def app_surface_bounds():
+    # RmlUi/touch coordinates are local to GLSurfaceView, not the app window.
+    root = hierarchy()
+    candidate = None
+    for node in root.iter("node"):
+        bounds = node.attrib.get("bounds", "")
+        values = [int(part) for part in re.findall("[0-9]+", bounds)]
+        if len(values) != 4:
+            continue
+        left, top, right, bottom = values
+        if right <= left or bottom <= top:
+            continue
+        description = node.attrib.get("content-desc", "").strip()
+        class_name = node.attrib.get("class", "")
+        if description == GAMEPLAY_READY or "SurfaceView" in class_name:
+            return left, top, right - left, bottom - top
+        # Keep a potential view rectangle as a diagnostic fallback, but prefer
+        # the explicitly labelled gameplay surface when it exists.
+        if candidate is None and description:
+            candidate = (left, top, right - left, bottom - top)
+    if candidate is not None:
+        return candidate
+    raise RuntimeError("Android accessibility hierarchy did not expose the gameplay SurfaceView bounds.")
 
 
 def minimap_button_screen_point():
@@ -417,14 +401,33 @@ def wait_for_log_count(marker: str, previous_count: int, stage: str, timeout: in
 
 
 def world_map_close_button_screen_point():
-    left, top, _width, _height, density = app_window_metrics()
-    framebuffer_width, framebuffer_height = screenshot_dimensions()
-    # RmlUi lays out the map panel at 4%/6%, with 12dp padding. The close
-    # button follows the title, 195dp map grid, coordinates, heading marker
-    # and its own height.
-    x = left + round(framebuffer_width * 0.50 + 12.0 * density)
-    y = top + round(framebuffer_height * 0.06 + 305.0 * density)
-    return x, y
+    # Read the actual RmlUi hit rectangle after the GL-thread layout pass.
+    left, top, view_width, view_height = app_surface_bounds()
+    deadline = time.monotonic() + 10
+    match = None
+    last_log = ""
+    pattern = re.compile(
+        r"HUD world map close bounds: x=([0-9]+(?:\.[0-9]+)?) "
+        r"y=([0-9]+(?:\.[0-9]+)?) width=([0-9]+(?:\.[0-9]+)?) "
+        r"height=([0-9]+(?:\.[0-9]+)?)"
+    )
+    while time.monotonic() < deadline:
+        last_log = adb("logcat", "-d", "-t", "12000", check=False)
+        matches = list(pattern.finditer(last_log))
+        if matches:
+            match = matches[-1]
+            break
+        time.sleep(0.25)
+    if match is None:
+        raise RuntimeError("RmlUi did not report map-close bounds. " + last_log[-1200:])
+    x, y, width, height = (float(value) for value in match.groups())
+    if width <= 0.0 or height <= 0.0:
+        raise RuntimeError("Native map close button has empty touch bounds.")
+    screen_x = left + round(x + width * 0.5)
+    screen_y = top + round(y + height * 0.5)
+    if not (left <= screen_x < left + view_width and top <= screen_y < top + view_height):
+        raise RuntimeError(f"Measured map-close center is outside the app window: {(screen_x, screen_y)}")
+    return screen_x, screen_y
 
 
 def verify_minimap_open_and_close():
@@ -450,7 +453,7 @@ def pause_resume_button_screen_point():
     # The native runtime records the actual RmlUi button bounds after layout.
     # Use the measured element rectangle, not a CSS-height estimate: fonts,
     # density and landscape insets can change the vertical position.
-    left, top, view_width, view_height, _density = app_window_metrics()
+    left, top, view_width, view_height = app_surface_bounds()
     deadline = time.monotonic() + 10
     match = None
     last_log = ""

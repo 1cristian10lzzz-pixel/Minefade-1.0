@@ -5,12 +5,22 @@ SMOKE = (ROOT / "tests/emulator_world_entry_smoke.py").read_text(encoding="utf-8
 RML = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
 
 
-def test_emulator_pause_coordinates_use_the_landscape_safe_width():
-    assert "landscape_navigation_inset_dp = 48.0 if screenshot_width > screenshot_height else 0.0" in SMOKE
-    assert "effective_width_dp = max(0.0, surface_width_dp - landscape_navigation_inset_dp)" in SMOKE
-    assert "topbar_left_dp = layout[6] * max(0.0, effective_width_dp - 340.0)" in SMOKE
-    assert "surface_width_dp = screenshot_width / density" in SMOKE
-    assert "framebuffer_width, framebuffer_height = screenshot_dimensions()" in SMOKE
+def test_emulator_pause_coordinates_use_the_actual_rmlui_button_bounds():
+    pause = SMOKE[SMOKE.index("def pause_button_screen_point"):
+                   SMOKE.index("def screenshot_dimensions")]
+    assert 'HUD pause button bounds: x=' in RML
+    assert "pauseButtonBoundsLogged_" in RML
+    assert "pause->GetAbsoluteOffset()" in RML
+    assert "pause->GetClientWidth()" in RML
+    assert "pause->GetClientHeight()" in RML
+    assert "screen_x = left + round(x + width * 0.5)" in pause
+    assert "screen_y = top + round(y + height * 0.5)" in pause
+    assert "app_surface_bounds()" in pause
+    assert "topbar_left_dp" not in pause
+    assert "topbar_top_dp" not in pause
+    assert "landscape_navigation_inset_dp" not in pause
+
+
 
 
 def test_emulator_checks_minimap_open_and_close_by_touching_the_map_itself():
@@ -19,8 +29,13 @@ def test_emulator_checks_minimap_open_and_close_by_touching_the_map_itself():
     assert 'HUD touch action dispatched: map-close' in SMOKE
     assert 'map_result = verify_minimap_open_and_close()' in SMOKE
     assert 'def world_map_close_button_screen_point():' in SMOKE
-    assert 'x = left + round(framebuffer_width * 0.50 + 12.0 * density)' in SMOKE
-    assert 'y = top + round(framebuffer_height * 0.06 + 305.0 * density)' in SMOKE
+    # Touch the actual native RmlUi hit rectangle, not a guessed CSS coordinate.
+    assert 'def app_surface_bounds():' in SMOKE
+    assert 'left, top, view_width, view_height = app_surface_bounds()' in SMOKE
+    assert 'r"HUD world map close bounds: x=' in SMOKE
+    assert 'screen_x = left + round(x + width * 0.5)' in SMOKE
+    assert 'screen_y = top + round(y + height * 0.5)' in SMOKE
+    assert 'Measured map-close center is outside the app window' in SMOKE
     assert 'emulator-minimap-open-screen.png' in SMOKE
     assert 'id="map-open"' not in RML
 

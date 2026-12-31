@@ -13,6 +13,9 @@ import android.util.Log;
 import android.util.SparseArray;
 import android.view.MotionEvent;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -20,6 +23,9 @@ import java.io.FileDescriptor;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -33,15 +39,23 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
     }
 
     private static final String TAG = "Minefade";
-    private static final int ATLAS_WIDTH = 576;
-    private static final int ATLAS_HEIGHT = 702;
-    private static final int ATLAS_TILE_COUNT = 1242;
+    private static final class BlockAtlasInfo {
+        final int width, height, tileSize, cellSize, columns, padding, tileCount, byteCount;
+        final String sha256;
+        BlockAtlasInfo(int width, int height, int tileSize, int cellSize, int columns,
+                       int padding, int tileCount, int byteCount, String sha256) {
+            this.width = width; this.height = height; this.tileSize = tileSize;
+            this.cellSize = cellSize; this.columns = columns; this.padding = padding;
+            this.tileCount = tileCount; this.byteCount = byteCount; this.sha256 = sha256;
+        }
+    }
     private volatile boolean nativeReady;
     private final InitializationListener initializationListener;
     private final SharedPreferences preferences;
     private final Object blockIconLock = new Object();
     private final SparseArray<Bitmap> blockIconCache = new SparseArray<>();
     private volatile byte[] cachedBlockAtlasRgba;
+    private volatile BlockAtlasInfo cachedBlockAtlasInfo;
 
     public MinefadeSurfaceView(Context context, SoundEffects soundEffects, float displayDensity,
                                boolean multiplayerMode, int playerSlot, String storagePath,
@@ -469,31 +483,31 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
         });
     }
 
-    private void cacheBlockAtlas(byte[] atlas) {
+    private void cacheBlockAtlas(byte[] atlas, BlockAtlasInfo info) {
         synchronized (blockIconLock) {
             cachedBlockAtlasRgba = atlas;
+            cachedBlockAtlasInfo = info;
             blockIconCache.clear();
         }
     }
 
-    /** Crop a true 16x16 RGBA block icon from the very atlas used by the 3D world. */
+    /** Crop a block icon using the exact layout published by the generated atlas manifest. */
     public Bitmap createBlockIcon(int tileIndex) {
-        if (tileIndex < 0 || tileIndex >= ATLAS_TILE_COUNT) return null;
         synchronized (blockIconLock) {
+            BlockAtlasInfo info = cachedBlockAtlasInfo;
+            if (info == null || tileIndex < 0 || tileIndex >= info.tileCount) return null;
             Bitmap cached = blockIconCache.get(tileIndex);
             if (cached != null && !cached.isRecycled()) return cached;
             byte[] atlas = cachedBlockAtlasRgba;
-            if (atlas == null || atlas.length < ATLAS_WIDTH * ATLAS_HEIGHT * 4) return null;
-            final int tileSize = 16;
-            final int cellSize = 18;
-            final int columns = 32;
-            final int x0 = (tileIndex % columns) * cellSize + 1;
-            final int y0 = (tileIndex / columns) * cellSize + 1;
-            if (x0 + tileSize > ATLAS_WIDTH || y0 + tileSize > ATLAS_HEIGHT) return null;
+            if (atlas == null || atlas.length != info.byteCount) return null;
+            final int tileSize = info.tileSize;
+            final int x0 = (tileIndex % info.columns) * info.cellSize + info.padding;
+            final int y0 = (tileIndex / info.columns) * info.cellSize + info.padding;
+            if (x0 + tileSize > info.width || y0 + tileSize > info.height) return null;
             int[] pixels = new int[tileSize * tileSize];
             for (int y = 0; y < tileSize; ++y) {
                 for (int x = 0; x < tileSize; ++x) {
-                    int offset = ((y0 + y) * ATLAS_WIDTH + x0 + x) * 4;
+                    int offset = ((y0 + y) * info.width + x0 + x) * 4;
                     int red = atlas[offset] & 0xff;
                     int green = atlas[offset + 1] & 0xff;
                     int blue = atlas[offset + 2] & 0xff;
@@ -598,31 +612,97 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
         return new byte[0];
     }
 
-    private static byte[] readBlockAtlas(AssetManager assets) {
-        final int expected = ATLAS_WIDTH * ATLAS_HEIGHT * 4;
-        try (InputStream input = assets.open("textures/block_atlas.rgba");
-             ByteArrayOutputStream output = new ByteArrayOutputStream(expected)) {
-            byte[] buffer = new byte[16 * 1024];
+    private static BlockAtlasInfo readBlockAtlasInfo(AssetManager assets) {
+        final byte[] descriptor;
+        try (InputStream input = assets.open("data/minefade_block_catalog.json");
+             ByteArrayOutputStream output = new ByteArrayOutputStream(64 * 1024)) {
+            byte[] buffer = new byte[8192];
             int read;
-            while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
-            byte[] result = output.toByteArray();
-            if (result.length == expected) return result;
-            Log.e(TAG, "Block atlas has an invalid size: " + result.length + "; using fallback atlas");
+            while ((read = input.read(buffer)) != -1) {
+                if (output.size() + read > 2 * 1024 * 1024) {
+                    throw new IOException("Block catalog manifest exceeds 2 MiB");
+                }
+                output.write(buffer, 0, read);
+            }
+            descriptor = output.toByteArray();
         } catch (IOException error) {
-            Log.e(TAG, "Block atlas load failed; using fallback atlas", error);
+            throw new IllegalStateException("No se pudo leer el manifiesto del atlas de bloques", error);
         }
-        return createFallbackBlockAtlas();
+
+        try {
+            JSONObject root = new JSONObject(new String(descriptor, StandardCharsets.UTF_8));
+            if (root.getInt("manifest_version") != 1) {
+                throw new JSONException("Unsupported block catalog manifest version");
+            }
+            JSONObject atlas = root.getJSONObject("atlas");
+            final int width = atlas.getInt("width");
+            final int height = atlas.getInt("height");
+            final int tileSize = atlas.getInt("tile_size");
+            final int cellSize = atlas.getInt("cell_size");
+            final int columns = atlas.getInt("columns");
+            final int rows = atlas.getInt("rows");
+            final int padding = atlas.getInt("padding");
+            final int tileCount = atlas.getInt("tile_count");
+            final int byteCount = atlas.getInt("byte_count");
+            final String sha256 = atlas.getString("sha256");
+            final long expectedBytes = Math.multiplyExact(
+                    Math.multiplyExact((long) width, (long) height), 4L);
+            if (width <= 0 || height <= 0 || width > 4096 || height > 4096 ||
+                    tileSize <= 0 || tileSize > 256 || columns <= 0 || rows <= 0 ||
+                    padding < 0 || cellSize != tileSize + 2 * padding ||
+                    tileCount <= 0 || tileCount > columns * rows ||
+                    expectedBytes != byteCount || byteCount > 64 * 1024 * 1024 ||
+                    sha256.length() != 64) {
+                throw new JSONException("Invalid block atlas dimensions or byte layout");
+            }
+            return new BlockAtlasInfo(width, height, tileSize, cellSize, columns,
+                    padding, tileCount, byteCount, sha256.toLowerCase(java.util.Locale.ROOT));
+        } catch (JSONException | ArithmeticException error) {
+            throw new IllegalStateException("El manifiesto del atlas de bloques no es válido", error);
+        }
     }
 
-    /**
-     * A deterministic emergency atlas. The game can still start if an optional
-     * texture asset is absent or damaged; the visible colours make the failure
-     * recoverable instead of leaving the player on a black screen.
-     */
-    private static byte[] createFallbackBlockAtlas() {
-        final int width = ATLAS_WIDTH, height = ATLAS_HEIGHT, tile = 16, cell = 18, columns = 32;
-        byte[] atlas = new byte[width * height * 4];
-        for (int index = 0; index < ATLAS_TILE_COUNT; index++) {
+    private static String sha256Hex(byte[] payload) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(payload);
+            final char[] alphabet = "0123456789abcdef".toCharArray();
+            char[] result = new char[digest.length * 2];
+            for (int index = 0; index < digest.length; ++index) {
+                int value = digest[index] & 0xff;
+                result[index * 2] = alphabet[value >>> 4];
+                result[index * 2 + 1] = alphabet[value & 0x0f];
+            }
+            return new String(result);
+        } catch (NoSuchAlgorithmException error) {
+            throw new IllegalStateException("SHA-256 is unavailable on this Android device", error);
+        }
+    }
+
+    private static byte[] readBlockAtlas(AssetManager assets, BlockAtlasInfo info) {
+        try (InputStream input = assets.open("textures/block_atlas.rgba");
+             ByteArrayOutputStream output = new ByteArrayOutputStream(info.byteCount)) {
+            byte[] buffer = new byte[16 * 1024];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                if (output.size() + read > info.byteCount) {
+                    throw new IOException("Block atlas exceeds the manifest byte count");
+                }
+                output.write(buffer, 0, read);
+            }
+            byte[] result = output.toByteArray();
+            if (result.length == info.byteCount && sha256Hex(result).equals(info.sha256)) return result;
+            Log.e(TAG, "Block atlas failed manifest validation: bytes=" + result.length
+                    + ", expected=" + info.byteCount + "; using a dimension-matched fallback");
+        } catch (IOException error) {
+            Log.e(TAG, "Block atlas load failed; using a dimension-matched fallback", error);
+        }
+        return createFallbackBlockAtlas(info);
+    }
+
+    /** The fallback always matches the exact atlas manifest used by native rendering. */
+    private static byte[] createFallbackBlockAtlas(BlockAtlasInfo info) {
+        byte[] atlas = new byte[info.byteCount];
+        for (int index = 0; index < info.tileCount; index++) {
             int block = index / 3;
             int face = index % 3;
             int hue = block % 8;
@@ -632,12 +712,12 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
             };
             int[] base = palettes[hue];
             int shade = face == 0 ? 12 : (face == 2 ? -22 : 0);
-            int ox = (index % columns) * cell + 1;
-            int oy = (index / columns) * cell + 1;
-            for (int y = 0; y < tile; y++) {
-                for (int x = 0; x < tile; x++) {
+            int ox = (index % info.columns) * info.cellSize + info.padding;
+            int oy = (index / info.columns) * info.cellSize + info.padding;
+            for (int y = 0; y < info.tileSize; y++) {
+                for (int x = 0; x < info.tileSize; x++) {
                     int grain = ((x * 7 + y * 11 + block * 13) % 13) - 6;
-                    int at = ((oy + y) * width + ox + x) * 4;
+                    int at = ((oy + y) * info.width + ox + x) * 4;
                     atlas[at] = (byte) clamp(base[0] + shade + grain);
                     atlas[at + 1] = (byte) clamp(base[1] + shade + grain);
                     atlas[at + 2] = (byte) clamp(base[2] + shade + grain);
@@ -754,8 +834,9 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
             try {
                 CrashDiagnostics.mark(getContext(), "ASSET_LOADING_BEGIN", "block atlas and optional entity assets");
-                byte[] atlas = readBlockAtlas(assetManager);
-                MinefadeSurfaceView.this.cacheBlockAtlas(atlas);
+                BlockAtlasInfo atlasInfo = readBlockAtlasInfo(assetManager);
+                byte[] atlas = readBlockAtlas(assetManager, atlasInfo);
+                MinefadeSurfaceView.this.cacheBlockAtlas(atlas, atlasInfo);
                 byte[] sheepModel = readOptionalSheepModel(assetManager);
                 byte[] sheepTexture = readOptionalSheepTexture(assetManager);
                 notifyProgress("Recursos y atlas cargados", 1, 3);
@@ -824,14 +905,14 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                                 + ", sheepTextureBytes=" + (sheepTexture == null ? 0 : sheepTexture.length));
                 nativeReady = restoringSession
                         ? NativeBridge.nativeRestoreGlContext(displayDensity * hudScale, atlas,
-                                ATLAS_WIDTH, ATLAS_HEIGHT, sheepTexture)
+                                atlasInfo.width, atlasInfo.height, sheepTexture)
                         : NativeBridge.nativeInit(displayDensity * hudScale, atlas,
-                                ATLAS_WIDTH, ATLAS_HEIGHT, sheepModel, sheepTexture);
+                                atlasInfo.width, atlasInfo.height, sheepModel, sheepTexture);
                 if (!nativeReady && restoringSession) {
                     final String restoreFailure = readNativeInitError();
                     Log.w(TAG, "GL resource recovery failed; reopening the last saved world: " + restoreFailure);
                     nativeReady = NativeBridge.nativeInit(displayDensity * hudScale, atlas,
-                            ATLAS_WIDTH, ATLAS_HEIGHT, sheepModel, sheepTexture);
+                            atlasInfo.width, atlasInfo.height, sheepModel, sheepTexture);
                 }
                 if (!nativeReady) {
                     final String firstFailure = readNativeInitError();
@@ -844,7 +925,7 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                     if (retryable && !restoringSession) {
                         Log.w(TAG, "Retrying with conservative graphics settings: " + firstFailure);
                         NativeBridge.nativeSetGraphicsOptions(0, 1, false, fieldOfView, false, false);
-                        nativeReady = NativeBridge.nativeInit(displayDensity * hudScale, atlas, ATLAS_WIDTH, ATLAS_HEIGHT, sheepModel, sheepTexture);
+                        nativeReady = NativeBridge.nativeInit(displayDensity * hudScale, atlas, atlasInfo.width, atlasInfo.height, sheepModel, sheepTexture);
                         if (nativeReady) {
                             preferences.edit().putInt("graphics_quality", 0)
                                     .putInt("render_distance", 0)

@@ -50,6 +50,8 @@ private:
         GLuint object{0};
         std::size_t references{1};
         std::string cacheKey;
+        int width{0};
+        int height{0};
     };
 
     GLuint CompileShader(GLenum type, const char* source);
@@ -73,8 +75,8 @@ private:
     std::vector<std::uint8_t> blockAtlasPixels_;
     std::vector<std::uint8_t> minimapPixels_;
     std::uintptr_t minimapTextureId_{0};
-    int minimapWidth_{32};
-    int minimapHeight_{32};
+    int minimapWidth_{64};
+    int minimapHeight_{64};
     ModTextureLoader modTextureLoader_;
     std::string lastError_;
     int blockAtlasWidth_{0};

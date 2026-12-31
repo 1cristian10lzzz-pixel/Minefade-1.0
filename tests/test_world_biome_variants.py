@@ -1,5 +1,6 @@
 from pathlib import Path
 import importlib.util
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 TERRAIN = (ROOT / "rust-core/src/terrain.rs").read_text(encoding="utf-8")
@@ -129,7 +130,12 @@ def test_map_visibility_is_not_overridden_by_refresh_and_expanded_map_is_indepen
     assert "constexpr int step = 4;" in ENGINE
     assert "constexpr int size = 64;" in ENGINE
     assert "constexpr int half = size / 2;" in ENGINE
-    assert "constexpr int step = 1;" in ENGINE
+    compact_start = ENGINE.index("constexpr int size = 64;")
+    compact_end = ENGINE.index("        const bool walking", compact_start)
+    compact = ENGINE[compact_start:compact_end]
+    assert "centerX + column - half, centerZ + row - half" in compact
+    assert "const int oldRow = row + deltaZ;" in compact
+    assert "const int oldColumn = column + deltaX;" in compact
     assert "for (int row = 0; row < size; ++row)" in ENGINE
     assert "for (int column = 0; column < size; ++column)" in ENGINE
 
@@ -230,10 +236,13 @@ def test_current_worldgen_and_android_release_metadata_stay_in_sync():
     gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
     workflow = (ROOT / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
     roadmap = (ROOT / "docs/TERRAIN_RUST_MIGRATION_ROADMAP.md").read_text(encoding="utf-8")
-    assert 'val minefadeVersionName = "1.1.11"' in gradle
-    assert "versionCode = 60" in gradle
-    assert "versionCode='60'" in workflow
-    assert "versionName='1.1.11'" in workflow
+    version_match = re.search(r'val minefadeVersionName = "([^"]+)"', gradle)
+    code_match = re.search(r"versionCode = (\d+)", gradle)
+    assert version_match and code_match
+    version, code = version_match.group(1), code_match.group(1)
+    assert int(code) >= 61
+    assert f"versionCode='{code}'" in workflow
+    assert f"versionName='{version}'" in workflow
     assert "MFVOX004" in roadmap and "generationVersion" in roadmap
     assert "9" in roadmap
     assert "minefade_terrain_build_chunk(" in WORLD_CPP

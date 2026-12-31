@@ -122,7 +122,7 @@ body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-
 #topbar { position: absolute; z-index: 8; top: 8dp; left: 8dp; right: 8dp; height: 40dp; display: flex; align-items: center; justify-content: flex-end; pointer-events: none; }
 #topbar button { pointer-events: auto; }
 #brand { display: none; }
-#stats { color: #f3f8fb; font-size: 9dp; background: #1c344acb; padding: 7dp 10dp; border: 1dp #d7e8ef66; border-radius: 10dp; text-shadow: none; }
+#stats { color: #f3f8fb; font-size: 9dp; background: #1c344acb; padding: 7dp 10dp; border: 1dp #d7e8ef66; border-radius: 10dp; }
 #minimap { position: absolute; z-index: 9; top: 54dp; left: 10dp; width: 98dp; padding: 5dp; display: flex; flex-direction: column; opacity: 1; visibility: visible; background: #10243aee; border: 1dp #d7e8efcc; border-radius: 8dp; box-shadow: none; }
 #minimap-grid { width: 88dp; height: 88dp; display: flex; flex-direction: row; flex-wrap: wrap; gap: 1dp; border: 1dp #e2f0f4aa; border-radius: 5dp; overflow: hidden; background: #173047; }
 #minimap-north { position: absolute; right: 4dp; top: 3dp; width: 15dp; height: 15dp; text-align: center; color: #ffffff; font-size: 9dp; background: #142638cc; border-radius: 8dp; }
@@ -141,10 +141,10 @@ body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-
 #minimap-coords { margin-top: 3dp; text-align: center; color: #d4e4e9; font-size: 8dp; }
 .actions { display: flex; flex-direction: row; align-items: center; gap: 6dp; }
 button { color: #f7fbff; background: #142638bb; border: 1dp #d7e8ef66; border-radius: 9dp; padding: 6dp 9dp; font-size: 11dp; }
-button, .slot, #minimap, .panel, #chat-message { transition: background-color 0.14s linear, border-color 0.14s linear, opacity 0.18s linear; }
-.slot { transition: background-color 0.14s linear, border-color 0.14s linear; }
-#target-progress-fill { transition: width 0.10s linear; }
-#pickup { transition: opacity 0.16s linear; }
+button, .slot, #minimap, .panel, #chat-message { }
+.slot { }
+#target-progress-fill { }
+#pickup { }
 button:hover { background: #365a77; }
 button:active { background: #47789b; }
 button:focus { border-color: #d9ed94; }
@@ -163,7 +163,7 @@ button.active { color: #ffffff; background: #315b73; border-color: #d9ed94; }
 .slot { position: relative; width: 34dp; min-width: 34dp; height: 36dp; text-align: center; padding: 0dp; display: flex; align-items: center; justify-content: center; background: #30363dcc; border: 1dp #7e878fbb; border-radius: 2dp; color: #ffffff; font-size: 9dp; }
 .slot:active { background: #59636b; }
 .slot img { width: 26dp; height: 26dp; display: block; margin: auto; }
-.slot .slot-count { position: absolute; right: 1dp; bottom: 0dp; color: #ffffff; font-size: 8dp; text-shadow: 0dp 1dp 2dp #000000; }
+.slot .slot-count { position: absolute; right: 1dp; bottom: 0dp; color: #ffffff; font-size: 8dp; }
 .slot-durability { position: absolute; left: 3dp; right: 3dp; bottom: 2dp; height: 3dp; background: #000000aa; border-radius: 2dp; overflow: hidden; }
 .slot-durability span { display: block; height: 3dp; background: #9ad27d; }
 .inventory-row { position: relative; flex-wrap: wrap; }
@@ -175,8 +175,8 @@ button.active { color: #ffffff; background: #315b73; border-color: #d9ed94; }
 .inventory-row { display: flex; align-items: center; gap: 7dp; color: #e0e8ed; font-size: 12dp; padding: 5dp 2dp; border-bottom: 1dp #43576a; }
 .inventory-icon { width: 19dp; height: 19dp; }
 #inventory, #pause, #perspective, #chat { width: 38dp; min-width: 38dp; height: 38dp; padding: 0dp; text-align: center; background: #142638cc; border: 1dp #d8e6ee77; border-radius: 11dp; }
-#movement-pad { position: absolute; z-index: 6; left: 14dp; bottom: 54dp; width: 132dp; height: 132dp; border-radius: 18dp; background: transparent; border: none; pointer-events: none; }
-.pad-arrow { position: absolute; width: 42dp; height: 42dp; display: flex; align-items: center; justify-content: center; text-align: center; color: #f5fbff; font-size: 21dp; font-weight: bold; text-shadow: 0dp 1dp 2dp #071321; border: 1dp #d7e8ef88; border-radius: 11dp; background: #1b3850dd; pointer-events: none; }
+#movement-pad { position: absolute; z-index: 6; left: 14dp; bottom: 54dp; width: 132dp; height: 132dp; border-radius: 18dp; background: transparent; border: 0dp transparent; pointer-events: none; }
+.pad-arrow { position: absolute; width: 42dp; height: 42dp; display: flex; align-items: center; justify-content: center; text-align: center; color: #f5fbff; font-size: 21dp; font-weight: bold; border: 1dp #d7e8ef88; border-radius: 11dp; background: #1b3850dd; pointer-events: none; }
 #move-up { left: 45dp; top: 2dp; }
 #move-down { left: 45dp; bottom: 2dp; }
 #move-left { left: 2dp; top: 45dp; }
@@ -220,12 +220,12 @@ button.active { color: #ffffff; background: #315b73; border-color: #d9ed94; }
 #crafting-recipes { height: 68%; }
 #pause-panel button { min-width: 104dp; }
 .panel h1, .panel p { display: none; }
-#target { position: absolute; z-index: 4; left: 50%; top: 57%; margin-left: -75dp; min-width: 150dp; text-align: center; color: #ffffff; font-size: 11dp; text-shadow: 0dp 1dp 3dp #000000; display: none; pointer-events: none; }
+#target { position: absolute; z-index: 4; left: 50%; top: 57%; margin-left: -75dp; min-width: 150dp; text-align: center; color: #ffffff; font-size: 11dp; display: none; pointer-events: none; }
 #target-progress { width: 100dp; height: 4dp; margin: 5dp auto 0dp auto; background: #ffffff33; border-radius: 4dp; overflow: hidden; }
 #target-progress-fill { height: 4dp; width: 0%; background: #b9f27c; border-radius: 4dp; }
-#selected-item { position: absolute; z-index: 6; left: 50%; bottom: 59dp; margin-left: -95dp; width: 190dp; max-width: 82%; padding: 4dp 8dp; display: none; flex-direction: row; align-items: center; justify-content: center; gap: 6dp; color: #ffffff; font-size: 10dp; text-shadow: 0dp 1dp 3dp #000000; background: #171c22d9; border: 1dp #aeb8c255; border-radius: 4dp; pointer-events: none; }
+#selected-item { position: absolute; z-index: 6; left: 50%; bottom: 59dp; margin-left: -95dp; width: 190dp; max-width: 82%; padding: 4dp 8dp; display: none; flex-direction: row; align-items: center; justify-content: center; gap: 6dp; color: #ffffff; font-size: 10dp; background: #171c22d9; border: 1dp #aeb8c255; border-radius: 4dp; pointer-events: none; }
 #selected-item img { width: 32dp; height: 32dp; }
-#pickup { position: absolute; z-index: 5; right: 12dp; bottom: 54dp; color: #ffffff; font-size: 11dp; text-shadow: 0dp 1dp 3dp #000000; background: #102131bb; border: 1dp #d9e9a455; border-radius: 9dp; padding: 6dp 9dp; pointer-events: none; }
+#pickup { position: absolute; z-index: 5; right: 12dp; bottom: 54dp; color: #ffffff; font-size: 11dp; background: #102131bb; border: 1dp #d9e9a455; border-radius: 9dp; padding: 6dp 9dp; pointer-events: none; }
 
 #inventory-panel { z-index: 9; }
 #starter-chest-panel { z-index: 11; width: 92%; max-width: 520dp; max-height: 82%; margin-left: -46%; padding: 10dp; background: #17293cf5; border: 2dp #8ca8c5; border-radius: 10dp; overflow-y: auto; }
@@ -249,7 +249,7 @@ button.active { color: #ffffff; background: #315b73; border-color: #d9ed94; }
 .vital-bar { display: flex; flex-direction: row; align-items: center; gap: 3dp; width: 76dp; }
 .vital-symbol { width: 10dp; text-align: center; font-size: 10dp; }
 .vital-track { width: 62dp; height: 8dp; background: #0b1420; border: 1dp #8ba0b2aa; border-radius: 3dp; overflow: hidden; }
-.vital-fill { width: 100%; height: 8dp; border-radius: 2dp; transition: width 0.12s linear; }
+.vital-fill { width: 100%; height: 8dp; border-radius: 2dp; }
 #vitals { position: absolute; z-index: 6; left: 50%; bottom: 72dp; width: 84%; margin-left: -42%; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 7dp; padding: 0dp; background: transparent; border: 0dp transparent; box-shadow: none; }
 #vitals-health-fill { background: #ff5e63; }
 #vitals-hunger-fill { background: #e5a34e; }
@@ -263,7 +263,7 @@ button.active { color: #ffffff; background: #315b73; border-color: #d9ed94; }
 #quickbar { bottom: 12dp; gap: 3dp; padding: 0dp; background: transparent; border: 0dp transparent; border-radius: 0dp; box-shadow: none; }
 .slot { height: 42dp; background: #101923e8; border: 1dp #98a8b7bb; border-radius: 3dp; font-size: 11dp; }
 .slot img { width: 31dp; height: 31dp; }
-.slot .slot-count { right: 2dp; bottom: 0dp; font-size: 10dp; text-shadow: 0dp 1dp 2dp #000000; }
+.slot .slot-count { right: 2dp; bottom: 0dp; font-size: 10dp; }
 #selected-item { bottom: 108dp; min-height: 30dp; padding: 5dp 10dp; background: #101a27ed; border: 1dp #d4e3eeaa; border-radius: 6dp; font-size: 11dp; }
 #inventory-panel { z-index: 9; width: 96%; height: 91%; margin-left: -48%; margin-top: -45.5%; padding: 7dp; background: #111f31f8; border: 2dp #d5e1ee; border-radius: 9dp; overflow: hidden; }
 .inventory-layout { width: 100%; height: 100%; display: flex; flex-direction: row; gap: 6dp; }
@@ -308,7 +308,7 @@ button:active { background: #765332; }
 #minimap-title, #minimap-coords { color: #e9d8bd; }
 #quickbar {
   left: 88dp; right: 8dp; bottom: 12dp; margin-left: 0dp;
-  justify-content: stretch; gap: 2dp; padding: 0dp;
+  justify-content: flex-start; gap: 2dp; padding: 0dp;
   background: transparent; border: 0dp transparent; box-shadow: none;
 }
 #quickbar .slot {
@@ -366,12 +366,12 @@ button:active { background: #765332; }
 body { color: #34291f; }
 #topbar #stats {
   color: #fff4df; background: #5a4633e8; border: 1dp #e4c28b;
-  border-radius: 8dp; padding: 6dp 9dp; text-shadow: none;
+  border-radius: 8dp; padding: 6dp 9dp;
 }
 /* Removed legacy light minimap theme; the compact map uses the opaque dark theme below. */
 button, #inventory, #pause, #perspective, #chat {
   color: #fff4e3; background: #765638; border: 1dp #c9a36f;
-  border-radius: 8dp; text-shadow: none;
+  border-radius: 8dp;
 }
 button:hover { background: #8a6844; }
 button:active { background: #a77b48; }
@@ -412,7 +412,7 @@ button:active { background: #a77b48; }
 #death-panel h1 { color: #713b2d; }
 #selected-item, #pickup, #chat-message {
   color: #fff4df; background: #6a5036eF; border: 1dp #d6b27e;
-  border-radius: 7dp; text-shadow: none;
+  border-radius: 7dp;
 }
 #vitals .vital-track { background: #d4c1a2; border: 1dp #9f8057; }
 #vitals-xp { background: #d4c1a2; border-color: #9f8057; }
@@ -427,7 +427,7 @@ button:active { background: #a77b48; }
 #quickbar { background: transparent; border: 0dp transparent; box-shadow: none; }
 #movement-pad .pad-arrow {
   color: #fff4e3; background: #795a39dd; border: 1dp #d6b27e;
-  text-shadow: none;
+
 }
 #jump { background: #a8783d; border-color: #f2d59a; color: #fff8e9; }
 #attack { background: #a45e48; border-color: #e6b59a; color: #fff4e8; }
@@ -529,7 +529,7 @@ button:active { background: #a77b48; }
 }
 #pause-panel .pause-title {
   color: #ffffff; font-size: 23dp; font-weight: bold; margin-top: 4dp;
-  text-shadow: 0dp 2dp 2dp #000000;
+
 }
 #pause-panel .pause-subtitle {
   color: #c5d1da; font-size: 10dp; margin-top: 4dp;
@@ -669,7 +669,7 @@ button:active { background: #a77b48; }
 .inventory-count {
   position: absolute; right: 1dp; bottom: 0dp; min-width: 9dp;
   text-align: right; color: #2f2115; font-size: 8dp;
-  font-weight: bold; text-shadow: 1dp 1dp #f4e6c9;
+  font-weight: bold;
 }
 .inventory-durability {
   position: absolute; left: 2dp; right: 2dp; bottom: 2dp;
@@ -758,7 +758,7 @@ button:active { background: #a77b48; }
 .craft-recipe-icon { width: 25dp; height: 25dp; }
 .craft-output-count { color: #49331d; font-size: 7dp; }
 .craft-recipe-info { flex: 1; display: flex; flex-direction: column; gap: 2dp; }
-.craft-recipe-name { color: inherit; font-size: 8dp; font-weight: bold; }
+.craft-recipe-name { color: #493523; font-size: 8dp; font-weight: bold; }
 .craft-recipe-ingredients { display: flex; flex-direction: row; flex-wrap: wrap; gap: 2dp; }
 .craft-ingredient {
   min-width: 25dp; display: flex; flex-direction: row;
@@ -767,7 +767,7 @@ button:active { background: #a77b48; }
 }
 .craft-ingredient img { width: 14dp; height: 14dp; }
 .craft-ingredient-count { color: #49331d; font-size: 7dp; font-weight: bold; }
-.craft-recipe-status { font-size: 7dp; color: inherit; }
+.craft-recipe-status { font-size: 7dp; color: #493523; }
 #pause-panel, #pause-settings-panel, #death-panel, #mod-ui-panel, #starter-chest-panel {
   background: #e8d8bd; border: 3dp #8a6842; border-radius: 0dp;
   color: #392918; box-shadow: none;
@@ -778,7 +778,7 @@ button:active { background: #a77b48; }
 }
 #chat-message, #selected-item, #pickup {
   background: #ead9b9; border: 2dp #9a7952; border-radius: 0dp;
-  color: #392918; text-shadow: none;
+  color: #392918;
 }
 #minimap { background: #211d1a; border: 1dp #c1a77f; border-radius: 8dp; }
 #minimap-title, #minimap-coords { color: #e9d8bd; }
@@ -826,7 +826,7 @@ button:active { background: #a77b48; }
   border-radius: 1dp;
 }
 #minimap-grid .map-player {
-  border: 2dp #fff4b8; border-radius: 50%;
+  border: 2dp #fff4b8; border-radius: 5dp;
   background: #f1d65e;
 }
 #minimap-north {
@@ -897,7 +897,7 @@ button:active { background: #a77b48; }
 #movement-pad .pad-arrow {
   width: 42dp; height: 42dp; font-size: 16dp; font-weight: bold;
   color: #fff8ea; background: #765638eF; border: 1dp #ddbd8b;
-  border-radius: 10dp; text-shadow: none;
+  border-radius: 10dp;
 }
 #movement-pad #crouch {
   width: 42dp; height: 42dp; font-size: 12dp; font-weight: bold;
@@ -969,28 +969,28 @@ button:active { background: #a77b48; }
 <div id="topbar">
   <div class="actions">
     <div id="stats">FPS --</div>
-    <button id="starter-chest-open" aria-label="Cofre inicial">▣</button>
-    <button id="chat" aria-label="Chat">▱</button>
-    <button id="inventory" aria-label="Inventario">▦</button>
-    <button id="perspective" aria-label="Cambiar perspectiva">◉</button>
+    <button id="starter-chest-open" aria-label="Cofre inicial">C</button>
+    <button id="chat" aria-label="Chat">...</button>
+    <button id="inventory" aria-label="Inventario">INV</button>
+    <button id="perspective" aria-label="Cambiar perspectiva">3D</button>
     <button id="pause" aria-label="Pausar">Ⅱ</button>
   </div>
 </div>
-<button id="minimap" type="button" aria-label="Abrir mapa"><div id="minimap-title">◎</div><div id="minimap-grid"><img id="minimap-image" src="minefade://minimap"/></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></button><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><div id="world-map-facing">N</div><button id="world-map-close">Cerrar mapa</button></div>
+<button id="minimap" type="button" aria-label="Abrir mapa"><div id="minimap-title">M</div><div id="minimap-grid"><img id="minimap-image" src="minefade://minimap"/></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></button><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><div id="world-map-facing">N</div><button id="world-map-close">Cerrar mapa</button></div>
 <div id="crosshair"><div id="crosshair-v"></div><div id="crosshair-h"></div><div id="crosshair-center"></div></div>
 <div id="movement-pad">
-  <div id="move-up" class="pad-arrow">↑</div><div id="move-down" class="pad-arrow">↓</div>
-  <div id="move-left" class="pad-arrow">←</div><div id="move-right" class="pad-arrow">→</div>
-  <button id="crouch" aria-label="Agacharse">⌄</button>
+  <div id="move-up" class="pad-arrow">W</div><div id="move-down" class="pad-arrow">S</div>
+  <div id="move-left" class="pad-arrow">A</div><div id="move-right" class="pad-arrow">D</div>
+  <button id="crouch" aria-label="Agacharse">V</button>
 </div>
 <div id="hint"></div>
-<div id="vitals"><div id="vitals-health" class="vital-bar"><span class="vital-symbol heart-on">♥</span><div class="vital-track"><div id="vitals-health-fill" class="vital-fill"></div></div></div><div id="vitals-hunger" class="vital-bar"><span class="vital-symbol food-on">◆</span><div class="vital-track"><div id="vitals-hunger-fill" class="vital-fill"></div></div></div><div class="vital-group" id="vitals-armor"></div><div id="vitals-level">NV 1</div><div id="vitals-xp"><div id="vitals-xp-fill"></div></div></div>
+<div id="vitals"><div id="vitals-health" class="vital-bar"><span class="vital-symbol heart-on">H</span><div class="vital-track"><div id="vitals-health-fill" class="vital-fill"></div></div></div><div id="vitals-hunger" class="vital-bar"><span class="vital-symbol food-on">F</span><div class="vital-track"><div id="vitals-hunger-fill" class="vital-fill"></div></div></div><div class="vital-group" id="vitals-armor"></div><div id="vitals-level">NV 1</div><div id="vitals-xp"><div id="vitals-xp-fill"></div></div></div>
 <div id="quickbar">
   <button class="slot" id="slot-0"></button><button class="slot" id="slot-1"></button><button class="slot" id="slot-2"></button>
   <button class="slot" id="slot-3"></button><button class="slot" id="slot-4"></button><button class="slot" id="slot-5"></button>
   <button class="slot" id="slot-6"></button><button class="slot" id="slot-7"></button><button class="slot" id="slot-8"></button>
 </div>
-<button id="jump" aria-label="Saltar">↑</button>
+<button id="jump" aria-label="Saltar">^</button>
 <div id="target"><div id="target-name"></div><div id="target-progress"><div id="target-progress-fill"></div></div></div>
 <div id="selected-item"></div>
 <div id="pickup"></div>
@@ -1559,6 +1559,8 @@ void RmlUiRuntime::Shutdown() {
     lastRenderedWorldMapCoordinates_.clear();
     lastRenderedMapFacing_.clear();
     mapExpanded_ = false;
+    mapCloseBoundsLogged_ = false;
+    pauseButtonBoundsLogged_ = false;
     minimapVisible_ = true;
     overlayPanelsVisible_.clear();
     renderer_.Shutdown();
@@ -1950,7 +1952,6 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
     if (Rml::Element* quickbar = document_->GetElementById("quickbar")) {
         quickbar->SetProperty("background", "transparent");
         quickbar->SetProperty("background-color", "transparent");
-        quickbar->SetProperty("background-image", "none");
         quickbar->SetProperty("border", "0dp transparent");
         quickbar->SetProperty("border-radius", "0dp");
         quickbar->SetProperty("box-shadow", "none");
@@ -2060,6 +2061,32 @@ void RmlUiRuntime::UpdateAndRender() {
     ScopedRmlUiGlState stateGuard;
     FinalizeModDocumentClose();
     context_->Update();
+    if (mapExpanded_ && !mapCloseBoundsLogged_) {
+        if (Rml::Element* close = document_->GetElementById("world-map-close")) {
+            const Rml::Vector2f offset = close->GetAbsoluteOffset();
+            const float width = close->GetClientWidth();
+            const float height = close->GetClientHeight();
+            if (width > 0.0f && height > 0.0f) {
+                __android_log_print(ANDROID_LOG_INFO, kTag,
+                    "HUD world map close bounds: x=%.1f y=%.1f width=%.1f height=%.1f",
+                    offset.x, offset.y, width, height);
+                mapCloseBoundsLogged_ = true;
+            }
+        }
+    }
+    if (!pauseButtonBoundsLogged_) {
+        if (Rml::Element* pause = document_->GetElementById("pause")) {
+            const Rml::Vector2f offset = pause->GetAbsoluteOffset();
+            const float width = pause->GetClientWidth();
+            const float height = pause->GetClientHeight();
+            if (width > 0.0f && height > 0.0f) {
+                __android_log_print(ANDROID_LOG_INFO, kTag,
+                    "HUD pause button bounds: x=%.1f y=%.1f width=%.1f height=%.1f",
+                    offset.x, offset.y, width, height);
+                pauseButtonBoundsLogged_ = true;
+            }
+        }
+    }
     context_->Render();
 }
 
@@ -2239,9 +2266,11 @@ void RmlUiRuntime::SetWorldMapCoordinates(const std::string& coordinates) {
 }
 
 void RmlUiRuntime::SetMapExpanded(bool expanded) {
+    const bool wasExpanded = mapExpanded_;
     mapExpanded_ = expanded;
     if (document_ == nullptr) return;
     mapExpanded_ = expanded && minimapVisible_ && overlayPanelsVisible_.empty();
+    if (!mapExpanded_ || !wasExpanded) mapCloseBoundsLogged_ = false;
     UpdateMinimapDisplay();
 }
 

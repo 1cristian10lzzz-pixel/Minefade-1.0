@@ -103,6 +103,16 @@ struct Entity {
     bool modded{false};
     bool carried{false}; // Transient local-player carry state; not serialized.
 
+    // Transient path cache: expensive local A* snapshots are rate limited.
+    float navigationRefreshTimer{0.0f};
+    float navigationGoalX{0.0f};
+    float navigationGoalZ{0.0f};
+    float navigationDirectionX{0.0f};
+    float navigationDirectionZ{0.0f};
+    std::uint32_t navigationRefreshCount{0u};
+    std::uint8_t navigationBehavior{0xffu};
+    bool navigationPathValid{false};
+
     // Visual-only data. These fields never enter the Rust ABI or world save format.
     float yaw{0.0f};
     float movementAmount{0.0f};
