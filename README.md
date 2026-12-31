@@ -60,7 +60,7 @@ La primera ejecución CI de 1.1.13 detectó pruebas Python que aún exigían coo
 - El smoke test traduce los límites de RmlUi desde el origen real de `GLSurfaceView` a coordenadas absolutas de pantalla, incluyendo los insets de Android en horizontal.
 
 
-### Minefade 1.1.14 — correcciones y mejora de simulación
+### Minefade 1.1.15 — correcciones y mejora de simulación
 
 - Android carga el atlas a partir del manifiesto generado y compara longitud y SHA-256 antes de entregarlo al motor nativo; los iconos de inventario y el atlas de reserva usan esa misma distribución.
 - El minimapa detecta si cambió el tamaño GPU y reasigna el almacenamiento antes de copiar píxeles; ya no hace una subcopia de 64×64 dentro de una textura que todavía mida 32×32.
@@ -75,8 +75,14 @@ Esta candidata conserva applicationId, firma persistente, IDs de bloques, MFVOX 
 - La prueba Android de pausa usa ahora el rectángulo real que entrega RmlUi y el origen de la superficie GL; deja de aproximar el botón por una posición fija de la barra superior.
 
 
-### Minefade 1.1.14 — diagnóstico seguro de guardado MFMod
+### Minefade 1.1.15 — diagnóstico seguro de guardado MFMod
 
 - La validación del sidecar `.modids` registra el motivo exacto del rechazo y su origen (archivo previo, bloque guardado, inventario o armadura). No borra ni sobrescribe un mapa anterior si está corrupto o entra en conflicto.
 
 - Corregido el guardado de mundos recién creados: la ausencia normal del sidecar `.modids` ya no se confunde con un enlace simbólico. La comprobación anti-symlink sólo se aplica si el archivo existe; los archivos previos inválidos siguen preservándose.
+
+
+### Minefade 1.1.15 — HUD RmlUi limpio
+
+- Sustituidos los glifos Unicode ausentes por etiquetas ASCII legibles en los controles táctiles, mapa, inventario, perspectiva y barras de estado; conservados IDs, callbacks y zonas táctiles.
+- Eliminadas declaraciones RCSS que la versión de RmlUi no soporta (sombras de texto, transiciones, `inherit`, `stretch` como valor de justificación y radio porcentual) y una asignación de `background-image: none` que generaba advertencias. El menú de pausa y el mapa mantienen su estructura y callbacks.

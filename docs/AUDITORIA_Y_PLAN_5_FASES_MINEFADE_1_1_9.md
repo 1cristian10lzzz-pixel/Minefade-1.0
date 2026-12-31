@@ -1,4 +1,4 @@
-# Auditoría integral y plan de cinco fases — Minefade 1.1.14
+# Auditoría integral y plan de cinco fases — Minefade 1.1.15
 
 **Repositorio principal:** `1cristian10lzzz-pixel/Minefade-1.0`  
 **Base inspeccionada:** rama `work/minefade-1.1.8-phase1-2-complete`, commit `fecb2421380a109c84a7712a5251cff402a65e57` antes de esta iteración.  
@@ -191,3 +191,10 @@ No se declara ninguna fase completa por este documento.
 - Añadido diagnóstico granular para `.modids`: ruta, existencia, versión/cabecera, truncamiento, IDs que invaden el rango vanilla, claves inválidas/duplicadas y colisiones entre IDs y namespaced IDs. El guardado mantiene la política fail-closed y preserva el sidecar anterior hasta conocer la causa.
 
 - Causa del fallo Android de guardado localizada y corregida: `std::filesystem::is_symlink(path, ec)` establece `ENOENT` para un `.modids` inexistente. El flujo ahora sólo ejecuta esa comprobación cuando `exists` ha confirmado el archivo; para mundos nuevos, el registro vacío es un estado válido. Se mantiene el rechazo de symlinks existentes y de datos previos corruptos.
+
+
+## Candidata 1.1.15 — compatibilidad visual RmlUi
+
+- Las capturas de emulador de 1.1.14 mostraron que varios símbolos Unicode del HUD no existían en la fuente cargada y se renderizaban como cuadrados. Se sustituyeron por caracteres ASCII (`C`, `...`, `INV`, `3D`, `WASD`, `H/F`, `^/V`) sin tocar IDs ni acciones.
+- Se limpiaron propiedades RCSS rechazadas por la versión de RmlUi (`text-shadow`, `transition`, `color: inherit`, `justify-content: stretch`, `border-radius: 50%`, `border: none`) y la asignación de fondo de imagen `none` en quickbar. Se añade regresión estática para impedir que vuelvan.
+- Pendiente de revalidar en APK/emulador; no considerar validado hasta pasar pruebas.
