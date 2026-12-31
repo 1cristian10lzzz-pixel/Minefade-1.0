@@ -74,7 +74,8 @@ def test_quickbar_parent_is_transparent_and_jump_target_is_compact():
     end = HUD.index("\nvoid RmlUiRuntime::UpdateAndRender()", start)
     layout = HUD[start:end]
     assert 'quickbar->SetProperty("background-color", "transparent");' in layout
-    assert 'quickbar->SetProperty("background-image", "none");' in layout
+    assert 'quickbar->SetProperty("background-image", "none");' not in layout
+    assert 'quickbar->SetProperty("background", "transparent");' in layout
     assert 'quickbar->SetProperty("border", "0dp transparent");' in layout
     assert 'quickbar->SetProperty("box-shadow", "none");' in layout
     assert "constexpr float kJumpSizeDp = 48.0f;" in layout
