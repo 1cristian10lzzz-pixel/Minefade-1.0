@@ -4,11 +4,11 @@ Repositorio principal y exclusivo de la línea **Minefade 1.x**. No importar có
 
 ## Estado actual
 
-- Versión Android candidata de esta continuación: **1.1.13** (`versionCode 62`); la última release publicada que sirve de base es 1.1.5 (`versionCode 53`).
+- Versión Android candidata inspeccionada: **1.1.15** (`versionCode 64`); la última release publicada que sirve de base es 1.1.5 (`versionCode 53`).
 - `applicationId`: `com.minefade.nativeengine`.
 - Motor nativo: Java/Android + C++/OpenGL ES + Rust.
 - Sistema de mods activo: **un único MFMod v1**. Se retiraron los importadores, verificadores, registro nativo y herramientas v2/v3, además de la importación de archivos planos. Los paquetes antiguos quedan archivados y no se cargan ni migran automáticamente; sus archivos no se borran. Los autores deben reconstruir sus mods con `docs/MFMOD_V1_SPEC.md`.
-- Rama de implementación actual: `work/1.1.12-phases1-3-completion`.  
+- Rama de trabajo actual: `work/minefade-1.1.16-ten-phase-plan-phase1` (derivada de `work/1.1.12-phases1-3-completion`).  
 - Auditoría completa y hoja de ruta consolidada de cinco fases: `docs/AUDITORIA_Y_PLAN_5_FASES_MINEFADE_1_1_9.md`.
 
 ## Compilación y validación
@@ -17,7 +17,7 @@ El flujo oficial es [android-apk.yml](.github/workflows/android-apk.yml). Ejecut
 
 Una compilación no se considera validada solo porque el APK se haya generado. Para publicar una Release deben pasar también las pruebas de arranque, entrada al mundo, minimapa, pausa/reanudación, guardado y reentrada.
 
-**Última validación de la base anterior:** el workflow Android #1650 pasó Python, Rust, C++, compilación y verificación de firma; el test de entrada al mundo falló al buscar el selector inglés `Got it`, mientras la interfaz mostraba el diálogo localizado de diagnóstico. La línea 1.1.13 incorpora el cierre durable del catálogo de mundos, meshing Rust por secciones verticales con pruebas de caras, máscaras de trabajo sin asignaciones temporales, generación actual con ríos y costas continuos, cuevas más conectadas y anclas de árboles/estructuras estables entre chunks; los bloques guardados de mundos antiguos se conservan y todas las zonas nuevas usan un único generador actual. La compilación de distribución debe validarse en el workflow del commit final; no se declara una APK distribuible mientras las pruebas Android no concluyan correctamente.
+**Última validación de la base anterior:** el workflow Android #1650 pasó Python, Rust, C++, compilación y verificación de firma; el test de entrada al mundo falló al buscar el selector inglés `Got it`, mientras la interfaz mostraba el diálogo localizado de diagnóstico. La candidata 1.1.15 incorpora el cierre durable del catálogo de mundos, meshing Rust por secciones verticales con pruebas de caras, máscaras de trabajo sin asignaciones temporales, generación actual con ríos y costas continuos, cuevas más conectadas y anclas de árboles/estructuras estables entre chunks; los bloques guardados de mundos antiguos se conservan y todas las zonas nuevas usan un único generador actual. La compilación de distribución debe validarse en el workflow del commit final; no se declara una APK distribuible mientras las pruebas Android no concluyan correctamente.
 
 **Compatibilidad de mundos:** MFVOX001–004 siguen siendo legibles. Los chunks guardados no se regeneran; al abrir una partida antigua, el metadato se normaliza y todo chunk nuevo se crea con el generador actual. No hay selección de generadores antiguos por partida.
 
@@ -33,7 +33,7 @@ La hoja de ruta ampliada y sus criterios de aceptación están en [docs/PLAN_MAE
 4. **Agua, fluidos, natación, clima y ambientes.** Agua/lava usan lotes Rust con snapshots y reacciones en seis caras. Faltan niveles, recipientes, persistencia avanzada, lluvia, nieve y clima.
 5. **Interfaces, ajustes, mods, LAN y migración final a Rust.** El único contrato activo de mods es MFMod v1 con verificación de integridad y rango SemVer desde Rust. Faltan terminar interfaces, replicación LAN autoritativa, más sistemas Rust y retirar Java solo después de validar sustitutos.
 
-Las cinco fases siguen en desarrollo; no se declara completada ninguna por tener solo una parte implementada. El ABI nativo actual es 8. No hay APK 1.1.13 certificado todavía: la compilación, pruebas y arranque Android del commit final deben pasar antes de distribuirlo.
+Las cinco fases siguen en desarrollo; no se declara completada ninguna por tener solo una parte implementada. El ABI nativo actual es 8. No hay APK 1.1.15 certificada todavía: la compilación, pruebas y arranque Android del commit final deben pasar antes de distribuirlo.
 
 ## Reglas del repositorio
 
@@ -53,10 +53,10 @@ Las cinco fases siguen en desarrollo; no se declara completada ninguna por tener
 5. Publicar APK/ZIP solo después de pasar todas las pruebas de firma, emulador y dispositivo.
 
 
-La primera ejecución CI de 1.1.13 detectó pruebas Python que aún exigían coordenadas fijas y metadatos 1.1.11/60; se han actualizado para validar los límites táctiles reales de RmlUi, los contratos actuales del minimapa/navegación y la versión leída desde Gradle. La compatibilidad del ejemplo MFMod v1 se amplió a la línea 1.1.x. La siguiente ejecución debe confirmar estas correcciones antes de generar una APK.
+Una ejecución CI anterior de 1.1.13 detectó pruebas Python que aún exigían coordenadas fijas y metadatos 1.1.11/60; se han actualizado para validar los límites táctiles reales de RmlUi, los contratos actuales del minimapa/navegación y la versión leída desde Gradle. La compatibilidad del ejemplo MFMod v1 se amplió a la línea 1.1.x. La siguiente ejecución debe confirmar estas correcciones antes de generar una APK.
 
 
-### Correcciones adicionales de renderizado y entrada — candidata 1.1.13
+### Correcciones adicionales de renderizado y entrada — candidata 1.1.15
 
 - Android obtiene ancho, alto, tamaño de celda, número de tiles y SHA-256 del atlas desde `minefade_block_catalog.json`, el mismo manifiesto del que se genera el header nativo. Se elimina la dimensión fija que dejó el atlas de 414 bloques mientras el generador ya producía un catálogo mayor.
 - El atlas se valida por longitud y SHA-256 antes de enviarlo al JNI; si sus píxeles están dañados, el fallback se genera con exactamente las dimensiones del manifiesto.
