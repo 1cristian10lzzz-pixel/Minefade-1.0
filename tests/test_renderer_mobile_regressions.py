@@ -261,6 +261,8 @@ def test_transparent_sort_buffer_obeys_the_gpu_residency_budget():
     assert "maxSortedTransparentBytes_" in header
     assert "maxResidentGpuBytes / 4u" in RENDERER
     assert "sortedPayloadBytes <= maxSortedTransparentBytes_" in RENDERER
+    assert "capacity > maxSortedTransparentBytes_" in RENDERER
+    assert "capacity = requiredBytes;" in RENDERER
     assert "sortedTransparentCapacityBytes_ > maxSortedTransparentBytes_" in RENDERER
     assert "std::vector<WorldVertex>().swap(sortedTransparentVertices_)" in RENDERER
     assert "glDeleteBuffers(1, &sortedTransparentVbo_)" in RENDERER
