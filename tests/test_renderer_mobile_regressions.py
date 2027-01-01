@@ -254,3 +254,13 @@ def test_section_cache_preserves_other_ranges_and_rebuilds_partial_geometry_safe
     assert "result.transparent.clear()" in source
     smoke = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
     assert "sectionMeshAfterTopBreak + 24u <= sectionMeshBefore" in smoke
+
+
+def test_transparent_sort_buffer_obeys_the_gpu_residency_budget():
+    header = (CPP / "render/WorldMeshRenderer.h").read_text(encoding="utf-8")
+    assert "maxSortedTransparentBytes_" in header
+    assert "maxResidentGpuBytes / 4u" in RENDERER
+    assert "sortedPayloadBytes <= maxSortedTransparentBytes_" in RENDERER
+    assert "sortedTransparentCapacityBytes_ > maxSortedTransparentBytes_" in RENDERER
+    assert "std::vector<WorldVertex>().swap(sortedTransparentVertices_)" in RENDERER
+    assert "glDeleteBuffers(1, &sortedTransparentVbo_)" in RENDERER
