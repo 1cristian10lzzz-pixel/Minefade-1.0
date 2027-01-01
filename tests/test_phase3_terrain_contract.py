@@ -49,8 +49,22 @@ def test_saved_chunks_are_loaded_as_stored_data_before_any_new_generation():
                        WORLD.index("void VoxelWorld::WaitForChunkGeneration()")]
     assert "HasStoredChunk(key.first, key.second)" in generation
     assert "LoadStoredChunk(key.first, key.second, chunk)" in generation
-    assert "chunk = MakeChunk(key.first, key.second);" in generation
-    assert generation.index("LoadStoredChunk(key.first, key.second, chunk)") < generation.index(
-        "chunk = MakeChunk(key.first, key.second);")
-    assert "if (HasStoredChunk(key.first, key.second))" in generation
-    assert "if (!LoadStoredChunk(key.first, key.second, chunk))" in generation
+    stored_path_start = generation.index("if (HasStoredChunk(key.first, key.second))")
+    missing_path_start = generation.index("} else {", stored_path_start)
+    stored_path = generation[stored_path_start:missing_path_start]
+    missing_path = generation[missing_path_start:]
+
+    assert "if (!LoadStoredChunk(key.first, key.second, chunk))" in stored_path
+    assert "generationQueue_.push_front(key)" in stored_path
+    assert "queuedChunks_.insert(key)" in stored_path
+    assert "chunk = MakeChunk(key.first, key.second);" not in stored_path
+    assert "chunk = MakeChunk(key.first, key.second);" in missing_path
+
+    # An async worker failure may fall back to synchronous generation only
+    # when there is no persisted chunk at that coordinate.
+    catch_start = generation.index("} catch (...)")
+    catch_end = generation.index("pendingChunkJobs_.erase", catch_start)
+    catch_path = generation[catch_start:catch_end]
+    assert "!HasStoredChunk(key.first, key.second)" in catch_path
+    assert catch_path.index("!HasStoredChunk(key.first, key.second)") < catch_path.index(
+        "Chunk chunk = MakeChunk(key.first, key.second);")
