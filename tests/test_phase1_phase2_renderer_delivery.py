@@ -88,3 +88,10 @@ def test_rust_renderer_uses_vertical_sections_with_cross_section_halos():
     assert "section_mesher_hides_faces_across_vertical_section_boundaries" in RENDER
     assert "kMeshSectionCount" in WORLD
     assert "minefade_render_build_opaque_mesh_section" in WORLD
+
+
+def test_phase2_renderer_ffi_rejects_world_coordinate_overflow():
+    assert "chunk_x.checked_mul(MESH_CHUNK_SIZE as i32).is_none()" in RENDER
+    assert "chunk_z.checked_mul(MESH_CHUNK_SIZE as i32).is_none()" in RENDER
+    assert "chunk_mesher_ffi_rejects_coordinate_overflow_before_building_vertices" in RENDER
+    assert "section_mesher_emits_outward_normals_for_all_six_faces" in RENDER
