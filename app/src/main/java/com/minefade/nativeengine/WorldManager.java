@@ -256,6 +256,13 @@ public final class WorldManager {
 
     private WorldInfo read(File folder) {
         File metadata = new File(folder, "world.json");
+        try {
+            String allowedRoot = worldsDirectory.getCanonicalPath() + File.separator;
+            String worldRoot = folder.getCanonicalPath();
+            if (!worldRoot.startsWith(allowedRoot) || !folder.isDirectory()) return null;
+        } catch (Exception invalidPath) {
+            return null;
+        }
         if (!metadata.isFile()) {
             // Migrate the old single-save layout transactionally. Keep the source
             // file until both the destination save and its world metadata exist.
@@ -298,10 +305,17 @@ public final class WorldManager {
             return null;
         }
         try (FileInputStream input = new FileInputStream(metadata)) {
-            byte[] bytes = new byte[(int)Math.min(metadata.length(), 16384L)];
-            int length = input.read(bytes);
-            if (length <= 0) return null;
-            JSONObject json = new JSONObject(new String(bytes, 0, length, StandardCharsets.UTF_8));
+            long metadataLength = metadata.length();
+            if (metadataLength <= 0L || metadataLength > 16384L) return null;
+            byte[] bytes = new byte[(int) metadataLength];
+            int offset = 0;
+            while (offset < bytes.length) {
+                int count = input.read(bytes, offset, bytes.length - offset);
+                if (count < 0) return null;
+                if (count == 0) continue;
+                offset += count;
+            }
+            JSONObject json = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
             String id = json.optString("id", folder.getName());
             String name = json.optString("name", "Mundo");
             long seed = json.optLong("seed", 0x4D464445L);
@@ -351,8 +365,14 @@ public final class WorldManager {
             json.put("multiplayerEnabled", info.multiplayerEnabled);
             json.put("createdAt", info.createdAt);
             json.put("lastPlayed", info.lastPlayed);
+            String allowedRoot = worldsDirectory.getCanonicalPath() + File.separator;
+            String worldRoot = info.directory.getCanonicalPath();
+            if (!worldRoot.startsWith(allowedRoot) || !info.directory.isDirectory()) return false;
             File target = new File(info.directory, "world.json");
             File temp = new File(info.directory, "world.json.tmp");
+            // Never follow a stale or malicious symbolic link for the temporary
+            // catalog. The final rename replaces the target directory entry.
+            if (java.nio.file.Files.isSymbolicLink(temp.toPath())) return false;
             try (FileOutputStream output = new FileOutputStream(temp, false)) {
                 output.write(json.toString(2).getBytes(StandardCharsets.UTF_8));
                 output.flush();
