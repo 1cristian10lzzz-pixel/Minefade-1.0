@@ -387,3 +387,25 @@ def test_missing_mod_id_registry_is_a_valid_new_world_state_but_existing_symlink
     assert "idsFailureReason = \"registry path is a symlink\";" in save
 
 
+
+
+def test_world_settings_commit_one_authoritative_atomic_catalog():
+    read = WORLD_MANAGER[WORLD_MANAGER.index("private WorldInfo read(File folder)"):
+                         WORLD_MANAGER.index("private boolean write(WorldInfo info)")]
+    update = WORLD_MANAGER[WORLD_MANAGER.index("public synchronized boolean updateWorldSettings(WorldInfo info, String rawName, int gameMode,"):
+                           WORLD_MANAGER.index("public synchronized boolean markPlayed(WorldInfo info)")]
+    assert "if (!json.has(\"gameMode\") && modeOverride.isFile())" in read
+    assert "legacy catalogs" in read or "pre-catalog saves" in read
+    assert "return write(updated);" in update
+    assert "new File(info.directory, \"world.mfworld.mode.tmp\")" not in update
+    assert "Os.rename(modeTemp.getAbsolutePath(), modeTarget.getAbsolutePath())" not in update
+
+
+def test_world_catalog_write_is_durable_before_atomic_publication():
+    write = WORLD_MANAGER[WORLD_MANAGER.index("private boolean write(WorldInfo info)"):
+                          WORLD_MANAGER.index("private static void syncDirectory")]
+    assert "output.flush();" in write
+    assert "output.getFD().sync();" in write
+    assert write.index("output.getFD().sync();") < write.index("Os.rename(")
+    assert write.index("Os.rename(") < write.index("syncDirectory(info.directory);")
+    assert "world.json.tmp" in write
