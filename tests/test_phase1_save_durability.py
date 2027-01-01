@@ -419,7 +419,9 @@ def test_world_catalog_rejects_escaped_world_paths_and_symlink_temps():
     assert "folder.getCanonicalPath()" in read
     assert "worldRoot.startsWith(allowedRoot)" in read
     assert "info.directory.getCanonicalPath()" in write
-    assert "Files.isSymbolicLink(temp.toPath())" in write
+    assert "isSymbolicLinkIfExists(temp)" in write
+    assert "Os.lstat(file.getAbsolutePath())" in WORLD_MANAGER
+    assert "OsConstants.S_IFLNK" in WORLD_MANAGER
 
 
 def test_world_catalog_read_loops_until_the_bounded_json_file_is_complete():
