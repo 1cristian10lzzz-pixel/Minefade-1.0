@@ -161,10 +161,26 @@ bool WorldMeshRenderer::Sync(const std::vector<ChunkMeshView>& chunkViews,
         }
         return bytes;
     };
-    std::size_t residentBytes = residentBytesNow();
     // A zero value means no additional cap was requested by the caller.
     if (maxResidentGpuBytes == 0u)
         maxResidentGpuBytes = std::numeric_limits<std::size_t>::max();
+
+    // Reserve at most one quarter of the GPU residency budget for the
+    // per-triangle transparent sort buffer. This keeps water sorting from
+    // silently consuming memory needed by nearby opaque terrain on low-end GPUs.
+    constexpr std::size_t kMaxSortedTransparentBytes =
+        24000u * 3u * sizeof(WorldVertex);
+    maxSortedTransparentBytes_ = std::min(kMaxSortedTransparentBytes,
+                                           maxResidentGpuBytes / 4u);
+    if (sortedTransparentCapacityBytes_ > maxSortedTransparentBytes_) {
+        if (sortedTransparentVbo_ != 0) glDeleteBuffers(1, &sortedTransparentVbo_);
+        if (sortedTransparentVao_ != 0) glDeleteVertexArrays(1, &sortedTransparentVao_);
+        sortedTransparentVbo_ = 0;
+        sortedTransparentVao_ = 0;
+        sortedTransparentCapacityBytes_ = 0u;
+        std::vector<WorldVertex>().swap(sortedTransparentVertices_);
+    }
+    std::size_t residentBytes = residentBytesNow();
 
     for (const ChunkMeshView& view : chunkViews) {
         if (view.opaque == nullptr || view.transparent == nullptr) continue;
@@ -492,7 +508,13 @@ void WorldMeshRenderer::DrawTransparent(
         if (exceededSortBudget) break;
     }
 
+    const std::size_t sortedPayloadBytes =
+        triangles.size() > std::numeric_limits<std::size_t>::max() /
+                (3u * sizeof(WorldVertex))
+            ? std::numeric_limits<std::size_t>::max()
+            : triangles.size() * 3u * sizeof(WorldVertex);
     if (!exceededSortBudget && !triangles.empty() && triangles.size() <= kMaxSortedTriangles &&
+        sortedPayloadBytes <= maxSortedTransparentBytes_ &&
         triangles.size() <= static_cast<std::size_t>(std::numeric_limits<GLsizei>::max()) / 3u) {
         std::sort(triangles.begin(), triangles.end(),
             [](const TriangleRef& a, const TriangleRef& b) {
