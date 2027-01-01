@@ -53,6 +53,33 @@ def test_hud_sidecar_uses_the_same_hardened_atomic_writer_as_world_sidecars():
     assert "::rename(temporary.c_str(), target.c_str())" in writer
     assert "return SyncDirectory(target);" in writer
 
+
+def test_world_folder_symlinks_are_rejected_and_recursive_delete_unlinks_links():
+    read = WORLD_MANAGER[WORLD_MANAGER.index("private WorldInfo read(File folder)"):
+                         WORLD_MANAGER.index("private boolean write(WorldInfo info)")]
+    delete = WORLD_MANAGER[WORLD_MANAGER.index("public synchronized boolean deleteWorld(WorldInfo info)"):
+                           WORLD_MANAGER.index("private WorldInfo read(File folder)")]
+    tree_delete = WORLD_MANAGER[WORLD_MANAGER.index("private static boolean deleteTree(File file)"):]
+
+    assert "isSymbolicLinkIfExists(folder)" in read
+    assert "isSymbolicLinkIfExists(info.directory)" in delete
+    assert "isSymbolicLinkIfExists(file)" in tree_delete
+    assert "Os.unlink(file.getAbsolutePath())" in tree_delete
+    assert tree_delete.index("isSymbolicLinkIfExists(file)") < tree_delete.index("file.listFiles()")
+    assert "No se pudo eliminar de forma segura" in tree_delete
+
+
+def test_legacy_world_migration_and_export_never_traverse_symlinked_world_entries():
+    migration = WORLD_MANAGER[WORLD_MANAGER.index("private void migrateLegacyDefaultWorld()"):
+                              WORLD_MANAGER.index("public synchronized List<WorldInfo> listWorlds()")]
+    export = WORLD_MANAGER[WORLD_MANAGER.index("public synchronized boolean exportWorld"):
+                           WORLD_MANAGER.index("public synchronized boolean deleteWorld")]
+    assert "isSymbolicLinkIfExists(legacyFile)" in migration
+    assert "isSymbolicLinkIfExists(folder)" in migration
+    assert "isSymbolicLinkIfExists(destination)" in migration
+    assert "isSymbolicLinkIfExists(info.directory)" in export
+    assert "if (isSymbolicLinkIfExists(current)) return;" in export
+
 def test_world_catalog_metadata_fsyncs_parent_directory_and_reports_failures():
     write = WORLD_MANAGER[WORLD_MANAGER.index("private boolean write(WorldInfo info)"):
                           WORLD_MANAGER.index("private static boolean deleteTree(File file)")]

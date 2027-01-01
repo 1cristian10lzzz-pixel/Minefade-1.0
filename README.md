@@ -4,7 +4,7 @@ Repositorio principal y exclusivo de la línea **Minefade 1.x**. No importar có
 
 ## Estado actual
 
-- Versión Android candidata inspeccionada: **1.1.15** (`versionCode 64`); la última release publicada que sirve de base es 1.1.5 (`versionCode 53`).
+- Versión candidata de esta actualización: **1.1.16** (`versionCode 65`), continuando sobre la base 1.1.15 (`versionCode 64`); la última release publicada que sirve de base es 1.1.5 (`versionCode 53`).
 - `applicationId`: `com.minefade.nativeengine`.
 - Motor nativo: Java/Android + C++/OpenGL ES + Rust.
 - Sistema de mods activo: **un único MFMod v1**. Se retiraron los importadores, verificadores, registro nativo y herramientas v2/v3, además de la importación de archivos planos. Los paquetes antiguos quedan archivados y no se cargan ni migran automáticamente; sus archivos no se borran. Los autores deben reconstruir sus mods con `docs/MFMOD_V1_SPEC.md`.
@@ -21,13 +21,13 @@ Una compilación no se considera validada solo porque el APK se haya generado. P
 
 **Compatibilidad de mundos:** MFVOX001–004 siguen siendo legibles. Los chunks guardados no se regeneran; al abrir una partida antigua, el metadato se normaliza y todo chunk nuevo se crea con el generador actual. No hay selección de generadores antiguos por partida.
 
-## Implementación de fases 1 y 2
+## Implementación de fases 1, 2 y 3
 
-Cambios y criterios de validación: [docs/IMPLEMENTACION_FASES_1_2_MINEFADE_1_X.md](docs/IMPLEMENTACION_FASES_1_2_MINEFADE_1_X.md). Fase 1 y fase 2 siguen pendientes de certificación CI/Android física; no se publica APK hasta validar el SHA final y la firma persistente.
+Cambios, pruebas y pendientes: [docs/IMPLEMENTACION_FASES_1_2_3_MINEFADE_1_X.md](docs/IMPLEMENTACION_FASES_1_2_3_MINEFADE_1_X.md). El commit anterior 1.1.15 superó la validación Android y el arranque/entrada al mundo en emulador; esta actualización 1.1.16 requiere repetir CI sobre su SHA final. Miri y pruebas físicas ARM/Mali siguen sin certificarse.
 
 ## Plan maestro de 10 fases
 
-La hoja de ruta ampliada y sus criterios de aceptación están en [docs/PLAN_MAESTRO_10_FASES_MINEFADE_1_X.md](docs/PLAN_MAESTRO_10_FASES_MINEFADE_1_X.md). La Fase 1 reutiliza las mejoras de controles, HUD, minimapa, pausa y guardado ya presentes en esta rama; sigue en validación hasta superar CI del SHA final, pruebas de ciclo de vida/guardado y validación física. No se considera distribuible ninguna APK candidata sin esos resultados.
+La hoja de ruta ampliada y sus criterios de aceptación están en [docs/PLAN_MAESTRO_10_FASES_MINEFADE_1_X.md](docs/PLAN_MAESTRO_10_FASES_MINEFADE_1_X.md). La Fase 1 reutiliza y endurece los controles, HUD, minimapa, pausa y guardado; incorpora defensa contra enlaces simbólicos al migrar, exportar, leer y borrar mundos. La validación de esta actualización depende del CI del SHA final y de pruebas físicas. No se considera distribuible ninguna APK candidata sin esos resultados.
 
 ## Plan consolidado de cinco fases
 
@@ -37,7 +37,7 @@ La hoja de ruta ampliada y sus criterios de aceptación están en [docs/PLAN_MAE
 4. **Agua, fluidos, natación, clima y ambientes.** Agua/lava usan lotes Rust con snapshots y reacciones en seis caras. Faltan niveles, recipientes, persistencia avanzada, lluvia, nieve y clima.
 5. **Interfaces, ajustes, mods, LAN y migración final a Rust.** El único contrato activo de mods es MFMod v1 con verificación de integridad y rango SemVer desde Rust. Faltan terminar interfaces, replicación LAN autoritativa, más sistemas Rust y retirar Java solo después de validar sustitutos.
 
-Las cinco fases siguen en desarrollo; no se declara completada ninguna por tener solo una parte implementada. El ABI nativo actual es 8. No hay APK 1.1.15 certificada todavía: la compilación, pruebas y arranque Android del commit final deben pasar antes de distribuirlo.
+Las cinco fases siguen en desarrollo; no se declara completada ninguna por tener solo una parte implementada. El ABI nativo actual es 8. La actualización se etiqueta como candidata 1.1.16 / versionCode 65; solo se distribuirá el APK del SHA que vuelva a pasar firma, ABI, instalación y recorrido Android.
 
 ## Reglas del repositorio
 
@@ -94,3 +94,8 @@ Esta candidata conserva applicationId, firma persistente, IDs de bloques, MFVOX 
 
 - Sustituidos los glifos Unicode ausentes por etiquetas ASCII legibles en los controles táctiles, mapa, inventario, perspectiva y barras de estado; conservados IDs, callbacks y zonas táctiles.
 - Eliminadas declaraciones RCSS que la versión de RmlUi no soporta (sombras de texto, transiciones, `inherit`, `stretch` como valor de justificación y radio porcentual) y una asignación de `background-image: none` que generaba advertencias. El menú de pausa y el mapa mantienen su estructura y callbacks.
+
+
+## Última actualización de fases 1–3
+
+La implementación incremental se registra en docs/IMPLEMENTACION_FASES_1_2_3_MINEFADE_1_X.md. Se mantiene la compatibilidad MFVOX y el generador único de chunks nuevos; la eliminación segura de enlaces simbólicos protege el guardado de mundos y las estructuras de mods se validan completamente antes de alterar voxels. No se cambian los IDs de bloques ni el applicationId.

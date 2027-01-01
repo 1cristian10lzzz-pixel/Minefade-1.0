@@ -130,9 +130,12 @@ Objetivo: cerrar la estabilidad de la experiencia base y evitar pérdida de prog
 
 La auditoría de la rama de continuidad ya documenta agrupación multitáctil en la cola GL, minimapa incremental, editor de HUD, limpieza de punteros al pausar y guardado durable/atómico de mundo y sidecars. No se deben volver a implementar en paralelo. La fase se considera **en validación**, no terminada: faltan confirmar CI del commit exacto, pruebas de ciclo de vida y guardado/reapertura, y validación física Android. Cualquier APK candidata sin esas pruebas queda marcada como no distribuible.
 
-## Seguimiento de implementación — 2027-01-01
+## Seguimiento de implementación — actualización 1.1.16 / 2027-01-01
 
-- **Fase 1:** se endureció el catálogo de mundos. Los ajustes se guardan en una sola sustitución atómica de `world.json`; el sidecar de modo solo se consulta para catálogos heredados sin `gameMode`. Se añadieron límites de ruta canónica, rechazo de temporal simbólico, lectura completa acotada y pruebas de regresión. La validación Android completa y física sigue pendiente.
-- **Fase 2:** se endureció el FFI del mesher de chunks contra overflow de coordenadas y se añadieron pruebas de normales exteriores en las seis caras. Se conserva el mesher Rust por secciones, halo y revisión de vecinos ya existente. La suite geométrica, CI, GLES y pruebas ARM/Mali siguen pendientes.
-- Informe detallado: `docs/IMPLEMENTACION_FASES_1_2_MINEFADE_1_X.md`.
-- La candidata sigue siendo 1.1.15 / versionCode 64 hasta que el workflow del commit final genere y valide la Release firmada. No se incrementa versión ni se distribuye una APK no verificada.
+- **Fase 1:** se conserva el guardado de mundo atómico y el control de entrada/pausa; se amplía la protección anti-symlink a carpetas de mundo, migración heredada y exportación. El borrado recursivo usa lstat/unlink para no recorrer destinos de enlaces. Tests estáticos cubren lectura, exportación y borrado.
+- **Fase 2:** se conserva el mesher Rust por secciones, halos, revisiones de vecinos, publicación de mallas como pareja y presupuestos CPU/GPU. La tanda anterior pasó las suites Python/Rust/C++ y Android/emulador; Miri quedó cancelado y Adreno/Mali físicos siguen pendientes.
+- **Fase 3:** se mantiene un único generador Rust, con clima/biomas, relieve, ríos/costas, cuevas/acuíferos/lava, minerales, vegetación y estructuras. Se añade prevalidación de coordenadas y de todos los offsets de estructura antes de alterar buffers. Se añaden tests sentinela y checks de integración.
+- Los chunks ya guardados se cargan desde el archivo; el generador solo crea chunks nuevos. No se cambian formatos MFVOX ni IDs de bloques.
+- **Versión candidata:** 1.1.16 / versionCode 65; mismo applicationId y flujo de firma persistente.
+- **Estado:** falta que CI vuelva a validar el SHA final de 1.1.16; tampoco se declara prueba física ARM ni mediciones de rendimiento todavía.
+- Informe completo: docs/IMPLEMENTACION_FASES_1_2_3_MINEFADE_1_X.md.

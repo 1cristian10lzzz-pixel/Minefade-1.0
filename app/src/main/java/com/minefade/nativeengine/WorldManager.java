@@ -89,11 +89,14 @@ public final class WorldManager {
 
     private void migrateLegacyDefaultWorld() {
         File legacyFile = new File(worldsDirectory, "default.mfworld");
-        if (!legacyFile.isFile()) return;
         File folder = new File(worldsDirectory, "legacy");
-        if (!folder.exists() && !folder.mkdirs()) return;
-        File destination = new File(folder, "world.mfworld");
         try {
+            // Never follow a link supplied in the legacy-save locations.
+            if (isSymbolicLinkIfExists(legacyFile) || !legacyFile.isFile()) return;
+            if (isSymbolicLinkIfExists(folder)) return;
+            if (!folder.exists() && !folder.mkdirs()) return;
+            File destination = new File(folder, "world.mfworld");
+            if (isSymbolicLinkIfExists(destination)) return;
             if (!destination.exists()) {
                 try (FileInputStream input = new FileInputStream(legacyFile);
                      FileOutputStream output = new FileOutputStream(destination, false)) {
@@ -107,7 +110,6 @@ public final class WorldManager {
             long stamp = legacyFile.lastModified();
             if (!write(new WorldInfo("legacy", "Mundo anterior", 0x4D464445L,
                     SURVIVAL, false, false, false, 2, true, false, stamp, stamp, folder))) return;
-            // Keep the original until the metadata and destination both exist.
             if (destination.isFile()) legacyFile.delete();
         } catch (Exception ignored) { }
     }
@@ -204,6 +206,7 @@ public final class WorldManager {
     public synchronized boolean exportWorld(WorldInfo info, Uri destination) {
         if (info == null || destination == null || info.directory == null) return false;
         try {
+            if (isSymbolicLinkIfExists(info.directory)) return false;
             String allowedRoot = worldsDirectory.getCanonicalPath() + File.separator;
             String worldRoot = info.directory.getCanonicalPath();
             if (!worldRoot.startsWith(allowedRoot) || !info.directory.isDirectory()) return false;
@@ -222,6 +225,7 @@ public final class WorldManager {
 
     private static void addWorldFilesToZip(File root, File current,
                                            Set<String> visited, ZipOutputStream zip) throws Exception {
+        if (isSymbolicLinkIfExists(current)) return;
         String canonicalRoot = root.getCanonicalPath();
         String canonicalCurrent = current.getCanonicalPath();
         if (!canonicalCurrent.startsWith(canonicalRoot + File.separator) &&
@@ -248,6 +252,7 @@ public final class WorldManager {
     public synchronized boolean deleteWorld(WorldInfo info) {
         if (info == null || info.directory == null) return false;
         try {
+            if (isSymbolicLinkIfExists(info.directory)) return false;
             String root = worldsDirectory.getCanonicalPath() + File.separator;
             String child = info.directory.getCanonicalPath();
             return child.startsWith(root) && deleteTree(info.directory);
@@ -259,7 +264,7 @@ public final class WorldManager {
     private WorldInfo read(File folder) {
         File metadata = new File(folder, "world.json");
         try {
-            if (isSymbolicLinkIfExists(metadata)) return null;
+            if (isSymbolicLinkIfExists(folder) || isSymbolicLinkIfExists(metadata)) return null;
             String allowedRoot = worldsDirectory.getCanonicalPath() + File.separator;
             String worldRoot = folder.getCanonicalPath();
             if (!worldRoot.startsWith(allowedRoot) || !folder.isDirectory()) return null;
@@ -368,6 +373,7 @@ public final class WorldManager {
             json.put("multiplayerEnabled", info.multiplayerEnabled);
             json.put("createdAt", info.createdAt);
             json.put("lastPlayed", info.lastPlayed);
+            if (isSymbolicLinkIfExists(info.directory)) return false;
             String allowedRoot = worldsDirectory.getCanonicalPath() + File.separator;
             String worldRoot = info.directory.getCanonicalPath();
             if (!worldRoot.startsWith(allowedRoot) || !info.directory.isDirectory()) return false;
@@ -422,9 +428,25 @@ public final class WorldManager {
     }
 
     private static boolean deleteTree(File file) {
-        if (file == null || !file.exists()) return true;
-        File[] children = file.listFiles();
-        if (children != null) for (File child : children) if (!deleteTree(child)) return false;
-        return file.delete();
+        if (file == null) return true;
+        try {
+            // lstat distinguishes a link from its target. Unlink links instead
+            // of traversing them, otherwise deleting one world could recurse
+            // into files belonging to another world or outside the save root.
+            if (isSymbolicLinkIfExists(file)) {
+                Os.unlink(file.getAbsolutePath());
+                return true;
+            }
+            if (!file.exists()) return true;
+            File[] children = file.listFiles();
+            if (children != null) {
+                for (File child : children) if (!deleteTree(child)) return false;
+            }
+            return file.delete();
+        } catch (Exception error) {
+            Log.e("MinefadeWorlds", "No se pudo eliminar de forma segura: "
+                    + file.getAbsolutePath(), error);
+            return false;
+        }
     }
 }

@@ -434,6 +434,10 @@ pub unsafe extern "C" fn minefade_terrain_generate_chunk(
     }
     let Some(base_x) = chunk_x.checked_mul(CHUNK_SIZE as i32) else { return 0 };
     let Some(base_z) = chunk_z.checked_mul(CHUNK_SIZE as i32) else { return 0 };
+    // Preflight the complete world-space footprint before exposing writable FFI
+    // slices. Keep this explicit even though chunk origins are 16-aligned.
+    if base_x.checked_add(CHUNK_SIZE as i32 - 1).is_none()
+        || base_z.checked_add(CHUNK_SIZE as i32 - 1).is_none() { return 0; }
     let output = unsafe { slice::from_raw_parts_mut(columns, COLUMN_COUNT) };
 
     if flat_world != 0 {
@@ -539,6 +543,9 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
     }
     let Some(base_x) = chunk_x.checked_mul(CHUNK_SIZE as i32) else { return 0 };
     let Some(base_z) = chunk_z.checked_mul(CHUNK_SIZE as i32) else { return 0 };
+    // Reject an invalid world-space footprint before clearing or writing output.
+    if base_x.checked_add(CHUNK_SIZE as i32 - 1).is_none()
+        || base_z.checked_add(CHUNK_SIZE as i32 - 1).is_none() { return 0; }
 
     let columns = unsafe { slice::from_raw_parts(columns, COLUMN_COUNT) };
     let noise_columns = unsafe { slice::from_raw_parts(noise_columns, COLUMN_COUNT) };
@@ -1082,7 +1089,9 @@ pub unsafe extern "C" fn minefade_terrain_place_structures(
     for definition in structures {
         let Some(end) = (definition.first_block as usize)
             .checked_add(definition.block_count as usize) else { return 0 };
-        if end > structure_blocks.len() { return 0; }
+        if end > structure_blocks.len()
+            || !(-1..=1).contains(&(definition.anchor_offset_x as i32))
+            || !(-1..=1).contains(&(definition.anchor_offset_z as i32)) { return 0; }
     }
 
     let center_index = (CHUNK_SIZE / 2) * CHUNK_SIZE + CHUNK_SIZE / 2;
@@ -1133,9 +1142,6 @@ pub unsafe extern "C" fn minefade_terrain_place_structures(
     for definition in structures {
         let offset_x = definition.anchor_offset_x as i32;
         let offset_z = definition.anchor_offset_z as i32;
-        if !(-1..=1).contains(&offset_x) || !(-1..=1).contains(&offset_z) {
-            return 0;
-        }
         if definition.block_count == 0 || !definition.chance.is_finite()
             || definition.chance <= 0.0 {
             continue;
@@ -1204,6 +1210,71 @@ pub unsafe extern "C" fn minefade_terrain_place_structures(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+
+    #[test]
+    fn terrain_generation_rejects_chunk_coordinate_overflow_without_partial_writes() {
+        let sentinel_column = MfTerrainColumn { biome: 0xaa, reserved: [0xbb; 3],
+            height: 12345, temperature: 17.0, humidity: -17.0 };
+        let mut columns = [sentinel_column; COLUMN_COUNT];
+        let mut noise = [MfTerrainNoiseColumn::default(); COLUMN_COUNT];
+        noise[0].cave_climate = 91.0;
+        noise[0].cave_a[0] = 37.0;
+        for (chunk_x, chunk_z) in [
+            (i32::MAX / CHUNK_SIZE as i32 + 1, 0),
+            (0, i32::MIN / CHUNK_SIZE as i32 - 1),
+        ] {
+            assert_eq!(unsafe { minefade_terrain_generate_chunk(
+                42, chunk_x, chunk_z, 9, 0, columns.as_mut_ptr(), COLUMN_COUNT as u32,
+                noise.as_mut_ptr(), COLUMN_COUNT as u32,
+            ) }, 0);
+            assert!(columns.iter().all(|column| *column == sentinel_column));
+            assert_eq!(noise[0].cave_climate, 91.0);
+            assert_eq!(noise[0].cave_a[0], 37.0);
+        }
+    }
+
+    #[test]
+    fn terrain_builder_rejects_chunk_coordinate_overflow_without_clearing_output() {
+        let columns = [MfTerrainColumn { biome: PLAINS, reserved: [0; 3], height: 40,
+            temperature: 0.0, humidity: 0.0 }; COLUMN_COUNT];
+        let noise = [MfTerrainNoiseColumn::default(); COLUMN_COUNT];
+        let surface = [0u16; COLUMN_COUNT];
+        let filler = [0u16; COLUMN_COUNT];
+        let mut output = vec![0xa55au16; BLOCK_COUNT];
+        for (chunk_x, chunk_z) in [
+            (i32::MAX / CHUNK_SIZE as i32 + 1, 0),
+            (0, i32::MIN / CHUNK_SIZE as i32 - 1),
+        ] {
+            assert_eq!(unsafe { minefade_terrain_build_chunk(
+                42, chunk_x, chunk_z, 9, columns.as_ptr(), COLUMN_COUNT as u32,
+                noise.as_ptr(), COLUMN_COUNT as u32, surface.as_ptr(), filler.as_ptr(),
+                COLUMN_COUNT as u32, output.as_mut_ptr(), BLOCK_COUNT as u32,
+            ) }, 0);
+            assert!(output.iter().all(|block| *block == 0xa55a));
+        }
+    }
+
+    #[test]
+    fn structure_stage_rejects_invalid_anchor_offsets_before_writing_any_blocks() {
+        let columns = [MfTerrainColumn { biome: PLAINS, reserved: [0; 3], height: 40,
+            temperature: 0.0, humidity: 0.0 }; COLUMN_COUNT];
+        let definitions = [MfTerrainStructureDefinition { structure_hash: 123, chance: 1.0,
+            first_block: 0, block_count: 1, replace_existing: 1,
+            anchor_offset_x: 2, anchor_offset_z: 0, reserved: 0 }];
+        let structure_blocks = [MfTerrainStructureBlock { x: 0, y: 1, z: 0, block_id: 500 }];
+        let seed = (1u32..10_000)
+            .find(|candidate| hash(*candidate ^ 0x5255_494e).is_multiple_of(9))
+            .expect("a seed that triggers the deterministic ruin exists");
+        let mut output = vec![0xa55au16; BLOCK_COUNT];
+        assert_eq!(unsafe { minefade_terrain_place_structures(
+            seed, 9, 0, 0, columns.as_ptr(), COLUMN_COUNT as u32,
+            definitions.as_ptr(), definitions.len() as u32,
+            structure_blocks.as_ptr(), structure_blocks.len() as u32,
+            output.as_mut_ptr(), BLOCK_COUNT as u32, 1,
+        ) }, 0);
+        assert!(output.iter().all(|block| *block == 0xa55a));
+    }
 
     #[test]
     fn terrain_sampling_is_seeded_stable_and_bounded() {
