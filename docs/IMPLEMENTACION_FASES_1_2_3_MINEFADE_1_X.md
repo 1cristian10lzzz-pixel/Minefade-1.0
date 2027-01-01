@@ -22,7 +22,7 @@ No se eliminan implementaciones de Java/C++ que aún actúan como adaptadores An
 - Los ajustes de mundo se guardan mediante una sola sustitución atómica de world.json. El sidecar antiguo de modo solo se consulta cuando el catálogo anterior no tiene gameMode.
 - La lectura del catálogo está limitada a 16 KiB y consume el archivo completo. Las rutas se canonicalizan dentro del directorio de mundos.
 - **Endurecimiento añadido:** se rechazan enlaces simbólicos en la carpeta del mundo, el catálogo, la carpeta/destino de migración heredada y la raíz de exportación.
-- La exportación omite entradas simbólicas. El borrado recursivo usa Os.lstat y Os.unlink: elimina el enlace, no atraviesa el destino. Esto evita que borrar un mundo pueda recorrer accidentalmente archivos de otro mundo.
+- La exportación omite entradas simbólicas. El borrado recursivo usa Os.lstat y Os.remove: elimina el enlace, no atraviesa el destino. Esto evita que borrar un mundo pueda recorrer accidentalmente archivos de otro mundo.
 - Se añaden regresiones estáticas para los guardas de symlink y el orden seguro de borrado/exportación.
 
 ### Estado real

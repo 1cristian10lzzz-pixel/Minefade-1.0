@@ -434,7 +434,7 @@ public final class WorldManager {
             // of traversing them, otherwise deleting one world could recurse
             // into files belonging to another world or outside the save root.
             if (isSymbolicLinkIfExists(file)) {
-                Os.unlink(file.getAbsolutePath());
+                Os.remove(file.getAbsolutePath());
                 return true;
             }
             if (!file.exists()) return true;

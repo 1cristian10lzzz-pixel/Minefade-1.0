@@ -64,7 +64,7 @@ def test_world_folder_symlinks_are_rejected_and_recursive_delete_unlinks_links()
     assert "isSymbolicLinkIfExists(folder)" in read
     assert "isSymbolicLinkIfExists(info.directory)" in delete
     assert "isSymbolicLinkIfExists(file)" in tree_delete
-    assert "Os.unlink(file.getAbsolutePath())" in tree_delete
+    assert "Os.remove(file.getAbsolutePath())" in tree_delete
     assert tree_delete.index("isSymbolicLinkIfExists(file)") < tree_delete.index("file.listFiles()")
     assert "No se pudo eliminar de forma segura" in tree_delete
 

@@ -132,7 +132,7 @@ La auditoría de la rama de continuidad ya documenta agrupación multitáctil en
 
 ## Seguimiento de implementación — actualización 1.1.16 / 2027-01-01
 
-- **Fase 1:** se conserva el guardado de mundo atómico y el control de entrada/pausa; se amplía la protección anti-symlink a carpetas de mundo, migración heredada y exportación. El borrado recursivo usa lstat/unlink para no recorrer destinos de enlaces. Tests estáticos cubren lectura, exportación y borrado.
+- **Fase 1:** se conserva el guardado de mundo atómico y el control de entrada/pausa; se amplía la protección anti-symlink a carpetas de mundo, migración heredada y exportación. El borrado recursivo usa lstat/remove para no recorrer destinos de enlaces. Tests estáticos cubren lectura, exportación y borrado.
 - **Fase 2:** se conserva el mesher Rust por secciones, halos, revisiones de vecinos, publicación de mallas como pareja y presupuestos CPU/GPU. La tanda anterior pasó las suites Python/Rust/C++ y Android/emulador; Miri quedó cancelado y Adreno/Mali físicos siguen pendientes.
 - **Fase 3:** se mantiene un único generador Rust, con clima/biomas, relieve, ríos/costas, cuevas/acuíferos/lava, minerales, vegetación y estructuras. Se añade prevalidación de coordenadas y de todos los offsets de estructura antes de alterar buffers. Se añaden tests sentinela y checks de integración.
 - Los chunks ya guardados se cargan desde el archivo; el generador solo crea chunks nuevos. No se cambian formatos MFVOX ni IDs de bloques.

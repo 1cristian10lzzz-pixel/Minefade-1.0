@@ -1,6 +1,6 @@
 # Minefade 1.1.16 (candidata) — fases 1, 2 y 3
 
-- Fase 1: el catálogo rechaza enlaces simbólicos en las carpetas de mundo y en la ruta de migración/exportación; el borrado recursivo usa lstat y unlink para no seguir enlaces hacia otros mundos.
+- Fase 1: el catálogo rechaza enlaces simbólicos en las carpetas de mundo y en la ruta de migración/exportación; el borrado recursivo usa lstat y remove para no seguir enlaces hacia otros mundos.
 - Fase 2: se conserva el renderer Rust por secciones, el control de revisiones de vecinos y el límite de memoria para el búfer de transparencia; se amplía la cobertura de integridad y presupuesto móvil.
 - Fase 3: el generador único Rust mantiene clima, relieve, biomas, ríos, cuevas, acuíferos, minerales y vegetación/estructuras deterministas. El FFI verifica la huella de coordenadas antes de escribir, y valida todos los offsets de estructuras antes de modificar el chunk.
 - Se añaden regresiones para borrado/exportación seguros, coordenadas extremas del generador y rechazo atómico de snapshots de estructura inválidos.
