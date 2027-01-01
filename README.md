@@ -21,6 +21,10 @@ Una compilación no se considera validada solo porque el APK se haya generado. P
 
 **Compatibilidad de mundos:** MFVOX001–004 siguen siendo legibles. Los chunks guardados no se regeneran; al abrir una partida antigua, el metadato se normaliza y todo chunk nuevo se crea con el generador actual. No hay selección de generadores antiguos por partida.
 
+## Plan maestro de 10 fases
+
+La hoja de ruta ampliada y sus criterios de aceptación están en [docs/PLAN_MAESTRO_10_FASES_MINEFADE_1_X.md](docs/PLAN_MAESTRO_10_FASES_MINEFADE_1_X.md). La Fase 1 reutiliza las mejoras de controles, HUD, minimapa, pausa y guardado ya presentes en esta rama; sigue en validación hasta superar CI del SHA final, pruebas de ciclo de vida/guardado y validación física. No se considera distribuible ninguna APK candidata sin esos resultados.
+
 ## Plan consolidado de cinco fases
 
 1. **Controles, HUD, minimapa, pausa y guardado.** Ya se agrupan los eventos multitáctiles, se limpian punteros/controles al pausar y los sidecars de mundo se reemplazan con escritura durable y atómica. Falta cerrar las pruebas de ciclo de vida, restauración y guardado en Android.
