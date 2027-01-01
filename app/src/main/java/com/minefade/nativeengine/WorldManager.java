@@ -2,8 +2,10 @@ package com.minefade.nativeengine;
 
 import android.content.Context;
 import android.net.Uri;
+import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
+import android.system.StructStat;
 import android.util.Log;
 import java.io.FileDescriptor;
 import org.json.JSONObject;
@@ -257,6 +259,7 @@ public final class WorldManager {
     private WorldInfo read(File folder) {
         File metadata = new File(folder, "world.json");
         try {
+            if (isSymbolicLinkIfExists(metadata)) return null;
             String allowedRoot = worldsDirectory.getCanonicalPath() + File.separator;
             String worldRoot = folder.getCanonicalPath();
             if (!worldRoot.startsWith(allowedRoot) || !folder.isDirectory()) return null;
@@ -372,7 +375,7 @@ public final class WorldManager {
             File temp = new File(info.directory, "world.json.tmp");
             // Never follow a stale or malicious symbolic link for the temporary
             // catalog. The final rename replaces the target directory entry.
-            if (java.nio.file.Files.isSymbolicLink(temp.toPath())) return false;
+            if (isSymbolicLinkIfExists(temp)) return false;
             try (FileOutputStream output = new FileOutputStream(temp, false)) {
                 output.write(json.toString(2).getBytes(StandardCharsets.UTF_8));
                 output.flush();
@@ -390,6 +393,16 @@ public final class WorldManager {
                         + temp.getAbsolutePath());
             }
             return false;
+        }
+    }
+
+    private static boolean isSymbolicLinkIfExists(File file) throws ErrnoException {
+        try {
+            StructStat stat = Os.lstat(file.getAbsolutePath());
+            return (stat.st_mode & OsConstants.S_IFMT) == OsConstants.S_IFLNK;
+        } catch (ErrnoException error) {
+            if (error.errno == OsConstants.ENOENT) return false;
+            throw error;
         }
     }
 
