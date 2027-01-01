@@ -409,3 +409,23 @@ def test_world_catalog_write_is_durable_before_atomic_publication():
     assert write.index("output.getFD().sync();") < write.index("Os.rename(")
     assert write.index("Os.rename(") < write.index("syncDirectory(info.directory);")
     assert "world.json.tmp" in write
+
+
+def test_world_catalog_rejects_escaped_world_paths_and_symlink_temps():
+    read = WORLD_MANAGER[WORLD_MANAGER.index("private WorldInfo read(File folder)"):
+                         WORLD_MANAGER.index("private boolean write(WorldInfo info)")]
+    write = WORLD_MANAGER[WORLD_MANAGER.index("private boolean write(WorldInfo info)"):
+                          WORLD_MANAGER.index("private static void syncDirectory")]
+    assert "folder.getCanonicalPath()" in read
+    assert "worldRoot.startsWith(allowedRoot)" in read
+    assert "info.directory.getCanonicalPath()" in write
+    assert "Files.isSymbolicLink(temp.toPath())" in write
+
+
+def test_world_catalog_read_loops_until_the_bounded_json_file_is_complete():
+    read = WORLD_MANAGER[WORLD_MANAGER.index("private WorldInfo read(File folder)"):
+                         WORLD_MANAGER.index("private boolean write(WorldInfo info)")]
+    assert "metadataLength > 16384L" in read
+    assert "while (offset < bytes.length)" in read
+    assert "if (count < 0) return null;" in read
+    assert "new String(bytes, StandardCharsets.UTF_8)" in read
