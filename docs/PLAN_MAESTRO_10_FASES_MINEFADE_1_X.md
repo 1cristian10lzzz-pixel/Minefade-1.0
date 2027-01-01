@@ -129,3 +129,10 @@ Objetivo: cerrar la estabilidad de la experiencia base y evitar pérdida de prog
 ## Estado de Fase 1 al iniciar esta rama
 
 La auditoría de la rama de continuidad ya documenta agrupación multitáctil en la cola GL, minimapa incremental, editor de HUD, limpieza de punteros al pausar y guardado durable/atómico de mundo y sidecars. No se deben volver a implementar en paralelo. La fase se considera **en validación**, no terminada: faltan confirmar CI del commit exacto, pruebas de ciclo de vida y guardado/reapertura, y validación física Android. Cualquier APK candidata sin esas pruebas queda marcada como no distribuible.
+
+## Seguimiento de implementación — 2027-01-01
+
+- **Fase 1:** se endureció el catálogo de mundos. Los ajustes se guardan en una sola sustitución atómica de `world.json`; el sidecar de modo solo se consulta para catálogos heredados sin `gameMode`. Se añadieron límites de ruta canónica, rechazo de temporal simbólico, lectura completa acotada y pruebas de regresión. La validación Android completa y física sigue pendiente.
+- **Fase 2:** se endureció el FFI del mesher de chunks contra overflow de coordenadas y se añadieron pruebas de normales exteriores en las seis caras. Se conserva el mesher Rust por secciones, halo y revisión de vecinos ya existente. La suite geométrica, CI, GLES y pruebas ARM/Mali siguen pendientes.
+- Informe detallado: `docs/IMPLEMENTACION_FASES_1_2_MINEFADE_1_X.md`.
+- La candidata sigue siendo 1.1.15 / versionCode 64 hasta que el workflow del commit final genere y valide la Release firmada. No se incrementa versión ni se distribuye una APK no verificada.
