@@ -546,11 +546,19 @@ void WorldMeshRenderer::DrawTransparent(
                 glBindBuffer(GL_ARRAY_BUFFER, sortedTransparentVbo_);
                 if (requiredBytes > sortedTransparentCapacityBytes_) {
                     std::size_t capacity = sortedTransparentCapacityBytes_ == 0u
-                        ? sizeof(WorldVertex) * 1024u : sortedTransparentCapacityBytes_;
-                    while (capacity < requiredBytes && capacity <= maxBufferBytes / 2u)
+                        ? std::min(sizeof(WorldVertex) * 1024u, maxSortedTransparentBytes_)
+                        : sortedTransparentCapacityBytes_;
+                    while (capacity < requiredBytes &&
+                           capacity <= maxSortedTransparentBytes_ / 2u &&
+                           capacity <= maxBufferBytes / 2u) {
                         capacity *= 2u;
-                    if (capacity < requiredBytes || capacity > maxBufferBytes)
+                    }
+                    // Geometric growth must never exceed the profile budget,
+                    // even when the next power-of-two allocation would.
+                    if (capacity < requiredBytes || capacity > maxSortedTransparentBytes_ ||
+                        capacity > maxBufferBytes) {
                         capacity = requiredBytes;
+                    }
                     glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(capacity),
                                  nullptr, GL_STREAM_DRAW);
                     sortedTransparentCapacityBytes_ = capacity;
