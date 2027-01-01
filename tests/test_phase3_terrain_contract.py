@@ -45,11 +45,12 @@ def test_mod_structure_snapshot_is_fully_validated_before_builtin_ruins_write():
 
 
 def test_saved_chunks_are_loaded_as_stored_data_before_any_new_generation():
-    generation = WORLD[WORLD.index("void VoxelWorld::PumpChunkGeneration"):
-                       WORLD.index("void VoxelWorld::InvalidateChunkMesh")]
+    generation = WORLD[WORLD.index("bool VoxelWorld::PumpChunkGeneration()"):
+                       WORLD.index("void VoxelWorld::WaitForChunkGeneration()")]
     assert "HasStoredChunk(key.first, key.second)" in generation
     assert "LoadStoredChunk(key.first, key.second, chunk)" in generation
     assert "chunk = MakeChunk(key.first, key.second);" in generation
     assert generation.index("LoadStoredChunk(key.first, key.second, chunk)") < generation.index(
         "chunk = MakeChunk(key.first, key.second);")
-    assert "Never replace a saved chunk with new terrain" in generation
+    assert "if (HasStoredChunk(key.first, key.second))" in generation
+    assert "if (!LoadStoredChunk(key.first, key.second, chunk))" in generation
