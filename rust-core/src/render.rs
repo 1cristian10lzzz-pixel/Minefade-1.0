@@ -533,7 +533,11 @@ pub unsafe extern "C" fn minefade_render_build_opaque_mesh(
     chunk_x: i32, chunk_z: i32, output: *mut MfRenderMeshBuffer,
 ) -> u8 {
     if halo.is_null() || output.is_null() || halo_length != MESH_HALO_LEN
-        || definition_count > 65536 || (definition_count > 0 && definitions.is_null()) {
+        || definition_count > 65536 || (definition_count > 0 && definitions.is_null())
+        // Chunk coordinates are multiplied by 16 while constructing absolute
+        // vertex positions. Reject overflow at the FFI boundary in all builds.
+        || chunk_x.checked_mul(MESH_CHUNK_SIZE as i32).is_none()
+        || chunk_z.checked_mul(MESH_CHUNK_SIZE as i32).is_none() {
         return 0;
     }
     let halo = core::slice::from_raw_parts(halo, halo_length);
@@ -690,6 +694,56 @@ mod tests {
     }
 
     #[test]
+
+    #[test]
+    fn chunk_mesher_ffi_rejects_coordinate_overflow_before_building_vertices() {
+        let halo = empty_halo();
+        let mut output = MfRenderMeshBuffer::default();
+        unsafe {
+            assert_eq!(minefade_render_build_opaque_mesh(
+                halo.as_ptr(), halo.len(), core::ptr::null(), 0,
+                i32::MAX, 0, &mut output,
+            ), 0);
+            assert_eq!(minefade_render_build_opaque_mesh(
+                halo.as_ptr(), halo.len(), core::ptr::null(), 0,
+                0, i32::MIN, &mut output,
+            ), 0);
+        }
+        assert!(output.vertices.is_null());
+        assert_eq!(output.length, 0);
+    }
+
+    #[test]
+    fn section_mesher_emits_outward_normals_for_all_six_faces() {
+        let mut halo = empty_section_halo();
+        set_section_halo(&mut halo, 8, 8, 8, 1);
+        let defs = [MfRenderBlockInfo {
+            id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9,
+        }];
+        let mesh = build_opaque_section_mesh(&halo, &defs, -3, 2, 2);
+        assert_eq!(mesh.len(), 36);
+        let expected = [
+            [1.0, 0.0, 0.0], [-1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0], [0.0, -1.0, 0.0],
+            [0.0, 0.0, 1.0], [0.0, 0.0, -1.0],
+        ];
+        for direction in expected {
+            assert!(mesh.chunks_exact(6).any(|quad|
+                (quad[0].nx - direction[0]).abs() < 1.0e-5
+                && (quad[0].ny - direction[1]).abs() < 1.0e-5
+                && (quad[0].nz - direction[2]).abs() < 1.0e-5));
+        }
+        for quad in mesh.chunks_exact(6) {
+            let normal = [quad[0].nx, quad[0].ny, quad[0].nz];
+            assert!(expected.iter().any(|candidate|
+                (0..3).all(|axis| (normal[axis] - candidate[axis]).abs() < 1.0e-5)));
+            assert!(quad.iter().all(|vertex|
+                (vertex.nx - normal[0]).abs() < 1.0e-5
+                && (vertex.ny - normal[1]).abs() < 1.0e-5
+                && (vertex.nz - normal[2]).abs() < 1.0e-5));
+        }
+    }
+
     fn section_mesher_ffi_rejects_invalid_section_and_short_halo() {
         let halo = empty_section_halo();
         let mut output = MfRenderMeshBuffer::default();
