@@ -182,21 +182,12 @@ public final class WorldManager {
         WorldInfo updated = new WorldInfo(info.id, name, info.seed, mode, allowCheats,
                 starterChest, info.flatWorld, difficulty, generateStructures, multiplayerEnabled,
                 info.createdAt, info.lastPlayed, info.directory);
-        if (!write(updated)) return false;
-        try {
-            File modeTarget = new File(info.directory, "world.mfworld.mode");
-            File modeTemp = new File(info.directory, "world.mfworld.mode.tmp");
-            try (FileOutputStream output = new FileOutputStream(modeTemp, false)) {
-                output.write(new byte[]{(byte) mode, (byte) (mode >>> 8),
-                        (byte) (mode >>> 16), (byte) (mode >>> 24)});
-                output.flush();
-                output.getFD().sync();
-            }
-            Os.rename(modeTemp.getAbsolutePath(), modeTarget.getAbsolutePath());
-            return true;
-        } catch (Exception ignored) {
-            return false;
-        }
+        // Commit all editable settings in one durable, atomic world.json
+        // replacement. Do not update world.json and the legacy mode sidecar as
+        // separate transactions: a crash between those renames could expose a
+        // mixed settings state. read() keeps the sidecar only as a fallback for
+        // legacy catalogs that genuinely lack the gameMode field.
+        return write(updated);
     }
 
     public synchronized boolean markPlayed(WorldInfo info) {
@@ -315,8 +306,12 @@ public final class WorldManager {
             String name = json.optString("name", "Mundo");
             long seed = json.optLong("seed", 0x4D464445L);
             int mode = Math.max(SURVIVAL, Math.min(ADVENTURE, json.optInt("gameMode", SURVIVAL)));
+            // The JSON catalog is authoritative for every modern world. The
+            // binary sidecar is read only for pre-catalog saves that did not
+            // persist gameMode in world.json; otherwise a stale sidecar left by
+            // an interrupted older two-file update could override newer settings.
             File modeOverride = new File(folder, "world.mfworld.mode");
-            if (modeOverride.isFile()) {
+            if (!json.has("gameMode") && modeOverride.isFile()) {
                 try (FileInputStream modeInput = new FileInputStream(modeOverride)) {
                     byte[] modeBytes = new byte[4];
                     if (modeInput.read(modeBytes) == 4) {
