@@ -8,7 +8,7 @@ Repositorio principal y exclusivo de la línea **Minefade 1.x**. No importar có
 - `applicationId`: `com.minefade.nativeengine`.
 - Motor nativo: Java/Android + C++/OpenGL ES + Rust.
 - Sistema de mods activo: **un único MFMod v1**. Se retiraron los importadores, verificadores, registro nativo y herramientas v2/v3, además de la importación de archivos planos. Los paquetes antiguos quedan archivados y no se cargan ni migran automáticamente; sus archivos no se borran. Los autores deben reconstruir sus mods con `docs/MFMOD_V1_SPEC.md`.
-- Rama de trabajo actual: `work/minefade-1.1.16-ten-phase-plan-phase1` (derivada de `work/1.1.12-phases1-3-completion`).  
+- Rama de trabajo actual: `work/minefade-1x-ten-phase-plan-phase1` (derivada de `work/1.1.12-phases1-3-completion`).  
 - Auditoría completa y hoja de ruta consolidada de cinco fases: `docs/AUDITORIA_Y_PLAN_5_FASES_MINEFADE_1_1_9.md`.
 
 ## Compilación y validación
