@@ -694,8 +694,6 @@ mod tests {
     }
 
     #[test]
-
-    #[test]
     fn chunk_mesher_ffi_rejects_coordinate_overflow_before_building_vertices() {
         let halo = empty_halo();
         let mut output = MfRenderMeshBuffer::default();
@@ -727,16 +725,18 @@ mod tests {
             [0.0, 1.0, 0.0], [0.0, -1.0, 0.0],
             [0.0, 0.0, 1.0], [0.0, 0.0, -1.0],
         ];
+        let quads = mesh.as_chunks::<6>().0;
         for direction in expected {
-            assert!(mesh.chunks_exact(6).any(|quad|
+            assert!(quads.iter().any(|quad|
                 (quad[0].nx - direction[0]).abs() < 1.0e-5
                 && (quad[0].ny - direction[1]).abs() < 1.0e-5
                 && (quad[0].nz - direction[2]).abs() < 1.0e-5));
         }
-        for quad in mesh.chunks_exact(6) {
+        for quad in quads {
             let normal = [quad[0].nx, quad[0].ny, quad[0].nz];
             assert!(expected.iter().any(|candidate|
-                (0..3).all(|axis| (normal[axis] - candidate[axis]).abs() < 1.0e-5)));
+                normal.iter().zip(candidate.iter()).all(|(actual, expected)|
+                    (*actual - *expected).abs() < 1.0e-5)));
             assert!(quad.iter().all(|vertex|
                 (vertex.nx - normal[0]).abs() < 1.0e-5
                 && (vertex.ny - normal[1]).abs() < 1.0e-5
@@ -744,6 +744,7 @@ mod tests {
         }
     }
 
+    #[test]
     fn section_mesher_ffi_rejects_invalid_section_and_short_halo() {
         let halo = empty_section_halo();
         let mut output = MfRenderMeshBuffer::default();
