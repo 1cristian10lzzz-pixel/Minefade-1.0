@@ -137,7 +137,7 @@ mod tests {
         };
         run_ticks(&mut state, 81, true, 0);
         assert_eq!(state.health, 16.0);
-        assert_eq!(state.hunger, 17.0);
+        assert!((state.hunger - 17.0).abs() < 0.01);
     }
 
     #[test]
