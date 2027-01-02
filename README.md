@@ -4,7 +4,7 @@ Repositorio principal y exclusivo de la línea **Minefade 1.x**. No importar có
 
 ## Estado actual
 
-- Versión candidata de esta actualización: **1.1.18** (`versionCode 67`), continuando sobre la base 1.1.15 (`versionCode 64`); la última release publicada que sirve de base es 1.1.5 (`versionCode 53`).
+- Versión candidata de esta actualización: **1.1.19** (`versionCode 68`), continuando sobre la base 1.1.15 (`versionCode 64`); la última release publicada que sirve de base es 1.1.5 (`versionCode 53`).
 - `applicationId`: `com.minefade.nativeengine`.
 - Motor nativo: Java/Android + C++/OpenGL ES + Rust.
 - Sistema de mods activo: **un único MFMod v1**. Se retiraron los importadores, verificadores, registro nativo y herramientas v2/v3, además de la importación de archivos planos. Los paquetes antiguos quedan archivados y no se cargan ni migran automáticamente; sus archivos no se borran. Los autores deben reconstruir sus mods con `docs/MFMOD_V1_SPEC.md`.
@@ -111,3 +111,10 @@ Informe: [docs/IMPLEMENTACION_FASE_4_MINEFADE_1_X.md](docs/IMPLEMENTACION_FASE_4
 ### Fase 4 — persistencia de objetos soltados
 
 La candidata 1.1.18 guarda y restaura objetos tirados mediante el sidecar versionado `.drops`. Cada registro conserva posición, velocidad, ID, cantidad y edad. La carga valida tamaño exacto, archivo regular sin enlace simbólico, valores finitos y rangos; la restauración es transaccional. Los IDs de mods desconocidos se conservan para no perder drops cuando un paquete no está activo temporalmente. MFVOX y `.survival` no cambian.
+
+
+### Fase 8 — límite de entrada del transporte LAN
+
+La candidata 1.1.19 limita cada línea TCP entrante a 4.096 caracteres antes de parsearla. Las ediciones del diario de reconexión siguen enviándose en líneas individuales, por lo que se mantienen hasta 16.384 cambios recientes sin permitir que un solo mensaje crezca sin límite.
+
+Detalle: [docs/IMPLEMENTACION_FASE_8_MINEFADE_1_X.md](docs/IMPLEMENTACION_FASE_8_MINEFADE_1_X.md).

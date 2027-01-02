@@ -23,7 +23,8 @@ def test_host_retains_bounded_latest_block_state_for_reconnecting_clients():
 def test_joining_peer_receives_snapshot_before_live_state_loop():
     peer = method_body("private void handlePeer(Socket socket)", "private void handleClientMessage(")
     assert "sendHostBlockSnapshot(peer);" in peer
-    assert peer.index("sendHostBlockSnapshot(peer);") < peer.index("while (!closed && (line = reader.readLine()) != null)")
+    assert "String hello = readBoundedLine(reader);" in peer
+    assert peer.index("sendHostBlockSnapshot(peer);") < peer.index("while (!closed && (line = readBoundedLine(reader)) != null)")
     snapshot = method_body("private void sendHostBlockSnapshot(Peer peer)", "private void acceptLoop(")
     assert "hostBlockJournal.values()" in snapshot
     assert "peer.sendBatch(snapshot)" in snapshot

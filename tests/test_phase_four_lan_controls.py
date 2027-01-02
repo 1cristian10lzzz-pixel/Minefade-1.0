@@ -59,3 +59,17 @@ if __name__ == "__main__":
     test_lan_protocol_checks_bounds_and_cleans_up()
     test_touch_layout_has_one_directional_pad_and_hand_mirroring()
     print("Minefade phase-4 LAN/touch checks passed.")
+
+
+
+def test_lan_incoming_lines_are_bounded_before_any_protocol_parsing():
+    reader = LAN[LAN.index("private static String readBoundedLine"):
+                 LAN.index("private static String safeField")]
+    assert "MAX_PROTOCOL_LINE_CHARS = 4096" in LAN
+    assert "reader.read()" in reader
+    assert "line.length() >= MAX_PROTOCOL_LINE_CHARS" in reader
+    assert "new IOException(" in reader
+    assert "reader.readLine()" not in LAN
+    assert LAN.count("readBoundedLine(reader)") == 3
+    assert "sendBatch(List<String> messages)" in LAN
+    assert "writer.newLine();" in LAN

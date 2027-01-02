@@ -47,6 +47,7 @@ public final class LanMultiplayerService implements Closeable {
     private static final int PROTOCOL_VERSION = 4;
     private static final int MAX_PLAYERS = 8;
     private static final int MAX_HOST_BLOCK_JOURNAL = 16384;
+    private static final int MAX_PROTOCOL_LINE_CHARS = 4096;
     private static final long STATE_INTERVAL_NS = 50_000_000L;
     private static final long INTERPOLATION_DELAY_NS = 110_000_000L;
 
@@ -519,7 +520,7 @@ public final class LanMultiplayerService implements Closeable {
                 }
                 String line;
                 boolean welcomed = false;
-                while (!closed && (line = reader.readLine()) != null) {
+                while (!closed && (line = readBoundedLine(reader)) != null) {
                     if (line.startsWith("WELCOME|")) {
                         String[] fields = line.split("\\|", -1);
                         if (fields.length == 5 && parseInt(fields[1], -1) == PROTOCOL_VERSION &&
@@ -618,7 +619,7 @@ public final class LanMultiplayerService implements Closeable {
                     new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
             BufferedWriter writer = new BufferedWriter(
                     new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));
-            String hello = reader.readLine();
+            String hello = readBoundedLine(reader);
             if (hello == null) {
                 socket.close();
                 return;
@@ -657,7 +658,7 @@ public final class LanMultiplayerService implements Closeable {
             postStatus("Jugador conectado: " + name + " · " + peers.size() + " conectado(s)");
 
             String line;
-            while (!closed && (line = reader.readLine()) != null) {
+            while (!closed && (line = readBoundedLine(reader)) != null) {
                 if (line.startsWith("STATE|")) {
                     RemotePlayer state = parseState(line);
                     if (state != null && state.id == id) {
@@ -920,6 +921,27 @@ public final class LanMultiplayerService implements Closeable {
             return new int[]{x, y, z, blockId};
         } catch (NumberFormatException error) {
             return null;
+        }
+    }
+
+    /**
+     * Reads one UTF-8-decoded protocol line while bounding memory before parsing.
+     * Reconnect snapshots are sent as many short BLOCK lines, not one giant line.
+     */
+    private static String readBoundedLine(BufferedReader reader) throws IOException {
+        StringBuilder line = new StringBuilder(128);
+        while (true) {
+            int value = reader.read();
+            if (value == -1 || value == '\n') {
+                if (value == -1 && line.length() == 0) return null;
+                int length = line.length();
+                if (length > 0 && line.charAt(length - 1) == '\r') line.setLength(length - 1);
+                return line.toString();
+            }
+            if (line.length() >= MAX_PROTOCOL_LINE_CHARS) {
+                throw new IOException("LAN protocol line exceeds " + MAX_PROTOCOL_LINE_CHARS + " characters");
+            }
+            line.append((char) value);
         }
     }
 

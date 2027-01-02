@@ -1,3 +1,13 @@
+# Minefade 1.1.19 (candidata) — seguridad del transporte LAN
+
+- El lector del protocolo TCP limita cada línea entrante a 4.096 caracteres antes de parsear; rechaza mensajes excesivos con error de protocolo.
+- El límite se aplica al HELLO, a mensajes del cliente y a mensajes de peers en el anfitrión.
+- No reduce el diario de reconexión: hasta 16.384 ediciones se transmiten como líneas BLOCK individuales.
+- Se conservan protocolo v4, identidad, huella de contenido, validación Rust de estado/bloques, máximo de ocho jugadores y protección del mundo.
+- Versión candidata 1.1.19 / versionCode 68. La APK requiere CI completo, firma, ABI y emulador antes de distribuir.
+
+---
+
 # Minefade 1.1.18 (candidata) — persistencia de objetos y continuidad de las 10 fases
 
 - Los objetos soltados se guardan y restauran en el sidecar `.drops` versionado, con escritura atómica/fsync, límites estrictos, rechazo de symlinks y validación transaccional antes de cambiar el estado en memoria.

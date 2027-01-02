@@ -158,3 +158,12 @@ La auditoría de la rama de continuidad ya documenta agrupación multitáctil en
 - Los IDs de mods no disponibles se retienen por encima del rango vanilla para no perder contenido.
 - Tests C++ prueban restauración válida y que un registro corrupto no pisa el snapshot válido.
 - **Candidata:** 1.1.18 / versionCode 67. La Fase 4 sigue abierta; la APK requiere CI y emulador del SHA final.
+
+
+## Seguimiento Fase 8 — 1.1.19 / 2027-01-02
+
+- Se limita cada línea TCP entrante a 4.096 caracteres antes de parsear, evitando crecimiento ilimitado de memoria por mensajes hostiles.
+- HELLO, recepción en cliente y recepción en host usan el mismo lector acotado.
+- El diario de reconexión de 16.384 cambios permanece sin cambios, pues cada BLOCK se transmite en su propia línea.
+- Tests verifican longitud máxima, rechazo mediante IOException y uso en las tres rutas.
+- **Candidata:** 1.1.19 / versionCode 68. Falta ejecutar suite y validación Android del SHA final.
