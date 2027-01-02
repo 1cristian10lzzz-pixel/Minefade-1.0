@@ -468,7 +468,8 @@ def test_dropped_item_sidecar_is_bounded_validated_and_atomically_replaced():
     world_save = ENGINE[ENGINE.index("bool Engine::SaveWorld()"):
                          ENGINE.index("bool Engine::Pause()")]
     assert 'storagePath_ + ".drops"' in load and 'storagePath_ + ".drops"' in save
-    assert "MFDROP1" in load and "MFDROP1" in save
+    assert "expectedMagic" in load and "'M','F','D','R','O','P','1'" in load
+    assert "magic{{'M','F','D','R','O','P','1'" in save
     assert "count > maximumDrops" in load and "items.size() > 2048u" in save
     assert "fileBytes != headerBytes + recordBytes * count" in load
     assert "std::filesystem::is_symlink(status)" in load
