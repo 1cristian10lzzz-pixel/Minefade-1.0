@@ -13,6 +13,7 @@ mod render;
 mod lan;
 mod fluid;
 mod navigation;
+mod survival;
 
 
 /// Finds a safe first step in a bounded 5x5 navigation window. The start is
@@ -207,6 +208,27 @@ pub extern "C" fn minefade_combat_mitigate_damage(
         (1.0 - 0.08 * equipped_pieces.min(4) as f32).max(0.55)
     };
     (raw_damage * factor).clamp(0.0, 100.0)
+}
+
+
+/// Advances the bounded, deterministic survival simulation owned by Rust.
+/// Returns 1 on success and 0 when either pointer is null.
+/// # Safety
+/// `state` must point to one aligned, writable MfSurvivalState and
+/// `starvation_damage` to one aligned, writable f32. Both must remain valid
+/// for the call and their memory ranges must not overlap.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_survival_step(
+    state: *mut survival::MfSurvivalState,
+    delta_seconds: f32,
+    survival_enabled: u8,
+    activity: u8,
+    starvation_damage: *mut f32,
+) -> u8 {
+    let Some(state) = (unsafe { state.as_mut() }) else { return 0 };
+    let Some(starvation_damage) = (unsafe { starvation_damage.as_mut() }) else { return 0 };
+    *starvation_damage = survival::step(state, delta_seconds, survival_enabled != 0, activity);
+    1
 }
 
 use core::ffi::c_void;

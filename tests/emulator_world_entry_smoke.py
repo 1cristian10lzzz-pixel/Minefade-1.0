@@ -400,6 +400,18 @@ def wait_for_log_count(marker: str, previous_count: int, stage: str, timeout: in
     fail(f"HUD touch verification failed during {stage}: missing {marker!r}.")
 
 
+def wait_for_log_marker(marker: str, stage: str, timeout: int = 10):
+    """Wait for a state marker that may be logged just after its action event."""
+    deadline = time.monotonic() + timeout
+    last_log = ""
+    while time.monotonic() < deadline:
+        last_log = adb("logcat", "-d", "-t", "12000", check=False)
+        if marker in last_log:
+            return last_log
+        time.sleep(0.25)
+    fail(f"HUD state verification failed during {stage}: missing {marker!r}.")
+
+
 def world_map_close_button_screen_point():
     # Read the actual RmlUi hit rectangle after the GL-thread layout pass.
     left, top, view_width, view_height = app_surface_bounds()
@@ -499,8 +511,9 @@ def verify_pause_button_round_trip():
     paused_log = wait_for_log_count("HUD action received: pause", action_before, "opening pause")
     if paused_log.count("HUD touch action dispatched: pause") <= dispatch_before:
         fail("Pause button did not complete the pointer-owned touch release on the same control.")
-    if "HUD pause state: visible=1 paused=1" not in paused_log:
-        fail("Pause button was tapped, but the engine did not enter the paused state.")
+    paused_log = wait_for_log_marker(
+        "HUD pause state: visible=1 paused=1", "opening pause"
+    )
     capture_screenshot("emulator-pause-open-screen.png")
 
     resume_x, resume_y = pause_resume_button_screen_point()
@@ -510,8 +523,9 @@ def verify_pause_button_round_trip():
     resumed_log = wait_for_log_count("HUD action received: resume", action_before, "resuming")
     if resumed_log.count("HUD touch action dispatched: resume") <= dispatch_before:
         fail("Resume action did not complete the pointer-owned touch release.")
-    if "HUD pause state: visible=0 paused=0" not in resumed_log:
-        fail("Resume action did not return the engine to active gameplay.")
+    resumed_log = wait_for_log_marker(
+        "HUD pause state: visible=0 paused=0", "resuming"
+    )
     return "PASS: pause opened and the modal resume button restored active gameplay."
 
 

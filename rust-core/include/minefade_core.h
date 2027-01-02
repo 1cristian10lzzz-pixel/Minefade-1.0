@@ -190,6 +190,16 @@ uint8_t minefade_terrain_place_structures(
     const MfTerrainStructureBlock* structure_blocks, uint32_t structure_block_count,
     uint16_t* output_blocks, uint32_t output_capacity, uint8_t generate_structures);
 
+/* Runtime survival state; persisted separately from legacy MFVOX records. */
+typedef struct MfSurvivalState {
+    float health;
+    float hunger;
+    float exhaustion;
+    float starvation_timer;
+    float regeneration_timer;
+    float hostile_damage_cooldown;
+} MfSurvivalState;
+
 typedef struct MfDroppedItemState {
     float x, y, z;
     float velocity_x, velocity_y, velocity_z;
@@ -201,6 +211,9 @@ typedef int32_t (*MfSurfaceHeightCallback)(int32_t x, int32_t z, void* user_data
 
 uint32_t minefade_core_abi_version(void);
 float minefade_combat_mitigate_damage(float raw_damage, uint32_t mod_armor_protection, uint32_t equipped_pieces);
+/* activity: 0 idle, 1 walking, 2 sprinting, 3 crouching. */
+uint8_t minefade_survival_step(MfSurvivalState* state, float delta_seconds,
+    uint8_t survival_enabled, uint8_t activity, float* starvation_damage);
 /* Bounded Rust A*: start is the centre of a 5x5 grid; mask bits are row-major. */
 uint8_t minefade_navigation_find_step(int32_t goal_x, int32_t goal_z, uint32_t blocked_mask, int32_t* step_x, int32_t* step_z);
 

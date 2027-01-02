@@ -1,3 +1,13 @@
+# Minefade 1.1.17 (candidata) — fase 4 y estabilización Android
+
+- La simulación portable de supervivencia se traslada a Rust: agotamiento, gasto de hambre, regeneración, inanición y enfriamiento de daño.
+- Correr consume más hambre que caminar; agacharse reduce el gasto. Los valores no finitos se normalizan y cada tick se limita a 50 ms.
+- Se conservan la persistencia `.survival`, los sidecars actuales y los formatos MFVOX001–004; no se regeneran chunks guardados ni se cambian IDs de bloques.
+- Corregida una carrera del smoke test Android: el estado de pausa/reanudación se espera por separado después del evento de toque.
+- Versión candidata 1.1.17 / versionCode 66. La APK solo se distribuye si pasan tests Python/Rust/C++, firma, ABI, instalación y recorrido de mundo en el workflow del SHA final.
+
+---
+
 # Minefade 1.1.16 (candidata) — fases 1, 2 y 3
 
 - Fase 1: el catálogo rechaza enlaces simbólicos en las carpetas de mundo y en la ruta de migración/exportación; el borrado recursivo usa lstat y remove para no seguir enlaces hacia otros mundos.

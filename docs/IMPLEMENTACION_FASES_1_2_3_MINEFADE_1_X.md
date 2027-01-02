@@ -3,7 +3,7 @@
 **Repositorio:** 1cristian10lzzz-pixel/Minefade-1.0  
 **Rama:** work/minefade-1x-ten-phase-plan-phase1  
 **Base comprobada:** 1.1.15 / versionCode 64.  
-**Candidata de esta actualización:** 1.1.16 / versionCode 65.  
+**Candidata de esta actualización:** 1.1.17 / versionCode 66.  
 **applicationId conservado:** com.minefade.nativeengine.
 
 ## Protección de contenido y continuidad
@@ -27,7 +27,7 @@ No se eliminan implementaciones de Java/C++ que aún actúan como adaptadores An
 
 ### Estado real
 
-La ejecución Android del commit base 1.1.15 sí pasó compilación Release, firma, verificación de versión/ABI y los smoke tests de inicio y entrada a mundo en emulador. Para esta candidata 1.1.16 hay que repetir el workflow tras el commit final. No se ha ejecutado una actualización in-place sobre un teléfono físico ni una prueba de almacenamiento deliberadamente lleno; esos puntos no se dan por certificados.
+La ejecución Android del commit base 1.1.15 sí pasó compilación Release, firma, verificación de versión/ABI y los smoke tests de inicio y entrada a mundo en emulador. Para esta candidata 1.1.17 hay que repetir el workflow tras el commit final. No se ha ejecutado una actualización in-place sobre un teléfono físico ni una prueba de almacenamiento deliberadamente lleno; esos puntos no se dan por certificados.
 
 ## Fase 2 — renderer Rust 2.0 y streaming
 
@@ -68,11 +68,11 @@ El metadato antiguo de generación no selecciona un generador diferente. Los chu
 
 No se marca la fase como certificada solo por añadir el código o por pasar un build.
 
-## Validación de la actualización 1.1.16
+## Validación de la actualización 1.1.17
 
-La canalización oficial .github/workflows/android-apk.yml debe producir una Release no depurable, firmada con el certificado persistente. Debe verificar versionCode 65, versionName 1.1.16, ABI, firma, instalación y recorrido de arranque/entrada a mundo/pausa/reanudación/guardado en emulador.
+La canalización oficial .github/workflows/android-apk.yml debe producir una Release no depurable, firmada con el certificado persistente. Debe verificar versionCode 66, versionName 1.1.17, ABI, firma, instalación y recorrido de arranque/entrada a mundo/pausa/reanudación/guardado en emulador.
 
-La APK 1.1.15 del commit anterior no es el artefacto de esta actualización y no debe instalarse como si incluyera estos cambios. La APK 1.1.16 solo se distribuye cuando el workflow del SHA final termina correctamente. Las pruebas físicas en ARM siguen siendo una comprobación aparte.
+La APK 1.1.15 del commit anterior no es el artefacto de esta actualización y no debe instalarse como si incluyera estos cambios. La APK 1.1.17 solo se distribuye cuando el workflow del SHA final termina correctamente. Las pruebas físicas en ARM siguen siendo una comprobación aparte.
 
 ## Comandos de validación
 
@@ -84,3 +84,12 @@ cargo test --manifest-path rust-core/Cargo.toml
 cargo clippy --manifest-path rust-core/Cargo.toml --all-targets -- -D warnings
 gradle --no-daemon :app:assembleRelease
 ```
+
+
+## Nota de continuidad — candidata 1.1.17
+
+La Fase 4 comienza con una primera migración verificada por contrato: el tick de hambre, agotamiento, regeneración, inanición y enfriamiento se ejecuta en Rust. Los eventos de colisión/caída continúan determinados por el mundo C++; Rust devuelve el daño de inanición y el motor lo aplica por la ruta común de armadura/muerte. El sidecar `.survival` mantiene su versión/campos y los mundos MFVOX anteriores conservan sus datos.
+
+El smoke test de Android espera ahora el marcador nativo de pausa/reanudación después del evento del botón. La candidata anterior alcanzó el mundo y activó la pausa, pero el test consultó logcat antes de que apareciera el segundo marcador.
+
+La Fase 4 sigue abierta: faltan persistencia de objetos soltados, más alimentos/cocción, equilibrio de combate, pruebas prolongadas de inventario y validación física. Esta tanda no se presenta como cierre de la fase.

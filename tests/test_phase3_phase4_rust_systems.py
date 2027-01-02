@@ -2,6 +2,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RUST = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
+SURVIVAL = (ROOT / "rust-core/src/survival.rs").read_text(encoding="utf-8")
 FLUID = (ROOT / "rust-core/src/fluid.rs").read_text(encoding="utf-8")
 ABI = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
 PLAYER_CPP = (ROOT / "app/src/main/cpp/game/Player.cpp").read_text(encoding="utf-8")
@@ -86,3 +87,23 @@ def test_phase1_pause_smoke_uses_native_resume_bounds_and_checks_dispatch():
     assert "resume_center_x = x + width * 0.5" in ANDROID_SMOKE
     assert "HUD action received: resume" in ANDROID_SMOKE
     assert "clickable_target_center(root, \"Volver al juego\")" not in ANDROID_SMOKE
+
+
+
+def test_phase4_survival_tick_is_rust_owned_bounded_and_preserves_the_save_format():
+    assert "mod survival;" in RUST
+    assert "minefade_survival_step" in RUST
+    assert "MfSurvivalState" in RUST
+    assert "minefade_survival_step" in ABI
+    assert "typedef struct MfSurvivalState" in ABI
+    assert "MINEFADE_CORE_ABI_VERSION 8u" in ABI
+    assert "minefade_survival_step(&survivalState" in ENGINE_CPP
+    assert "survivalState.health" in ENGINE_CPP and "survivalState.hunger" in ENGINE_CPP
+    assert "activity = 2u" in ENGINE_CPP and "activity = 3u" in ENGINE_CPP
+    assert "hungerExhaustion_ +=" not in ENGINE_CPP
+    assert "starvationTimer_ +=" not in ENGINE_CPP
+    assert "regenerationTimer_ +=" not in ENGINE_CPP
+    assert "sprinting_consumes_more_hunger_than_walking_and_crouching" in SURVIVAL
+    assert "starvation_damage_is_emitted_once_per_eight_seconds" in SURVIVAL
+    assert 'storagePath_ + ".survival"' in ENGINE_CPP
+    assert "MFVOX001/002/003" in ENGINE_CPP

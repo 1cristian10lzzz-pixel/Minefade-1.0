@@ -40,6 +40,8 @@ def test_accessibility_hierarchy_exposes_world_ready_and_error_states():
     assert "HUD touch action dispatched: pause" in SMOKE
     assert "HUD pause state: visible=1 paused=1" in SMOKE
     assert "HUD pause state: visible=0 paused=0" in SMOKE
+    assert "wait_for_log_marker(" in SMOKE
+    assert "opening pause" in SMOKE and "resuming" in SMOKE
     assert "GLES startup vendor=" in SMOKE
     assert "Full world shader compiled and linked" in SMOKE
     assert "Fallback GLES world shader" not in SMOKE
@@ -156,3 +158,17 @@ def test_android_immersive_tutorial_is_noop_when_not_visible(monkeypatch):
         lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("unexpected tap")),
     )
     assert smoke.dismiss_immersive_mode_tutorial() is False
+
+
+
+def test_pause_state_wait_handles_action_and_state_logs_in_separate_reads(monkeypatch):
+    snapshots = iter((
+        "HUD action received: pause",
+        "HUD pause state: visible=1 paused=1",
+    ))
+    monkeypatch.setattr(smoke, "adb", lambda *args, **kwargs: next(snapshots))
+    monkeypatch.setattr(smoke.time, "sleep", lambda _seconds: None)
+    result = smoke.wait_for_log_marker(
+        "HUD pause state: visible=1 paused=1", "opening pause", timeout=2
+    )
+    assert "HUD pause state: visible=1 paused=1" in result

@@ -26,3 +26,10 @@ def test_emulator_resume_tap_uses_native_measured_pause_button_bounds():
     assert "surface_height_dp * 0.07 + 15.0 + 80.0 + 12.0 + 27.0" not in SMOKE
     assert 'wait_for_log_count("HUD action received: resume"' in SMOKE
     assert '"HUD pause state: visible=0 paused=0"' in SMOKE
+
+
+
+def test_emulator_pause_waits_for_native_state_markers_after_action_dispatch():
+    assert "def wait_for_log_marker(" in SMOKE
+    assert '"HUD pause state: visible=1 paused=1", "opening pause"' in SMOKE
+    assert '"HUD pause state: visible=0 paused=0", "resuming"' in SMOKE

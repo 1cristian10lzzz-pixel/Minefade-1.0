@@ -35,10 +35,14 @@ def test_survival_stats_are_sidecar_data_not_mfvox_format_changes():
 
 
 def test_survival_loop_covers_fall_damage_hunger_regeneration_and_starvation():
+    survival = (ROOT / "rust-core/src/survival.rs").read_text(encoding="utf-8")
     assert "incomingVerticalVelocity < -10.0f" in ENGINE
-    assert "hungerExhaustion_ +=" in ENGINE
-    assert "playerHunger_ >= 18.0f" in ENGINE
-    assert "starvationTimer_ >= 8.0f" in ENGINE
+    assert "minefade_survival_step(&survivalState" in ENGINE
+    assert "activity = 2u" in ENGINE and "activity = 3u" in ENGINE
+    assert "state.hunger >= 18.0" in survival
+    assert "state.starvation_timer >= 8.0" in survival
+    assert "starvation_damage_is_emitted_once_per_eight_seconds" in survival
+    assert "regeneration_requires_food_and_costs_one_hunger_point" in survival
     assert 'if (!entity.hostile) return false;' in ENGINE
     assert "hostileDamageCooldown_ = 1.25f;" in ENGINE
 

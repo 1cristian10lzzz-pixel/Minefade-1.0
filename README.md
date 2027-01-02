@@ -4,7 +4,7 @@ Repositorio principal y exclusivo de la línea **Minefade 1.x**. No importar có
 
 ## Estado actual
 
-- Versión candidata de esta actualización: **1.1.16** (`versionCode 65`), continuando sobre la base 1.1.15 (`versionCode 64`); la última release publicada que sirve de base es 1.1.5 (`versionCode 53`).
+- Versión candidata de esta actualización: **1.1.17** (`versionCode 66`), continuando sobre la base 1.1.15 (`versionCode 64`); la última release publicada que sirve de base es 1.1.5 (`versionCode 53`).
 - `applicationId`: `com.minefade.nativeengine`.
 - Motor nativo: Java/Android + C++/OpenGL ES + Rust.
 - Sistema de mods activo: **un único MFMod v1**. Se retiraron los importadores, verificadores, registro nativo y herramientas v2/v3, además de la importación de archivos planos. Los paquetes antiguos quedan archivados y no se cargan ni migran automáticamente; sus archivos no se borran. Los autores deben reconstruir sus mods con `docs/MFMOD_V1_SPEC.md`.
@@ -99,3 +99,10 @@ Esta candidata conserva applicationId, firma persistente, IDs de bloques, MFVOX 
 ## Última actualización de fases 1–3
 
 La implementación incremental se registra en docs/IMPLEMENTACION_FASES_1_2_3_MINEFADE_1_X.md. Se mantiene la compatibilidad MFVOX y el generador único de chunks nuevos; la eliminación segura de enlaces simbólicos protege el guardado de mundos y las estructuras de mods se validan completamente antes de alterar voxels. No se cambian los IDs de bloques ni el applicationId.
+
+
+## Fase 4 — jugador, inventario y supervivencia
+
+En 1.1.17 el cálculo de hambre, agotamiento, regeneración, inanición y enfriamiento de daño pasa a Rust. Caminar, correr y agacharse tienen un gasto distinto. C++ conserva colisiones, presentación HUD y adaptadores Android; el sidecar existente y MFVOX no cambian. El smoke test espera el marcador nativo de pausa/reanudación después del evento de toque, evitando falsos fallos por lecturas de log demasiado tempranas.
+
+Informe: [docs/IMPLEMENTACION_FASE_4_MINEFADE_1_X.md](docs/IMPLEMENTACION_FASE_4_MINEFADE_1_X.md).

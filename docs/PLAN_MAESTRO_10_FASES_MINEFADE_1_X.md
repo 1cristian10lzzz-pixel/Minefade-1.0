@@ -130,7 +130,7 @@ Objetivo: cerrar la estabilidad de la experiencia base y evitar pérdida de prog
 
 La auditoría de la rama de continuidad ya documenta agrupación multitáctil en la cola GL, minimapa incremental, editor de HUD, limpieza de punteros al pausar y guardado durable/atómico de mundo y sidecars. No se deben volver a implementar en paralelo. La fase se considera **en validación**, no terminada: faltan confirmar CI del commit exacto, pruebas de ciclo de vida y guardado/reapertura, y validación física Android. Cualquier APK candidata sin esas pruebas queda marcada como no distribuible.
 
-## Seguimiento de implementación — actualización 1.1.16 / 2027-01-01
+## Seguimiento de implementación — actualización 1.1.17 / 2027-01-02
 
 - **Fase 1:** se conserva el guardado de mundo atómico y el control de entrada/pausa; se amplía la protección anti-symlink a carpetas de mundo, migración heredada y exportación. El borrado recursivo usa lstat/remove para no recorrer destinos de enlaces. Tests estáticos cubren lectura, exportación y borrado.
 - **Fase 2:** se conserva el mesher Rust por secciones, halos, revisiones de vecinos, publicación de mallas como pareja y presupuestos CPU/GPU. La tanda anterior pasó las suites Python/Rust/C++ y Android/emulador; Miri quedó cancelado y Adreno/Mali físicos siguen pendientes.
@@ -139,3 +139,12 @@ La auditoría de la rama de continuidad ya documenta agrupación multitáctil en
 - **Versión candidata:** 1.1.16 / versionCode 65; mismo applicationId y flujo de firma persistente.
 - **Estado:** falta que CI vuelva a validar el SHA final de 1.1.16; tampoco se declara prueba física ARM ni mediciones de rendimiento todavía.
 - Informe completo: docs/IMPLEMENTACION_FASES_1_2_3_MINEFADE_1_X.md.
+
+
+## Seguimiento Fase 4 — 1.1.17 / 2027-01-02
+
+- El tick determinista de supervivencia pasa a Rust mediante un estado C ABI de seis floats, validación de rangos/no finitos y delta acotado a 50 ms.
+- El gasto distingue inactividad, caminata, sprint y agacharse; la regeneración exige hambre suficiente y consume una unidad; la inanición emite daño cada ocho segundos.
+- C++ conserva detección de caídas, cactus y proximidad de enemigos, HUD y ciclo de vida. El sidecar `.survival` no cambia y no hay migración de formato de mundo.
+- El smoke de pausa/reanudación espera el marcador de estado nativo después del evento de toque para evitar falsos negativos por latencia de logcat.
+- **Candidata:** 1.1.17 / versionCode 66. Cierre sujeto a CI completo del mismo SHA; la validación física ARM/Mali continúa pendiente.

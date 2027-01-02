@@ -25,6 +25,8 @@
 #include <unordered_set>
 #include <utility>
 
+static_assert(sizeof(MfSurvivalState) == 24u, "Rust/C survival state ABI mismatch");
+
 namespace minefade {
 namespace {
 constexpr const char* kTag = "MinefadeNative";
@@ -2329,37 +2331,32 @@ void Engine::Render() {
                 applyPlayerDamage(fallDamage, "Daño por caída");
             }
 
-            if (difficulty_ != 0) {
-                const bool moving = std::abs(player_.movementX) + std::abs(player_.movementY) > 0.12f;
-                hungerExhaustion_ += safeDelta * (moving ? 0.020f : 0.0012f);
-                while (hungerExhaustion_ >= 1.0f && playerHunger_ > 0.0f) {
-                    hungerExhaustion_ -= 1.0f;
-                    playerHunger_ = std::max(0.0f, playerHunger_ - 1.0f);
-                }
+            const bool moving = std::abs(player_.movementX) +
+                std::abs(player_.movementY) > 0.12f;
+            std::uint8_t activity = 0u; // idle
+            if (moving) {
+                if (crouching_) activity = 3u;
+                else if (sprintEnabled_ && player_.movementY > 0.12f) activity = 2u;
+                else activity = 1u;
+            }
+            MfSurvivalState survivalState{
+                playerHealth_, playerHunger_, hungerExhaustion_, starvationTimer_,
+                regenerationTimer_, hostileDamageCooldown_
+            };
+            float starvationDamage = 0.0f;
+            if (minefade_survival_step(&survivalState, safeDelta,
+                    static_cast<std::uint8_t>(difficulty_ != 0), activity,
+                    &starvationDamage) != 0u) {
+                playerHealth_ = survivalState.health;
+                playerHunger_ = survivalState.hunger;
+                hungerExhaustion_ = survivalState.exhaustion;
+                starvationTimer_ = survivalState.starvation_timer;
+                regenerationTimer_ = survivalState.regeneration_timer;
+                hostileDamageCooldown_ = survivalState.hostile_damage_cooldown;
+                if (starvationDamage > 0.0f)
+                    applyPlayerDamage(starvationDamage, "Hambre extrema");
             }
 
-            if (playerHunger_ >= 18.0f && playerHealth_ < 20.0f) {
-                regenerationTimer_ += safeDelta;
-                if (regenerationTimer_ >= 4.0f) {
-                    regenerationTimer_ = std::fmod(regenerationTimer_, 4.0f);
-                    playerHealth_ = std::min(20.0f, playerHealth_ + 1.0f);
-                    playerHunger_ = std::max(0.0f, playerHunger_ - 1.0f);
-                }
-            } else {
-                regenerationTimer_ = 0.0f;
-            }
-
-            if (difficulty_ != 0 && playerHunger_ <= 0.0f) {
-                starvationTimer_ += safeDelta;
-                if (starvationTimer_ >= 8.0f) {
-                    starvationTimer_ = std::fmod(starvationTimer_, 8.0f);
-                    applyPlayerDamage(1.0f, "Hambre extrema");
-                }
-            } else {
-                starvationTimer_ = 0.0f;
-            }
-
-            hostileDamageCooldown_ = std::max(0.0f, hostileDamageCooldown_ - safeDelta);
             if (difficulty_ != 0 && hostileDamageCooldown_ <= 0.0f) {
                 const bool hostileNearby = std::any_of(entities_.Entities().begin(),
                     entities_.Entities().end(), [this](const Entity& entity) {
