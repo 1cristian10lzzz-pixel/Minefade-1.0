@@ -965,6 +965,8 @@ void DroppedItemSystem::AppendMesh(std::vector<WorldVertex>& output, const Camer
                 item.position.x-0.20f,item.position.y-0.20f,item.position.z-0.20f,
                 item.position.x+0.20f,item.position.y+0.20f,item.position.z+0.20f)) continue;
         const BlockId block=static_cast<BlockId>(item.itemId);
+        // Keep missing-mod drops persistent, but do not submit an invalid atlas ID.
+        if (GetBlockDefinition(block) == nullptr) continue;
         const float spin=item.age*1.45f;
         const float bob=std::sin(item.age*3.4f)*0.055f;
         AppendAnimatedTexturedBlockCube(output,block,item.position,
