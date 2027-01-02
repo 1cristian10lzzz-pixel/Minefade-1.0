@@ -1329,6 +1329,9 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     if (!LoadContainers()) {
         ENGINE_LOGW("Container sidecar was invalid; keeping the safe empty-container state");
     }
+    if (!LoadDroppedItems()) {
+        ENGINE_LOGW("Dropped item sidecar was invalid; keeping the safe empty-drop state");
+    }
     if (!storagePath_.empty()) {
         std::ifstream input(storagePath_ + ".spawn", std::ios::binary);
         std::uint32_t magic = 0u, version = 0u;
@@ -5724,6 +5727,86 @@ bool Engine::ReturnCraftingInputs() {
     return true;
 }
 
+bool Engine::LoadDroppedItems() {
+    if (storagePath_.empty() || (multiplayerMode_ && multiplayerSlot_ != 0)) return true;
+    const std::string path = storagePath_ + ".drops";
+    std::error_code error;
+    const auto status = std::filesystem::symlink_status(path, error);
+    if (error == std::errc::no_such_file_or_directory ||
+        status.type() == std::filesystem::file_type::not_found) return true;
+    if (error || std::filesystem::is_symlink(status) ||
+        !std::filesystem::is_regular_file(status)) return false;
+
+    const std::uintmax_t fileBytes = std::filesystem::file_size(path, error);
+    constexpr std::uintmax_t headerBytes = 8u + sizeof(std::uint32_t) * 2u;
+    constexpr std::uintmax_t recordBytes = sizeof(float) * 7u + sizeof(std::uint16_t) * 2u;
+    constexpr std::uint32_t maximumDrops = 2048u;
+    if (error || fileBytes < headerBytes ||
+        fileBytes > headerBytes + recordBytes * maximumDrops) return false;
+
+    std::ifstream input(path, std::ios::binary);
+    std::array<char, 8> magic{};
+    std::uint32_t version = 0u, count = 0u;
+    input.read(magic.data(), static_cast<std::streamsize>(magic.size()));
+    input.read(reinterpret_cast<char*>(&version), sizeof(version));
+    input.read(reinterpret_cast<char*>(&count), sizeof(count));
+    constexpr std::array<char, 8> expectedMagic{{'M','F','D','R','O','P','1','\0'}};
+    if (!input || magic != expectedMagic || version != 1u || count > maximumDrops ||
+        fileBytes != headerBytes + recordBytes * count) return false;
+
+    std::vector<DroppedItem> loaded;
+    loaded.reserve(count);
+    for (std::uint32_t index = 0u; index < count; ++index) {
+        DroppedItem item{};
+        input.read(reinterpret_cast<char*>(&item.position.x), sizeof(float));
+        input.read(reinterpret_cast<char*>(&item.position.y), sizeof(float));
+        input.read(reinterpret_cast<char*>(&item.position.z), sizeof(float));
+        input.read(reinterpret_cast<char*>(&item.velocity.x), sizeof(float));
+        input.read(reinterpret_cast<char*>(&item.velocity.y), sizeof(float));
+        input.read(reinterpret_cast<char*>(&item.velocity.z), sizeof(float));
+        input.read(reinterpret_cast<char*>(&item.itemId), sizeof(item.itemId));
+        input.read(reinterpret_cast<char*>(&item.amount), sizeof(item.amount));
+        input.read(reinterpret_cast<char*>(&item.age), sizeof(item.age));
+        if (!input) return false;
+        loaded.push_back(item);
+    }
+    if (input.peek() != std::char_traits<char>::eof() || !droppedItems_.Restore(loaded))
+        return false;
+    ENGINE_LOGI("Restored %zu dropped items from durable world sidecar", loaded.size());
+    return true;
+}
+
+bool Engine::SaveDroppedItems() const {
+    if (storagePath_.empty() || (multiplayerMode_ && multiplayerSlot_ != 0)) return true;
+    const std::vector<DroppedItem>& items = droppedItems_.Items();
+    if (items.size() > 2048u) return false;
+    const std::array<char, 8> magic{{'M','F','D','R','O','P','1','\0'}};
+    const std::uint32_t version = 1u;
+    const std::uint32_t count = static_cast<std::uint32_t>(items.size());
+    std::vector<unsigned char> bytes;
+    bytes.reserve(16u + items.size() * 32u);
+    AppendSidecarValue(bytes, magic);
+    AppendSidecarValue(bytes, version);
+    AppendSidecarValue(bytes, count);
+    for (const DroppedItem& item : items) {
+        AppendSidecarValue(bytes, item.position.x);
+        AppendSidecarValue(bytes, item.position.y);
+        AppendSidecarValue(bytes, item.position.z);
+        AppendSidecarValue(bytes, item.velocity.x);
+        AppendSidecarValue(bytes, item.velocity.y);
+        AppendSidecarValue(bytes, item.velocity.z);
+        AppendSidecarValue(bytes, item.itemId);
+        AppendSidecarValue(bytes, item.amount);
+        AppendSidecarValue(bytes, item.age);
+    }
+    const std::string path = storagePath_ + ".drops";
+    if (!WriteAtomicSidecar(path, bytes.data(), bytes.size())) {
+        ENGINE_LOGE("Could not durably save dropped item sidecar");
+        return false;
+    }
+    return true;
+}
+
 bool Engine::SaveWorld() {
     if (!ReturnCraftingInputs()) return false;
     if (multiplayerMode_ && multiplayerSlot_ != 0) return true;
@@ -6060,6 +6143,10 @@ bool Engine::SaveWorld() {
                     ENGINE_LOGE("Could not create survival sidecar temporary file");
                     return false;
                 }
+            }
+            if (!SaveDroppedItems()) {
+                ENGINE_LOGE("Could not durably save dropped items; previous drop sidecar is preserved");
+                return false;
             }
             {
                 const std::string durabilityPath = storagePath_ + ".durability";

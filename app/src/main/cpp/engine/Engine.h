@@ -124,6 +124,8 @@ private:
     void SpawnFluidEntryParticles(bool water, float impactSpeed);
     void AddProgressionXp(std::uint32_t amount);
     bool SaveWorld();
+    bool LoadDroppedItems();
+    bool SaveDroppedItems() const;
     void LoadEnabledMods();
     void OpenStarterChest();
     void TakeContainerContents();

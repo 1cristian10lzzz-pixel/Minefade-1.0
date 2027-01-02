@@ -458,3 +458,21 @@ def test_world_catalog_read_loops_until_the_bounded_json_file_is_complete():
     assert "while (offset < bytes.length)" in read
     assert "if (count < 0) return null;" in read
     assert "new String(bytes, StandardCharsets.UTF_8)" in read
+
+
+def test_dropped_item_sidecar_is_bounded_validated_and_atomically_replaced():
+    load = ENGINE[ENGINE.index("bool Engine::LoadDroppedItems()"):
+                  ENGINE.index("bool Engine::SaveDroppedItems() const")]
+    save = ENGINE[ENGINE.index("bool Engine::SaveDroppedItems() const"):
+                  ENGINE.index("bool Engine::SaveWorld()")]
+    world_save = ENGINE[ENGINE.index("bool Engine::SaveWorld()"):
+                         ENGINE.index("bool Engine::Pause()")]
+    assert 'storagePath_ + ".drops"' in load and 'storagePath_ + ".drops"' in save
+    assert "MFDROP1" in load and "MFDROP1" in save
+    assert "count > maximumDrops" in load and "items.size() > 2048u" in save
+    assert "fileBytes != headerBytes + recordBytes * count" in load
+    assert "std::filesystem::is_symlink(status)" in load
+    assert "droppedItems_.Restore(loaded)" in load
+    assert "WriteAtomicSidecar(path, bytes.data(), bytes.size())" in save
+    assert "SaveDroppedItems()" in world_save
+    assert "previous drop sidecar is preserved" in world_save

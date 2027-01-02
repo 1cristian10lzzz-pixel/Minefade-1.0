@@ -22,6 +22,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <string>
 #include <thread>
 #include <chrono>
@@ -1657,6 +1658,28 @@ int main() {
     assert(expandedAtlas.size() >= baseAtlas.size());
     registry.Clear();
     assert(ResolveModBlockId("frontier_demo:crystal_ore") == BlockId::Air);
+
+    // Dropped item snapshots restore transactionally and reject malformed floats.
+    DroppedItemSystem dropRestore;
+    const DroppedItem savedStoneDrop{
+        Vec3{8.5f, 20.0f, 8.5f}, Vec3{0.2f, 1.4f, -0.2f},
+        static_cast<std::uint16_t>(BlockId::Stone), 3u, 1.25f
+    };
+    assert(dropRestore.Restore({savedStoneDrop}));
+    assert(dropRestore.Count() == 1u);
+    assert(dropRestore.Items().front().itemId == static_cast<std::uint16_t>(BlockId::Stone));
+    assert(dropRestore.Items().front().amount == 3u);
+    DroppedItem invalidStoneDrop = savedStoneDrop;
+    invalidStoneDrop.position.x = std::numeric_limits<float>::infinity();
+    assert(!dropRestore.Restore({invalidStoneDrop}));
+    assert(dropRestore.Count() == 1u);
+    assert(dropRestore.Items().front().position.x == 8.5f);
+    DroppedItem invalidAgeDrop = savedStoneDrop;
+    invalidAgeDrop.age = -1.0f;
+    assert(!dropRestore.Restore({invalidAgeDrop}));
+    assert(dropRestore.Count() == 1u);
+    assert(dropRestore.Restore({}));
+    assert(dropRestore.Count() == 0u);
 
     std::cout << "Minefade world smoke tests passed.\n";
     return 0;

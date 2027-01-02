@@ -138,6 +138,9 @@ class DroppedItemSystem {
 public:
     void Spawn(const Vec3& position, std::uint16_t itemId, std::uint16_t amount = 1);
     void SetModOptions(float pickupRadius, float lifetimeSeconds);
+    // Restores a validated snapshot atomically; unknown mod IDs are preserved.
+    bool Restore(const std::vector<DroppedItem>& items);
+    const std::vector<DroppedItem>& Items() const { return drops_; }
     // Returns the number of items picked up and writes the last picked item ID.
     std::size_t Update(const VoxelWorld& world, const Player& player, Inventory& inventory,
                        float deltaSeconds, std::uint16_t* lastPickedItemId = nullptr);

@@ -93,3 +93,10 @@ La Fase 4 comienza con una primera migración verificada por contrato: el tick d
 El smoke test de Android espera ahora el marcador nativo de pausa/reanudación después del evento del botón. La candidata anterior alcanzó el mundo y activó la pausa, pero el test consultó logcat antes de que apareciera el segundo marcador.
 
 La Fase 4 sigue abierta: faltan persistencia de objetos soltados, más alimentos/cocción, equilibrio de combate, pruebas prolongadas de inventario y validación física. Esta tanda no se presenta como cierre de la fase.
+
+
+## Continuidad de las 10 fases — candidata 1.1.18
+
+La Fase 4 amplía la migración a Rust de la supervivencia y ahora persiste drops del mundo en `.drops`; el sidecar se valida y reemplaza atómicamente sin alterar MFVOX. Las fases 1–3 mantienen sus correcciones de guardado, renderer y generador único; Fases 5–9 conservan sus sistemas actuales de IA/navegación, fluidos Rust, MFMod v1, LAN y UI RmlUi; Fase 10 continúa retirando lógica portable de C++/Java solo tras pruebas de equivalencia.
+
+**Candidata actual:** 1.1.18 / versionCode 67. Ninguna fase se considera cerrada solo por tener parte de su código implementada.

@@ -253,3 +253,17 @@ def test_mod_runtime_accepts_only_canonical_mfmod_v1_packages():
                    "importMod2", "importMod3", "IsV3Manifest"):
         assert legacy not in MODS + MOD_REGISTRY
     assert "minefade_mod_verify_installed_v3" not in RUST_ABI
+
+
+def test_dropped_items_are_transactionally_restored_and_persisted_outside_mfvox():
+    assert "bool Restore(const std::vector<DroppedItem>& items);" in PLAYER_H
+    assert "const std::vector<DroppedItem>& Items() const" in PLAYER_H
+    assert "bool DroppedItemSystem::Restore(" in PLAYER
+    assert "drops_.swap(staged);" in PLAYER
+    assert "std::isfinite(item.position.x)" in PLAYER
+    assert "unknown IDs above the built-in range are retained" in PLAYER
+    assert "bool Engine::LoadDroppedItems()" in ENGINE
+    assert "bool Engine::SaveDroppedItems() const" in ENGINE
+    assert "if (!LoadDroppedItems())" in ENGINE
+    assert "MFDROP1" in ENGINE
+    assert "2048u" in ENGINE

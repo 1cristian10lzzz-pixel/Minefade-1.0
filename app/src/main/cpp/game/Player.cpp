@@ -878,7 +878,11 @@ void DroppedItemSystem::SetModOptions(float pickupRadius, float lifetimeSeconds)
 }
 
 void DroppedItemSystem::Spawn(const Vec3& position, std::uint16_t itemId, std::uint16_t amount) {
-    if (itemId == 0u || amount == 0u || GetBlockDefinition(static_cast<BlockId>(itemId)) == nullptr) return;
+    if (drops_.size() >= 2048u || itemId == 0u || amount == 0u || amount > 999u ||
+        !std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z) ||
+        std::abs(position.x) > 10000000.0f || std::abs(position.z) > 10000000.0f ||
+        position.y < -2.0f || position.y > static_cast<float>(VoxelWorld::kWorldHeight + 8) ||
+        GetBlockDefinition(static_cast<BlockId>(itemId)) == nullptr) return;
     const float angle = static_cast<float>(++spawnSequence_) * 2.39996323f;
     DroppedItem item;
     item.position = position;
@@ -887,6 +891,35 @@ void DroppedItemSystem::Spawn(const Vec3& position, std::uint16_t itemId, std::u
     item.amount = amount;
     item.age = 0.0f;
     drops_.push_back(item);
+}
+
+bool DroppedItemSystem::Restore(const std::vector<DroppedItem>& items) {
+    if (items.size() > 2048u) return false;
+    std::vector<DroppedItem> staged;
+    staged.reserve(items.size());
+    for (const DroppedItem& item : items) {
+        if (item.itemId == 0u || item.amount == 0u || item.amount > 999u ||
+            !std::isfinite(item.position.x) || !std::isfinite(item.position.y) ||
+            !std::isfinite(item.position.z) || !std::isfinite(item.velocity.x) ||
+            !std::isfinite(item.velocity.y) || !std::isfinite(item.velocity.z) ||
+            !std::isfinite(item.age) ||
+            std::abs(item.position.x) > 10000000.0f ||
+            std::abs(item.position.z) > 10000000.0f ||
+            item.position.y < -2.0f ||
+            item.position.y > static_cast<float>(VoxelWorld::kWorldHeight + 8) ||
+            std::abs(item.velocity.x) > 64.0f ||
+            std::abs(item.velocity.y) > 64.0f ||
+            std::abs(item.velocity.z) > 64.0f ||
+            item.age < 0.0f || item.age >= 900.0f) return false;
+        // Built-in holes are invalid, while unknown mod IDs above the built-in range
+        // are retained so an absent MFMod can be re-enabled without losing drops.
+        if (item.itemId < static_cast<std::uint16_t>(BlockId::Count) &&
+            GetBlockDefinition(static_cast<BlockId>(item.itemId)) == nullptr) return false;
+        staged.push_back(item);
+    }
+    drops_.swap(staged);
+    spawnSequence_ = static_cast<std::uint32_t>(drops_.size());
+    return true;
 }
 
 std::size_t DroppedItemSystem::Update(const VoxelWorld& world, const Player& player, Inventory& inventory,

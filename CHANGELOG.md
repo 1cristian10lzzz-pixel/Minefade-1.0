@@ -1,3 +1,14 @@
+# Minefade 1.1.18 (candidata) — persistencia de objetos y continuidad de las 10 fases
+
+- Los objetos soltados se guardan y restauran en el sidecar `.drops` versionado, con escritura atómica/fsync, límites estrictos, rechazo de symlinks y validación transaccional antes de cambiar el estado en memoria.
+- Se preservan IDs desconocidos de mods en objetos soltados, para no perderlos si el paquete no está temporalmente disponible.
+- La simulación de objetos limita a 2.048 registros para acotar memoria y carga de mallas en sesiones largas.
+- Se conservan MFVOX001–004, `.survival`, inventario, durabilidad, IDs de bloques, generador único Rust y MFMod v1.
+- La supervivencia continúa en Rust; el smoke Android espera el marcador real de pausa/reanudación.
+- Versión candidata 1.1.18 / versionCode 67. La APK solo se distribuye tras CI, firma persistente, ABI e instalación/recorrido completo de emulador.
+
+---
+
 # Minefade 1.1.17 (candidata) — fase 4 y estabilización Android
 
 - La simulación portable de supervivencia se traslada a Rust: agotamiento, gasto de hambre, regeneración, inanición y enfriamiento de daño.

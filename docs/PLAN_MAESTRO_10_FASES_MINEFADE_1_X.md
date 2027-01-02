@@ -148,3 +148,13 @@ La auditoría de la rama de continuidad ya documenta agrupación multitáctil en
 - C++ conserva detección de caídas, cactus y proximidad de enemigos, HUD y ciclo de vida. El sidecar `.survival` no cambia y no hay migración de formato de mundo.
 - El smoke de pausa/reanudación espera el marcador de estado nativo después del evento de toque para evitar falsos negativos por latencia de logcat.
 - **Candidata:** 1.1.17 / versionCode 66. Cierre sujeto a CI completo del mismo SHA; la validación física ARM/Mali continúa pendiente.
+
+
+## Seguimiento Fase 4 — 1.1.18 / 2027-01-02
+
+- Los objetos soltados se guardan en sidecar versionado `.drops` sin modificar MFVOX ni `.survival`.
+- Carga con límite de 2.048 registros, tamaño exacto, anti-symlink, valores finitos y restauración transaccional.
+- Escritura atómica con el writer seguro compartido; el archivo previo se conserva si falla la sustitución.
+- Los IDs de mods no disponibles se retienen por encima del rango vanilla para no perder contenido.
+- Tests C++ prueban restauración válida y que un registro corrupto no pisa el snapshot válido.
+- **Candidata:** 1.1.18 / versionCode 67. La Fase 4 sigue abierta; la APK requiere CI y emulador del SHA final.

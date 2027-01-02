@@ -1,6 +1,6 @@
 # Implementación inicial de la Fase 4 — Minefade 1.x
 
-**Versión candidata:** 1.1.17 / versionCode 66  
+**Versión candidata:** 1.1.18 / versionCode 67  
 **Repositorio:** 1cristian10lzzz-pixel/Minefade-1.0  
 **Rama:** work/minefade-1x-ten-phase-plan-phase1
 
@@ -26,10 +26,20 @@ El diagnóstico de 1.1.16 confirma que el APK se instaló, arrancó, entró al m
 
 ## Pendiente para cerrar la Fase 4
 
-- Persistir objetos soltados y su durabilidad sin duplicación ni pérdida al salir o morir.
 - Completar alimentos/nutrición mediante definiciones de contenido, además de cocción/cultivos donde el catálogo lo permita.
 - Mejorar línea de visión, balance de daño, loot y estados de combate de entidades.
 - Probar intercambios con falta de espacio, guardado interrumpido, reapertura y mundos de versiones previas.
 - Medir y validar en dispositivos físicos Adreno/Mali; SwiftShader no representa rendimiento de una GPU móvil.
 
 La fase sigue **en desarrollo**. La aprobación del código y APK depende del CI completo de este SHA; la validación física permanece separada.
+
+
+## Persistencia de objetos soltados — 1.1.18
+
+El contenido de `DroppedItemSystem` ahora se serializa a `.drops`, separado de MFVOX y de `.survival`. Cada registro conserva posición, velocidad, ID, cantidad y edad para reanudar la física sin reiniciar el movimiento.
+
+El encabezado tiene magic `MFDROP1`, versión 1 y un máximo de 2.048 registros. La carga exige tamaño exacto, archivo regular sin enlace simbólico, valores finitos y rangos acotados. `Restore` usa un vector temporal y solo intercambia el estado si todos los registros son válidos; un archivo corrupto no aplica datos parciales ni modifica el estado cargado. Los IDs de mod por encima del rango vanilla se conservan aunque el mod no esté activo temporalmente.
+
+La escritura usa el writer atómico endurecido (temporal, fsync, rename y fsync de directorio). Las pruebas nativas verifican restauración, rechazo de infinitos/edades negativas y conservación del snapshot anterior ante datos inválidos.
+
+La Fase 4 sigue abierta: faltan nutrición amplia, cocción/cultivos, inventario prolongado y equilibrio de combate.
