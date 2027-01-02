@@ -261,7 +261,9 @@ def test_dropped_items_are_transactionally_restored_and_persisted_outside_mfvox(
     assert "bool DroppedItemSystem::Restore(" in PLAYER
     assert "drops_.swap(staged);" in PLAYER
     assert "std::isfinite(item.position.x)" in PLAYER
-    assert "unknown IDs above the built-in range are retained" in PLAYER
+    assert "unknown mod IDs above the built-in range" in PLAYER
+    assert "are retained so an absent MFMod can be re-enabled" in PLAYER
+    assert "GetBlockDefinition(block) == nullptr) continue;" in PLAYER
     assert "bool Engine::LoadDroppedItems()" in ENGINE
     assert "bool Engine::SaveDroppedItems() const" in ENGINE
     assert "if (!LoadDroppedItems())" in ENGINE
