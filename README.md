@@ -4,7 +4,7 @@ Repositorio principal y exclusivo de la línea **Minefade 1.x**. No importar có
 
 ## Estado actual
 
-- Versión Android candidata inspeccionada: **1.1.15** (`versionCode 64`); la última release publicada que sirve de base es 1.1.5 (`versionCode 53`).
+- Versión Android candidata en esta rama: **1.1.16** (`versionCode 65`); la última release publicada que sirve de base es 1.1.5 (`versionCode 53`).
 - `applicationId`: `com.minefade.nativeengine`.
 - Motor nativo: Java/Android + C++/OpenGL ES + Rust.
 - Sistema de mods activo: **un único MFMod v1**. Se retiraron los importadores, verificadores, registro nativo y herramientas v2/v3, además de la importación de archivos planos. Los paquetes antiguos quedan archivados y no se cargan ni migran automáticamente; sus archivos no se borran. Los autores deben reconstruir sus mods con `docs/MFMOD_V1_SPEC.md`.
@@ -17,7 +17,7 @@ El flujo oficial es [android-apk.yml](.github/workflows/android-apk.yml). Ejecut
 
 Una compilación no se considera validada solo porque el APK se haya generado. Para publicar una Release deben pasar también las pruebas de arranque, entrada al mundo, minimapa, pausa/reanudación, guardado y reentrada.
 
-**Última validación de la base anterior:** el workflow Android #1650 pasó Python, Rust, C++, compilación y verificación de firma; el test de entrada al mundo falló al buscar el selector inglés `Got it`, mientras la interfaz mostraba el diálogo localizado de diagnóstico. La candidata 1.1.15 incorpora el cierre durable del catálogo de mundos, meshing Rust por secciones verticales con pruebas de caras, máscaras de trabajo sin asignaciones temporales, generación actual con ríos y costas continuos, cuevas más conectadas y anclas de árboles/estructuras estables entre chunks; los bloques guardados de mundos antiguos se conservan y todas las zonas nuevas usan un único generador actual. La compilación de distribución debe validarse en el workflow del commit final; no se declara una APK distribuible mientras las pruebas Android no concluyan correctamente.
+**Última validación de la base anterior:** el workflow Android #1650 pasó Python, Rust, C++, compilación y verificación de firma; el test de entrada al mundo falló al buscar el selector inglés `Got it`, mientras la interfaz mostraba el diálogo localizado de diagnóstico. La base de 1.1.15 incorpora el cierre durable del catálogo de mundos, meshing Rust por secciones verticales con pruebas de caras, máscaras de trabajo sin asignaciones temporales, generación actual con ríos y costas continuos, cuevas más conectadas y anclas de árboles/estructuras estables entre chunks; los bloques guardados de mundos antiguos se conservan y todas las zonas nuevas usan un único generador actual. La compilación de distribución debe validarse en el workflow del commit final; no se declara una APK distribuible mientras las pruebas Android no concluyan correctamente.
 
 **Compatibilidad de mundos:** MFVOX001–004 siguen siendo legibles. Los chunks guardados no se regeneran; al abrir una partida antigua, el metadato se normaliza y todo chunk nuevo se crea con el generador actual. No hay selección de generadores antiguos por partida.
 
@@ -33,7 +33,7 @@ La hoja de ruta ampliada y sus criterios de aceptación están en [docs/PLAN_MAE
 4. **Agua, fluidos, natación, clima y ambientes.** Agua/lava usan lotes Rust con snapshots y reacciones en seis caras. Faltan niveles, recipientes, persistencia avanzada, lluvia, nieve y clima.
 5. **Interfaces, ajustes, mods, LAN y migración final a Rust.** El único contrato activo de mods es MFMod v1 con verificación de integridad y rango SemVer desde Rust. Faltan terminar interfaces, replicación LAN autoritativa, más sistemas Rust y retirar Java solo después de validar sustitutos.
 
-Las cinco fases siguen en desarrollo; no se declara completada ninguna por tener solo una parte implementada. El ABI nativo actual es 8. No hay APK 1.1.15 certificada todavía: la compilación, pruebas y arranque Android del commit final deben pasar antes de distribuirlo.
+Las cinco fases siguen en desarrollo; no se declara completada ninguna por tener solo una parte implementada. El ABI nativo actual es 8. No hay APK 1.1.16 certificada todavía: la compilación, pruebas y arranque Android del commit final deben pasar antes de distribuirlo.
 
 ## Reglas del repositorio
 
@@ -90,3 +90,13 @@ Esta candidata conserva applicationId, firma persistente, IDs de bloques, MFVOX 
 
 - Sustituidos los glifos Unicode ausentes por etiquetas ASCII legibles en los controles táctiles, mapa, inventario, perspectiva y barras de estado; conservados IDs, callbacks y zonas táctiles.
 - Eliminadas declaraciones RCSS que la versión de RmlUi no soporta (sombras de texto, transiciones, `inherit`, `stretch` como valor de justificación y radio porcentual) y una asignación de `background-image: none` que generaba advertencias. El menú de pausa y el mapa mantienen su estructura y callbacks.
+
+
+### Minefade 1.1.16 — expansión Aether y shader Aurora Boreal
+
+- Se añade el paquete canónico MFMod v1 `dist/Minefade-Aether-Aurora-1.0.0.mfmod`: cinco bloques, nueve objetos, siete recetas, un bioma, un santuario y dos eventos declarativos de rotura de bloque.
+- Las 22 texturas son recursos RGBA originales de 16×16; manifiesto e índice incluyen tamaños y hashes SHA-256.
+- Se añade el perfil `dist/Minefade-Aurora-Boreal.mfshader`, que configura ondas de agua, lava, viento de hojas, exposición y tone mapping ACES dentro del shader GLES3 integrado.
+- El paquete empieza desactivado y el formato de mods sigue siendo exclusivamente MFMod v1. No se reintroducen loaders antiguos ni ejecución de scripts o GLSL arbitrario.
+- Se conserva el historial de mundos, los identificadores existentes y todos los recursos anteriores; los nuevos identificadores usan el namespace `aether:`.
+- Android versionCode 65 / versionName 1.1.16. La APK sigue siendo candidata hasta superar el workflow completo, incluida firma, ABI y validación de arranque/entrada a mundo en emulador.

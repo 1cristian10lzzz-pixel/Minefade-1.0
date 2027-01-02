@@ -1,3 +1,15 @@
+# Minefade 1.1.16 (candidata)
+
+- Android versionCode 65 / versionName 1.1.16. Se incrementa desde la candidata 1.1.15 sin cambiar applicationId ni el flujo de firma persistente.
+- Se incorpora Aether: Reinos de la Aurora como un paquete MFMod v1 único: cinco bloques, nueve objetos, siete recetas, un bioma, un santuario y dos eventos `block.break`.
+- Se incluyen 22 texturas RGBA 16×16 originales; el manifiesto indexa cada recurso con tamaño y SHA-256.
+- Se añade Minefade Aurora Boreal, perfil `.mfshader` v1 para ondas de agua, lava, viento, exposición y tone mapping ACES sobre el shader GLES3 integrado.
+- Se agregan regresiones de integridad del paquete, resolución de referencias, límites de texturas, módulo de gameplay y perfil shader.
+- No se ejecuta GLSL ni código de mods; se mantiene exclusivamente MFMod v1 y no se activa ni migra automáticamente ningún formato antiguo.
+- Se preservan mundos, IDs y contenido anterior. La APK solo se considera distribuible tras superar la firma y todos los smoke tests Android del workflow.
+
+---
+
 # Minefade 1.1.7 (candidata)
 
 - Corrección de entrada táctil RmlUi: fallback por geometría de controles registrados, sin alterar la captura down/up ni cancelar el comportamiento multitáctil.

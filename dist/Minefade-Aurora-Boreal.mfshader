@@ -1,0 +1,11 @@
+# Minefade Shader Profile v1 - Aurora Boreal
+format=1
+id=minefade_aurora_boreal
+name=Minefade Aurora Boreal
+version=1.0.0
+water.waves=true
+lava.animation=true
+leaves.wind=true
+leaves.strength=0.075
+lighting.exposure=1.10
+lighting.tone_mapping=aces
