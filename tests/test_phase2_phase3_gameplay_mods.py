@@ -267,5 +267,5 @@ def test_dropped_items_are_transactionally_restored_and_persisted_outside_mfvox(
     assert "bool Engine::LoadDroppedItems()" in ENGINE
     assert "bool Engine::SaveDroppedItems() const" in ENGINE
     assert "if (!LoadDroppedItems())" in ENGINE
-    assert "MFDROP1" in ENGINE
+    assert "expectedMagic" in ENGINE and "'M','F','D','R','O','P','1'" in ENGINE
     assert "2048u" in ENGINE
